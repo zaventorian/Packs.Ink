@@ -495,16 +495,19 @@
       "until": "2026-10-08"
     },
     "ja-products:キュレーターズ・ライブラリー　WHISPERS IN THE WELL:101": {
-      "acked": "2026-10-10",
-      "why": "New Curator's Library wave; ja_core_numbers --check shows 0 discrepancies, JAPAN_CORE consts already match (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "ja-products:キュレーターズ・ライブラリー　WINTERSPELL:109": {
-      "acked": "2026-10-10",
-      "why": "New Curator's Library wave; ja_core_numbers --check shows 0 discrepancies, JAPAN_CORE consts already match (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "ja-products:ハイペリアシティ": {
-      "acked": "2026-10-10",
-      "why": "Japanese Hyperia City (242) already loaded in v533 and counted as fully released by ja_core_numbers; 0 discrepancies (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "lp-products:the-great-hunny-rescue-winnie-the-pooh-playmat": {
       "acked": "2026-10-10",

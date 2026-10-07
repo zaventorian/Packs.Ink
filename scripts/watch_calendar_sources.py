@@ -366,11 +366,13 @@ def main():
         print(f"  NEW  {f['date']}  {f['kind'].upper():<4} {f['name'][:58]:<58} [{f['where']}]")
 
     if args.ack_all:
-        for f in findings:
+        # Only the FRESH findings: an entry already ruled on keeps its own reason.
+        # Re-acking every finding overwrote earlier rulings with today's --why.
+        for f in fresh:
             acks[f["key"]] = {"why": args.why, "name": f["name"], "acked": today.isoformat()}
         state["acks"] = acks
         STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"\nrecorded {len(findings)} finding(s) as seen — commit scripts/calendar_watch.json")
+        print(f"\nrecorded {len(fresh)} finding(s) as seen — commit scripts/calendar_watch.json")
         return 0
 
     if fresh:
