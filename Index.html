@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="12", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="13", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=542">
+<link rel="stylesheet" href="styles.css?v=543">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -48648,9 +48648,14 @@ const HomeQuickSearch = ({raw, sealedPrices, openCardsWithSearch, onOpenSealed})
 // `artists` is optional (omit or `[]` for a tile with no Artist Alley list —
 // e.g. a prizing/announcement tile); `note` is an optional one-line blurb,
 // rendered below the date link and above any artist list.
+// ⚠ NEWEST FIRST (Zaven, 2026-10-15: "new stuff on top, old stuff moves to the
+// bottom"). Every entry carries `announced` (YYYY-MM-DD) and the feed sorts on it;
+// array order no longer matters. It used to read "soonest-ending on top", which
+// buried a fresh announcement under whichever older tile expired first.
 const EVENT_TILES = [
   {
     id: "na-champs",
+    announced: "2026-08-01",
     title: "North American Championship Artist Alley",
     dateLabel: "Aug 28–30, 2026",
     eventUrl: "https://www.fanfinity.gg/event/disney-lorcana-tcg-challenge-north-american-championship-2026/",
@@ -48661,6 +48666,7 @@ const EVENT_TILES = [
   },
   {
     id: "eu-champs",
+    announced: "2026-08-01",
     title: "European Championship Artist Alley",
     dateLabel: "Sep 11–13, 2026",
     eventUrl: "https://www.fanfinity.gg/event/disney-lorcana-tcg-challenge-european-championship-2026/",
@@ -48671,6 +48677,7 @@ const EVENT_TILES = [
   },
   {
     id: "dlc-season-updates-2026",
+    announced: "2026-09-17",
     title: "Season of Villainy: Worlds prizing + Challenge format changes",
     dateLabel: "Announced Sep 17, 2026",
     // No official recap page yet — this came off the Lorecast stream, not a
@@ -48689,6 +48696,7 @@ const EVENT_TILES = [
   },
   {
     id: "hunny-rescue-playmat",
+    announced: "2026-10-05",
     title: "New playmat: The Great Hunny Rescue",
     dateLabel: "Out Nov 13, 2026",
     eventUrl: null,
@@ -48696,6 +48704,18 @@ const EVENT_TILES = [
     // On shelves (select Ravensburger sites) Nov 13; keep the tile a week past.
     expiresAtMs: Date.UTC(2026, 10, 20, 0, 0, 0),
     note: "The Illumineer's Quest art gets its own playmat, planned for select Ravensburger sites.",
+    artists: [],
+  },
+  {
+    id: "lorecast-oct-15-2026",
+    announced: "2026-10-15",
+    title: "Oct 15 Lorecast: London's Villain Challenges, a Melbourne move, and the Worlds format",
+    dateLabel: "Announced Oct 15, 2026",
+    eventUrl: null,
+    articleSlug: "lorecast-oct-15-2026",
+    // London opens Nov 13; after that the news is the event itself.
+    expiresAtMs: Date.UTC(2026, 10, 13, 0, 0, 0),
+    note: "Ink Pair Prizing at London and Tampa, a $350 Premium and $800 VIP package, and Super Sealed rules.",
     artists: [],
   },
 ];
@@ -55510,7 +55530,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
   // scope). State + ArtistAlleyModal live at App level; we just render the
   // tiles here and call onEventArtistClick when an artist link is tapped.
   const onEventClick = onEventArtistClick || (() => {});
-  const activeEvents = EVENT_TILES.filter(e => Date.now() < e.expiresAtMs);
+  const activeEvents = EVENT_TILES.filter(e => Date.now() < e.expiresAtMs)
+    .sort((a, b) => (b.announced || "").localeCompare(a.announced || ""));
   // Most-Valuable banner: "main" (non-chase rarities) vs "chase".
   const [valuableMode, setValuableMode] = useState(() => {
     try {
@@ -56007,11 +56028,10 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
   const freshCoconut = coconutFreshCards(Date.now())
     .filter(c => coconutIds.has(coconutRowId(c.slug)));
 
-  // News-feed tiles — the pre-release "News" card, any live convention tile
-  // (Artist Alley), any Coconut card revealed in the last fortnight, and the
-  // standing Format Coconut card, in that order (announcements with a hard
-  // end-date read top-down; the format notice is the standing one, so it sits
-  // at the bottom, under the reveal that is actually news). Rendered as a single pinned `.home-news-feed` column
+  // News-feed tiles — the pre-release "News" card, any live event / article tile,
+  // any Coconut card revealed in the last fortnight, and the standing Format
+  // Coconut card. Sorted NEWEST FIRST just below; the format notice is the
+  // standing one, so it always sits at the bottom. Rendered as a single pinned `.home-news-feed` column
   // beside the Rare–Legendary movers banner — NOT as full-width announce
   // tiles, which ate half a phone screen when two conventions ran at once.
   const newsTiles = [];
@@ -56110,6 +56130,22 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
             ${_t("Multiplayer, 3 inks, first to {lore} lore. Browse all {n} Coconut cards →", {lore: COCONUT_LORE_GOAL, n: coconutCount})}
           </div>
         </a>`);
+  // Newest first across the whole feed. The set-reveal "News" tile is always on
+  // top (it is the pre-release card), the standing Format Coconut notice always
+  // last, and everything between sorts on the day it was announced / revealed.
+  // Array.sort is stable, so same-day tiles keep the order they were pushed in:
+  // an event announcement above that day's Coconut reveal.
+  {
+    const tileDate = (t) => {
+      const k = t && t.key;
+      if(k === "news") return "9999-12-31";
+      if(k === "coconut") return "";
+      if(k === "coconut-new") return (freshCoconut[0] && freshCoconut[0].revealed) || "";
+      const ev = typeof k === "string" && k.startsWith("ev-") ? EVENT_TILES.find(e => "ev-" + e.id === k) : null;
+      return (ev && ev.announced) || "";
+    };
+    newsTiles.sort((a, b) => tileDate(b).localeCompare(tileDate(a)));
+  }
   // One tile list, two CSS-gated mounts (see the HOME_PANELS note):
   // panelNode("news") renders the `--rail` copy into whatever column the user
   // picked (>1100px), and `newsFeedRl` rides the Rare–Legendary banner at
