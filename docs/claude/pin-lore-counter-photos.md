@@ -2,7 +2,7 @@
 
 *Moved out of CLAUDE.md on 2026-09-30; CLAUDE.md keeps the pointer and the rules that bite.*
 
-45 pins and 25 lore counters render on their own Collection tab (Pins & Counters — see the next
+46 pins and 25 lore counters render on their own Collection tab (Pins & Counters — see the next
 section; until 2026-09-11 they were tiles at the foot of the Sealed tab), from the static
 `LORCANA_PINS` / `LORCANA_LORE_COUNTERS` consts — there is no feed behind either. The photos are
 cut out and served from our own storage.
@@ -14,7 +14,7 @@ rather than a studio one and is worth re-cutting from a better source, which is 
 rather than a code edit — it sits at `pins/45.png` like every other entry. **TCGplayer's bundle
 photo is NOT that source** (checked 2026-09-27): the pin sits behind the blister at ~80px there,
 no sharper than the cut we have. `EXPECTED_PINS` in `upload_collectible_photos.py` tracks
-the highest valid `n`, so it moves with the list (45 today, counters 26).
+the highest valid `n`, so it moves with the list (46 today, counters 26).
 
 **⚠ Do NOT credit a photo source anywhere user-facing.** The Help credits paragraph and
 `privacy.html`'s takedown line both named one until 2026-09-13, when Zaven asked for it gone

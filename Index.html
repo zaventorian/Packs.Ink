@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="12", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="13", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=542">
+<link rel="stylesheet" href="styles.css?v=544">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -17583,7 +17583,24 @@ const SEALED_PUZZLES = [
 //
 // Retired: n:1 Best Buddies Bundle (Costco, Sep 2026). TCGplayer listed it on
 // 2026-09-24 as 719823, under Wilds Unknown; nobody had marked n:1 owned.
+//
+// `retailer` and `date` are optional: a box we know only from its own photo
+// says neither, and a guessed chain is published to users. Absent, the tag
+// reads "Not on TCGplayer yet" (exclusiveLabel) and the date is left out.
 const SEALED_EXCLUSIVES = [
+  {
+    n: 2,
+    name: "True Lovers Bundle",
+    type: "Bundle",
+    art: "Logos/sealed/true-lovers-bundle.jpg",
+    // Known only from the box photo (2026-10-16): no retailer, date or price,
+    // and no TCGplayer or Lorcast listing for it or its promos yet. Printed on
+    // the box, verbatim: "1 CARD PORTFOLIO + 6 FABLED BOOSTER PACKS + 2 SPECIAL
+    // EDITION PROMO CARDS + 1 PIN"; the portfolio holds 252 cards. The promos'
+    // collector numbers are unreadable in the photo, so they have no cards rows
+    // yet (Lorcast will bring them); the pin is LORCANA_PINS n:46.
+    contents: "Card portfolio (252 cards) · 6 Fabled booster packs · 2 promo cards (Minnie Mouse - Sweetheart Princess, Mickey Mouse - Brave Little Prince) · 1 pin",
+  },
 ].map(p => ({
   tcgplayer_product_id: 930000000 + p.n,
   name: p.name,
@@ -17609,6 +17626,9 @@ const SEALED_EXCLUSIVES = [
 // link, fetch price history or multiply a price by a quantity has to ask. A
 // missed call site is silent: a dead affiliate link, or an empty chart.
 const isUnpricedSealed = (p) => !!(p && (p.is_puzzle || p.is_collectible || p.is_exclusive));
+const exclusiveLabel = (p) => p.exclusive_retailer
+  ? _t("{shop} exclusive", {shop: p.exclusive_retailer})
+  : _t("Not on TCGplayer yet");
 // Official Lorcana PINS and LORE COUNTERS (the spin-dial trackers) — the two
 // non-card collectibles Ravensburger has run since launch. Neither is sold: a
 // pin comes from a Weekly Play / League season kit, a convention, a Challenge
@@ -17706,6 +17726,12 @@ const LORCANA_PINS = [
   // to read a version off, so "Mike Wazowski - <something>" would be invented.
   {n:45, name:"Mike Wazowski",                             source:"Best Buddies Bundle (Costco exclusive)", date:"Sep 2026"},
   {n:41, name:"The Great Hunny Rescue",                    source:"Illumineer's Quest (retail)",      date:"Oct 2026"},
+  // Mickey on the carousel horse, the same art as the bundle's portfolio. Cut
+  // from the box photo (SEALED_EXCLUSIVES n:2) at ~180px behind the blister,
+  // so it is worth re-cutting from a better shot. Named for the character only,
+  // as n:45 was; its release date is unknown, hence "TBA". noArt until
+  // pins/46.png is uploaded (upload_collectible_photos.py); drop it after.
+  {n:46, name:"Mickey Mouse",                              source:"True Lovers Bundle",               date:"TBA", noArt:true},
 ];
 // Weekly Play counters come first (one per season, six per store kit), then the
 // Illumineer's Trove dials (one per set). Several names appear in both lists —
@@ -18113,7 +18139,7 @@ function amazonSealedMatches(sealedPrices, setNameById){
       sub: row.is_puzzle
         ? _t("Puzzle · {n} pcs", {n: row.puzzle_pieces})
         : row.is_exclusive
-          ? _t("{shop} exclusive", {shop: row.exclusive_retailer})
+          ? exclusiveLabel(row)
           : [setName && _term("set", setName), AMAZON_SEALED_TYPE_LABEL[type] && _t(AMAZON_SEALED_TYPE_LABEL[type])].filter(Boolean).join(" · "),
       type, setName,
       setRank: setName ? MAINLINE_SETS.indexOf(setName) : -1,
@@ -27595,12 +27621,14 @@ const SealedDetailModal = ({product, sealedCollection, sealedMeta, updateSealedQ
           <div class="sealed-detail-info">
             <h2 class="sealed-detail-name">${product.name}</h2>
             <div class="sealed-detail-meta muted">
-              <span>${_t("{shop} exclusive", {shop: product.exclusive_retailer})}</span>
-              <span class="sealed-detail-sep">·</span><span>${product.exclusive_date}</span>
+              <span>${exclusiveLabel(product)}</span>
+              ${product.exclusive_date && html`<span class="sealed-detail-sep">·</span><span>${product.exclusive_date}</span>`}
             </div>
             ${product.exclusive_contents && html`<div class="sealed-detail-meta muted">${product.exclusive_contents}</div>`}
             <div class="sealed-detail-prices">
-              <span class="muted" style=${{fontSize:"12.5px",lineHeight:1.4}}>${_t("Retailer exclusive — not listed on TCGplayer, so no market price is tracked.")}</span>
+              <span class="muted" style=${{fontSize:"12.5px",lineHeight:1.4}}>${product.exclusive_retailer
+                ? _t("Retailer exclusive — not listed on TCGplayer, so no market price is tracked.")
+                : _t("Not listed on TCGplayer yet, so no market price is tracked.")}</span>
               ${product.buy_url && html`<a class="sealed-detail-buy" href=${product.buy_url} target="_blank" rel="noopener nofollow sponsored">${_t("Buy")} ${extIcon()}</a>`}
               <${AmazonBuyLink} product=${product}/>
             </div>
@@ -28209,7 +28237,7 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
                             : item.is_puzzle
                             ? html`<span class="gc-card-raw-px gc-card-puzzle-meta">${_t("{n} pcs", {n: item.puzzle_pieces})}${item.puzzle_exclusive ? " · " + _t("Disney Store excl.") : ""}</span>`
                             : item.is_exclusive
-                            ? html`<span class="gc-card-raw-px gc-card-puzzle-meta">${_t("{shop} exclusive", {shop: item.exclusive_retailer})} · ${item.exclusive_date}</span>`
+                            ? html`<span class="gc-card-raw-px gc-card-puzzle-meta">${exclusiveLabel(item)}${item.exclusive_date ? " · " + item.exclusive_date : ""}</span>`
                             : showBoth
                             ? html`<span class="gc-card-raw-px"><span class="gc-card-raw-px-lbl">${_t("Low")}</span> ${fmt(lowPx)}</span>
                                    <span class="gc-card-raw-px gc-card-raw-px-secondary"><span class="gc-card-raw-px-lbl">${_t("Mkt")}</span> ${fmt(mktPx)}</span>`

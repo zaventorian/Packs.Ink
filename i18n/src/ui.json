@@ -1186,6 +1186,8 @@
  "Decrease owned quantity": ["所持数を減らす", "Anzahl im Besitz verringern", "Diminuer la quantité possédée", "Diminuisci la quantità posseduta"],
  "Increase owned quantity": ["所持数を増やす", "Anzahl im Besitz erhöhen", "Augmenter la quantité possédée", "Aumenta la quantità posseduta"],
  "Not listed on TCGplayer": ["TCGplayerに出品なし", "Nicht auf TCGplayer gelistet", "Non listée sur TCGplayer", "Non presente su TCGplayer"],
+ "Not on TCGplayer yet": ["TCGplayerに未出品", "Noch nicht bei TCGplayer", "Pas encore sur TCGplayer", "Non ancora su TCGplayer"],
+ "Not listed on TCGplayer yet, so no market price is tracked.": ["TCGplayerにまだ出品されていないため、市場価格は記録していません。", "Noch nicht bei TCGplayer gelistet, daher wird kein Marktpreis erfasst.", "Pas encore listé sur TCGplayer, donc aucun prix de marché n'est suivi.", "Non ancora presente su TCGplayer, quindi non tracciamo alcun prezzo di mercato."],
  "Graded sales data": ["鑑定品の販売データ", "Bewertete Verkaufsdaten", "Données de ventes gradées", "Dati di vendita gradate"],
  "Per-sale eBay prices are available once you accept the graded-data terms.": ["鑑定品データの利用規約に同意すると、eBayの個別販売価格を見られます。", "Die eBay-Preise je Verkauf siehst du, sobald du die Bedingungen für bewertete Daten akzeptierst.", "Les prix eBay par vente sont disponibles une fois les conditions des données gradées acceptées.", "I prezzi eBay per vendita sono disponibili dopo aver accettato i termini dei dati gradati."],
  "Review terms": ["規約を確認", "Bedingungen ansehen", "Voir les conditions", "Leggi i termini"],

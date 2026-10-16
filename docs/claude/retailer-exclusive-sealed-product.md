@@ -8,8 +8,16 @@ static client const shaped like a sealed_prices row, merged into the Sealed coll
 sites that spread the puzzles. Ownership persists in `sealed_collection_items` — no FK on the
 product id, so a synthetic id is fine. The first entry was the **Best Buddies Bundle** (Costco,
 Sep 2026) — portfolio, 6 Wilds Unknown packs, 18/PD1 + 19/PD1, and `LORCANA_PINS` n:45 — and it
-**became a real TCGplayer row four days later** (below), so **the list is EMPTY today**. The
+**became a real TCGplayer row four days later** (below), so the list was empty until n:2. The
 const, `isUnpricedSealed` and the `is_exclusive` render branches stay, as infra for the next one.
+
+**n:2 is the True Lovers Bundle (2026-10-16)**, known only from its box photo: portfolio, 6 Fabled
+packs, 2 promos (Minnie Mouse - Sweetheart Princess, Mickey Mouse - Brave Little Prince — new
+cards, not the Fabled printings: Minnie's ability and Mickey's Storyborn differ) and `LORCANA_PINS`
+n:46. **`retailer` and `date` are optional**: nobody could name either, and a guessed chain is
+published to users, so `exclusiveLabel` reads "Not on TCGplayer yet" and the date is left out.
+The promos have no `cards` rows: their collector numbers are unreadable in the photo, so they wait
+for Lorcast. Look for "True Lovers" in `sealed_products` from time to time (see below).
 
 - **⚠ `set_id` is NULL, which files it under "Other / Promo"** with the portfolios and everything
   else TCGplayer gives no set (Zaven, 2026-09-20). It shipped with a synthetic `__exclusives__`

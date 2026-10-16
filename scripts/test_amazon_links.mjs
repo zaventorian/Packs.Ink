@@ -63,6 +63,7 @@ const moduleSrc = [
   grab("const SEALED_EXCLUSIVES = [", "}));").replace("const SEALED_EXCLUSIVES = [",
     "const SEALED_EXCLUSIVES_FIXTURE = [" + EXCL_FIXTURE_ENTRY + ","),
   grabLine("const isUnpricedSealed = "),
+  grab("const exclusiveLabel = (p) => p.exclusive_retailer", ";" + NL),
   grab("const LORCANA_GEAR = [", NL + "];"),
   grabLine("const gearUrl = "),
   grabLine("const gearKey = "),
@@ -92,7 +93,7 @@ const moduleSrc = [
   "  tcgProductImg, tcgImgSized, amazonSealedMatches,",
   "  amazonShelfItems, AMAZON_SHELF_MAX, amazonListingKey, amazonShelfPool,",
   "  AMAZON_PRICE_CEILING, amazonPriceCeiling, amazonListingHidden,",
-  "  SEALED_EXCLUSIVES, SEALED_EXCLUSIVES_FIXTURE, isUnpricedSealed};",
+  "  SEALED_EXCLUSIVES, SEALED_EXCLUSIVES_FIXTURE, isUnpricedSealed, exclusiveLabel};",
 ].join(NL);
 
 const m = await import("data:text/javascript," + encodeURIComponent(I18N_STUB + moduleSrc));
@@ -244,10 +245,12 @@ const EX = m.SEALED_EXCLUSIVES_FIXTURE;
 ok("the fixture rides the real .map, alongside every live entry",
   EX.length === m.SEALED_EXCLUSIVES.length + 1 && EX[0].name === "Test Retailer Bundle",
   JSON.stringify(EX.map(p => p.name)));
+// (No retailer is required: a box known only from its own photo names none,
+// and exclusiveLabel then reads "Not on TCGplayer yet" rather than a guessed
+// chain. Checked below, so an absent one never prints "undefined exclusive".)
 ok("every exclusive is flagged and unpriced",
   EX.every(p =>
-    p.is_exclusive === true && p.low_price === null && p.market_price === null &&
-    p.exclusive_retailer),
+    p.is_exclusive === true && p.low_price === null && p.market_price === null),
   JSON.stringify(EX.map(p => p.name)));
 // ⚠ A null set_id is what files it under "Other / Promo" with the portfolios.
 // Give it a real set and it claims to be part of that set's product line; give
@@ -273,6 +276,10 @@ ok("a graduated exclusive never comes back as a static row, nor its id reused",
   !m.SEALED_EXCLUSIVES.some(p => RETIRED_EXCLUSIVES.some(r =>
     p.tcgplayer_product_id === r.pid || r.name.test(p.name))),
   JSON.stringify(m.SEALED_EXCLUSIVES.map(p => [p.tcgplayer_product_id, p.name])));
+check("an exclusive with a retailer is tagged with it",
+  m.exclusiveLabel({exclusive_retailer: "Costco"}), "Costco exclusive");
+check("an exclusive with no known retailer says so, never \"undefined exclusive\"",
+  m.exclusiveLabel({exclusive_retailer: undefined}), "Not on TCGplayer yet");
 for (const [label, row, want] of [
   ["a puzzle", {is_puzzle: true}, true],
   ["a collectible", {is_collectible: true}, true],
@@ -289,7 +296,8 @@ const exclHits = [...m.amazonSealedMatches(EX, {}).values()].filter(it => exclKe
 ok("every exclusive reaches the Amazon shelf as a search, with no TCG twin",
   exclHits.length === EX.length &&
   exclHits.every(it => it.tcg === null && it.exact === false &&
-    it.sub.endsWith(" exclusive") && it.price === null),
+    it.sub === m.exclusiveLabel(EX.find(p => "amz:" + p.tcgplayer_product_id === it.key)) &&
+    it.price === null),
   JSON.stringify(exclHits.map(it => [it.sub, it.tcg, it.exact, it.price])));
 ok("…and the shelf pool skips it — a search with no set is neither exact nor newest-set",
   !m.amazonShelfPool(EX, {}).some(it => exclKeys.has(it.key)),

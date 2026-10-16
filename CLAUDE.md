@@ -185,7 +185,7 @@ Guards: `scripts/test_lore_tracker.mjs`.
 ## Pin + lore-counter photos (2026-08-24)
 
 Full notes: `docs/claude/pin-lore-counter-photos.md` (14 KB). **Read it before changing this area.**
-45 pins and 25 lore counters render on their own Collection tab (Pins & Counters — see the next section; until 2026-09-11 they were tiles at the foot of the Sealed tab), from the static `LORCANA_PINS` / `LORCANA_LORE_COUNTERS` consts — there is no feed behind either.
+46 pins and 25 lore counters render on their own Collection tab (Pins & Counters — see the next section; until 2026-09-11 they were tiles at the foot of the Sealed tab), from the static `LORCANA_PINS` / `LORCANA_LORE_COUNTERS` consts — there is no feed behind either.
 Covers: ⚠ Release order is the ARRAY's order, not `n`.
 
 - ⚠ Release order is the ARRAY's order, not `n` (2026-09-12)
