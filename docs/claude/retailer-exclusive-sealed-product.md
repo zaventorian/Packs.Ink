@@ -12,9 +12,10 @@ Sep 2026) — portfolio, 6 Wilds Unknown packs, 18/PD1 + 19/PD1, and `LORCANA_PI
 const, `isUnpricedSealed` and the `is_exclusive` render branches stay, as infra for the next one.
 
 **n:2 is the True Lovers Bundle (2026-10-16)**, known only from its box photo: portfolio, 6 Fabled
-packs, 2 promos (Minnie Mouse - Sweetheart Princess, Mickey Mouse - Brave Little Prince — new
-cards, not the Fabled printings: Minnie's ability and Mickey's Storyborn differ) and `LORCANA_PINS`
-n:46. **`retailer` and `date` are optional**: nobody could name either, and a guessed chain is
+packs, 2 promos (Minnie Mouse - Sweetheart Princess, Mickey Mouse - Brave Little Prince) and
+`LORCANA_PINS` n:46. **Unverified**: the promos differ from the Fabled printings, and Minnie's
+printed ability AND flavor text are Lilo - Escape Artist's word for word, which a mockup would
+produce. Nothing on TCGplayer, Lorcast or the web confirmed the product on 2026-10-16. **`retailer` and `date` are optional**: nobody could name either, and a guessed chain is
 published to users, so `exclusiveLabel` reads "Not on TCGplayer yet" and the date is left out.
 The promos have no `cards` rows: their collector numbers are unreadable in the photo, so they wait
 for Lorcast. Look for "True Lovers" in `sealed_products` from time to time (see below).
