@@ -6,7 +6,7 @@ slug: curators-beauty-and-the-beast-pd1-singles-listed
 
 # TCGplayer now sells the Beauty and the Beast Curator's Collection cards one at a time, plus six new PD1 promos
 
-**Summary.** On October 16, TCGplayer listed the six cards from Curator's Collection: Beauty and the Beast as single cards, along with six promos printed 9/PD1 to 14/PD1. All twelve are now linked to their cards on packs.ink, so each one will show TCGplayer prices once sales come in.
+**Summary.** On October 16, TCGplayer listed the six cards from Curator's Collection: Beauty and the Beast as single cards, along with six promos printed 9/PD1 to 14/PD1. All twelve are now linked to their cards in the packs.ink catalog, and their prices will appear on the site once that update ships.
 
 ## What is listed
 
