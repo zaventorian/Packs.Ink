@@ -478,6 +478,11 @@
       "why": "2026-11-04 intake: JP Hyperia City ink drop counter (blue front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-baymax (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730031 to that entry (needs image_small kept + a CACHE_KEY bump).",
       "added": "2026-11-04",
       "until": "2026-12-04"
+    },
+    "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
+      "why": "Ravensburger Play Hub promos (code RPH). We already hold this set as set_rph_promos (7 cards), minted before Lorcast indexed it. Kept on our id by the same rule as Curator's Collection (missing_set:set_4de576..., Zaven 2026-09-30). Intake 2026-11-07 ASSUMPTION: provisional until Zaven rules on converging. Do NOT run load_lorcast for it.",
+      "added": "2026-11-07",
+      "until": "2026-12-07"
     }
   },
   "reviews": [
