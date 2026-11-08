@@ -400,14 +400,12 @@
       "until": "2026-11-02"
     },
     "missing_sealed:722932": {
-      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
-      "added": "2026-10-08",
-      "until": "2026-11-07"
+      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en / extras:ink-drop-en-blue), linked to tcgplayer_product_id 722932. The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-11-08: the 11-07 until lapsed; entry re-checked present and linked, made permanent.",
+      "added": "2026-11-08"
     },
     "missing_sealed:722933": {
-      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
-      "added": "2026-10-08",
-      "until": "2026-11-07"
+      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en / extras:ink-drop-en-blue), linked to tcgplayer_product_id 722933. The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-11-08: the 11-07 until lapsed; entry re-checked present and linked, made permanent.",
+      "added": "2026-11-08"
     },
     "missing_sealed:722695": {
       "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
