@@ -321,7 +321,7 @@
       "until": "2026-10-22"
     },
     "card_no_pid:Promo Set 4|1": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: no Lorcana group on TCGCSV lists this promo printing yet (only the Hyperia City booster SKU), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
@@ -331,7 +331,7 @@
       "until": "2026-10-22"
     },
     "card_no_pid:EPCOT Festival of the Arts|19": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: no Lorcana group on TCGCSV lists this promo printing yet (only the Hyperia City booster SKU), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
@@ -380,12 +380,12 @@
       "until": "2026-10-24"
     },
     "card_no_pid:Ravensburger Play Hub Promos|6": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: no Lorcana group on TCGCSV lists this promo printing yet (only the Hyperia City booster SKU), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
     "card_no_pid:Ravensburger Play Hub Promos|7": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: no Lorcana group on TCGCSV lists this promo printing yet (only the Hyperia City booster SKU), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
@@ -483,27 +483,27 @@
       "until": "2026-12-07"
     },
     "card_no_pid:EPCOT Festival of the Arts|9": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
     "card_no_pid:EPCOT Festival of the Arts|10": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
     "card_no_pid:EPCOT Festival of the Arts|11": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
     "card_no_pid:EPCOT Festival of the Arts|12": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
     "card_no_pid:EPCOT Festival of the Arts|13": {
-      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
       "until": "2026-11-25"
     },
