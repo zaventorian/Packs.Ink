@@ -152,6 +152,8 @@ OVERRIDES = {
     "Nick Wilde - Providing Backup|5":      723002,
     "Baymax - Lab Assistant|5":             723001,
     "Minnie Mouse - Amethyst Champion|20":  718568,
+    # Beast 1/PD1, the prerelease promo; TCGplayer listed it 2026-11-11, number read off its photo (intake).
+    "Beast - Snowfield Troublemaker|1":     732601,
 }
 
 

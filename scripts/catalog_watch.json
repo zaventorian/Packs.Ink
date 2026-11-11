@@ -321,9 +321,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:Promo Set 4|1": {
-      "why": "intake 2026-10-27: no TCGplayer listing for Donald Duck - Taxi Driver 1/P4 yet",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
     },
     "card_no_pid:EPCOT Festival of the Arts|5": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
@@ -331,9 +331,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:EPCOT Festival of the Arts|19": {
-      "why": "intake 2026-10-27: no TCGplayer listing for Creative Inspiration 19/DIS yet (Baymax 5/DIS is listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
     },
     "card_no_pid:Ravensburger Play Hub Promos|4": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
@@ -380,14 +380,14 @@
       "until": "2026-10-24"
     },
     "card_no_pid:Ravensburger Play Hub Promos|6": {
-      "why": "intake 2026-10-27: still no TCGplayer listing for Honey Lemon 6/RPH (1-5/RPH are listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
     },
     "card_no_pid:Ravensburger Play Hub Promos|7": {
-      "why": "intake 2026-10-27: still no TCGplayer listing for Honey Lemon 7/RPH (1-5/RPH are listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
     },
     "card_no_pid:Promo Set 4|17": {
       "why": "Japanese Hyperia City box promo (17/P4 JA). Not an English TCGplayer product; TCGplayer has listed a few JP promos (e.g. 714954), so re-check once rather than ack forever.",
@@ -448,9 +448,9 @@
       "until": "2026-10-24"
     },
     "missing_single:725254": {
-      "why": "intake 2026-10-27: photo reads 17/P4 JA, i.e. our crd_prestage_p4_17 (JAPAN_ONLY label). Linking a pid to a JP-exclusive is the open JP question in the promo-printing-policy review; not linked until Zaven rules",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-11 (renewed from 10/27): photo reads 17/P4 JA = our crd_prestage_p4_17 (JAPAN_ONLY). Linking a pid to a JP exclusive waits on Zaven's promo-printing-policy ruling",
+      "added": "2026-11-11",
+      "until": "2026-12-11"
     },
     "missing_single:729853": {
       "why": "2026-11-04 intake: serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (TCGplayer Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8, no prices yet). The base card is not in Lorcast or our cards table, so there is nothing to hang a printing on. Model like Golden Mickey (crd_custom row, variant label) once Lorcast indexes the base card; prepare-and-stop work, not an autonomous link.",
@@ -481,6 +481,36 @@
       "why": "Ravensburger Play Hub promos (code RPH). We already hold this set as set_rph_promos (7 cards), minted before Lorcast indexed it. Kept on our id by the same rule as Curator's Collection (missing_set:set_4de576..., Zaven 2026-09-30). Intake 2026-11-07 ASSUMPTION: provisional until Zaven rules on converging. Do NOT run load_lorcast for it.",
       "added": "2026-11-07",
       "until": "2026-12-07"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|9": {
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|10": {
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|11": {
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|12": {
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|13": {
+      "why": "intake 2026-11-11: TCGplayer's promo group 23234 (via TCGCSV) still has no listing for this printing; re-check when the ack lapses",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
+    },
+    "missing_single:732601": {
+      "why": "intake 2026-11-11: photo reads 1/PD1 EN, exactly our PD1 #1 (crd_74b7aa10...). Linked as TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1' on intake/2026-11-11; the cards row picks it up via patch_pid_overrides once that ships",
+      "added": "2026-11-11",
+      "until": "2026-11-25"
     }
   },
   "reviews": [
