@@ -511,6 +511,31 @@
       "why": "intake 2026-11-11: photo reads 1/PD1 EN, exactly our PD1 #1 (crd_74b7aa10...). Linked as TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1' on intake/2026-11-11; the cards row picks it up via patch_pid_overrides once that ships",
       "added": "2026-11-11",
       "until": "2026-11-25"
+    },
+    "missing_single:718584": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_sealed:733378": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_sealed:718571": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_single:718574": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_single:733373": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
     }
   },
   "reviews": [

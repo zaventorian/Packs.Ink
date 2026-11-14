@@ -31,6 +31,6 @@ The five printings are prepared and will appear in the C3 set, priced from TCGpl
 ## Sources and what is not confirmed
 
 - Names, numbers and the reprinted booster card are read off TCGplayer's product photos on 2026-11-14 (the "EN · N" line gives the booster set).
-- TCGplayer titles only 17/C3 as "(Foil)". Whether 14/C3 and 15/C3 are foils is not confirmed.
+- TCGplayer titles only 17/C3 as "(Foil)". Whether 14/C3 and 15/C3 are foils is not confirmed. The other C3 pairs sit 12 apart (1 and 13, 5 and 17), which would make 14 and 15 the foils of a 2/C3 and 3/C3 that TCGplayer does not list. If so, the Ursula listed here is not the non-foil London prize.
 - How Madam Mim and Be Prepared are given out (event, placement, package) is not stated by any source checked. Not confirmed.
 - No prices are given here: the listings are new and have no sales history on packs.ink yet.
