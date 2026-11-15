@@ -536,6 +536,16 @@
       "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
       "added": "2026-11-14",
       "until": "2026-11-28"
+    },
+    "missing_single:733378": {
+      "why": "intake 2026-11-15: same pid the 11/14 intake acked as missing_sealed (TCGplayer has since given it a Number, so the watch re-keyed it). The C3 printing is prepared on intake/2026-11-14 (REPRINT_PROMOS 5/C3 Madam Mim, 14/C3 Ursula); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-15",
+      "until": "2026-11-28"
+    },
+    "missing_single:718571": {
+      "why": "intake 2026-11-15: same pid the 11/14 intake acked as missing_sealed (TCGplayer has since given it a Number, so the watch re-keyed it). The C3 printing is prepared on intake/2026-11-14 (REPRINT_PROMOS 5/C3 Madam Mim, 14/C3 Ursula); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-15",
+      "until": "2026-11-28"
     }
   },
   "reviews": [
