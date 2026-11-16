@@ -470,24 +470,24 @@
   },
   "acks": {
     "lp-pins:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-16",
+      "why": "intake 2026-11-16: lorcanaplayer.com returns 403 to BOTH GitHub's runner (Catalog watch run 11/16 11:49Z) and this machine (curl with a browser UA, same day). Since 10/05 it has read only on 10/27 and 11/05, so pins and lore counters are effectively unwatched. Whether to drop or replace this source is Zaven's call; re-check 11/23.",
+      "until": "2026-11-23"
     },
     "lp-counters:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-16",
+      "why": "intake 2026-11-16: lorcanaplayer.com returns 403 to BOTH GitHub's runner (Catalog watch run 11/16 11:49Z) and this machine (curl with a browser UA, same day). Since 10/05 it has read only on 10/27 and 11/05, so pins and lore counters are effectively unwatched. Whether to drop or replace this source is Zaven's call; re-check 11/23.",
+      "until": "2026-11-23"
     },
     "lp-sets:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-16",
+      "why": "intake 2026-11-16: lorcanaplayer.com returns 403 to BOTH GitHub's runner (Catalog watch run 11/16 11:49Z) and this machine (curl with a browser UA, same day). Since 10/05 it has read only on 10/27 and 11/05, so pins and lore counters are effectively unwatched. Whether to drop or replace this source is Zaven's call; re-check 11/23.",
+      "until": "2026-11-23"
     },
     "lp-products:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-16",
+      "why": "intake 2026-11-16: lorcanaplayer.com returns 403 to BOTH GitHub's runner (Catalog watch run 11/16 11:49Z) and this machine (curl with a browser UA, same day). Since 10/05 it has read only on 10/27 and 11/05, so pins and lore counters are effectively unwatched. Whether to drop or replace this source is Zaven's call; re-check 11/23.",
+      "until": "2026-11-23"
     },
     "official-gallery:fetch": {
       "acked": "2026-10-06",
