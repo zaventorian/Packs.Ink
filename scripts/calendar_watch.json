@@ -95,6 +95,16 @@
       "why": "intake 2026-10-30: all 12 already ruled on in unpushed intake/2026-10-26..29 acks: 8 are on the calendar under other names (Comic Con Chattanooga, CCQ Ravensburg 2026, GGB's CCQ Championship, League Castle HK, Collectors Store CCQ, CCQ Wakefield = Living Realms, DuBischDra x2); Fist Full of Cards 12/19 = 'Desert Valley Showdown CCQ' at Fistful of Cards, Ridgecrest (RPH 1225619), already confirmed; the AFK Games and Vault Games Brisbane rows are CCQ practice events, not qualifiers",
       "name": "Fist Full of Cards",
       "acked": "2026-10-30"
+    },
+    "rph:1262646": {
+      "why": "Side events at GoodGames AG, Bern on 2026-11-22 (RPH 1262646 Infinity, and the Chaos Sealed side event), the same shop and day as GGB's CCQ Championship (already on the calendar, confirmed). Side events stay off the calendar per the intake rule.",
+      "name": "CCQ Side Event Infinity",
+      "acked": "2026-11-17"
+    },
+    "rph:1262648": {
+      "why": "Side events at GoodGames AG, Bern on 2026-11-22 (RPH 1262646 Infinity, and the Chaos Sealed side event), the same shop and day as GGB's CCQ Championship (already on the calendar, confirmed). Side events stay off the calendar per the intake rule.",
+      "name": "CCQ Side Event 2 Chaos Sealed",
+      "acked": "2026-11-17"
     }
   }
 }
