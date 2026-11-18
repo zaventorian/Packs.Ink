@@ -479,11 +479,6 @@
       "added": "2026-11-04",
       "until": "2026-12-04"
     },
-    "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
-      "why": "intake 2026-11-18: not missing; held as set_rph_promos (id minted before Lorcast indexed it). Converging ids is a migration decision for Zaven; keeping ours until then",
-      "added": "2026-11-18",
-      "until": "2026-12-18"
-    },
     "card_no_pid:EPCOT Festival of the Arts|9": {
       "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
       "added": "2026-11-11",
@@ -548,6 +543,11 @@
       "why": "intake 2026-11-15: same pid the 11/14 intake acked as missing_sealed (TCGplayer has since given it a Number, so the watch re-keyed it). The C3 printing is prepared on intake/2026-11-14 (REPRINT_PROMOS 5/C3 Madam Mim, 14/C3 Ursula); resolves once pushed and patch_pid_overrides.py runs",
       "added": "2026-11-15",
       "until": "2026-11-28"
+    },
+    "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
+      "why": "intake 2026-11-18: not missing; held as set_rph_promos (id minted before Lorcast indexed it). Converging ids is a migration decision for Zaven; keeping ours until then",
+      "added": "2026-11-18",
+      "until": "2026-12-18"
     }
   },
   "reviews": [
