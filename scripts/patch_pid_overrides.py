@@ -410,9 +410,13 @@ def main() -> None:
         # the catalog watch filed them as sealed; a cards row resolves that.
         (704551, C3_SET, "4",  "crd_c3_4_gaston_superior_archer",             718584),  # AotV #15 (EN 13)
         (722409, C3_SET, "5",  "crd_c3_5_madam_mim_resourceful_trickster",    733378),  # Hyperia City #59 (EN 14)
-        (650029, C3_SET, "14", "crd_c3_14_ursula_deceiver",                   718571),  # Fabled #90 (EN 9), not the ITI #90 / D23 #3 printings
-        (506077, C3_SET, "15", "crd_c3_15_be_prepared",                       718574),  # The First Chapter #128 (EN 1)
+        (650029, C3_SET, "14", "crd_c3_14_ursula_deceiver_foil",              718571),  # foil of 2/C3; Fabled #90 (EN 9), not the ITI #90 / D23 #3 printings
+        (506077, C3_SET, "15", "crd_c3_15_be_prepared_foil",                  718574),  # foil of 3/C3; The First Chapter #128 (EN 1)
         (722409, C3_SET, "17", "crd_c3_17_madam_mim_resourceful_trickster_foil", 733373),  # foil of 5/C3; TCGplayer titles it "(Foil)"
+        # The non-foil/foil partners, listed 2026-11-19 (foil = N+12). Read off the photos.
+        (650029, C3_SET, "2",  "crd_c3_2_ursula_deceiver",                    734014),  # Fabled #90 (EN 9)
+        (506077, C3_SET, "3",  "crd_c3_3_be_prepared",                        734009),  # The First Chapter #128 (EN 1)
+        (704551, C3_SET, "16", "crd_c3_16_gaston_superior_archer_foil",       733751),  # foil of 4/C3; AotV #15 (EN 13)
         (702677, DIS_SET, "4",  "crd_avp_9_maleficent_exultant",      705086),  # Magical Places promo, 4/DIS (was mis-filed AVP #9 — id kept so owned collection refs don't orphan)
         (659628, DIS_SET, "6",  "crd_dis_6_mickey_mouse_amber_champion",  712042),  # Magical Places promo, 6/DIS
         (555245, DIS_SET, "7",  "crd_dis_7_elsa_the_fifth_spirit",        712044),  # Magical Places promo, 7/DIS
