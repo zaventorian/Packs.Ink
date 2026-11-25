@@ -480,34 +480,34 @@
       "until": "2026-12-04"
     },
     "card_no_pid:EPCOT Festival of the Arts|9": {
-      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "card_no_pid:EPCOT Festival of the Arts|10": {
-      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "card_no_pid:EPCOT Festival of the Arts|11": {
-      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "card_no_pid:EPCOT Festival of the Arts|12": {
-      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "card_no_pid:EPCOT Festival of the Arts|13": {
-      "why": "intake 2026-11-11: first seen today (prestaged into the DB 11/10). No Lorcana group on TCGCSV lists a promo SKU for it (only booster SKUs where the card exists, e.g. Lilo 10/207), so nothing to link; re-check when the ack lapses",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "missing_single:732601": {
-      "why": "intake 2026-11-11: photo reads 1/PD1 EN, exactly our PD1 #1 (crd_74b7aa10...). Linked as TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1' on intake/2026-11-11; the cards row picks it up via patch_pid_overrides once that ships",
-      "added": "2026-11-11",
-      "until": "2026-11-25"
+      "why": "intake 2026-11-25: still linked only on intake/2026-11-11 (TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1', photo reads 1/PD1); not on origin/main yet, waiting for push. Renewed",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
     },
     "missing_single:718584": {
       "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
