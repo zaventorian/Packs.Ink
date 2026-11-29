@@ -510,9 +510,9 @@
       "until": "2026-12-09"
     },
     "missing_single:718584": {
-      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
-      "added": "2026-11-14",
-      "until": "2026-11-28"
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
     },
     "missing_sealed:733378": {
       "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
@@ -525,24 +525,24 @@
       "until": "2026-11-28"
     },
     "missing_single:718574": {
-      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
-      "added": "2026-11-14",
-      "until": "2026-11-28"
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
     },
     "missing_single:733373": {
-      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
-      "added": "2026-11-14",
-      "until": "2026-11-28"
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
     },
     "missing_single:733378": {
-      "why": "intake 2026-11-15: same pid the 11/14 intake acked as missing_sealed (TCGplayer has since given it a Number, so the watch re-keyed it). The C3 printing is prepared on intake/2026-11-14 (REPRINT_PROMOS 5/C3 Madam Mim, 14/C3 Ursula); resolves once pushed and patch_pid_overrides.py runs",
-      "added": "2026-11-15",
-      "until": "2026-11-28"
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
     },
     "missing_single:718571": {
-      "why": "intake 2026-11-15: same pid the 11/14 intake acked as missing_sealed (TCGplayer has since given it a Number, so the watch re-keyed it). The C3 printing is prepared on intake/2026-11-14 (REPRINT_PROMOS 5/C3 Madam Mim, 14/C3 Ursula); resolves once pushed and patch_pid_overrides.py runs",
-      "added": "2026-11-15",
-      "until": "2026-11-28"
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
     },
     "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
       "why": "intake 2026-11-18: not missing; held as set_rph_promos (id minted before Lorcast indexed it). Converging ids is a migration decision for Zaven; keeping ours until then",
