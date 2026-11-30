@@ -470,24 +470,24 @@
   },
   "acks": {
     "lp-pins:fetch": {
-      "acked": "2026-11-23",
-      "why": "intake 2026-11-23: lorcanaplayer.com still 403s this machine (curl, browser UA: sitemaps and home page) as it did CI and this machine on 11/16, so pins, lore counters and pre-release set pages stay unwatched. Drop or replace the source is Zaven's call; re-check 11/30.",
-      "until": "2026-11-30"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-counters:fetch": {
-      "acked": "2026-11-23",
-      "why": "intake 2026-11-23: lorcanaplayer.com still 403s this machine (curl, browser UA: sitemaps and home page) as it did CI and this machine on 11/16, so pins, lore counters and pre-release set pages stay unwatched. Drop or replace the source is Zaven's call; re-check 11/30.",
-      "until": "2026-11-30"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-sets:fetch": {
-      "acked": "2026-11-23",
-      "why": "intake 2026-11-23: lorcanaplayer.com still 403s this machine (curl, browser UA: sitemaps and home page) as it did CI and this machine on 11/16, so pins, lore counters and pre-release set pages stay unwatched. Drop or replace the source is Zaven's call; re-check 11/30.",
-      "until": "2026-11-30"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-products:fetch": {
-      "acked": "2026-11-23",
-      "why": "intake 2026-11-23: lorcanaplayer.com still 403s this machine (curl, browser UA: sitemaps and home page) as it did CI and this machine on 11/16, so pins, lore counters and pre-release set pages stay unwatched. Drop or replace the source is Zaven's call; re-check 11/30.",
-      "until": "2026-11-30"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "official-gallery:fetch": {
       "acked": "2026-10-06",
