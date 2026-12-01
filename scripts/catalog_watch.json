@@ -321,9 +321,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:Promo Set 4|1": {
-      "why": "intake 2026-11-18: TCGCSV (groups 23234 promos, 24740 Hyperia City) lists only the Hyperia City booster SKU 722460 for Donald Duck - Taxi Driver, no 1/P4 promo SKU; nothing to link, re-check at lapse",
-      "added": "2026-11-18",
-      "until": "2026-12-02"
+      "why": "intake 2026-12-01: TCGplayer now lists the 1/P4 promo as 735906 (photo reads 1/P4 EN 14); linked on intake/2026-12-01 (TCG_PID_OVERRIDES 'Donald Duck - Taxi Driver|1'); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-12-01",
+      "until": "2026-12-15"
     },
     "card_no_pid:EPCOT Festival of the Arts|5": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
