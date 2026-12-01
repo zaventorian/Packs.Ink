@@ -390,9 +390,9 @@
       "until": "2026-12-02"
     },
     "card_no_pid:Promo Set 4|17": {
-      "why": "Japanese Hyperia City box promo (17/P4 JA). Not an English TCGplayer product; TCGplayer has listed a few JP promos (e.g. 714954), so re-check once rather than ack forever.",
-      "added": "2026-10-03",
-      "until": "2026-11-30"
+      "why": "intake 2026-12-01: ack lapsed 11/30, renewed. TCGplayer 725254 'Minnie Mouse - Urban Visionary (JP Exclusive)', Number 17, is this card (17/P4 JA); linking a pid to a JP exclusive waits on the promo-printing-policy ruling, same as missing_single:725254",
+      "added": "2026-12-01",
+      "until": "2026-12-18"
     },
     "card_no_pid:Into the Inklands|223": {
       "why": "Lorcast's duplicate of the Deep Trouble Piglet #223 (crd_318c41d06e2340debaba878e3c926cdc, indexed 2026-10-03). Suppressed in SUPPRESSED_CARD_IDS; the card we carry is crd_custom_544487_piglet_pooh with pid 544487. Its 4 graded sales were moved there 2026-10-03.",
@@ -563,6 +563,16 @@
       "why": "intake 2026-11-19: C3 promo printing prepared on intake/2026-11-19 (REPRINT_PROMOS, number read off the photo; foil = N+12); resolves once pushed and patch_pid_overrides.py runs (16/C3 Gaston foil)",
       "added": "2026-11-19",
       "until": "2026-12-03"
+    },
+    "missing_sealed:735908": {
+      "why": "intake 2026-12-01: listed 11/30 in Disney Lorcana Promo Cards with no photo, no Number and no price, so the sealed loader sees it as sealed. Almost certainly a promo printing of Mickey Mouse - Brave Little Prince (Fabled #111/#242), but the printed N/SET can't be read yet; re-check when TCGplayer adds the photo",
+      "added": "2026-12-01",
+      "until": "2026-12-08"
+    },
+    "missing_single:735906": {
+      "why": "intake 2026-12-01: linked on intake/2026-12-01 (TCG_PID_OVERRIDES 'Donald Duck - Taxi Driver|1', photo reads 1/P4 EN 14 = our Promo Set 4 #1); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-12-01",
+      "until": "2026-12-15"
     }
   },
   "reviews": [
