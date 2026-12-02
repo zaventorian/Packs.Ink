@@ -36377,10 +36377,12 @@ const RPH_PRORATED = {key: "prorated", label: "Legendary (pro-rated)",
                       events: 8, players: 8, tickets: 80, prereleaseSet: "Hyperia City"};
 const RPH_PRORATED_WINDOW = {start: "2026-09-01T00:00:00-05:00", end: "2026-11-01T00:00:00-05:00",
                              label: "Sept–Oct"};
-// The highlighted Sept–Oct columns are temporary. They stay up for a month after
-// the window closes so stores can read their final numbers, then drop out on
-// their own; delete the block once that has happened.
-const RPH_PRORATED_SHOW_UNTIL = "2026-12-01T00:00:00-06:00";
+// The highlighted Sept–Oct columns are temporary. They stay up after the window
+// closes so stores can read their final numbers, then drop out on their own;
+// delete the block once that has happened. First set to Dec 1, which hid the
+// final numbers while stores still wanted them most (Zaven, 2026-12-02: "that's
+// the most important number"), so it now runs to Mar 1.
+const RPH_PRORATED_SHOW_UNTIL = "2027-03-01T00:00:00-06:00";
 // The comparison proxy: the two months just before the offer — Vine's first
 // month (Attack of the Vine released Jul 17) and August. Same length and same
 // bars, so "would we have cleared it then" reads straight across from the live
