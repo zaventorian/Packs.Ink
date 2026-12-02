@@ -35953,7 +35953,9 @@ function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick, on
 const ELO_STORES_CACHE = "packsink:elo:stores:v10";  // v10: the stores cut from Elo are back on the tab
 const ELO_STORES_TTL = 12 * 3600 * 1000;
 const ELO_STORES_TTL_LIVE = 15 * 60 * 1000;
-const ELO_STORES_PREFS = "packsink:elo:stores:prefs";
+// v2 (2026-12-02): a fresh start so the Standard view opens on "Last 4 complete"
+// for everyone, whatever set pick was saved before the view split.
+const ELO_STORES_PREFS = "packsink:elo:stores:prefs:v2";
 const ELO_RECENT_SETS = 4;
 
 // Stores cut from Elo that stay on this tab (Zaven, 2026-09-29: "add back wcc
@@ -36377,10 +36379,12 @@ const RPH_PRORATED = {key: "prorated", label: "Legendary (pro-rated)",
                       events: 8, players: 8, tickets: 80, prereleaseSet: "Hyperia City"};
 const RPH_PRORATED_WINDOW = {start: "2026-09-01T00:00:00-05:00", end: "2026-11-01T00:00:00-05:00",
                              label: "Sept–Oct"};
-// The highlighted Sept–Oct columns are temporary. They stay up for a month after
-// the window closes so stores can read their final numbers, then drop out on
-// their own; delete the block once that has happened.
-const RPH_PRORATED_SHOW_UNTIL = "2026-12-01T00:00:00-06:00";
+// The highlighted Sept–Oct columns are temporary. They stay up after the window
+// closes so stores can read their final numbers, then drop out on their own;
+// delete the block once that has happened. First set to Dec 1, which hid the
+// final numbers while stores still wanted them most (Zaven, 2026-12-02: "that's
+// the most important number"), so it now runs to Mar 1.
+const RPH_PRORATED_SHOW_UNTIL = "2027-03-01T00:00:00-06:00";
 // The comparison proxy: the two months just before the offer — Vine's first
 // month (Attack of the Vine released Jul 17) and August. Same length and same
 // bars, so "would we have cleared it then" reads straight across from the live
@@ -36484,9 +36488,16 @@ function EloStores({canViewStore, onStoreClick}){
   // While it's up it leads the sort as well — who is clearing it is the question
   // stores are asking these few weeks.
   const proShown = useMemo(() => rphProratedShown(), []);
+  // Two views (Zaven, 2026-12-02): "Pro-rated for 2027" — the Sept–Oct offer,
+  // which decides who starts 2027 Legendary — leads; "Standard · 2027 onward" is
+  // the four-set-season view with the set chips. Not saved: the tab always opens
+  // on the pro-rated numbers while they're up.
+  const [view, setView] = useState(proShown ? "pro" : "std");
+  const proOn = proShown && view === "pro";
   const [sortCol, setSortCol] = useState(proShown ? "pro_status" : "attendance");
   const [sortDir, setSortDir] = useState("desc");
   const setSort = (col, dir) => { setSortCol(col); setSortDir(dir); };
+  const pickView = (v) => { setView(v); setSort(v === "pro" ? "pro_status" : "attendance", "desc"); };
 
   useEffect(() => {
     try { localStorage.setItem(ELO_STORES_PREFS, JSON.stringify({mode: scopeMode, keys: customKeys, breakdown, showBars})); } catch {}
@@ -36555,13 +36566,12 @@ function EloStores({canViewStore, onStoreClick}){
         const x = proShown ? rphProratedTotals(s.proxy) : null;
         return {...s, t, p, x, tier, tierRank: tier ? (tier.key === "legendary" ? 2 : 1) : 0};
       })
-      // A store that ran nothing in the chosen sets isn't in the window — unless
-      // it is active in Sept–Oct, which the pro-rated columns score whatever the
-      // chips say. The default "Last 4 complete" leaves out the set running now,
-      // i.e. all of September, so without this a shop that only got going this
-      // month would be missing from the one number it most wants to see. Same for
-      // the Jul–Aug proxy, which also falls inside the running set.
-      .filter(s => s.t.events > 0 || (s.p && (s.p.events > 0 || s.p.scheduled > 0)) || (s.x && s.x.events > 0))
+      // Each view lists the stores active in its own window: the pro-rated view
+      // anyone with Sept–Oct (or Jul–Aug proxy) activity, whatever the set chips
+      // say; the Standard view anyone who ran something in the chosen sets.
+      .filter(s => proOn
+        ? (s.p.events > 0 || s.p.scheduled > 0 || s.x.events > 0)
+        : s.t.events > 0)
       .filter(s => !q || s.store.toLowerCase().includes(q));
     // Per-set columns sort under a "<metric>:<season>" key, the pro-rated ones
     // under "pro_<field>" and the proxy under "prx_<field>"; everything else is
@@ -36590,7 +36600,7 @@ function EloStores({canViewStore, onStoreClick}){
       if(typeof av === "string" || typeof bv === "string") return String(av || "").localeCompare(String(bv || "")) * dir;
       return ((av || 0) - (bv || 0)) * dir;
     });
-  }, [data, search, sortCol, sortDir, selectedKeys, proShown]);
+  }, [data, search, sortCol, sortDir, selectedKeys, proShown, proOn]);
 
   // The headline for the callout, over EVERY tracked store — not the searched
   // subset — so typing a name into the box doesn't change "how many clear it".
@@ -36646,7 +36656,7 @@ function EloStores({canViewStore, onStoreClick}){
   const prog = (got, need) => need
     ? html`<span class=${"elo-prog " + (got >= need ? "met" : "")}>${num(got)}<span class="elo-prog-sep">/</span>${num(need)}</span>`
     : num(got);
-  const cols = (breakdown && selectedKeys.length >= 2) ? seasons.filter(s => selected.has(s.key)) : [];
+  const cols = (!proOn && breakdown && selectedKeys.length >= 2) ? seasons.filter(s => selected.has(s.key)) : [];
   const scopeLabel = selectedKeys.length === seasons.length ? "all sets"
     : selectedKeys.length === 1 ? (seasons.find(s => s.key === selectedKeys[0]) || {}).label
     : selectedKeys.length + " sets";
@@ -36710,10 +36720,16 @@ function EloStores({canViewStore, onStoreClick}){
     : p.pre === "scheduled"
       ? html`<span title="A ${RPH_PRORATED.prereleaseSet} prerelease is on the store's calendar.">Booked</span>`
       : html`<span class="muted" title="No ${RPH_PRORATED.prereleaseSet} prerelease on the store's calendar.">—</span>`;
-  const twoRowHead = proShown || (breakdown && cols.length > 0);
+  const twoRowHead = proOn || (breakdown && cols.length > 0);
 
   return html`<div class="elo-stores">
-    ${proShown && proSummary ? html`<section class="elo-stores-pro" aria-label="Pro-rated Legendary, Sept–Oct">
+    ${proShown ? html`<div class="elo-stores-setbar elo-stores-viewbar" role="group" aria-label="Store view">
+      <button class="elo-chip ${proOn?"active":""}" aria-pressed=${proOn} onClick=${()=>pickView("pro")}
+        title="Ravensburger's one-off Sept–Oct offer: the numbers that decide provisional Legendary going into 2027.">Pro-rated for 2027</button>
+      <button class="elo-chip ${!proOn?"active":""}" aria-pressed=${!proOn} onClick=${()=>pickView("std")}
+        title="Keeping a tier from 2027 on: events, fans and tickets over the last four set seasons.">Standard · 2027 onward</button>
+    </div>` : ""}
+    ${proOn && proSummary ? html`<section class="elo-stores-pro" aria-label="Pro-rated Legendary, Sept–Oct">
       <div class="elo-stores-pro-top">
         <span class="elo-stores-pro-kicker">Pro-rated Legendary · Sept 1 – Oct 31</span>
         <span class="elo-stores-pro-when">${proOpen
@@ -36754,9 +36770,10 @@ function EloStores({canViewStore, onStoreClick}){
       ? html`<${React.Fragment}>Store events and rosters refresh from Ravensburger Play every hour while the pro-rated offer
         runs, so an event shows up an hour or so after the store enters its results.</>`
       : html`<${React.Fragment}>Store events and rosters refresh from Ravensburger Play once a day, so an event usually
-        shows up the day after it runs.</>`}${" "}<strong>Last ${ELO_RECENT_SETS} complete</strong> leaves out the set still running;
-      pick <strong>Incl. current</strong> to see this season.</p>
+        shows up the day after it runs.</>`}${proOn ? "" : html`<${React.Fragment}>${" "}<strong>Last ${ELO_RECENT_SETS} complete</strong> leaves out the set still running;
+      pick <strong>Incl. current</strong> to see this season.</>`}</p>
 
+    ${!proOn ? html`<${React.Fragment}>
     <div class="elo-stores-req">
       <strong>Maintaining a tier</strong> over four set seasons —${" "}
         <b>Standard</b>: ${RPH_TIERS[1].events} events · ${RPH_TIERS[1].players} unique fans · ${RPH_TIERS[1].tickets} tickets ·
@@ -36776,8 +36793,10 @@ function EloStores({canViewStore, onStoreClick}){
         title=${s.key || "Events with no set recorded"}
         onClick=${()=>toggleSeason(s.key)}>${s.label}</button>`)}
     </div>
+    </>` : ""}
 
     <div class="elo-toolbar">
+      ${!proOn ? html`<${React.Fragment}>
       <label class="elo-stores-toggle" title=${selectedKeys.length < 2 ? "Pick more than one set to break it down." : ""}>
         <input type="checkbox" checked=${breakdown && selectedKeys.length >= 2} disabled=${selectedKeys.length < 2}
                onChange=${e => setBreakdown(e.target.checked)}/>
@@ -36788,13 +36807,16 @@ function EloStores({canViewStore, onStoreClick}){
                onChange=${e => setShowBars(e.target.checked)}/>
         Show progress to next tier
       </label>
+      </>` : ""}
       <div class="elo-toolbar-right">
         <input class="elo-search" type="text" placeholder="Search store…"
                value=${search} onInput=${e => setSearch(e.target.value)}/>
       </div>
     </div>
-    <div class="elo-count">${rows.length} stores · ${scopeLabel} · ${num(totals.events)} events · ${num(totals.attendance)} tickets</div>
-    ${rows.length === 0 ? html`<div class="elo-empty">No stores ran anything in the sets you've picked.</div>` : html`
+    <div class="elo-count">${proOn
+      ? `${rows.length} stores · Sept–Oct · ${num(totals.pro.events)} events · ${num(totals.pro.attendance)} tickets`
+      : `${rows.length} stores · ${scopeLabel} · ${num(totals.events)} events · ${num(totals.attendance)} tickets`}</div>
+    ${rows.length === 0 ? html`<div class="elo-empty">${proOn ? "No stores match." : "No stores ran anything in the sets you've picked."}</div>` : html`
     <div class="elo-table-wrap elo-stores-wrap ${wide?"elo-stores-wrap--wide":""}">
       <table class="elo-table elo-stores-table">
         <thead>
@@ -36802,17 +36824,16 @@ function EloStores({canViewStore, onStoreClick}){
             <tr>
               <${EloSortTh} label="Store" col="store" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort}
                 className="elo-stores-name" numeric=${false} rowspan=${2}/>
-              ${proShown ? html`<th colspan=${PRO_COLS} class="elo-stores-grp elo-stores-grp--pro"
+              ${proOn ? html`<th colspan=${PRO_COLS} class="elo-stores-grp elo-stores-grp--pro"
                 title="Pro-rated Legendary: events that ran Sept 1 – Oct 31, against ${RPH_PRORATED.events} / ${RPH_PRORATED.players} / ${RPH_PRORATED.tickets}. Independent of the set chips.">Pro-rated · ${RPH_PRORATED_WINDOW.label}</th>
               <th colspan=${PROXY_COLS} class="elo-stores-grp elo-stores-grp--prx"
-                title="The same pro-rated bars over the two months before the offer (Jul 1 – Aug 31): Vine's first month and August. A yardstick, not part of the offer.">Proxy · ${RPH_PRORATED_PROXY.label}</th>` : ""}
-              <th colspan=${TOTALS_COLS} class="elo-stores-grp elo-stores-grp--tot">${scopeLabel}</th>
+                title="The same pro-rated bars over the two months before the offer (Jul 1 – Aug 31): Vine's first month and August. A yardstick, not part of the offer.">Proxy · ${RPH_PRORATED_PROXY.label}</th>`
+                : html`<th colspan=${TOTALS_COLS} class="elo-stores-grp elo-stores-grp--tot">${scopeLabel}</th>`}
               ${cols.map(s => html`<th key=${s.key} colspan=${2} class="elo-stores-grp">${s.label}</th>`)}
             </tr>
             <tr>
-              ${proShown ? proHead : ""}
-              ${proShown ? proxyHead : ""}
-              ${totalsHead}
+              ${proOn ? proHead : ""}
+              ${proOn ? proxyHead : totalsHead}
               ${cols.map(s => html`<${React.Fragment} key=${s.key}>
                 <${EloSortTh} label="Events"  col=${"ev:" + s.key} sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
                 <${EloSortTh} label="Tickets" col=${"at:" + s.key} sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
@@ -36833,7 +36854,7 @@ function EloStores({canViewStore, onStoreClick}){
               ${(r.city || r.state) ? html`<span class="elo-stores-loc">${[r.city, r.state].filter(Boolean).join(", ")}</span>` : ""}
               ${outside ? html`<span class="elo-stores-outside"
                 title="Outside the Chicagoland Elo region. The store is listed here so it can follow its RPH tier progress; its events don't count toward Elo ratings.">Not in Elo</span>` : ""}</td>
-            ${r.p ? html`<${React.Fragment}>
+            ${proOn ? html`<${React.Fragment}>
               <td class="num elo-stores-pro-col elo-stores-pro-first">${prog(r.p.events, RPH_PRORATED.events)}${r.p.scheduled
                 ? html`<span class="elo-stores-sched" title=${r.p.scheduled + " more on the store's calendar before Oct 31 — not counted until they run."}>+${r.p.scheduled}</span>` : ""}${r.p.unscanned
                 ? html`<span class="elo-stores-gap" title=${r.p.unscanned + " of these events have no roster pulled yet, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
@@ -36843,13 +36864,13 @@ function EloStores({canViewStore, onStoreClick}){
               <td class="elo-stores-pro-col">${proPre(r.p)}</td>
               <td class="elo-stores-pro-col">${proStatus(r.p)}</td>
             </>` : ""}
-            ${r.x ? html`<${React.Fragment}>
+            ${proOn ? html`<${React.Fragment}>
               <td class="num elo-stores-prx-first">${prog(r.x.events, RPH_PRORATED.events)}${r.x.unscanned
                 ? html`<span class="elo-stores-gap" title=${r.x.unscanned + " of these events have no roster pulled, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
               <td class="num">${prog(r.x.attendance, RPH_PRORATED.tickets)}${r.x.unrecorded
                 ? html`<span class="elo-stores-gap" title=${r.x.unrecorded + " of these came from events where the store took registrations but never entered results, so they are counted as registered rather than confirmed played."}>~</span>` : ""}</td>
               <td class="num" title="Distinct people who played at this store Jul 1 – Aug 31.">${prog(r.x.players, RPH_PRORATED.players)}</td>
-            </>` : ""}
+            </>` : html`<${React.Fragment}>
             <td class="num elo-stores-tot">${prog(r.t.events, barFor(r) && barFor(r).events)}${r.t.unscanned
               ? html`<span class="elo-stores-gap" title=${r.t.unscanned + " of these events have no roster pulled yet, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
             <td class="num elo-stores-tot"><strong>${prog(r.t.attendance, barFor(r) && barFor(r).tickets)}</strong>${r.t.unrecorded
@@ -36861,6 +36882,7 @@ function EloStores({canViewStore, onStoreClick}){
                 ? html`<span class=${"elo-tier elo-tier--" + r.tier.key}
                     title="Events, fans and tickets all clear the ${r.tier.label} bar. The prerelease requirement isn't verified here, so this is provisional.">${r.tier.label}*</span>`
                 : html`<span class="elo-tier elo-tier--welcome" title=${rphShortfall(r.t)}>Welcome</span>`}</td>
+            </>`}
             ${cols.map(s => {
               const c = r.per[s.key];
               return html`<${React.Fragment} key=${s.key}>
@@ -36873,7 +36895,7 @@ function EloStores({canViewStore, onStoreClick}){
         <tfoot>
           <tr>
             <td class="elo-stores-name"><span class="elo-stores-nametxt">${rows.length === data.stores.length ? "All stores" : "Shown stores"}</span></td>
-            ${proShown ? html`<${React.Fragment}>
+            ${proOn ? html`<${React.Fragment}>
               <td class="num elo-stores-pro-col elo-stores-pro-first">${num(totals.pro.events)}${totals.pro.scheduled
                 ? html`<span class="elo-stores-sched">+${num(totals.pro.scheduled)}</span>` : ""}</td>
               <td class="num elo-stores-pro-col">${num(totals.pro.attendance)}</td>
@@ -36883,13 +36905,14 @@ function EloStores({canViewStore, onStoreClick}){
               <td class="num elo-stores-prx-first" title=${num(totals.proxy.clears) + " of these stores would have cleared all three bars in " + RPH_PRORATED_PROXY.label + "."}>${num(totals.proxy.events)}</td>
               <td class="num">${num(totals.proxy.attendance)}</td>
               <td class="num"><span class="muted" title="Distinct players can't be summed across stores — the same person plays at several.">—</span></td>
-            </>` : ""}
+            </>` : html`<${React.Fragment}>
             <td class="num elo-stores-tot">${num(totals.events)}</td>
             <td class="num elo-stores-tot">${num(totals.attendance)}</td>
             <td class="num elo-stores-tot"><span class="muted" title="Distinct players can't be summed across stores — the same person plays at several.">—</span></td>
             <td class="num elo-stores-tot"></td>
             <td class="num elo-stores-tot">${totals.events ? Math.round((totals.attendance / totals.events) * 10) / 10 : 0}</td>
             <td class="elo-stores-tiercell"></td>
+            </>`}
             ${cols.map(s => {
               const c = totals.per[s.key];
               return html`<${React.Fragment} key=${s.key}>
