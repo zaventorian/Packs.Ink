@@ -650,6 +650,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         </div>
         <div class="grid2" style="margin-top:12px">
           <button class="btn" id="bleBtn" hidden>Connect by Bluetooth</button>
+          <button class="btn gold" id="blePairBtn" hidden>Pair with my account</button>
           <button class="btn" id="signOutBtn" hidden>Sign out of packs.ink</button>
         </div>
         <p class="muted" id="connHelp" style="margin:12px 2px 0"></p>
@@ -706,6 +707,17 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
           <div class="seg" id="modeSeg">
             <button data-v="proxy">Proxy (clean text)</button>
             <button data-v="art">Art (real card)</button>
+          </div>
+          <div id="langRow" hidden>
+            <label class="lbl" for="setLang">Card language</label>
+            <select class="field" id="setLang">
+              <option value="en">English</option>
+              <option value="ja">Japanese (日本語)</option>
+              <option value="de">German (Deutsch)</option>
+              <option value="fr">French (Français)</option>
+              <option value="it">Italian (Italiano)</option>
+            </select>
+            <p class="muted" style="margin:4px 0 0">Prints that language's real card art where packs.ink has it, and the English card where it doesn't. By voice: &ldquo;Japanese cards&rdquo;, or just once: &ldquo;print Elsa in Japanese&rdquo;.</p>
           </div>
           <div id="paperSettings" hidden>
             <div id="printerRows">
@@ -1093,7 +1105,7 @@ const cloud = {
     const s = d.status || {};
     return { name: d.name, version: s.version, printer: { ready: this.online(d) && s.ready !== false, media_label: s.media || "" },
              catalog: { cards: s.cards }, queue: { active: s.queue || 0 }, offline: !this.online(d), seen: d.last_seen_at,
-             print: s.scale ? { scale: s.scale } : undefined };
+             print: s.scale ? { scale: s.scale, lang: s.lang || "en" } : undefined, homeUrl: s.url || null };
   },
   need() {
     if (!session) throw new Error("Sign in to packs.ink first (Box tab).");
@@ -1976,7 +1988,9 @@ function paintBoxStatus() {
   } else if (!s) {
     box.replaceChildren(head("bad", ...linkProblem(), retry));
   } else if (s.unpaired) {
-    box.replaceChildren(head("wait", "No box paired yet", "Enter the code from your box's pairing slip below."));
+    box.replaceChildren(head("wait", "No box paired yet", navigator.bluetooth
+      ? "Standing next to the box? Tap Connect by Bluetooth below, then Pair with my account. Or hold its button, say “pair with packs ink”, and scan the slip's QR code."
+      : "Type the code from your box's pairing slip below."));
   } else {
     const p = s.printer || {}, b = (s.links && s.links.button) || null;
     const line = (ok, title, sub) => el("li", {}, el("span", { class: "dot " + ok }),
@@ -2020,8 +2034,11 @@ function netView() {
   const view = (ic, title, sub, extra) => [el("span", { class: "ib" }, icon(ic)),
     el("div", { class: "grow" }, el("b", {}, title), sub ? el("div", { class: "muted" }, sub) : null, extra || null)];
   if (L === "cloud") {
+    // on the box's home Wi-Fi, its own page has the rest (voice, Wi-Fi, saved networks): a link straight to it
+    const home = s && !s.unpaired && s.homeUrl && /^http:\/\/(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+(?::\d+)?\/?$/.test(s.homeUrl)
+      ? el("a", { class: "open-wifi", href: s.homeUrl, target: "_blank", rel: "noopener" }, "On its Wi-Fi? Open the box's own page") : null;
     return view("i-cloud", "Through packs.ink", !session ? "Sign in to reach your box from anywhere."
-      : s && !s.unpaired ? `Jobs reach ${s.name} wherever it has internet.` : "Pair a box to send it jobs from anywhere.");
+      : s && !s.unpaired ? `Jobs reach ${s.name} wherever it has internet.` : "Pair a box to send it jobs from anywhere.", home);
   }
   if (L === "ble") {
     const where = !net ? "" : net.mode === "wifi" ? `The box is on ${net.ssid || "Wi-Fi"}${net.ip ? " at " + net.ip : ""}.`
@@ -2059,10 +2076,19 @@ function paintConnect() {
   if (saving && $("savedWrap").hidden) loadSaved();
   $("savedWrap").hidden = !saving;
   $("bleBtn").hidden = !navigator.bluetooth || L === "ble" || (L === "lan" && !!s);      // already reaching it
+  const unpaired = L === "cloud" && (!s || s.unpaired);
+  $("bleBtn").classList.toggle("gold", unpaired);                // the first step of pairing: make it the obvious one
+  // over Bluetooth, a box not yet linked to this account: one tap (and a tap on the box's button) links it
+  const linked = s && s.cloud && s.cloud.paired && s.cloud.online;
+  $("blePairBtn").hidden = !(L === "ble" && session && s && s.cloud && !linked);
   $("signOutBtn").hidden = !session;
-  $("bleBtn").parentNode.hidden = $("bleBtn").hidden && $("signOutBtn").hidden;
+  $("bleBtn").parentNode.hidden = $("bleBtn").hidden && $("signOutBtn").hidden && $("blePairBtn").hidden;
   $("powerWrap").hidden = !can.power;
-  $("connHelp").textContent = !navigator.bluetooth && L !== "ble" && !(L === "lan" && s)
+  $("connHelp").textContent = unpaired && navigator.bluetooth && session
+    ? "First time: stand next to the box. 1. Tap Connect by Bluetooth and pick Ink.Box. 2. Tap Pair with my account: the box prints a slip. 3. Scan its QR code with your camera and tap Pair. After that, this page prints on your box from anywhere."
+    : !navigator.bluetooth && L !== "ble" && !(L === "lan" && s) && location.protocol === "http:"
+    ? "Can't reach the box here? Hold its button and say “print the connect slip”, then scan the code. For Bluetooth, open packs.ink/box in Chrome."
+    : !navigator.bluetooth && L !== "ble" && !(L === "lan" && s)
     ? "No Bluetooth in this browser. On iPhone, use phone mode: say “phone mode” to the box, or print the connect slip (hold its button and say “print the connect slip”)."
     : L === "lan" && s ? "The connect slip has a QR code for this app and the Wi-Fi details, so another phone can join in seconds."
     : L === "ble" ? "Bluetooth works with no Wi-Fi at all. Card search goes through packs.ink."
@@ -2098,6 +2124,8 @@ $("reportHour").replaceChildren(...Array.from({ length: 24 }, (_, h) => el("opti
 function paintSettings() {
   const s = status, editable = !!(s && link.settings && s.print);
   $("paperSettings").hidden = !editable;
+  $("langRow").hidden = !(s && s.print);
+  if (s && s.print && document.activeElement !== $("setLang")) $("setLang").value = s.print.lang || "en";
   $("printSummary").textContent = (mode === "art" ? "Art" : "Proxy") + (s && s.printer && s.printer.media_label ? " · " + s.printer.media_label : "");
   $("foldHome").hidden = !(editable && s.home && s.auto);
   $("foldCatalog").hidden = !(s && s.catalog && link !== cloud);
@@ -2144,6 +2172,14 @@ function paintSettings() {
 // Resolves true only when the box took the change (busy() has already shown the error otherwise)
 const saveSettings = (patch) => busy(null, async () => { const r = await link.settings(patch); if (r && r.printer) status = r; await refreshBox(); return true; });
 paintScale = seg("scaleSeg", "sleeve",(v) => saveSettings({ print: { scale: v } }));
+const LANG_SAID = { en: "english cards", ja: "japanese cards", de: "german cards", fr: "french cards", it: "italian cards" };
+const LANG_NAME = { en: "English", ja: "Japanese", de: "German", fr: "French", it: "Italian" };
+$("setLang").addEventListener("change", (e) => busy(null, async () => {
+  const v = e.target.value;
+  if (link.settings && link !== cloud) { await link.settings({ print: { lang: v } }); await refreshStatus(); }
+  else { await link.command(LANG_SAID[v]); if (status && status.print) status.print.lang = v; }   // through packs.ink: as said
+  toast(v === "en" ? "Cards print in English." : `Cards print in ${LANG_NAME[v]} where there's ${LANG_NAME[v]} art.`);
+}));
 paintDither = seg("ditherSeg", "fs", (v) => saveSettings({ tone: { dither: v } }));
 paintReply = seg("replySeg", "speak", (v) => saveSettings({ voice: { reply: v } }));
 paintRadius = seg("radiusSeg", "50", (v) => saveSettings({ home: { radius: Number(v) } }));
@@ -2194,6 +2230,15 @@ $("connectSlipBtn").addEventListener("click", () => busy($("connectSlipBtn"), as
 }));
 async function connectBle() { await ble.connect(); setLink(ble); toast("Bluetooth connected."); }
 $("bleBtn").addEventListener("click", () => busy($("bleBtn"), connectBle));
+/* Pairing from packs.ink next to the box: it prints its pairing slip (the code never goes over Bluetooth,
+ * which strangers in range can reach); the slip's QR code opens this page with the code filled in. */
+async function pairOverBle() {
+  if (!session) { await signIn(); return; }
+  await ble.pairSlip();
+  tell("Printing a pairing slip", ["Point your phone's camera at the QR code on the slip and open the link.",
+    "This page opens with the code filled in: tap Pair. The code works for 15 minutes."]);
+}
+$("blePairBtn").addEventListener("click", () => busy($("blePairBtn"), pairOverBle));
 $("signOutBtn").addEventListener("click", async () => { if (sbClient) await sbClient.auth.signOut(); session = null; refreshBox(); });
 
 $("hotspotBtn").addEventListener("click", () => busy($("hotspotBtn"), async () => {
