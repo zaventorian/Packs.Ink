@@ -455,19 +455,19 @@
       "until": "2026-12-18"
     },
     "missing_single:729853": {
-      "why": "intake 2026-11-19: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8). Base card still not in Lorcast or our cards table, so nothing to hang a printing on; model like Golden Mickey once Lorcast indexes it (prepare-and-stop)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:729854": {
-      "why": "intake 2026-11-19: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8). Base card still not in Lorcast or our cards table, so nothing to hang a printing on; model like Golden Mickey once Lorcast indexes it (prepare-and-stop)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:729855": {
-      "why": "intake 2026-11-19: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8). Base card still not in Lorcast or our cards table, so nothing to hang a printing on; model like Golden Mickey once Lorcast indexes it (prepare-and-stop)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_sealed:730030": {
       "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
@@ -550,19 +550,19 @@
       "until": "2026-12-18"
     },
     "missing_single:734014": {
-      "why": "intake 2026-11-19: C3 promo printing prepared on intake/2026-11-19 (REPRINT_PROMOS, number read off the photo; foil = N+12); resolves once pushed and patch_pid_overrides.py runs (2/C3 Ursula)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (2/C3 Ursula)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:734009": {
-      "why": "intake 2026-11-19: C3 promo printing prepared on intake/2026-11-19 (REPRINT_PROMOS, number read off the photo; foil = N+12); resolves once pushed and patch_pid_overrides.py runs (3/C3 Be Prepared)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (3/C3 Be Prepared)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:733751": {
-      "why": "intake 2026-11-19: C3 promo printing prepared on intake/2026-11-19 (REPRINT_PROMOS, number read off the photo; foil = N+12); resolves once pushed and patch_pid_overrides.py runs (16/C3 Gaston foil)",
-      "added": "2026-11-19",
-      "until": "2026-12-03"
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (16/C3 Gaston foil)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_sealed:735908": {
       "why": "intake 2026-12-01: listed 11/30 in Disney Lorcana Promo Cards with no photo, no Number and no price, so the sealed loader sees it as sealed. Almost certainly a promo printing of Mickey Mouse - Brave Little Prince (Fabled #111/#242), but the printed N/SET can't be read yet; re-check when TCGplayer adds the photo",

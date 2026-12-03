@@ -613,6 +613,46 @@
     "lp-products:into-the-inkdark-snow-white-playmat": {
       "acked": "2026-10-27",
       "why": "intake 2026-10-27: Into the Inkdark sealed/playmat; the daily sealed loader and playmat ETL pick these up when TCGplayer lists them"
+    },
+    "lp-products:belle-hidden-archer-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:i2i-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:mickey-minnie-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:rapunzel-high-climber-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:robin-hood-and-little-john-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:with-a-few-good-friends-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:woody-buzz-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:the-great-hunny-rescue-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: Hyperia City exclusive playmat (released 2026-11-13 per lorcanaplayer); not in the playmats table yet, the playmat ETL picks it up once TCGplayer lists it"
+    },
+    "lp-products:creative-inspiration-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: premium foil playmat, releasing 2027-01-15 per lorcanaplayer (Promotional Items); the playmat ETL picks it up once TCGplayer lists it"
+    },
+    "lp-products:curators-collection-festival-collection-2027": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: Curator's Collection: Festival Collection 2027, six foil glimmer cards sold only at EPCOT Festival of the Arts 2027-01-15 to 03-01 per lorcanaplayer (Mickey Mouse - Leader of the Band, Little John - Camp Cook, Powerline - Taking the Stage, Piglet - Cocoa Maker, Tiana - Diligent Waitress, Creative Inspiration). Only Creative Inspiration is on our EPCOT set (19/DIS); the other five promo printings wait for a TCGplayer listing with a readable N/SET. Sealed loader picks up the box. News draft 2026-12-03"
     }
   }
 }
