@@ -10354,7 +10354,12 @@ body:has(.deck-quickadd) .offline-pill{
 .poster-view-close:hover{border-color:var(--accent);color:var(--accent);}
 .poster-view-stage{flex:1 1 auto;min-height:0;overflow:hidden;
   display:flex;align-items:center;justify-content:center;}
-.poster-view-scale{flex:0 0 auto;transition:opacity 0.18s;}
+/* A definite width, the same 1200px the tile Copy-image capture uses. Without it the
+   flex item sized to the poster's max-content, and a card <img> at width:100% counts
+   its NATURAL width there: when a deck's art was already cached (another deck with
+   the same cards opened first) seven ~680px images laid the poster out ~4800px wide,
+   and the fit scale shrank the header to a sliver over giant cards. */
+.poster-view-scale{flex:0 0 auto;width:1200px;transition:opacity 0.18s;}
 /* The poster is drawn from the card catalog, which on a cold visit lands AFTER
    the deck rows do. Saying so beats rendering an empty page -- which is what a
    preview opened in that window used to do, and it read as a broken button. */
