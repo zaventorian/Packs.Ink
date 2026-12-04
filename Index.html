@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="17", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="18", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=562">
+<link rel="stylesheet" href="styles.css?v=563">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -2059,6 +2059,9 @@ const COCONUT_CARD_TYPE = "Coconut";
 // a deck nobody can find — which is what happened to Coconut decks between
 // migration 110 and this list existing.
 const DISCOVER_FORMATS = [["core",_t("Core Constructed")],["infinity",_t("Infinity")],["coconut",COCONUT_SET_NAME]];
+// A tournament's format label (tournaments.format: core | infinity | sealed, migration 206).
+const tourneyFormatLabel = (f, long) => f === "core" ? (long ? _t("Core Constructed") : _t("Core"))
+  : f === "sealed" ? _t("Super Sealed") : _t("Infinity");
 // Ownerless house decks (user_id = null) carry this tag so the feed can name
 // them instead of falling back to "anonymous". Written by
 // scripts/seed_coconut_starter_decks.py.
@@ -48749,7 +48752,7 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
           ${t.name}
           ${(t.num_players || t.format) ? html`<span class="muted"> ${[
             t.num_players ? `${t.num_players}p` : null,
-            t.format ? (t.format === "core" ? "Core" : "Infinity") : null,
+            t.format ? tourneyFormatLabel(t.format) : null,
           ].filter(Boolean).join(" · ")}</span>` : null}
         </button>
         <ul class=${"home-tourney-decks"+(expanded?" is-expanded":"")}>
@@ -58267,7 +58270,7 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
         ${tournament.event_date ? fmtIsoDate(tournament.event_date) + " · " : ""}
         ${deckCount === 1 ? _t("1 deck") : _t("{n} decks", {n: deckCount})}
         ${tournament.num_players ? " · " + _t("{n} players", {n: tournament.num_players}) : ""}
-        ${tournament.format ? " · " + (tournament.format === "core" ? _t("Core Constructed") : _t("Infinity")) : ""}
+        ${tournament.format ? " · " + tourneyFormatLabel(tournament.format, true) : ""}
       </div>
       ${onInkClick && html`<div class="muted" style=${{fontSize:11,marginTop:6}}>
         ${_t("Tip: click an ink shield on any deck to browse every tournament deck in that ink.")}</div>`}
@@ -58419,6 +58422,7 @@ const TournamentBulkUploadModal = ({raw, user, onClose, onUploaded}) => {
               <option value="">—</option>
               <option value="core">${_t("Core")}</option>
               <option value="infinity">${_t("Infinity")}</option>
+              <option value="sealed">${_t("Super Sealed")}</option>
             </select>
           </label>
         </div>
@@ -58873,6 +58877,7 @@ const TournamentBulkEditModal = ({tournament, results, raw, onClose, onSaved}) =
                   <option value="">—</option>
                   <option value="core">${_t("Core")}</option>
                   <option value="infinity">${_t("Infinity")}</option>
+                  <option value="sealed">${_t("Super Sealed")}</option>
                 </select>
               </label>
             </div>
@@ -61643,7 +61648,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                   style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to events")}</button>
                 <div class="tournament-alldecks-filters">
                   <div class="seg-toggle tourney-format-seg" role="group" aria-label=${_t("Format")}>
-                    ${[["all","All"],["core","Core"],["infinity","Infinity"]].map(([k,l]) => html`<button key=${k}
+                    ${[["all","All"],["core","Core"],["infinity","Infinity"],["sealed","Super Sealed"]].map(([k,l]) => html`<button key=${k}
                       class=${tourneyFormat===k?"active":""}
                       onClick=${()=>setTourneyFormat(k)}>${l}</button>`)}
                   </div>
@@ -61736,7 +61741,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                     ${t.event_date ? fmtIsoDate(t.event_date) + " · " : ""}
                     ${deckCount === 1 ? _t("1 deck") : _t("{n} decks", {n: deckCount})}
                     ${t.num_players ? " · " + _t("{n} players", {n: t.num_players}) : ""}
-                    ${t.format ? " · " + (t.format === "core" ? _t("Core") : _t("Infinity")) : ""}
+                    ${t.format ? " · " + tourneyFormatLabel(t.format) : ""}
                   </div>
                   ${top8.length > 0 && html`<ul class="tournament-card-top8">
                     ${top8.map(r => {

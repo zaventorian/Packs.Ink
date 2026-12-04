@@ -2,6 +2,7 @@
  "_comment": "UI strings: English key -> [ja, de, fr, it]. An empty string falls back to English. Game terms follow the publishers' own wording (Takara Tomy for ja, Ravensburger for de/fr/it). Rebuild with: python scripts/build_i18n.py",
  "Core Constructed": ["コア構築", "Kernkonstruiert", "Construction de base", "Costruzione base"],
  "Infinity": ["インフィニティ", "Infinity", "Infinity", "Infinity"],
+ "Super Sealed": ["スーパーシールド", "Super Sealed", "Super Sealed", "Super Sealed"],
  "Close": ["閉じる", "Schließen", "Fermer", "Chiudi"],
  "Copy a link to this card": ["このカードへのリンクをコピー", "Link zu dieser Karte kopieren", "Copier le lien de cette carte", "Copia il link a questa carta"],
  "Click for enlarged view": ["クリックで拡大表示", "Zum Vergrößern klicken", "Cliquer pour agrandir", "Clicca per ingrandire"],
