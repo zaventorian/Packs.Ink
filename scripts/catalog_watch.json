@@ -470,14 +470,14 @@
       "until": "2026-12-17"
     },
     "missing_sealed:730030": {
-      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
-      "added": "2026-11-04",
-      "until": "2026-12-04"
+      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-12-05: the 12-04 until lapsed; extras:ink-drop-ja-merlin re-checked present in Index.html; renewed. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
+      "added": "2026-12-05",
+      "until": "2027-01-04"
     },
     "missing_sealed:730031": {
-      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (blue front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-baymax (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730031 to that entry (needs image_small kept + a CACHE_KEY bump).",
-      "added": "2026-11-04",
-      "until": "2026-12-04"
+      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (blue front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-baymax (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-12-05: the 12-04 until lapsed; extras:ink-drop-ja-baymax re-checked present in Index.html; renewed. Optional later: add tcgplayer_product_id 730031 to that entry (needs image_small kept + a CACHE_KEY bump).",
+      "added": "2026-12-05",
+      "until": "2027-01-04"
     },
     "card_no_pid:EPCOT Festival of the Arts|9": {
       "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
