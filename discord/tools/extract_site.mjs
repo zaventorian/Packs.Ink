@@ -64,6 +64,9 @@ export const WANT = [
   // the poster's "Not tournament legal" banner: the site's one rulebook, which
   // knows a Super Sealed event's decks are not held to constructed rules
   "checkDeckLegality", "COCONUT_SET_NAME",
+  // Format Coconut's leader tile: the leader (and its bonus card) by slug, and
+  // the leader art the build bakes
+  "getCoconutCard", "COCONUT_CARDS", "coconutArtUrl",
 ];
 // Browser-derived constants the closure would otherwise drag in. SITE_ORIGIN
 // reads window.Capacitor for the native app; the bot is always the web.

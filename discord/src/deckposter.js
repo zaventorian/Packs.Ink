@@ -11,7 +11,7 @@
 // (baked per printing at deploy time). A card newer than the index is left
 // off, as the site leaves off a card its catalog doesn't know.
 import * as S from "./site.generated.js";
-import { drawDeckPoster, decodePNG, thumbFile, LOGO_FILE } from "./deckimage.js";
+import { drawDeckPoster, decodePNG, thumbFile, LOGO_FILE, leaderFile, bonusFile } from "./deckimage.js";
 
 // printing id -> {c: identity, p: printing}, built once per isolate.
 let _byPrinting = null, _byPrintingIndex = null;
@@ -113,15 +113,21 @@ export async function deckPoster(deps, loaded, { creatorName = null, linkUrl = n
   const cardById = cardByIdFor(deps.index, deckCards.map((c) => c.card_id));
   const cards = S.posterDeckCards(deckCards, cardById, deck.coconut_card);
   if (!cards.length) return null;
-  const [logo, ...pics] = await Promise.all([
+  // Format Coconut: the leader's picture, and its bonus card's (Robin's Bow)
+  // tucked behind it — baked by name, as the site finds the bonus by name.
+  const coconut = S.getCoconutCard(deck.coconut_card);
+  const withBonus = !!(coconut && coconut.bonus);
+  const [logo, leaderArt, bonusArt, ...pics] = await Promise.all([
     asset(deps, "/thumb/" + LOGO_FILE),
+    coconut ? asset(deps, "/thumb/" + leaderFile(coconut.cn, withBonus)) : null,
+    withBonus ? asset(deps, "/thumb/" + bonusFile(coconut.slug)) : null,
     ...cards.map((c) => asset(deps, "/thumb/" + thumbFile(c.card_id))),
   ]);
   const thumbs = new Map();
   cards.forEach((c, i) => { if (pics[i]) thumbs.set(c.card_id, pics[i]); });
   return await drawDeckPoster({
     deck, tournamentContext, creatorName, deckCards, cardById,
-    costs: posterCosts(deps.index, cards), thumbs, logo, linkUrl,
+    costs: posterCosts(deps.index, cards), thumbs, logo, linkUrl, leaderArt, bonusArt,
     // The site prints new Date().toLocaleDateString() in the viewer's locale;
     // the bot's readers are mostly US, so M/D/YYYY.
     dateStr: now.toLocaleDateString("en-US"),

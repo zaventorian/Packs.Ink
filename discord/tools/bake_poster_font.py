@@ -51,6 +51,7 @@ FACES = {
     "foot":   ("nunito", 22, 600),   # 11px "packs.ink · date"
     "url":    ("nunito", 20, 600),   # 10px link
     "warn":   ("nunito", 20, 800),   # 10px "NOT TOURNAMENT LEGAL" banner title
+    "bonus":  ("nunito", 22, 800),   # 11px Coconut "＋ BONUS" tag (the ＋ itself is drawn)
 }
 
 

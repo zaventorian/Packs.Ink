@@ -614,7 +614,8 @@ the site (write some rule somewhere that if we ever change one we change both)."
   eBay average). Fixed 2026-12-06; `/card`'s headline Low still comes from
   the daily history, as before.
 - The "Not tournament legal" banner IS drawn: its issues come from the site's own `checkDeckLegality` (copied verbatim), given the event's format, so a Super Sealed deck has none (the site's fix, v564). Its sizes were measured in the site's export; the issue text needs each card's text and classifications, which the index already carries (`x`, `k`), for Christopher Robin - Hunny Sage's ink exemption.
-- Not drawn yet: the Coconut leader tile.
+- The Coconut leader tile IS drawn: it takes the grid's first 2x2 cells and the cards flow around it (sparse auto-placement, at least 2 rows; a row the leader holds alone is a portrait row). Its art is the site's `coconutArtUrl` picture; a leader with a bonus card (Robin Hood - Sneaky Sleuth) draws at 78% width with the bonus card tilted 8 degrees behind it and the "+ BONUS" tag. `bake_thumbs.mjs` bakes both (`coconut-NNN[-b].png`, `coconut-bonus-<slug>.png`) at the sizes `leaderBakeSize`/`bonusBakeSize` give.
+- No box-shadows anywhere on the bot's poster: the site's html2canvas export draws none (not on cards, the qty badge, the leader, the bonus card or its tag; checked in exported PNGs 2026-12-06), even though the page on screen shows them. Match the export, not the screen.
 
 ### 2026-10-06: review fixes
 

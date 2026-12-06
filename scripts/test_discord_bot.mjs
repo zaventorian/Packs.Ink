@@ -2080,6 +2080,21 @@ const D = await mod("discord/src/data.js");
     { ...sealedLoaded, tournamentContext: { ...sealedLoaded.tournamentContext, tournament_format: "core" } }, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
   const extra = coreOut.h - sealedOut.h;
   ok(Math.abs(extra - 66.9 * SCALE) <= 2, `a short constructed deck draws the banner, a Sealed one doesn't (+${extra}px)`);
+
+  // The Coconut leader tile: it takes the first 2x2 cells and the cards flow
+  // around it, so the grid is at least 2 rows. These 3 cards fit one row on
+  // their own; with Robin Hood (who brings a bonus card) a second, portrait
+  // row appears: one card height + one gap taller. Sealed, so no banner.
+  const D = await mod("discord/src/deckimage.js");
+  eq(D.leaderFile(14, true), "coconut-014-b.png", "a leader with a bonus bakes its own file");
+  eq(D.leaderFile(7, false), "coconut-007.png", "a leader without one bakes the full-cell file");
+  const robin = S.getCoconutCard("robin-hood-sneaky-sleuth");
+  ok(robin && robin.bonus, "Robin Hood - Sneaky Sleuth carries a bonus card");
+  const coco = await P.deckPoster({ index: idx, assets: null, origin: "x" },
+    { ...sealedLoaded, deck: { ...sealedLoaded.deck, coconut_card: "robin-hood-sneaky-sleuth" } }, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const gap = D.leaderCell().w - 2 * D.CELL_W, cardH = (D.leaderCell().h - gap) / 2;
+  const grow = coco && coco.h - sealedOut.h;
+  ok(coco && Math.abs(grow - (cardH + gap) * SCALE) <= 2, `a Coconut deck draws its leader in a 2-row grid (+${grow}px, want ${((cardH + gap) * SCALE).toFixed(1)})`);
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

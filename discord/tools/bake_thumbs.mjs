@@ -21,7 +21,8 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ART_CACHE, artBytes, tileArtSource } from "./bake_tiles.mjs";
-import { THUMB_W, THUMB_H, thumbFile, LOGO_FILE, LOGO_H, SCALE } from "../src/deckimage.js";
+import { THUMB_W, THUMB_H, thumbFile, LOGO_FILE, LOGO_H, SCALE, leaderFile, bonusFile, leaderBakeSize, bonusBakeSize } from "../src/deckimage.js";
+import * as S from "../src/site.generated.js";
 
 export const THUMB_DIR = fileURLToPath(new URL("../public/thumb/", import.meta.url));
 const LOGO_SRC = fileURLToPath(new URL("../../Logos/packs-ink-logo.png", import.meta.url));
@@ -36,15 +37,36 @@ export async function bakeLogo(dir = THUMB_DIR) {
 
 // Where a baked picture is kept between runs: changes with its source, its
 // turn and its size, so a resized poster re-bakes everything.
-const cachedThumb = (src, landscape) => join(ART_CACHE, "thumb-" + createHash("sha1")
-  .update(`${src}|${landscape ? "L" : "P"}|${THUMB_W}x${THUMB_H}`).digest("hex").slice(0, 20) + ".png");
+const sizeKey = (size) => (size ? `${size.w}x${size.h ?? "auto"}` : `${THUMB_W}x${THUMB_H}`);
+const cachedThumb = (src, landscape, size) => join(ART_CACHE, "thumb-" + createHash("sha1")
+  .update(`${src}|${landscape ? "L" : "P"}|${sizeKey(size)}`).digest("hex").slice(0, 20) + ".png");
 
-async function bakeOne(src, artDir, landscape) {
+// A card at the grid cell's size, or (size) a Coconut picture: {w, h} covers
+// the box, {w, h: null} keeps the art's own shape at that width.
+async function bakeOne(src, artDir, landscape, size = null) {
   let img = sharp(await artBytes(src, artDir));
   if (landscape) img = sharp(await img.rotate(90).toBuffer());
-  const [w, h] = landscape ? [THUMB_H, THUMB_W] : [THUMB_W, THUMB_H];
+  const [w, h] = size ? [size.w, size.h ?? undefined] : landscape ? [THUMB_H, THUMB_W] : [THUMB_W, THUMB_H];
   return img.resize(w, h, { fit: "cover" }).flatten({ background: "#000000" }).removeAlpha()
     .png({ palette: true, colours: 256, quality: 95, dither: 0.6, compressionLevel: 9 }).toBuffer();
+}
+
+// Format Coconut's leader tile: each leader's art (the site's own file in our
+// storage), and the bonus card one leader hands out, found by name as the site
+// finds it (coconutBonusMeta: a printing that is not a variant first).
+export function coconutJobs(identities) {
+  const jobs = [];
+  for (const c of S.COCONUT_CARDS || []) {
+    const withBonus = !!c.bonus;
+    jobs.push({ src: S.coconutArtUrl(c.cn), landscape: false, size: leaderBakeSize(withBonus),
+      file: leaderFile(c.cn, withBonus), label: `Coconut leader ${c.slug}` });
+    if (!withBonus) continue;
+    const card = identities.find((x) => x.n === c.bonus);
+    const p = card && (card.p.find((q) => !q.var) || card.p[0]);
+    const src = p && tileArtSource(p);
+    if (src) jobs.push({ src, landscape: false, size: bonusBakeSize(), file: bonusFile(c.slug), label: `Coconut bonus ${c.bonus}` });
+  }
+  return jobs;
 }
 
 export async function bakeThumbs(identities, { artDir, log = console.log, concurrency = 8 }) {
@@ -59,15 +81,16 @@ export async function bakeThumbs(identities, { artDir, log = console.log, concur
       if (src) jobs.push({ src, landscape, file: thumbFile(p.id), label: `${c.n} [${p.id}]` });
     }
   }
+  jobs.push(...coconutJobs(identities));
   const t0 = Date.now(), failed = [];
   let next = 0, baked = 0, fresh = 0;
   const work = async () => {
     while (next < jobs.length) {
       const j = jobs[next++];
       try {
-        const cached = cachedThumb(j.src, j.landscape);
+        const cached = cachedThumb(j.src, j.landscape, j.size);
         if (!existsSync(cached)) {
-          const png = await bakeOne(j.src, artDir, j.landscape);
+          const png = await bakeOne(j.src, artDir, j.landscape, j.size);
           mkdirSync(ART_CACHE, { recursive: true });
           // Written aside and renamed in, so a half-written file is never read back.
           const tmp = `${cached}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;

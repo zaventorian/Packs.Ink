@@ -13,9 +13,6 @@
 // fingerprint (POSTER_LAYOUT_FINGERPRINT) is refreshed. See
 // docs/claude/discord-bot.md "2026-12-06: /decks".
 //
-// Not drawn (the site draws it; the bot doesn't yet): Format Coconut's leader
-// tile. A Coconut deck's cards are all here; its leader is named in the
-// message text instead.
 //
 // Everything below is in the poster's CSS pixels; px() turns them into image
 // pixels. Card pictures are baked at build time (tools/bake_thumbs.mjs) at
@@ -46,6 +43,18 @@ export const THUMB_W = Math.round(CELL_W * SCALE), THUMB_H = Math.round(CELL_W *
 // (78px tall at 2x), so the Worker never resamples it.
 export const LOGO_FILE = "packs-ink-logo.png";
 export const LOGO_H = 78;
+// Format Coconut's leader tile: the grid's first cell, 2 columns by 2 rows.
+// Its pictures are baked at the size it is drawn (tools/bake_thumbs.mjs):
+// with a bonus card the leader is 78% of the cell wide at the art's own
+// height and the bonus 56% wide; without one the leader covers the cell.
+export const leaderFile = (cn, withBonus) => `coconut-${String(cn).padStart(3, "0")}${withBonus ? "-b" : ""}.png`;
+export const bonusFile = (slug) => `coconut-bonus-${String(slug).replace(/[^A-Za-z0-9-]/g, "_")}.png`;
+export function leaderCell() { return { w: 2 * CELL_W + GAP, h: 2 * portraitH() + GAP }; }
+export function leaderBakeSize(withBonus) {
+  const { w, h } = leaderCell();
+  return withBonus ? { w: px(0.78 * w), h: null } : { w: px(w), h: px(h) };
+}
+export function bonusBakeSize() { return { w: px(0.56 * leaderCell().w), h: null }; }
 export const thumbFile = (id) =>
   String(id).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") + ".png";
 const px = (v) => Math.round(v * SCALE);
@@ -62,6 +71,7 @@ const SUB = [WHITE, 0.72];                           // subColor rgba(255,255,25
 const PANEL_LINE = [WHITE, 0.16];                    // panelLine rgba(255,255,255,0.16)
 const PANEL_BG = [BLACK, 0.2];                       // rgba(0,0,0,0.2)
 const AMBER = [245, 158, 11];                        // #f59e0b, the banner's rgba(245,158,11,…)
+const GOLD = [251, 191, 36];                         // #fbbf24, Coconut's "＋ BONUS" tag
 
 // ── raster ───────────────────────────────────────────────────────────────
 // How much of the pixel centred at (cx, cy) a rounded box covers, 0..1:
@@ -110,13 +120,18 @@ class Raster {
       if (cov > 0) this.blend(qx, py, c, cov * a);
     }
   }
-  // A soft shadow under a rounded box: "0 Ypx Bpx rgba(0,0,0,A)", approximated
-  // by stacked translucent rounded rectangles growing out to the blur radius.
-  shadow(x, y, w, h, r, dy, blur, a) {
-    const steps = 4;
-    for (let s = steps; s >= 1; s--) {
-      const g = (blur * s) / steps / 2;
-      this.roundRect(x - g, y + dy - g, w + 2 * g, h + 2 * g, r + g, BLACK, a / steps);
+  // A box turned by `ang` (radians, clockwise) about (ox, oy), its top left
+  // corner: fill(u, v) gives [rgb, alpha] at a point in the box's own frame
+  // (image px), or null; [u0, v0]-[u1, v1] bounds what it can paint.
+  rotated(ox, oy, ang, u0, v0, u1, v1, fill) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const pts = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => [ox + u * c - v * s, oy + u * s + v * c]);
+    const X0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p[0])))), X1 = Math.min(this.w, Math.ceil(Math.max(...pts.map((p) => p[0]))));
+    const Y0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p[1])))), Y1 = Math.min(this.h, Math.ceil(Math.max(...pts.map((p) => p[1]))));
+    for (let Y = Y0; Y < Y1; Y++) for (let X = X0; X < X1; X++) {
+      const dx = X + 0.5 - ox, dy = Y + 0.5 - oy;
+      const f = fill(dx * c + dy * s, -dx * s + dy * c);
+      if (f) this.blend(X, Y, f[0], f[1]);
     }
   }
   // RGB pixels (w x h) copied in at (x, y), clipped to a rounded rectangle.
@@ -225,6 +240,9 @@ function baselineIn(name, top, cssSize, lineHeight, k = 1) {
 }
 // CSS "line-height: normal" for Nunito Sans ≈ 1.364 (its ascent + descent).
 const NORMAL_LH = (name) => { const f = face(name); return (f.ascent + f.descent) / f.size; };
+// A portrait card's <img> is inline, so its cell is a line box: the body's
+// 14px Nunito Sans leaves its descent under the picture (~5px a row).
+function portraitH() { return CELL_W * 1.4 + 14 * face("foot").descent / face("foot").size; }
 
 // ── PNG in (thumbnails and the logo) ─────────────────────────────────────
 // 8-bit RGB (2), palette (3, with tRNS) and RGBA (6), non-interlaced: what
@@ -282,11 +300,12 @@ async function inflateNative(z) {
 // friends read; costs: posterDeckCosts' totals; thumbs: Map card_id -> decoded
 // picture (portrait THUMB_W x THUMB_H, a landscape card already turned);
 // logo: decoded RGBA; linkUrl: the QR's and footer's link, or null (a private
-// deck has none on the site either); dateStr: "12/6/2026".
+// deck has none on the site either); dateStr: "12/6/2026"; leaderArt /
+// bonusArt: a Coconut deck's baked leader and bonus pictures, or null.
 export async function drawDeckPoster({ deck, tournamentContext = null, creatorName = null, deckCards, cardById,
-  costs, thumbs, logo, linkUrl = null, dateStr = "" }) {
+  costs, thumbs, logo, linkUrl = null, dateStr = "", leaderArt = null, bonusArt = null }) {
   const cards = S.posterDeckCards(deckCards, cardById, deck.coconut_card);
-  const coconut = null;   // leader tile not drawn (see the header comment)
+  const coconut = S.getCoconutCard(deck.coconut_card);
   const deckInks = S.posterDeckInks(cards);
   const stats = S.posterDeckStats(cards);
   const buckets = S.posterCostBuckets(cards);
@@ -327,23 +346,32 @@ export async function drawDeckPoster({ deck, tournamentContext = null, creatorNa
   const panelH = panelInnerH + 24 + 2;                  // padding 12px 16px + 1px border
 
   // ── lay out the grid (CSS Grid auto-placement, spans for landscape runs) ──
+  // A Coconut leader takes the first 2x2 cells; auto-placement flows the
+  // cards around it (sparse: the cursor only moves forward).
   const groups = S.groupLandscapeRuns(cards);
-  const placed = [];
+  const placed = [], taken = new Set();
+  if (coconut) for (const r of [0, 1]) for (const c of [0, 1]) taken.add(r * COLS + c);
   let row = 0, col = 0;
   for (const g of groups) {
     const span = g.landscape ? S.landscapeRunSpan(g.items.length, COLS) : 1;
-    if (col + span > COLS) { row++; col = 0; }
+    for (;;) {
+      if (col + span > COLS) { row++; col = 0; continue; }
+      let free = true;
+      for (let c = col; c < col + span; c++) if (taken.has(row * COLS + c)) free = false;
+      if (free) break;
+      col++;
+    }
     placed.push({ g, row, col, span });
+    for (let c = col; c < col + span; c++) taken.add(row * COLS + c);
     col += span;
     if (col >= COLS) { row++; col = 0; }
   }
-  const rows = placed.length ? placed[placed.length - 1].row + 1 : 0;
-  // A portrait card's <img> is inline, so its cell is a line box: the body's
-  // 14px Nunito Sans leaves its descent under the picture (~5px a row).
-  const portraitH = CELL_W * 1.4 + 14 * face("foot").descent / face("foot").size;
+  const rows = Math.max(placed.length ? placed[placed.length - 1].row + 1 : 0, coconut ? 2 : 0);
+  const cardH = portraitH();
   const lscapeH = S.POSTER_LSCAPE_BADGE_ROOM + CELL_W;  // paddingTop + a 7/5 box 1.4W wide
+  // A row the leader holds alone is a portrait row.
   const rowH = Array.from({ length: rows }, (_, r) =>
-    Math.max(0, ...placed.filter((p) => p.row === r).map((p) => (p.g.landscape ? lscapeH : portraitH))));
+    Math.max(coconut && r < 2 ? cardH : 0, ...placed.filter((p) => p.row === r).map((p) => (p.g.landscape ? lscapeH : cardH))));
   const gridH = rowH.reduce((s, h) => s + h, 0) + Math.max(0, rows - 1) * GAP;
   const footH = 11 * NORMAL_LH("foot");
   // ── measure the "Not tournament legal" banner (between the panel and the grid) ──
@@ -479,6 +507,7 @@ export async function drawDeckPoster({ deck, tournamentContext = null, creatorNa
   const gridTop = panelTop + panelH + 16 + bannerSpace;
   const rowTop = [];
   for (let r = 0, y = gridTop; r < rows; r++) { rowTop.push(y); y += rowH[r] + GAP; }
+  if (coconut) drawLeader(R, coconut, PAD, gridTop, 2 * CELL_W + GAP, rowH[0] + GAP + rowH[1], leaderArt, bonusArt);
   for (const p of placed) {
     const cellX = PAD + p.col * (CELL_W + GAP), cellY = rowTop[p.row];
     if (!p.g.landscape) { drawCard(R, p.g.items[0], cellX, cellY, false, thumbs, !coconut || p.g.items[0].quantity > 1); continue; }
@@ -624,12 +653,15 @@ function drawLegend(R, slices, shape, x, y) {
   });
 }
 
-// One card: its picture (radius 8, shadow 0 3px 8px rgba(0,0,0,.3)) and the
+// ⚠ NO box-shadows anywhere: the site's CSS gives the cards, the badges and the
+// Coconut tile shadows, but its html2canvas export draws none of them (checked
+// in the exported PNGs, 2026-12-06), and the export is what this matches.
+
+// One card: its picture (radius 8) and the
 // "4x" badge — top 6 / right 6 inside a portrait card, ABOVE a landscape one
 // (right-aligned over its cost, in the badge room).
 function drawCard(R, c, x, y, landscape, thumbs, showQty) {
   const w = landscape ? CELL_W * 1.4 : CELL_W, h = landscape ? CELL_W : CELL_W * 1.4;
-  R.shadow(px(x), px(y), px(w), px(h), px(8), px(3), px(8), 0.3);
   const img = thumbs.get(c.card_id);
   if (img) R.image(img.w === px(w) && img.h === px(h) ? img : scaleImage(img, px(w), px(h)), px(x), px(y), px(8));
   else R.roundRect(px(x), px(y), px(w), px(h), px(8), WHITE, 0.05);
@@ -637,9 +669,59 @@ function drawCard(R, c, x, y, landscape, thumbs, showQty) {
   const t = `${c.quantity}x`, tw = textWidth(t, "badge", { ls: -0.3, tnum: true }) / SCALE;
   const bw = tw + 16, bh = 14 * NORMAL_LH("badge") + 6;
   const bx = x + w - (landscape ? 0 : 6) - bw, by = landscape ? y - S.POSTER_LSCAPE_BADGE_ROOM + 6 : y + 6;
-  R.shadow(px(bx), px(by), px(bw), px(bh), px(6), px(2), px(5), 0.35);
   R.roundRect(px(bx), px(by), px(bw), px(bh), px(6), BLACK, 0.82);
   drawText(R, t, px(bx + 8), baselineIn("badge", px(by + 3), 14, NORMAL_LH("badge")), "badge", WHITE, { ls: -0.3, tnum: true });
+}
+
+// Format Coconut's leader cell (x, y, w, h in CSS px), as the site lays it
+// out: display flex, alignItems flex-end. With a bonus card, the bonus sits
+// BEHIND the leader — 56% wide, right 0, bottom 7%, turned 8deg about its top
+// left corner — the leader is 78% wide at its art's own height, and a
+// "＋ BONUS" tag sits 6px in from the top right. Without one the leader
+// covers the cell (objectFit cover).
+function drawLeader(R, coconut, x, y, w, h, art, bonus) {
+  const hasBonus = !!(coconut.bonus && bonus);
+  if (hasBonus) {
+    const bw = 0.56 * w, bh = bonus.h / SCALE, bx = x + w - bw, by = y + h - 0.07 * h - bh;
+    const ang = 8 * Math.PI / 180, W = px(bw), H = px(bh), r = px(8);
+    R.rotated(px(bx), px(by), ang, 0, 0, W, H, (u, v) => {
+      const cov = boxCov(u, v, 0, 0, W, H, r);
+      return cov > 0 ? [sampleImage(bonus, u - 0.5, v - 0.5), cov] : null;
+    });
+  }
+  const lw = hasBonus ? 0.78 * w : w;
+  const lh = hasBonus ? (art ? art.h / SCALE : lw * 1.4) : h;
+  const ly = y + h - lh;
+  if (art) R.image(art.w === px(lw) && art.h === px(lh) ? art : scaleImage(art, px(lw), px(lh)), px(x), px(ly), px(10));
+  else R.roundRect(px(x), px(ly), px(lw), px(lh), px(10), WHITE, 0.05);
+  if (!hasBonus) return;
+  // The tag: 11px/800, letter-spacing 0.4, padding 3px 8px, radius 6. Its "＋"
+  // is a full-width glyph Nunito Sans lacks, so the browser takes it (and a
+  // taller line, 16.8px) from a fallback font: measured, it is an 11.4px
+  // advance holding a 5.5px plus 1.1px thick, the Nunito text 1.6px down the line.
+  const label = " BONUS", plusAdv = 11.4;
+  const tw = plusAdv + textWidth(label, "bonus", { ls: 0.4 }) / SCALE, tagW = tw + 16, tagH = 22.8;
+  const tx = x + w - 6 - tagW, ty = y + 6;
+  R.roundRect(px(tx), px(ty), px(tagW), px(tagH), px(6), BLACK, 0.82);
+  const pcx = tx + 8 + 5.7, pcy = ty + 13.2;
+  R.roundRect(px(pcx - 2.75), px(pcy - 0.55), px(5.5), px(1.1), 0, GOLD);
+  R.roundRect(px(pcx - 0.55), px(pcy - 2.75), px(1.1), px(5.5), 0, GOLD);
+  drawText(R, label, px(tx + 8 + plusAdv), baselineIn("bonus", px(ty + 3 + 1.6), 11, NORMAL_LH("bonus")), "bonus", GOLD, { ls: 0.4 });
+}
+
+// Bilinear sample of a decoded picture at (sx, sy) in its own pixels.
+function sampleImage(img, sx, sy) {
+  const ch = img.alpha ? 4 : 3, d = img.data;
+  const x0 = Math.max(0, Math.min(img.w - 1, Math.floor(sx))), y0 = Math.max(0, Math.min(img.h - 1, Math.floor(sy)));
+  const x1 = Math.min(img.w - 1, x0 + 1), y1 = Math.min(img.h - 1, y0 + 1);
+  const fx = Math.max(0, Math.min(1, sx - x0)), fy = Math.max(0, Math.min(1, sy - y0));
+  const out = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    const a = d[(y0 * img.w + x0) * ch + k], b = d[(y0 * img.w + x1) * ch + k];
+    const c = d[(y1 * img.w + x0) * ch + k], e = d[(y1 * img.w + x1) * ch + k];
+    out[k] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy;
+  }
+  return out;
 }
 
 // uiIcon("warn") at `size` CSS px: the site's 24-unit SVG (stroke 1.9, round
