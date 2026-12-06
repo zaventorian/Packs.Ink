@@ -12,6 +12,8 @@ import { CALENDAR_REGIONS, calRegionOf } from "./site.generated.js";
 import { setNumber, setQuery, setScore } from "./resolver.js";
 import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
+import * as DK from "./decks.js";
+import { loadDeck, deckLink, deckPoster } from "./deckposter.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
 export const R_ = { PONG: 1, MESSAGE: 4, DEFERRED: 5, DEFERRED_UPDATE: 6, AUTOCOMPLETE: 8, MODAL: 9 };
@@ -44,10 +46,16 @@ export async function handleInteraction(it, deps) {
 }
 
 // ── autocomplete ─────────────────────────────────────────────────────────
-function autocomplete(it, { R }) {
+function autocomplete(it, deps) {
+  const { R } = deps;
   const focused = (it.data.options || []).find((o) => o.focused)
     || (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.focused);
   const q = focused ? String(focused.value || "") : "";
+  // /decks tournament event: — the events on record, newest first.
+  if (focused && focused.name === "event") {
+    return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
+      .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
+  }
   if (focused && focused.name === "set") {
     const choices = R.suggestSets(q, 25).map((si) => ({ name: setChoiceLabel(R.sets[si]).slice(0, 100), value: R.sets[si].n.slice(0, 100) }));
     return { type: R_.AUTOCOMPLETE, data: { choices } };
@@ -56,6 +64,11 @@ function autocomplete(it, { R }) {
   // suggestion would answer with the raw price. A finish is in the key already.
   const g = q ? R.parse(q).A.dims.grade : null;
   const gTok = g ? "|" + g.grader + (g.grade || "") : "";
+  // /decks card: — cards only (no sealed products, no grades).
+  if (focused && focused.name === "card") {
+    const choices = R.suggest(q, 25).filter((s) => s.kind === "card").map((s) => ({ name: s.label.slice(0, 100), value: s.value.slice(0, 100) }));
+    return { type: R_.AUTOCOMPLETE, data: { choices } };
+  }
   const choices = R.suggest(q, 25).map((s) => ({ name: s.label.slice(0, 100),
     value: s.kind === "card" && (s.value + gTok).length <= 100 ? s.value + gTok : s.value.slice(0, 100) }));
   return { type: R_.AUTOCOMPLETE, data: { choices } };
@@ -77,6 +90,13 @@ function command(it, deps) {
     case "calendar": return deferred(it, deps, priv, () => calendar(deps));
     case "meta": return deferred(it, deps, priv, () => meta(deps));
     case "new": return deferred(it, deps, priv, () => newReply(deps));
+    case "decks": {
+      // The list answers the asker alone; what they pick is posted publicly.
+      const sub = o[0] || {};
+      const f = deckFilter(sub, deps);
+      if (typeof f === "string") return instant({ content: f }, true);
+      return deferred(it, deps, true, () => DK.decksList(deps, f, 0));
+    }
     case "kaylee": return instant(kayleeStats(), priv);
     case "help": return { type: R_.MESSAGE, data: { ...E.helpMessage(deps.commandIds), flags: EPHEMERAL, allowed_mentions: QUIET } };
     // "send" posts the latest report HERE, publicly; the rest of /reports
@@ -131,11 +151,7 @@ const webhookUrl = (it, deps) => `${deps.discordApi || DISCORD_API}/webhooks/${d
 const RETRY_MAX_WAIT_MS = 2500;
 const retryable = (status) => status === 0 || status === 429 || status >= 500;
 
-async function patchOriginal(it, deps, payload, { update = false } = {}) {
-  const layout = (payload && payload._layout) || "embed";
-  // The price history cardPayload already read, so the chart needn't read it again.
-  const history = (payload && payload._history) || null;
-  if (payload && ("_layout" in payload || "_history" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; }
+function sender(deps) {
   const sleep = deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));
   const once = async (method, url, body, files) => {
     try {
@@ -163,6 +179,15 @@ async function patchOriginal(it, deps, payload, { update = false } = {}) {
     await sleep(wait);
     return once(method, url, body, files);
   };
+  return send;
+}
+
+async function patchOriginal(it, deps, payload, { update = false } = {}) {
+  const layout = (payload && payload._layout) || "embed";
+  // The price history cardPayload already read, so the chart needn't read it again.
+  const history = (payload && payload._history) || null;
+  if (payload && ("_layout" in payload || "_history" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; }
+  const send = sender(deps);
   const orig = webhookUrl(it, deps) + "/messages/@original";
   // `attachments: []` on every plain edit: a card reply that switches from
   // its uploaded picture to the chart would otherwise keep the old file,
@@ -391,6 +416,16 @@ function component(it, deps) {
     if (!deps.R.sets[st.si]) return { type: R_.MESSAGE, data: { content: "That set is gone from the catalog.", flags: EPHEMERAL } };
     return instant(setReplyAt(st.si, deps), eph);
   }
+  // /decks: a page of the list, or the decks picked from it.
+  const dl = DK.parseListId(id);
+  if (dl) return deferredUpdate(it, deps, () => DK.decksList(deps, dl, dl.page));
+  const dp = DK.parsePickId(id);
+  if (dp) {
+    const ids = (it.data.values || []).filter(DK.isUuid).slice(0, DK.MAX_PICK);
+    if (!ids.length) return { type: R_.DEFERRED_UPDATE };
+    deps.waitUntil(postDecks(it, deps, ids));
+    return { type: R_.DEFERRED_UPDATE };
+  }
   const cal = E.parseCalendarId(id);
   if (cal) {
     if (id.startsWith("cl|r|")) {
@@ -443,6 +478,64 @@ async function byKey(key, view, range, deps, grade) {
   if (grade) res.dims = { ...(res.dims || {}), grade };
   return cardPayload(res, { view: view === "graded" ? "chart" : view, range }, deps);
 }
+
+// ── /decks ───────────────────────────────────────────────────────────────
+// The subcommand's options -> the list's filter, or a sentence saying why not.
+function deckFilter(sub, deps) {
+  const so = sub.options || [];
+  const f = { sub: sub.name === "public" ? "p" : "t", event: null, card: null, ...DK.parseSearch(optVal(so, "search", "")) };
+  const ev = String(optVal(so, "event", "")).trim();
+  if (ev) {
+    if (!DK.isUuid(ev)) return "Pick the event from the list that appears as you type.";
+    f.event = ev;
+  }
+  const card = DK.cardFilterFrom(deps.R, optVal(so, "card", ""));
+  if (card === undefined) return `Couldn't find the card “${E.escMd(String(optVal(so, "card", "")).slice(0, 60))}”. Pick it from the list as you type.`;
+  f.card = card;
+  return f;
+}
+
+// Each picked deck goes out as its own public message: drawn, then posted, one
+// at a time (a poster's pixels are 25 MB; the Worker has 128 MB). A deck is
+// read again with the public key first, so one made private since the list was
+// shown is not posted. What couldn't go out is told to the picker alone.
+async function postDecks(it, deps, ids) {
+  const send = sender(deps);
+  const url = webhookUrl(it, deps);
+  const who = ((it.member && it.member.user) || it.user || {}).id;
+  const skipped = [];
+  let posted = 0;
+  for (const id of ids) {
+    try {
+      const loaded = await loadDeck(deps.db, id);
+      if (!loaded || loaded.deck.visibility !== "public") { skipped.push("a deck that is no longer public"); continue; }
+      const linkUrl = await deckLink(deps.db, loaded.deck);
+      let creatorName = null;
+      if (loaded.deck.user_id && !loaded.tournamentContext) {
+        const p = await deps.db.get("profiles", { select: "display_name", user_id: "eq." + loaded.deck.user_id }).catch(() => null);
+        creatorName = (p && p[0] && p[0].display_name) || null;
+      }
+      const out = await deckPoster(deps, loaded, { creatorName, linkUrl });
+      const title = deckTitle(loaded);
+      if (!out) { skipped.push(title + " (none of its cards are in the catalog yet)"); continue; }
+      const name = "packs-ink-deck.png";
+      const content = `-# Shared by <@${who}> with /decks` + (linkUrl ? ` · [${E.escMd(title)} on packs.ink](<${linkUrl}>)` : "");
+      const r = await send("POST", url, { content, attachments: [{ id: 0, filename: name }] }, [{ name, type: "image/png", data: out.png }]);
+      if (r.ok) posted++;
+      else { deps.log && deps.log("deck post failed", r.status, (await r.text().catch(() => "")).slice(0, 400)); skipped.push(title); }
+    } catch (e) {
+      deps.log && deps.log("deck poster failed", e && e.stack || e);
+      skipped.push("one deck (something went wrong drawing it)");
+    }
+  }
+  if (skipped.length) {
+    await send("POST", url, { content: `${posted ? "Posted " + posted + ". " : ""}Couldn't post ${skipped.map((s) => E.escMd(s)).join(", ")}.`, flags: EPHEMERAL });
+  }
+}
+const deckTitle = (loaded) => {
+  const t = loaded.tournamentContext;
+  return loaded.deck.name || (t ? `${t.player_name || "A player"}'s deck` : "Untitled deck");
+};
 
 // ── /events ──────────────────────────────────────────────────────────────
 // One command, two boards. DLCs, CCQs and releases are the calendar, by

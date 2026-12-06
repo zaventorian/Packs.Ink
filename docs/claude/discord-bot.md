@@ -603,11 +603,30 @@ the site (write some rule somewhere that if we ever change one we change both)."
   `DecompressionStream`; a missing one draws an empty box.
 - Fonts: `tools/bake_poster_font.py` (Cinzel, Nunito Sans, Arimo; 4-bit alpha
   at 2x) → `src/posterfont.generated.js`.
-- Cost: ~1 s per poster in Node; the PNG is compressed by the platform's
-  zlib (`encodePNGNative`): ~2.2 MB for a 23-card deck, ~4.3 MB for a
-  48-card one (the fixed-Huffman encoder the charts use made 7.6 MB). Four
-  fit in one Discord message (25 MiB) and in `waitUntil`'s 30 s. The Workers
-  FREE plan's 10 ms cannot draw one; this needs Workers Paid.
+- Cost (measured 2026-12-06, warm, Node): ~0.8 s CPU for a 1-row-of-text
+  Worlds deck (1.8 MB PNG), ~1.7 s for a 60-card Coconut deck (5.1 MB);
+  ~20-60 asset reads each. The Workers FREE plan's 10 ms cannot draw one;
+  this needs Workers Paid (30 s CPU by default). Memory: the pixels are
+  25 MB and the isolate has 128 MB, so `encodePNGNative` streams scanlines
+  into zlib 64 rows at a time (building them all first, plus a Blob copy,
+  peaked ~130 MB above the index; now ~39 MB), and `/decks` draws the picked
+  decks ONE AT A TIME.
+- `/decks tournament` and `/decks public` (`src/decks.js`): an ephemeral list,
+  25 a page, from `tournament_results_v` / public non-tournament `decks` with
+  the publishable key. `search` reads format words (core, infinity, sealed,
+  coconut) and ink names or colours ("red green" = decks with Ruby AND
+  Emerald); the rest matches the player (tournaments) or the deck's name,
+  maker or Coconut leader (public, filtered after decoding: names are
+  encrypted). `card` joins `deck_cards` over every printing of the card (plain
+  and `encDeckDet` ids). Worlds Swiss rows have no `place` (rank = field
+  size), so no rank is printed and they sort by ink pair, then player. The
+  filter rides in the page buttons' `custom_id` (`dk|…`, uuids as base64url).
+  Picking (up to 4, `dp|…`) acknowledges the list and posts each poster as its
+  OWN public follow-up (a poster is 2-5 MB; Discord's limit is 20 MiB per
+  file), re-reading each deck with the public key first; what couldn't go out
+  is told to the picker alone. A user-installed app used in a server that
+  hasn't added it gets 5 follow-ups per interaction: 4 posters + 1 note fit.
+  `/decks mine` and `favorites` wait for linking (migration 207).
 - The bot's index used to run the site's transform WITHOUT `is_stale` and the
   raw-sales rollup, so a stale or absurd Low stayed the raw TCGplayer Low
   (Elsa - Snow Queen's promo: $5,999.99 where the site shows its $2,357.80

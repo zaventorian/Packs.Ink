@@ -2097,5 +2097,83 @@ const D = await mod("discord/src/data.js");
   ok(coco && Math.abs(grow - (cardH + gap) * SCALE) <= 2, `a Coconut deck draws its leader in a 2-row grid (+${grow}px, want ${((cardH + gap) * SCALE).toFixed(1)})`);
 }
 
+// ── 16. /decks: the lists and the posting (2026-12-06) ──────────────────
+// The search box reads "core red green" as a format and two inks; the filter
+// survives a page button (100-character custom_id); the database is asked for
+// exactly those filters; picking decks posts one PUBLIC message per poster and
+// tells the picker alone about a deck that is no longer public.
+{
+  const DK = await mod("discord/src/decks.js");
+  const { handleInteraction } = await mod("discord/src/interactions.js");
+  const q = DK.parseSearch("Tourney, core, red green Bob");
+  eq(JSON.stringify(q), JSON.stringify({ format: "core", inks: ["Emerald", "Ruby"], text: "bob" }), "“tourney, core, red green Bob” = Core, Emerald + Ruby, player bob");
+  eq(DK.parseSearch("infinity amber/steel").inks.join(","), "Amber,Steel", "ink names and slashes read too");
+  const f = { sub: "t", format: "infinity", inks: ["Ruby", "Steel"], event: "f2240a3f-d0ac-4514-8af4-bc5b5f6b1c2a",
+    card: "crd_030ea6413a8847c49ec5035dda032698", text: "a long player name, forty characters max" };
+  const cid = DK.listId(f, 3);
+  ok(cid.length <= 100, `a page button's custom_id fits (${cid.length})`);
+  eq(JSON.stringify(DK.parseListId(cid)), JSON.stringify({ sub: "t", page: 3, format: "infinity", inks: ["Ruby", "Steel"],
+    event: f.event, card: f.card, text: f.text }), "the filter survives the round trip");
+  eq(DK.parseListId(DK.listId({ ...f, card: "crd_quest_q2_15", event: null, text: "" }, 0)).card, "crd_quest_q2_15", "a card id that isn't hex survives too");
+
+  // The list over a fake database: what it asked for, what it shows.
+  const card = index.cards.find((c) => c.p.length > 1) || index.cards[0];
+  const asked = [];
+  const rows = Array.from({ length: 26 }, (_, i) => ({ deck_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    tournament_name: "Worlds", event_date: "2026-12-04", tournament_format: "core", num_players: 38,
+    place: i === 0 ? "1st" : null, player_name: i === 1 ? "A_b*c" : "P" + i, deck_inks: ["Emerald", "Ruby"] }));
+  const db = { async get(table, params) { asked.push({ table, params }); return table === "tournament_results_v" ? rows : []; } };
+  const lf = { sub: "t", format: "core", inks: ["Emerald", "Ruby"], event: null, card: card.p[0].id, text: "bob" };
+  const list = await DK.decksList({ db, index }, lf, 0);
+  const p0 = asked.find((a) => a.table === "tournament_results_v").params;
+  eq(p0.tournament_format, "eq.core", "format -> tournament_format");
+  eq(p0.deck_inks, "cs.{Emerald,Ruby}", "inks -> decks holding both");
+  eq(p0.player_name, "ilike.*bob*", "the rest -> player name");
+  eq(p0["deck_cards.card_id"], `in.(${card.p.map((p) => p.id).join(",")})`, "a card -> every printing of it");
+  ok(/deck_cards!inner/.test(p0.select), "the card filter is an inner join");
+  eq(p0.limit, 26, "one row past the page tells whether there is a next one");
+  const desc = list.embeds[0].description;
+  ok(/^1\. \*\*1st\*\* · Emerald\/Ruby · P0 — Worlds/m.test(desc), "a placing is printed when the event has one");
+  ok(/^2\. Emerald\/Ruby · A\\_b\\\*c — Worlds/m.test(desc), "no placing, no rank; a player's name is escaped");
+  const menu = list.components[0].components[0];
+  eq(menu.max_values, 4, "up to four can be picked");
+  eq(menu.options.length, 25, "25 a page");
+  const older = list.components[1].components[1];
+  ok(older.custom_id === DK.listId(lf, 1) && !older.disabled, "Older goes to page 2");
+
+  // Picking: each deck is read again, drawn, posted on its own; a deck the
+  // public key can't read is reported to the picker alone.
+  const okId = "00000000-0000-4000-8000-000000000001", goneId = "00000000-0000-4000-8000-000000000002";
+  const ch = index.cards.find((c) => c.t === "Character" && c.p.length);
+  const posts = [];
+  const pdb = {
+    async all(table, params) {
+      const id = String(params.id || params.deck_id || "").replace("eq.", "");
+      if (table === "decks") return id === okId ? [{ id: okId, name: "Hello", coconut_card: null, visibility: "public", share_token: null, user_id: null }] : [];
+      if (table === "deck_cards") return [{ card_id: ch.p[0].id, quantity: 4 }];
+      return [];
+    },
+    async rpc() { return "abcdefghjkmn"; },
+    async get() { return []; },
+  };
+  const pending = [];
+  const res = await handleInteraction({ type: 3, token: "t", member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [okId, goneId, "not-a-uuid"] }, message: {} }, {
+    R, index, db: pdb, origin: "https://bot.example", assets: null, appId: "app",
+    fetch: async (url, init) => {
+      const form = init.body instanceof FormData;
+      posts.push({ json: JSON.parse(form ? init.body.get("payload_json") : init.body), files: form ? [...init.body.keys()].filter((k) => k.startsWith("files")).length : 0 });
+      return new Response("{}", { status: 200 });
+    },
+    waitUntil: (p) => pending.push(p), log: () => {},
+  });
+  await Promise.all(pending);
+  eq(res.type, 6, "picking acknowledges the list without changing it");
+  eq(posts.length, 2, "one post for the deck, one note");
+  ok(posts[0].files === 1 && !posts[0].json.flags && /Shared by <@42>/.test(posts[0].json.content) && /packs\.ink\/\?d=abcdefghjkmn/.test(posts[0].json.content),
+    "the poster is posted publicly, with who shared it and the deck's link");
+  ok(posts[1].json.flags === 64 && /no longer public/.test(posts[1].json.content), "a deck that isn't public is told to the picker alone");
+  ok(posts.every((p) => p.json.allowed_mentions && p.json.allowed_mentions.parse.length === 0), "nobody is pinged");
+}
+
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

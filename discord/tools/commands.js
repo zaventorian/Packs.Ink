@@ -50,6 +50,21 @@ export const COMMANDS = [
     description: "What's winning: ink pairs in recent top cuts, the most-played cards, the latest big events",
     options: [privOpt],
   },
+  {
+    name: "decks", type: 1, ...EVERYWHERE,
+    description: "Find decks and post them as packs.ink deck pictures: tournament decks or public ones",
+    options: [
+      { type: 1, name: "tournament", description: "Decks from tournaments: pick an event, or search across all of them", options: [
+        { type: 3, name: "search", max_length: 80, description: "Format, inks, player: core red green · infinity amber steel · a player's name" },
+        { type: 3, name: "event", autocomplete: true, max_length: 100, description: "One event (default: every event, newest first)" },
+        { type: 3, name: "card", autocomplete: true, max_length: 100, description: "Only decks that play this card" },
+      ] },
+      { type: 1, name: "public", description: "Decks people made public on packs.ink", options: [
+        { type: 3, name: "search", max_length: 80, description: "Inks, coconut, a deck's or maker's name: red green · coconut" },
+        { type: 3, name: "card", autocomplete: true, max_length: 100, description: "Only decks that play this card" },
+      ] },
+    ],
+  },
   { name: "kaylee", type: 1, ...EVERYWHERE, description: "Kaylee's pack stats. Totally normal.", options: [privOpt] },
   { name: "help", type: 1, ...EVERYWHERE, description: "What this bot can do" },
   {
