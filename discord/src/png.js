@@ -142,8 +142,8 @@ export function encodePNG(rgb, w, h) {
 // The same PNG with IDAT compressed by the platform's zlib (CompressionStream
 // "deflate", RFC 1950 — the format IDAT holds). For a picture full of card art,
 // where the one-pixel LZ77 above finds little: the deck poster comes out ~40%
-// smaller (7.6 -> 4.3 MB for a 48-card deck), which is what lets four posters
-// share one Discord message. Async, unlike encodePNG.
+// smaller (7.6 -> 4.3 MB for a 48-card deck). /decks posts each poster as its
+// own message all the same (one is up to ~5 MB). Async, unlike encodePNG.
 //
 // ⚠ MEMORY: a 2000x4242 poster is 25 MB of pixels, and a Worker isolate has
 // 128 MB. Building every scanline up front (scanlines(), then a Blob copy of

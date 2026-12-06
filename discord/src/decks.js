@@ -102,6 +102,8 @@ export function cardFilterFrom(R, typed) {
 
 // ── reads ────────────────────────────────────────────────────────────────
 const ilike = (t) => `*${t.replace(/[*,()]/g, " ").trim()}*`;
+// Quoted: a user deck's stored ids are "e1:…" and ":" is reserved in in.(…).
+const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
 const inksParam = (inks) => (inks.length ? `cs.{${inks.join(",")}}` : undefined);
 
 async function tournamentRows(deps, f, page) {
@@ -112,7 +114,7 @@ async function tournamentRows(deps, f, page) {
     tournament_format: f.format && f.format !== "coconut" ? "eq." + f.format : undefined,
     deck_inks: inksParam(f.inks),
     player_name: f.text ? "ilike." + ilike(f.text) : undefined,
-    "deck_cards.card_id": card ? `in.(${card.ids.join(",")})` : undefined,
+    "deck_cards.card_id": card ? inList(card.ids) : undefined,
     // A whole-field event with no placings (Worlds Swiss: every rank is the
     // field size, place empty) reads best by ink pair, then player.
     order: "event_date.desc,tournament_name.asc,place_rank.asc.nullslast,deck_inks.asc,player_name.asc,deck_id.asc",
@@ -132,7 +134,7 @@ async function publicRows(deps, f, page) {
     visibility: "eq.public", tournament_decks: "is.null",
     inks: inksParam(f.inks),
     coconut_card: f.format === "coconut" ? "not.is.null" : undefined,
-    "deck_cards.card_id": ids ? `in.(${ids.join(",")})` : undefined,
+    "deck_cards.card_id": ids ? inList(ids) : undefined,
     order: "updated_at.desc,id.asc",
   }, { maxRows: 2000 });
   await Promise.all(rows.map((r) => S.decDeckMeta(r)));

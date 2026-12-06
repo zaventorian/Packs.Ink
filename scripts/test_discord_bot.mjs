@@ -2129,7 +2129,7 @@ const D = await mod("discord/src/data.js");
   eq(p0.tournament_format, "eq.core", "format -> tournament_format");
   eq(p0.deck_inks, "cs.{Emerald,Ruby}", "inks -> decks holding both");
   eq(p0.player_name, "ilike.*bob*", "the rest -> player name");
-  eq(p0["deck_cards.card_id"], `in.(${card.p.map((p) => p.id).join(",")})`, "a card -> every printing of it");
+  eq(p0["deck_cards.card_id"], `in.(${card.p.map((p) => `"${p.id}"`).join(",")})`, "a card -> every printing of it");
   ok(/deck_cards!inner/.test(p0.select), "the card filter is an inner join");
   eq(p0.limit, 26, "one row past the page tells whether there is a next one");
   const desc = list.embeds[0].description;
