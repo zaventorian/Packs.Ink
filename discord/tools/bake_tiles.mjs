@@ -115,7 +115,8 @@ async function fetchBytes(url, timeout = 20000) {
 }
 
 // The art as a JPEG sized for the tile, from the cache or the network.
-async function artBytes(src, localDir) {
+// (bake_thumbs.mjs draws the deck poster's card pictures from the same cache.)
+export async function artBytes(src, localDir) {
   const key = createHash("sha1").update(src).digest("hex").slice(0, 20);
   const cached = join(ART_CACHE, key + ".jpg");
   if (existsSync(cached)) return readFileSync(cached);

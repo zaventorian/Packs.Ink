@@ -9,7 +9,8 @@
 //
 //   1. The site code copied into discord/src/site.generated.js still matches
 //      Index.html statement for statement — a stale copy would quietly price
-//      or label a card differently from the site.
+//      or label a card differently from the site. And the site's deck poster
+//      layout is the one discord/src/deckimage.js redraws (a fingerprint).
 //   2. The resolver's plain-English contract: no subtitle -> the version that
 //      is played; misspellings; rarity/finish/grade words; sealed; nothing
 //      matching says so instead of guessing.
@@ -50,6 +51,27 @@ const eq = (a, b, msg) => ok(a === b, `${msg} — expected ${JSON.stringify(b)},
   const stale = chunks.filter((c) => !html.includes(c));
   ok(!stale.length, `site.generated.js matches Index.html — ${stale.length} stale statement(s), first: ` +
     JSON.stringify((stale[0] || "").slice(0, 120)) + "\n     re-run: node discord/tools/extract_site.mjs");
+}
+
+// ── 1b. the deck poster's layout is the one the bot draws ────────────────
+// /decks draws the site's deck poster without a browser (discord/src/
+// deckimage.js). Its maths is copied (above); its LAYOUT — sizes, colours,
+// spacing — is redrawn by hand, so a change to the site's poster markup
+// (between the DECK-POSTER-LAYOUT markers in Index.html) fails here until the
+// bot's drawing is updated to match and its fingerprint refreshed (Zaven,
+// 2026-12-06: "if we ever change one we change both"). Comment-only lines are
+// left out, so rewording a comment is not a layout change.
+{
+  const { createHash } = await import("node:crypto");
+  const html = readFileSync(new URL("Index.html", ROOT), "utf8").replace(/\r\n/g, "\n");
+  const regions = [...html.matchAll(/\/\/ ── DECK-POSTER-LAYOUT begin[^\n]*\n([\s\S]*?)\n[ \t]*\/\/ ── DECK-POSTER-LAYOUT end/g)].map((m) => m[1]);
+  ok(regions.length === 2, `Index.html holds both DECK-POSTER-LAYOUT regions (${regions.length})`);
+  const code = regions.join("\n").split("\n").map((l) => l.trimEnd()).filter((l) => l && !/^\s*\/\//.test(l)).join("\n");
+  const fp = createHash("sha256").update(code).digest("hex").slice(0, 16);
+  const { POSTER_LAYOUT_FINGERPRINT } = await mod("discord/src/deckimage.js");
+  ok(fp === POSTER_LAYOUT_FINGERPRINT, `the site's deck poster layout changed (fingerprint ${fp}, the bot draws ${POSTER_LAYOUT_FINGERPRINT}).\n` +
+    "     Update discord/src/deckimage.js to draw the same thing, check a side-by-side of both exports, then set\n" +
+    `     POSTER_LAYOUT_FINGERPRINT = "${fp}" in discord/src/deckimage.js.`);
 }
 
 const { createResolver } = await mod("discord/src/resolver.js");
@@ -1994,6 +2016,54 @@ const D = await mod("discord/src/data.js");
     const reused = new Uint8Array(await (await chartResponse(url, db, { history: { pid: Number(f[1]), printing, days: D.HISTORY_DAYS, rows: hist.filter((r) => r.date >= new Date(now - D.HISTORY_DAYS * DAYMS).toISOString().slice(0, 10)) } })).arrayBuffer());
     ok(fresh.length === reused.length && fresh.every((b, i) => b === reused[i]), "a chart drawn from the reused rows is the chart a fresh read draws");
   }
+}
+
+// ── 15. /decks: the deck poster, drawn from live data (2026-12-06) ──────
+// The Worker's own path over a fake database: a user's encoded deck decodes,
+// the price totals are the site's per-copy prices x quantity, the link is the
+// site's short link (the long one when it can't be minted, none for a private
+// deck), and a deck with a Location draws (the landscape run).
+{
+  const S = await mod("discord/src/site.generated.js");
+  const P = await mod("discord/src/deckposter.js");
+  const { POSTER_W, SCALE } = await mod("discord/src/deckimage.js");
+  // The fixture slice holds no Location, so the deck brings its own.
+  const place = { n: "Test Harbor - Quiet Docks", c: "Test Harbor", v: "Quiet Docks", t: "Location", cost: 2,
+    i: ["Amber"], ik: 1, k: [], w: [], p: [{ id: "crd_00000000000000000000000000000001", s: 0, no: "1", r: "Rare", f: [] }] };
+  const idx = { ...index, cards: [...index.cards, place] };
+  const pick = (re) => idx.cards.find((c) => re.test(c.t || "") && c.p.length);
+  const chosen = [pick(/^Character$/), pick(/Song/), pick(/Location/)].filter(Boolean);
+  ok(chosen.length === 3, `fixture has a character, a song and a location (${chosen.length})`);
+  chosen.forEach((c, i) => { c.p[0].dp = [1.25 * (i + 1), 2.5 * (i + 1), i === 2 ? null : 10]; });
+  const ids = chosen.map((c) => c.p[0].id);
+  const qty = [4, 2, 1];
+  const enc = await Promise.all(ids.map((id) => S.encDeckDet(id)));
+  const calls = [];
+  const db = {
+    async all(table) {
+      calls.push(table);
+      if (table === "decks") return [{ id: "d1", name: "My deck", coconut_card: null, visibility: "unlisted", share_token: "tok", user_id: "u1" }];
+      if (table === "deck_cards") return enc.map((card_id, i) => ({ card_id, quantity: qty[i] }));
+      return [];
+    },
+    async rpc(fn, body) { calls.push(fn + ":" + body.p_token); if (this.noCode) throw new Error("no"); return "abcdefghjkmn"; },
+  };
+  const loaded = await P.loadDeck(db, "d1");
+  eq(loaded.cards.map((c) => c.card_id).join(","), ids.join(","), "an encoded deck's card ids decode");
+  eq(await P.deckLink(db, loaded.deck), "https://packs.ink/?d=abcdefghjkmn", "the link is the site's short link");
+  ok(calls.includes("deck_short_code:tok"), "an unlisted deck's short link is minted with its share token");
+  db.noCode = true;
+  eq(await P.deckLink(db, loaded.deck), "https://packs.ink/?deck=d1&token=tok", "no short code -> the long link");
+  eq(await P.deckLink(db, { ...loaded.deck, visibility: "private" }), null, "a private deck prints no link");
+  const k = P.posterCosts(idx, loaded.cards);
+  eq(Math.round(k.nonFoil * 100), Math.round((1.25 * 4 + 2.5 * 2 + 3.75 * 1) * 100), "non-foil total = per-copy x quantity");
+  eq(Math.round(k.maxRarity * 100), Math.round((10 * 4 + 10 * 2) * 100), "a card with no max-rarity price adds nothing");
+  const out = await P.deckPoster({ index: idx, assets: null, origin: "https://bot.example" }, loaded, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  ok(out && out.w === POSTER_W * SCALE && out.h > 1000, `the poster draws at the site's 2x width (${out && out.w} x ${out && out.h})`);
+  const sig = out && out.png.slice(0, 4);
+  ok(sig && sig[0] === 0x89 && sig[1] === 0x50 && sig[2] === 0x4e && sig[3] === 0x47, "the poster is a PNG");
+  const none = await P.deckPoster({ index: idx, assets: null, origin: "x" }, { ...loaded, cards: [{ card_id: "crd_unknown", quantity: 4 }] });
+  eq(none, null, "a deck with no card the index knows draws nothing");
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

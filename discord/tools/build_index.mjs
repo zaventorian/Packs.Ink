@@ -64,6 +64,8 @@ const site = loadSite([
   // /new: the site's own reveal reel, to check the inputs stored below still
   // reproduce it.
   "revealRotation", "REVEAL_WINDOW_HOURS",
+  // /decks: the deck poster's prices, per printing (see "Deck poster prices").
+  "posterDeckCosts", "posterVariantsByName",
 ]);
 
 const CARDS_COLS = "id,set_id,name,version,rarity,ink,inks,collector_number,cost,inkable,card_type,"
@@ -491,6 +493,47 @@ if (process.argv.includes("--no-art") || process.argv.includes("--no-tiles")) {
     console.log(`::warning::card tiles skipped: ${String(e && e.stack || e).slice(0, 400)}`);
     mkdirSync(tileDir, { recursive: true });
     for (const c of identities) for (const p of c.p) delete p.tl;
+  }
+}
+
+// ── Deck poster prices ──────────────────────────────────────────────────
+// The poster's Non-foil / Foil / Max rarity totals are the site's own
+// posterDeckCosts, which prices each card on its own and multiplies by the
+// quantity. So each printing carries its ONE-copy prices, worked out here over
+// the site's catalog rows exactly as the poster does, and the Worker sums
+// dp x quantity: dp = [non-foil, foil, max rarity], null where the site adds
+// nothing for that card.
+{
+  const byId = {};
+  for (const r of rows) if (r.card_id) (byId[r.card_id] ||= []).push(r);
+  const vbn = site.posterVariantsByName(byId);
+  const cents = (v, hits) => (hits ? Math.round(v * 100) / 100 : null);
+  let priced = 0;
+  for (const c of identities) for (const p of c.p) {
+    const meta = (byId[p.id] || [])[0];
+    if (!meta) continue;
+    const k = site.posterDeckCosts([{ card_id: p.id, quantity: 1, meta }], byId, vbn);
+    const dp = [cents(k.nonFoil, k.nfHits), cents(k.foil, k.fHits), cents(k.maxRarity, k.mrHits)];
+    if (dp.some((v) => v != null)) { p.dp = dp; priced++; }
+  }
+  console.log(`  deck poster prices: ${priced} printings`);
+}
+
+// ── The deck poster's card pictures ─────────────────────────────────────
+// See bake_thumbs.mjs: one picture per printing, for the poster /decks draws.
+// Like a tile, never fatal: a card with no picture draws as an empty box.
+// --no-art skips it too (it downloads card art); --no-thumbs skips only this.
+const thumbDir = fileURLToPath(new URL("../public/thumb/", import.meta.url));
+if (process.argv.includes("--no-art") || process.argv.includes("--no-thumbs")) {
+  mkdirSync(thumbDir, { recursive: true });
+} else {
+  try {
+    const { bakeThumbs } = await import("./bake_thumbs.mjs");
+    const t = await bakeThumbs(identities, { artDir });
+    for (const f of t.failed.slice(0, 10)) console.log(`::warning::deck poster picture not baked: ${f}`);
+  } catch (e) {
+    console.log(`::warning::deck poster pictures skipped: ${String(e && e.stack || e).slice(0, 400)}`);
+    mkdirSync(thumbDir, { recursive: true });
   }
 }
 

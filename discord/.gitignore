@@ -8,5 +8,7 @@ node_modules/
 public/art/
 # Drawn by tools/bake_tiles.mjs at deploy time; never committed.
 public/tile/
+# Baked by tools/bake_thumbs.mjs at deploy time; never committed.
+public/thumb/
 # Card art bake_tiles.mjs downloads, kept between runs (actions/cache in CI).
 .tile-art-cache/

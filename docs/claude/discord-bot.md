@@ -562,6 +562,49 @@ move is usually one listing (Low changes on ~9% of cards a day): the daily of
   every booster set's week as a bar, then the market chart). Daily sections carry
   no thumbnails beside the board. The fonts carry no ▲ ▼ →, so those are drawn.
 
+### 2026-12-06: /decks draws the site's deck poster
+
+Zaven: share a deck as the packs.ink deck image, including a deck made five
+minutes ago, so the bot DRAWS the poster from live data when asked (no
+browser, no pre-baked images). "New drawing is fine, since we can make it match
+the site (write some rule somewhere that if we ever change one we change both)."
+
+- **⚠ ONE POSTER, TWO DRAWINGS.** `DeckPosterModal` (Index.html) and
+  `discord/src/deckimage.js` draw the same poster. Two tripwires keep them
+  together:
+  - the maths is shared top-level code (`posterDeckCards`, `posterDeckCosts`,
+    `posterInkSlices`, `posterDeckStats`, `posterLegendShape`,
+    `posterTitleSize`, `posterMetaLine`, `deckDisplayTitle`, `displayUrl`,
+    `groupLandscapeRuns`…) copied verbatim by `extract_site.mjs`, so the copy
+    guard fails when it drifts;
+  - the LAYOUT (sizes, colours, spacing) between the two pairs of
+    `DECK-POSTER-LAYOUT` markers is fingerprinted: the guard fails until
+    `deckimage.js` is redrawn and `POSTER_LAYOUT_FINGERPRINT` refreshed.
+    Comment-only lines don't count. **Before refreshing, compare a side-by-side
+    of the site's export and the bot's drawing.**
+- **It matches the EXPORT, not the live preview.** html2canvas draws SVG
+  `<text>` without web fonts, so the donut numbers come out in the browser's
+  fallback sans: the bot bakes Arimo (Arial's metric clone) for them. The
+  site's export (Windows Chrome) shows the centre numbers a touch heavier and
+  wider than Arimo Bold, likely a heavier fallback face for weight 800; it
+  differs by platform, so the bot does not chase it. The swatches' 1px box-shadow ring does not survive html2canvas either,
+  so neither draws one.
+- A portrait card's `<img>` is INLINE, so each portrait row is 1.4W plus the
+  14px body font's descent (~5px): the bot adds it, or a 4-row deck comes out
+  ~40px short.
+- The QR is `createDataURL(4, 4)`: 4px modules in a 4 PIXEL (one-module)
+  margin, not a 4-module quiet zone. The link is the site's short link
+  (`deck_short_code` RPC → `packs.ink/?d=<code>`), the same code the site gets.
+- Card pictures: `tools/bake_thumbs.mjs` bakes one 255x357 256-colour PNG per
+  printing (a Location turned a quarter clockwise, as the site's CSS turns it)
+  into `public/thumb/` from the tile baker's art cache. The Worker inflates
+  them with `DecompressionStream`; a missing one draws an empty box.
+- Fonts: `tools/bake_poster_font.py` (Cinzel, Nunito Sans, Arimo; 4-bit alpha
+  at 2x) → `src/posterfont.generated.js`.
+- Cost: ~0.6 s of CPU per poster in Node (a ~3.6 MB PNG at 2000 px wide). The
+  Workers FREE plan's 10 ms cannot draw one; this needs Workers Paid.
+- Not drawn yet: the legality banner and the Coconut leader tile.
+
 ### 2026-10-06: review fixes
 
 Each is guarded (section 10 of `test_discord_bot.mjs`, and `test_discord_reports.py`).

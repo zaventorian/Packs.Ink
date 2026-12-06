@@ -7,6 +7,62 @@ const SITE_ORIGIN = "https://packs.ink";
 const _t = (s, v) => !v ? s : String(s).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
 const _term = (kind, v) => v;
 // ---- site ----
+const DECK_ENC_KEY_B64 = "TFS-sPPVpi6lHP4MDDD1_VMS5csp0eggEnIIgqcCVYo";
+// ---- site ----
+const DECK_ENC_PREFIX = "e1:";
+// ---- site ----
+let _deckAesKey = null, _deckMacKey = null;
+// ---- site ----
+function _deckB64e(bytes){ let s=""; for(const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+// ---- site ----
+function _deckB64d(str){ str = String(str).replace(/-/g,"+").replace(/_/g,"/"); while(str.length%4) str+="="; const bin=atob(str); const out=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
+// ---- site ----
+async function _deckKeys(){
+  if(_deckAesKey) return {aes:_deckAesKey, mac:_deckMacKey};
+  const raw = _deckB64d(DECK_ENC_KEY_B64);
+  _deckAesKey = await crypto.subtle.importKey("raw", raw, {name:"AES-GCM"}, false, ["encrypt","decrypt"]);
+  _deckMacKey = await crypto.subtle.importKey("raw", raw, {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  return {aes:_deckAesKey, mac:_deckMacKey};
+}
+// ---- site ----
+const _deckTE = new TextEncoder(), _deckTD = new TextDecoder();
+// ---- site ----
+async function encDeckDet(plain){
+  if(plain == null) return plain;
+  const {aes, mac} = await _deckKeys();
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", mac, _deckTE.encode("iv:"+String(plain))));
+  const iv = sig.slice(0,12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, aes, _deckTE.encode(String(plain))));
+  const buf = new Uint8Array(12 + ct.length); buf.set(iv,0); buf.set(ct,12);
+  return DECK_ENC_PREFIX + _deckB64e(buf);
+}
+// ---- site ----
+async function decDeck(token){
+  if(typeof token !== "string" || !token.startsWith(DECK_ENC_PREFIX)) return token; // plaintext passthrough
+  try {
+    const {aes} = await _deckKeys();
+    const buf = _deckB64d(token.slice(DECK_ENC_PREFIX.length));
+    const iv = buf.slice(0,12), ct = buf.slice(12);
+    return _deckTD.decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, aes, ct));
+  } catch(e){ return token; }
+}
+// ---- site ----
+async function decDeckMeta(row){
+  if(!row) return row;
+  if("name" in row) row.name = await decDeck(row.name);
+  if("description" in row) row.description = await decDeck(row.description);
+  return row;
+}
+// ---- site ----
+async function decDeckCards(rows){
+  if(!Array.isArray(rows)) return rows;
+  return Promise.all(rows.map(async r => {
+    const o = {...r};
+    if("card_id" in o) o.card_id = await decDeck(o.card_id);
+    return o;
+  }));
+}
+// ---- site ----
 const SPLIT_PRINTING_CARD_IDS = new Set([
   "crd_ae7e91462bfc4861bbf97e99ed53a1c1",  // Genie - On the Job (Enchanted #209): Normal vs Two Swords
   "crd_b5e74b533270492982dff9472aee8664",  // Peter Pan - Pirate's Bane (Enchanted #215): Normal vs Text Error
@@ -861,9 +917,289 @@ function priceStanding(rows, opts){
   return null;
 }
 // ---- site ----
+const INK_COLORS = {
+  Amber:    {bg:"#fce4a8", border:"#d4a93b", text:"#4a3000"},
+  Amethyst: {bg:"#dccdec", border:"#8e6cb0", text:"#3a1955"},
+  Emerald:  {bg:"#c2e3c5", border:"#3f9352", text:"#0e3d20"},
+  Ruby:     {bg:"#f5c8cf", border:"#c64c5a", text:"#4d0d1a"},
+  Sapphire: {bg:"#c5dcf2", border:"#4d83bf", text:"#0d3257"},
+  Steel:    {bg:"#d6d9de", border:"#787e88", text:"#27292d"},
+};
+// ---- site ----
 const searchNorm = (s) => (s||"")
   .normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/['‘’`´]/g, "");
+// ---- site ----
+const isLandscapeCard = (row) =>
+  !!row && String(row.card_type || "").split(" - ").some(t => t === "Location" || t === "Battleground");
+// ---- site ----
+const groupLandscapeRuns = (items) => {
+  const out = [];
+  for(const c of items){
+    const landscape = isLandscapeCard(c.meta);
+    const prev = out[out.length-1];
+    if(landscape && prev && prev.landscape) prev.items.push(c);
+    else out.push({landscape, items:[c]});
+  }
+  return out;
+};
+// ---- site ----
+const landscapeRunSpan = (n, cols) => Math.min(cols, Math.max(2, Math.ceil(n * 1.4)));
+// ---- site ----
+const POSTER_LSCAPE_BADGE_ROOM = 35;
+// ---- site ----
+const POSTER_SECTION_ORDER = ["Character","Action","Song","Item","Location"];
+// ---- site ----
+const POSTER_INK_ORDER = ["Amber","Amethyst","Emerald","Ruby","Sapphire","Steel"];
+// ---- site ----
+const posterCardInks = (meta) => meta.inks?.length ? meta.inks : (meta.ink ? [meta.ink] : []);
+// ---- site ----
+const posterDeckCards = (deckCards, cardById, coconutSlug) => {
+  const seen = new Map();
+  for(const c of (deckCards || [])){
+    if(!c.card_id) continue;
+    if(seen.has(c.card_id)) seen.get(c.card_id).quantity += c.quantity;
+    else {
+      const meta = (cardById[c.card_id]||[])[0];
+      if(!meta) continue;
+      // Export quality: feed html2canvas the largest art. It rasterizes the
+      // <img> at the SOURCE bitmap's resolution, so the ~400w /normal/ asset
+      // (the only size in the slimmed catalog cache) left card art soft and
+      // rules text unreadable — worst when the PNG is zoomed on a phone.
+      // Upgrade the proxied URL's size segment to /large/ (Lorcast 734w);
+      // the proxy/Lorcast serve /large/ at the rewritten URL even on
+      // cache-replay sessions (img_large is stripped from cache), so no DB
+      // fetch is needed. Same transform the Mulligan view uses (~line 5775).
+      const rawImg = meta.img_large || meta.img_normal || meta.img_small;
+      const bigImg = rawImg ? rawImg.replace("/normal/", "/large/").replace("/small/", "/large/") : rawImg;
+      seen.set(c.card_id, {
+        card_id: c.card_id, quantity: c.quantity, meta,
+        img: bigImg,
+      });
+    }
+  }
+  const sectionOf = (t) => {
+    if(t === "Action - Song") return "Song";
+    const i = POSTER_SECTION_ORDER.indexOf(t);
+    return i < 0 ? "Other" : t;
+  };
+  const arr = Array.from(seen.values());
+  arr.sort((a,b) => {
+    const sa = POSTER_SECTION_ORDER.indexOf(sectionOf(a.meta.card_type));
+    const sb = POSTER_SECTION_ORDER.indexOf(sectionOf(b.meta.card_type));
+    if(sa !== sb) return (sa<0?99:sa) - (sb<0?99:sb);
+    const ca = a.meta.cost ?? 99, cb = b.meta.cost ?? 99;
+    if(ca !== cb) return ca - cb;
+    return (a.meta["Product Name"]||"").localeCompare(b.meta["Product Name"]||"");
+  });
+  // The leader's own card (the only 4-of) leads the grid, right beside the
+  // leader tile it matches. Stable partition — everything else keeps the
+  // section/cost order above.
+  const leader = getCoconutCard(coconutSlug);
+  if(leader){
+    const isLeaderCard = (x) => x.meta["Product Name"] === leader.associated;
+    return [...arr.filter(isLeaderCard), ...arr.filter(x => !isLeaderCard(x))];
+  }
+  return arr;
+};
+// ---- site ----
+const posterDeckInks = (cards) => {
+  const counts = new Map();
+  for(const c of cards){
+    for(const i of posterCardInks(c.meta)) counts.set(i, (counts.get(i)||0) + c.quantity);
+  }
+  return Array.from(counts.entries()).sort((a,b) => b[1]-a[1]).map(e => e[0]);
+};
+// ---- site ----
+const posterVariantsByName = (cardById) => {
+  const m = new Map();
+  for(const arr of Object.values(cardById || {})){
+    for(const r of (arr || [])){
+      const n = r?.["Product Name"];
+      if(!n) continue;
+      if(!m.has(n)) m.set(n, []);
+      m.get(n).push(r);
+    }
+  }
+  return m;
+};
+// ---- site ----
+const posterDeckCosts = (cards, cardById, variantsByName) => {
+  const priceOf = (v) => v?.["Low Price"] ?? v?.["TCGPlayer Market"] ?? null;
+  let nonFoil = 0, foil = 0, maxRarity = 0;
+  let nfHits = 0, fHits = 0, mrHits = 0;
+  for(const c of cards){
+    const productName = c.meta?.["Product Name"];
+    const byId = (cardById[c.card_id] || []).filter(Boolean);
+    const byName = (productName && variantsByName.get(productName)) || [];
+    // Dedupe by (card_id|tcg_printing) — byId variants are a subset of byName.
+    const seen = new Set();
+    const variants = [];
+    for(const v of [...byId, ...byName]){
+      const k = (v.card_id||"") + "|" + (v.tcg_printing||v.Printing||"");
+      if(seen.has(k)) continue;
+      seen.add(k);
+      variants.push(v);
+    }
+    if(!variants.length && c.meta) variants.push(c.meta);
+    const normal = variants.find(v => v?.Printing === "Normal" || v?.tcg_printing === "Normal");
+    const normalPrice = priceOf(normal);
+    if(normalPrice != null){ nonFoil += normalPrice * c.quantity; nfHits++; }
+
+    const foilVariants = variants.filter(v => {
+      if(!v) return false;
+      const rar = v.Rarity || "";
+      if(/Enchanted|Iconic|Epic/i.test(rar)) return false;
+      return v.Printing === "Foil" || /foil/i.test(v.tcg_printing||"");
+    });
+    const foilPrices = foilVariants.map(priceOf).filter(p => p != null);
+    const foilPrice = foilPrices.length ? Math.min(...foilPrices) : null;
+    if(foilPrice != null){ foil += foilPrice * c.quantity; fHits++; }
+
+    const chaseVariants = variants.filter(v => {
+      if(!v) return false;
+      const rar = v.Rarity || "";
+      if(!/Enchanted|Iconic|Epic|Promo/i.test(rar)) return false;
+      const p = priceOf(v);
+      if(p == null) return false;
+      return true;
+    });
+    const chasePrices = chaseVariants.map(priceOf).filter(p => p != null);
+    const chaseMax = chasePrices.length ? Math.max(...chasePrices) : null;
+    const mr = chaseMax ?? normalPrice;
+    if(mr != null){ maxRarity += mr * c.quantity; mrHits++; }
+  }
+  return {nonFoil, foil, maxRarity, nfHits, fHits, mrHits};
+};
+// ---- site ----
+const posterCostBuckets = (cards) => {
+  const b = Array.from({length:9}, () => ({}));
+  for(const c of cards){
+    const cost = c.meta.cost == null ? 0 : Math.max(0, Math.min(9, c.meta.cost));
+    if(cost < 1) continue;
+    const inks = (c.meta.inks && c.meta.inks.length)
+      ? c.meta.inks : (c.meta.ink ? [c.meta.ink] : []);
+    // Dual-ink: composite key like "Emerald/Sapphire". Single: solo ink.
+    // No-ink: Steel placeholder.
+    const key = !inks.length ? "Steel"
+              : inks.length === 1 ? inks[0]
+              : inks.slice(0,2).join("/");
+    b[cost-1][key] = (b[cost-1][key]||0) + c.quantity;
+  }
+  return b;
+};
+// ---- site ----
+const posterSegmentSortOrder = (key) => {
+  if(key.includes("/")){
+    // Dual segments stack after single-ink segments. Within duals, sort
+    // alphabetically for deterministic placement.
+    return [1, key];
+  }
+  const i = POSTER_INK_ORDER.indexOf(key);
+  return [0, i < 0 ? 99 : i];
+};
+// ---- site ----
+const posterOrderedSegments = (bucket) => Object.keys(bucket).sort((a,b) => {
+  const [pa, ka] = posterSegmentSortOrder(a);
+  const [pb, kb] = posterSegmentSortOrder(b);
+  if(pa !== pb) return pa - pb;
+  return String(ka).localeCompare(String(kb));
+});
+// ---- site ----
+const posterCurveMax = (costBuckets) => Math.max(1, ...costBuckets.map(b =>
+  Object.values(b).reduce((s,v) => s+v, 0)));
+// ---- site ----
+const posterDeckStats = (cards) => {
+  let chars=0, actions=0, songs=0, items=0, locations=0, inkable=0, uninkable=0;
+  for(const c of cards){
+    const t = c.meta.card_type;
+    if(t === "Character") chars += c.quantity;
+    else if(t === "Action") actions += c.quantity;
+    else if(t === "Song" || t === "Action - Song") songs += c.quantity;
+    else if(t === "Item") items += c.quantity;
+    else if(t === "Location") locations += c.quantity;
+    if(c.meta.inkable === false) uninkable += c.quantity;
+    else inkable += c.quantity;
+  }
+  return {chars, actions, songs, items, locations, inkable, uninkable};
+};
+// ---- site ----
+const posterInkSlices = (cards) => {
+  const m = new Map();
+  for(const c of cards){
+    const inks = posterCardInks(c.meta);
+    const key = !inks.length ? "None" : inks.length === 1 ? inks[0] : inks.slice(0,2).join("/");
+    m.set(key, (m.get(key)||0) + c.quantity);
+  }
+  return Array.from(m.entries())
+    .sort((a,b) => (a[0].includes("/") - b[0].includes("/")) || (b[1]-a[1]))
+    .map(([k,v]) => {
+      const pair = k.includes("/") ? k.split("/") : null;
+      return {
+        label: pair ? pair.join(" / ") : k,
+        // Short form for the two-column legend: "Amethyst / Sapphire" is ~105px
+        // at 11px and a column there is ~85px, so the full name pushed the count
+        // out past the panel (reported 2026-09-18).
+        short: pair ? pair.map(s => s.slice(0,3)).join(" / ") : k,
+        value: v,
+        color: pair ? "#475569" : (INK_COLORS[k]?.border || "#888"),
+        pair,
+      };
+    });
+};
+// ---- site ----
+const posterTypeSlices = (stats) => [
+  {label:"Characters", value:stats.chars, color:"#5b9bd5"},
+  {label:"Actions", value:stats.actions, color:"#3f8e88"},
+  {label:"Songs", value:stats.songs, color:"#8a6fc0"},
+  {label:"Items", value:stats.items, color:"#c07f3c"},
+  {label:"Locations", value:stats.locations, color:"#6f9e57"},
+];
+// ---- site ----
+const posterInkwellSlices = (stats) => [
+  {label:"Inkable", value:stats.inkable, color:"#e8c547"},
+  {label:"Uninkable", value:stats.uninkable, color:"#15161c"},
+];
+// ---- site ----
+const DASH_LEGEND_ONE_COL = 5;
+// ---- site ----
+const posterLegendShape = (slices) => {
+  const n = slices.filter(s => s.value > 0).length;
+  const cols = n > DASH_LEGEND_ONE_COL ? 2 : 1;
+  const hasDual = slices.some(s => s.value > 0 && s.short && s.short !== s.label);
+  // One column needs room for a full dual name; two columns hold the short form.
+  const width = cols === 2 ? 168 : hasDual ? 150 : 108;
+  return {cols, rows: Math.ceil(n / cols), width};
+};
+// ---- site ----
+const posterTitleSize = (title) => title.length > 44 ? 20 : title.length > 26 ? 26 : 34;
+// ---- site ----
+const posterMetaLine = (deck, tournamentContext, creatorName) => {
+  const fromEvent = !(deck?.name || "").trim() && !!tournamentContext?.tournament_name;
+  return tournamentContext
+    ? [!fromEvent && tournamentContext.tournament_name,
+       !fromEvent && tournamentContext.place,
+       tournamentContext.num_players && `${tournamentContext.num_players} players`,
+       tournamentContext.player_name && `by ${tournamentContext.player_name}`].filter(Boolean).join(" · ")
+    : (creatorName ? `by ${creatorName}` : "");
+};
+// ---- site ----
+const posterInkLabel = (deckInks, coconut) =>
+  deckInks.slice(0, coconut ? COCONUT_INK_LIMIT : 2).join(" · ") || "—";
+// ---- site ----
+const posterBgColors = (deckInks) => deckInks.slice(0, 2).map(i => (INK_COLORS[i]?.border) || "#3c3c3c");
+// ---- site ----
+const deckDisplayTitle = (deck, tournamentContext) => {
+  const named = (deck?.name || "").trim();
+  if(named) return named;
+  if(tournamentContext?.tournament_name){
+    return tournamentContext.tournament_name
+      + (tournamentContext.place ? ` — ${tournamentContext.place}` : "");
+  }
+  return "Untitled deck";
+};
+// ---- site ----
+const displayUrl = (url) => String(url || "").replace(/^https?:\/\//, "");
 // ---- site ----
 const SEALED_DISPLAY_TYPE_FOR = {
   "Booster Box":         "Booster Boxes",
@@ -1226,6 +1562,170 @@ const scLocalTime12 = (hhmm) => {
   return `${h}:${m[2]} ${ap}`;
 };
 // ---- site ----
+const COCONUT_INK_LIMIT = 3;
+// ---- site ----
+const COCONUT_CARDS = [
+  {slug:"ariel-spectacular-singer", cn:2, name:"Ariel", version:"Spectacular Singer",
+   ink:"Amber", artist:"Alice Pisoni", associated:"Ariel - Spectacular Singer",
+   ability:"Whenever a Princess character of yours sings a song, gain lore equal to her {L}."},
+  {slug:"pocahontas-peacekeeper", cn:17, name:"Pocahontas", version:"Peacekeeper",
+   ink:"Amber", associated:"Pocahontas - Peacekeeper",
+   ability:"Once during your turn, you may choose a character. Until the start of your next turn, they get +1 {L} and can't challenge and must quest if able."},
+  {slug:"stitch-rock-star", cn:4, name:"Stitch", version:"Rock Star",
+   ink:"Amber", associated:"Stitch - Rock Star",
+   ability:"Once during your turn, you may play a character with cost 2 or less for free. If that character was named Lilo or Stitch, chosen character gets +1 {L} this turn."},
+
+  {slug:"dumbo-ninth-wonder-of-the-universe", cn:18, name:"Dumbo", version:"Ninth Wonder of the Universe",
+   ink:"Amethyst", associated:"Dumbo - Ninth Wonder of the Universe",
+   ability:"You may use the {E} abilities of your characters the turn they're played."},
+  {slug:"snow-white-merry-as-the-morning", cn:9, name:"Snow White", version:"Merry as the Morning",
+   ink:"Amethyst", associated:"Snow White - Merry as the Morning",
+   ability:"Once per game during your turn, you may reveal your hand. If you have a Snow White and 7 or more Seven Dwarfs character cards with different names among the cards in your hand, in your discard, and in play, this [Coconut] gains \"Your characters get +2 {L}.\""},
+  {slug:"winnie-the-pooh-hunny-wizard", cn:3, name:"Winnie the Pooh", version:"Hunny Wizard",
+   ink:"Amethyst", associated:"Winnie the Pooh - Hunny Wizard",
+   ability:"Whenever you play a character without an ability, you may pay 1 {I} to draw a card."},
+
+  {slug:"donald-duck-fred-honeywell", cn:10, name:"Donald Duck", version:"Fred Honeywell",
+   ink:"Emerald", associated:"Donald Duck - Fred Honeywell",
+   ability:"You pay 1 {I} less to use Boost abilities and to play characters or locations with Boost."},
+  // Plays its bonus card from OUTSIDE the deck — see `bonus` below.
+  {slug:"robin-hood-sneaky-sleuth", cn:14, name:"Robin Hood", version:"Sneaky Sleuth",
+   ink:"Emerald", associated:"Robin Hood - Sneaky Sleuth",
+   bonus:"Robin's Bow",
+   ability:"At the start of your first turn, you may play an item card named Robin's Bow from your collection for free.\nWhenever you play a character named Robin Hood, deal 1 damage to chosen opposing character or location."},
+  {slug:"ursula-deceiver-of-all", cn:5, name:"Ursula", version:"Deceiver of All",
+   ink:"Emerald", associated:"Ursula - Deceiver of All",
+   ability:"Your characters count as having +1 cost for singing songs. Your characters named Ursula count as having +2 cost instead."},
+
+  {slug:"mickey-mouse-brave-little-tailor", cn:6, name:"Mickey Mouse", version:"Brave Little Tailor",
+   ink:"Ruby", associated:"Mickey Mouse - Brave Little Tailor",
+   ability:"Mickey Mouse character cards in your hand, deck, and discard gain Shift 2 {I}."},
+  {slug:"mr-incredible-super-strong", cn:11, name:"Mr. Incredible", version:"Super Strong",
+   ink:"Ruby", associated:"Mr. Incredible - Super Strong",
+   ability:"Whenever you play a Super character, they gain Rush this turn and you may exert chosen opposing character with less {S} than them."},
+  {slug:"sisu-emboldened-warrior", cn:16, name:"Sisu", version:"Emboldened Warrior",
+   ink:"Ruby", associated:"Sisu - Emboldened Warrior",
+   ability:"All characters with more {S} than each opposing character can quest the turn they're played."},
+
+  {slug:"moana-curious-explorer", cn:12, name:"Moana", version:"Curious Explorer",
+   ink:"Sapphire", associated:"Moana - Curious Explorer",
+   ability:"During your turn, if you have a Moana, Heihei, or Pua character in play, you may ink an additional card."},
+  {slug:"mufasa-ruler-of-pride-rock", cn:7, name:"Mufasa", version:"Ruler of Pride Rock",
+   ink:"Sapphire", associated:"Mufasa - Ruler of Pride Rock",
+   ability:"Once during your turn, you may pay 5 {I} to put the top 2 cards of your deck into your inkwell facedown and exerted."},
+  // The only leader that grants a SECOND copy-limit exception via its own text.
+  {slug:"nick-wilde-wily-fox", cn:8, name:"Nick Wilde", version:"Wily Fox",
+   ink:"Sapphire", artist:"Brian Weisz", associated:"Nick Wilde - Wily Fox",
+   extraLimits:{"Pawpsicle":4},
+   ability:"You can have up to 4 copies of an item card named Pawpsicle in your deck.\nOnce during your turn, you may banish 4 of your items. If you do, gain 4 lore."},
+
+  {slug:"john-silver-greedy-treasure-seeker", cn:13, name:"John Silver", version:"Greedy Treasure Seeker",
+   ink:"Steel", associated:"John Silver - Greedy Treasure Seeker",
+   ability:"Each of your locations gains Resist +1 for each character there."},
+  {slug:"scar-finally-king", cn:1, name:"Scar", version:"Finally King",
+   ink:"Steel", associated:"Scar - Finally King",
+   ability:"During your turn, you pay 1 {I} less for the first Ally character you play."},
+  // First "[Format Coconut] • Beta 2" card, revealed 2026-09-15. Beta 2 renders
+  // print no collector number and Ravensburger has published no Beta 2 list, so
+  // ⚠ cn 19 is OURS — it continues 1–18 and names the art object. It is also
+  // displayed as the card's number ("Format Coconut #19") and is what a bare
+  // `19` in smart search matches, so renumber here and re-upload the art if the
+  // official list disagrees. Decks store the slug, so a renumber costs nothing
+  // else.
+  {slug:"the-vine-towering-stalk", cn:19, name:"The Vine", version:"Towering Stalk",
+   ink:"Steel", artist:"Nicholas Kole", associated:"The Vine - Towering Stalk",
+   revealed:"2026-09-15",
+   ability:"Once during your turn, for each Floodborn character you have in play, you may pay 1 {I} less for the next Floodborn character you play this turn."},
+  {slug:"tinker-bell-giant-fairy", cn:15, name:"Tinker Bell", version:"Giant Fairy",
+   ink:"Steel", associated:"Tinker Bell - Giant Fairy",
+   ability:"Whenever one of your other abilities or actions deals damage to an opposing character, deal 1 damage to that character."},
+
+  // Second "[Format Coconut] • Beta 2" wave, revealed 2026-09-17. cn continues
+  // from 19 per the numbering rule on that entry above — these are OURS, not
+  // Ravensburger's. Art uploaded to card-art/coconut/020–025.jpg (+ thumbs)
+  // via scripts/upload_coconut_art.py, 2026-09-18.
+  //
+  // ⚠ EVERY LEADER IN THIS WAVE IS DUAL-INK (Zaven, 2026-09-17: "all new
+  // coconut leaders are dual ink") — the first time Coconut has had one at
+  // all. Confirmed from the beta render's own two ink-shield icons (not just
+  // the title-band gradient, which only carries the DOMINANT of the two and
+  // was what the first read of these cards missed for 4 of 6). `inks` holds
+  // both in PRINT order (left icon first, matching the catalog's own dual-ink
+  // convention); `ink` stays the first/primary one for every call site that
+  // still reads a single value. `coconutInks(c)` below is the one accessor —
+  // route through it rather than reading `c.ink/c.inks` directly.
+  {slug:"woody-buzz-lightyear-best-buddies", cn:20, name:"Woody & Buzz Lightyear", version:"Best Buddies",
+   ink:"Amber", inks:["Amber","Emerald"], artist:"Marcel Berg", associated:"Woody & Buzz Lightyear - Best Buddies",
+   revealed:"2026-09-17",
+   ability:"Once during your turn, you may pay 1 {I} less for the next Toy character you play this turn. If you do and you have a character named Woody and a character named Buzz Lightyear in play, draw a card."},
+  {slug:"the-madrigal-family-every-generation", cn:21, name:"The Madrigal Family", version:"Every Generation",
+   ink:"Amber", inks:["Amber","Sapphire"], artist:"LadyShalirin", associated:"The Madrigal Family - Every Generation",
+   revealed:"2026-09-17",
+   ability:"During your turn, whenever you remove 1 or more damage from one of your characters, you may ready them. If you do, they can't quest or challenge for the rest of this turn."},
+  {slug:"peter-pan-tinker-bell-fast-friends", cn:22, name:"Peter Pan & Tinker Bell", version:"Fast Friends",
+   ink:"Amethyst", inks:["Amethyst","Ruby"], artist:"Alice Pisoni", associated:"Peter Pan & Tinker Bell - Fast Friends",
+   revealed:"2026-09-17",
+   ability:"Once during your turn, you may give chosen character Evasive until the start of your next turn. If they already had Evasive, they get +1 {S} until the start of your next turn."},
+  {slug:"aladdin-genie-mischievous-pals", cn:23, name:"Aladdin & Genie", version:"Mischievous Pals",
+   ink:"Amethyst", inks:["Amethyst","Emerald"], artist:"Natalia Trykowska", associated:"Aladdin & Genie - Mischievous Pals",
+   revealed:"2026-09-17",
+   ability:"Whenever you draw a card during your turn, if it's the third card you drew this turn, gain 2 lore."},
+  {slug:"belle-beast-certain-as-the-sun", cn:24, name:"Belle & Beast", version:"Certain as the Sun",
+   ink:"Ruby", inks:["Ruby","Sapphire"], artist:"Ian MacDonald", associated:"Belle & Beast - Certain as the Sun",
+   revealed:"2026-09-17",
+   ability:"Whenever one of your characters with cost 5 or more readies, draw a card."},
+  {slug:"darkwing-duck-launchpad-st-canards-finest", cn:25, name:"Darkwing Duck & Launchpad", version:"St. Canard's Finest",
+   ink:"Sapphire", inks:["Sapphire","Steel"], artist:"Carlos Luzzi", associated:"Darkwing Duck & Launchpad - St. Canard's Finest",
+   revealed:"2026-09-17",
+   ability:"During your turn, whenever an opposing character is banished in a challenge, gain 1 lore. If they were a Villain character, gain 3 lore instead."},
+
+  // Beta 2, revealed 2026-09-24. cn 26 is OURS, continuing the numbering rule
+  // on The Vine above. Single-ink (one Emerald shield on the render).
+  {slug:"pete-bad-guy", cn:26, name:"Pete", version:"Bad Guy",
+   ink:"Emerald", artist:"Hedvig Häggman-Sund", associated:"Pete - Bad Guy",
+   revealed:"2026-09-24",
+   ability:"Whenever you play an action, if it's the second action you played this turn, chosen opposing character gains Reckless and can't challenge your characters or locations until the start of your next turn."},
+
+  // Beta 2, revealed 2026-10-01. cn 27 is OURS, continuing the numbering rule on
+  // The Vine above. Single-ink (Amber). ⚠ The first leader with NO version: its
+  // associated card is the Item "The Black Cauldron", whose Product Name is bare,
+  // so `version` is omitted and `associated` is just the name. Everything that
+  // names a leader goes through `coconutDisplayName`, which copes.
+  {slug:"the-black-cauldron", cn:27, name:"The Black Cauldron",
+   ink:"Amber", artist:"Kaitlin Cuthbertson", associated:"The Black Cauldron",
+   revealed:"2026-10-01",
+   ability:"Whenever one of your characters is banished, you may put that card from your discard under one of your items named The Black Cauldron faceup."},
+
+  // Beta 2, revealed 2026-10-08. cn 28 is OURS, continuing the numbering rule on
+  // The Vine above. Single-ink (Amethyst). Its associated card is the Set 13
+  // Merida - Wisp Conjurer (the render's own "up to 4 copies" line), whose own text
+  // is the draw half of the same engine: she may enter exerted to draw, and she
+  // draws whenever another character of yours enters exerted.
+  {slug:"merida-wisp-conjurer", cn:28, name:"Merida", version:"Wisp Conjurer",
+   ink:"Amethyst", artist:"Javi Salas", associated:"Merida - Wisp Conjurer",
+   revealed:"2026-10-08",
+   ability:"Once during your turn, you may have the next character you play this turn enter play exerted.\nWhenever a character of yours enters play exerted, you may pay 1 {I} to gain 1 lore."},
+
+  // Beta 2, revealed 2026-10-15. cn 29 is OURS, continuing the numbering rule on
+  // The Vine above. Single-ink (Sapphire). Its associated card is Judy Hopps -
+  // Uncovering Clues from Whispers in the Well (a Detective, which is what the
+  // ability keys on).
+  {slug:"judy-hopps-uncovering-clues", cn:29, name:"Judy Hopps", version:"Uncovering Clues",
+   ink:"Sapphire", artist:"Jennifer Park", associated:"Judy Hopps - Uncovering Clues",
+   revealed:"2026-10-15",
+   ability:"Whenever one of your Detective characters quests, you may pay 2 {I} to put the top card of your deck into your inkwell facedown and exerted."},
+
+  // Beta 2. cn 30 is OURS, continuing the numbering rule on The Vine above.
+  // Single-ink (Ruby). Its associated card is Maui - Half-Shark from Azurite Sea
+  // (#124, the render's own "up to 4 copies" line). `revealed` is ASSUMED to be
+  // Thursday 2026-10-22, the weekly reveal day: the render was handed over on
+  // 2026-10-24 with no date on it. Correct it if the reveal was another day.
+  {slug:"maui-half-shark", cn:30, name:"Maui", version:"Half-Shark",
+   ink:"Ruby", artist:"Alexandria Neonakis", associated:"Maui - Half-Shark",
+   revealed:"2026-10-22",
+   ability:"During your turn, you pay 1 {I} less for the first action with cost 4 or more you play."},
+];
+// ---- site ----
 const REVEAL_WINDOW_HOURS = 96;
 // ---- site ----
 const REVEAL_MAX_CARDS = 36;
@@ -1276,4 +1776,8 @@ const revealSetLabel = (cards) => {
   for(const [s, k] of n){ if(k > topN){ top = s; topN = k; } }
   return (top && topN * 2 > (cards || []).length) ? top : null;
 };
-export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, MAINLINE_SETS, NEW_PULL_START, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cleanSealedName, computeSeriesDeltas, deriveSealedDisplayType, fixSealedLows, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, haversineMi, makeGradedPrintingLookup, normalizeRarity, pick, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };
+// ---- site ----
+const COCONUT_BY_SLUG = Object.fromEntries(COCONUT_CARDS.map(c => [c.slug, c]));
+// ---- site ----
+const getCoconutCard = (slug) => (slug && COCONUT_BY_SLUG[slug]) || null;
+export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COCONUT_BY_SLUG, COCONUT_CARDS, COCONUT_INK_LIMIT, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, DASH_LEGEND_ONE_COL, DECK_ENC_KEY_B64, DECK_ENC_PREFIX, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, INK_COLORS, MAINLINE_SETS, NEW_PULL_START, POSTER_INK_ORDER, POSTER_LSCAPE_BADGE_ROOM, POSTER_SECTION_ORDER, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, _deckAesKey, _deckB64d, _deckB64e, _deckKeys, _deckMacKey, _deckTD, _deckTE, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cleanSealedName, computeSeriesDeltas, decDeck, decDeckCards, decDeckMeta, deckDisplayTitle, deriveSealedDisplayType, displayUrl, encDeckDet, fixSealedLows, getCoconutCard, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, groupLandscapeRuns, haversineMi, isLandscapeCard, landscapeRunSpan, makeGradedPrintingLookup, normalizeRarity, pick, posterBgColors, posterCardInks, posterCostBuckets, posterCurveMax, posterDeckCards, posterDeckCosts, posterDeckInks, posterDeckStats, posterInkLabel, posterInkSlices, posterInkwellSlices, posterLegendShape, posterMetaLine, posterOrderedSegments, posterSegmentSortOrder, posterTitleSize, posterTypeSlices, posterVariantsByName, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };
