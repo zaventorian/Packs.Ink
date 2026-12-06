@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=563">
+<link rel="stylesheet" href="styles.css?v=564">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -12896,9 +12896,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   // often the only thing someone sees, so "why isn't this legal" has to travel
   // with it rather than living in a tooltip back in the editor.
   const posterIssues = useMemo(() => {
-    try { return checkDeckLegality(deck, cardById).issues || []; }
+    try { return checkDeckLegality(deck, cardById, null, tournamentContext?.tournament_format).issues || []; }
     catch(e){ return []; }
-  }, [deck, cardById]);
+  }, [deck, cardById, tournamentContext?.tournament_format]);
   const inkLabel = posterInkLabel(deckInks, posterCoconut);
   // ── DECK-POSTER-LAYOUT begin (see ONE POSTER, TWO DRAWINGS: the bot redraws this) ──
   const textColor = isLightBg ? "#1a1334" : "#fff";
@@ -59329,6 +59329,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
           tournament_id: tid,
           tournament_name: r.tournament_name,
           event_date: r.event_date,
+          tournament_format: r.tournament_format,
           num_players: r.num_players,
           place: r.place,
           place_rank: r.place_rank,
@@ -59346,7 +59347,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
     if(!want.length) return;
     for(const id of want) tournamentCtxAskedRef.current.add(id);
     const {data, error} = await sbClient.from("tournament_results_v")
-      .select("deck_id,tournament_id,tournament_name,event_date,num_players,place,place_rank,player_name")
+      .select("deck_id,tournament_id,tournament_name,event_date,tournament_format,num_players,place,place_rank,player_name")
       .in("deck_id", want);
     if(error){ console.warn("tournament context fetch:", error.message); return; }
     if(!data?.length) return;
@@ -61885,9 +61886,15 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
 // the user to pick one: Core Constructed is the more restrictive format
 // (60 cards + ≤2 inks + ≤4 of any card + all cards from currently-legal
 // sets), so a Core-legal deck is also Infinity-legal. Returns:
-//   format: "core" | "infinity" | "invalid"
-//   issues: [strings] — empty when format is core/infinity
-function checkDeckLegality(deck, cardById, setsByProductName){
+//   format: "core" | "infinity" | "invalid" (or "coconut" / "sealed", below)
+//   issues: [strings] — empty when format is core/infinity/sealed
+// tournamentFormat is the format of the event the deck was played in
+// (tournaments.format, via tournamentContext.tournament_format). A deck from a
+// Super Sealed event is built from that event's product, so the constructed
+// rules (60 cards, 2 inks, 4 copies, set rotation) don't apply to it: it is
+// "sealed" and legal. Without this every Worlds Sealed deck (50 cards, 3 inks)
+// printed NOT TOURNAMENT LEGAL on its poster.
+function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
   const issues = [];
   // Coconut is a DECLARED format: the deck carries its leader (see migration
   // 110). Core/Infinity are derived from the cards, so they can't express
@@ -61972,6 +61979,9 @@ function checkDeckLegality(deck, cardById, setsByProductName){
 
   // The structural rules above decide infinity vs invalid. Format = Core
   // additionally requires every card to be in a currently-legal set.
+  if(tournamentFormat === "sealed"){
+    return {format: "sealed", issues: [], total, inkCount: inks.size, coconut: null, legal: true};
+  }
   const legal = issues.length === 0;
   let format;
   if(isCoconut){
@@ -63551,7 +63561,8 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
     return Array.from(inks);
   }, [deck.cards, cardById]);
 
-  const legality = useMemo(() => checkDeckLegality(deck, cardById, setsByProductName), [deck, cardById, setsByProductName]);
+  const legality = useMemo(() => checkDeckLegality(deck, cardById, setsByProductName, tournamentContext?.tournament_format),
+    [deck, cardById, setsByProductName, tournamentContext?.tournament_format]);
 
   // Aggregate per-cost / per-ink / inkable / per-type counts for the charts.
   // Dual-ink cards form their own bucket keyed by the joined ink names
@@ -63662,7 +63673,9 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
   const uniqueCount = (deck.cards||[]).filter(c => (c.quantity||0) > 0).length;
   // "60/60" only while short of the 60-card minimum; at/above 60 just the
   // number (63/60 is a legal deck, so the "/60" reads as an error there).
-  const cardCountLabel = totalCount < 60 ? `${totalCount}/60` : `${totalCount}`;
+  // A Super Sealed deck has no 60-card floor (checkDeckLegality), so no "/60".
+  const sealedDeck = legality.format === "sealed";
+  const cardCountLabel = totalCount < 60 && !sealedDeck ? `${totalCount}/60` : `${totalCount}`;
   const totalValue = (deck.cards||[]).reduce((s,c) => {
     const rows = cardById[c.card_id] || [];
     return s + (cheapestCardPrice(rows) || 0) * c.quantity;
@@ -63915,11 +63928,13 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
                       ? _t("Legal {format} deck — {leader}, first to {lore} lore.", {format: _term("set", COCONUT_SET_NAME), leader: coconutDisplayName(legality.coconut), lore: COCONUT_LORE_GOAL})
                       : legality.issues.join(" • "))
                 : legality.format === "invalid" ? legality.issues.join(" • ") :
+                legality.format === "sealed" ? tourneyFormatLabel("sealed", true) :
                 legality.format === "core" ? _t("Legal in both Core Constructed and Infinity.") :
                 _t("Legal in Infinity. Contains cards from rotated-out sets, so not Core Constructed.")}>
         ${legality.format === "coconut" ? (legality.legal ? _t("Coconut") : html`${_t("Coconut")} ${uiIcon("warn", 11)}`)
         : legality.format === "core" ? _t("Core Constructed")
         : legality.format === "infinity" ? _t("Infinity")
+        : legality.format === "sealed" ? tourneyFormatLabel("sealed", true)
         : _t("Invalid Deck")}
       </span>
       ${/* Leader slot. Owners always see it AND can always use it — deliberately
@@ -64444,10 +64459,12 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
           <span class="dot"></span>${_t("HIGHLIGHT MISSING")}
         </button>`}
         <div style=${{marginLeft:"auto",marginRight:"2px",display:"flex",flexDirection:"column",alignItems:"flex-end",gap:"3px"}}>
-          <span class="deck-count-tag" title=${_t("{n} cards · {u} unique — Lorcana decks need at least 60", {n: totalCount, u: uniqueCount})}
+          <span class="deck-count-tag" title=${sealedDeck
+              ? `${_t("{n} cards", {n: totalCount})} · ${_t("{n} unique", {n: uniqueCount})}`
+              : _t("{n} cards · {u} unique — Lorcana decks need at least 60", {n: totalCount, u: uniqueCount})}
             style=${{fontSize:"13px",fontWeight:800,whiteSpace:"nowrap",letterSpacing:"0.2px",
               display:"flex",alignItems:"baseline",gap:"5px",
-              color: totalCount>=60 ? "var(--accent)" : "var(--text-muted)"}}>
+              color: totalCount>=60 || sealedDeck ? "var(--accent)" : "var(--text-muted)"}}>
             ${cardCountLabel}
             <span style=${{color:"var(--text-muted)",fontWeight:600,fontSize:"11px"}}>· ${_t("{n} unique", {n: uniqueCount})}</span>
           </span>
