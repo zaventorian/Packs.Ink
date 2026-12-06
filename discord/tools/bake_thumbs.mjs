@@ -10,13 +10,17 @@
 //
 // The pictures come from the same art the card tiles use (bake_tiles.mjs's
 // cache, so a daily deploy downloads only new cards): the site's own picture
-// for the printing. ⚠ A picture that cannot be baked is SKIPPED, never fatal:
+// for the printing. The baked picture is kept in that cache too, keyed by its
+// source and size, because the 256-colour quantising is the slow part (~14 min
+// for every printing on a laptop): a deploy re-bakes only new art.
+// ⚠ A picture that cannot be baked is SKIPPED, never fatal:
 // the poster draws that card as an empty rounded box.
 import sharp from "sharp";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { artBytes, tileArtSource } from "./bake_tiles.mjs";
+import { ART_CACHE, artBytes, tileArtSource } from "./bake_tiles.mjs";
 import { THUMB_W, THUMB_H, thumbFile, LOGO_FILE, LOGO_H, SCALE } from "../src/deckimage.js";
 
 export const THUMB_DIR = fileURLToPath(new URL("../public/thumb/", import.meta.url));
@@ -29,6 +33,11 @@ export async function bakeLogo(dir = THUMB_DIR) {
   writeFileSync(join(dir, LOGO_FILE), png);
   return png;
 }
+
+// Where a baked picture is kept between runs: changes with its source, its
+// turn and its size, so a resized poster re-bakes everything.
+const cachedThumb = (src, landscape) => join(ART_CACHE, "thumb-" + createHash("sha1")
+  .update(`${src}|${landscape ? "L" : "P"}|${THUMB_W}x${THUMB_H}`).digest("hex").slice(0, 20) + ".png");
 
 async function bakeOne(src, artDir, landscape) {
   let img = sharp(await artBytes(src, artDir));
@@ -51,21 +60,30 @@ export async function bakeThumbs(identities, { artDir, log = console.log, concur
     }
   }
   const t0 = Date.now(), failed = [];
-  let next = 0, baked = 0, bytes = 0;
+  let next = 0, baked = 0, fresh = 0;
   const work = async () => {
     while (next < jobs.length) {
       const j = jobs[next++];
       try {
-        const png = await bakeOne(j.src, artDir, j.landscape);
-        writeFileSync(join(THUMB_DIR, j.file), png);
-        baked++; bytes += png.length;
+        const cached = cachedThumb(j.src, j.landscape);
+        if (!existsSync(cached)) {
+          const png = await bakeOne(j.src, artDir, j.landscape);
+          mkdirSync(ART_CACHE, { recursive: true });
+          // Written aside and renamed in, so a half-written file is never read back.
+          const tmp = `${cached}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+          writeFileSync(tmp, png);
+          renameSync(tmp, cached);
+          fresh++;
+        }
+        copyFileSync(cached, join(THUMB_DIR, j.file));
+        baked++;
       } catch (e) {
         failed.push(`${j.label}: ${String(e.message || e).slice(0, 120)}`);
       }
     }
   };
   await Promise.all(Array.from({ length: concurrency }, work));
-  log(`thumbs: baked ${baked} of ${jobs.length} printings (${(bytes / 1e6).toFixed(0)} MB) in ${((Date.now() - t0) / 1000).toFixed(0)}s`
+  log(`thumbs: ${baked} of ${jobs.length} printings (${fresh} newly baked) in ${((Date.now() - t0) / 1000).toFixed(0)}s`
     + (failed.length ? `, ${failed.length} failed` : ""));
   return { baked, total: jobs.length, failed };
 }

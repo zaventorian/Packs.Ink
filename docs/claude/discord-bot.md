@@ -597,12 +597,22 @@ the site (write some rule somewhere that if we ever change one we change both)."
   (`deck_short_code` RPC → `packs.ink/?d=<code>`), the same code the site gets.
 - Card pictures: `tools/bake_thumbs.mjs` bakes one 255x357 256-colour PNG per
   printing (a Location turned a quarter clockwise, as the site's CSS turns it)
-  into `public/thumb/` from the tile baker's art cache. The Worker inflates
-  them with `DecompressionStream`; a missing one draws an empty box.
+  into `public/thumb/` from the tile baker's art cache. The baked PNGs are
+  cached there too (`thumb-<hash>.png`): quantising all ~3,600 takes ~14 min,
+  a warm deploy only copies. The Worker inflates them with
+  `DecompressionStream`; a missing one draws an empty box.
 - Fonts: `tools/bake_poster_font.py` (Cinzel, Nunito Sans, Arimo; 4-bit alpha
   at 2x) → `src/posterfont.generated.js`.
-- Cost: ~0.6 s of CPU per poster in Node (a ~3.6 MB PNG at 2000 px wide). The
-  Workers FREE plan's 10 ms cannot draw one; this needs Workers Paid.
+- Cost: ~1 s per poster in Node; the PNG is compressed by the platform's
+  zlib (`encodePNGNative`): ~2.2 MB for a 23-card deck, ~4.3 MB for a
+  48-card one (the fixed-Huffman encoder the charts use made 7.6 MB). Four
+  fit in one Discord message (25 MiB) and in `waitUntil`'s 30 s. The Workers
+  FREE plan's 10 ms cannot draw one; this needs Workers Paid.
+- The bot's index used to run the site's transform WITHOUT `is_stale` and the
+  raw-sales rollup, so a stale or absurd Low stayed the raw TCGplayer Low
+  (Elsa - Snow Queen's promo: $5,999.99 where the site shows its $2,357.80
+  eBay average). Fixed 2026-12-06; `/card`'s headline Low still comes from
+  the daily history, as before.
 - Not drawn yet: the legality banner and the Coconut leader tile.
 
 ### 2026-10-06: review fixes

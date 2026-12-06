@@ -22,7 +22,7 @@
 // exactly the size a 7-column grid cell is at 2x, so drawing one is a copy.
 
 import { POSTER_FONTS } from "./posterfont.generated.js";
-import { encodePNG } from "./png.js";
+import { encodePNGNative } from "./png.js";
 import qrcode from "../../vendor/qrcode.js";
 import * as S from "./site.generated.js";
 
@@ -282,7 +282,7 @@ async function inflateNative(z) {
 // picture (portrait THUMB_W x THUMB_H, a landscape card already turned);
 // logo: decoded RGBA; linkUrl: the QR's and footer's link, or null (a private
 // deck has none on the site either); dateStr: "12/6/2026".
-export function drawDeckPoster({ deck, tournamentContext = null, creatorName = null, deckCards, cardById,
+export async function drawDeckPoster({ deck, tournamentContext = null, creatorName = null, deckCards, cardById,
   costs, thumbs, logo, linkUrl = null, dateStr = "" }) {
   const cards = S.posterDeckCards(deckCards, cardById, deck.coconut_card);
   const coconut = null;   // leader tile not drawn (see the header comment)
@@ -468,7 +468,7 @@ export function drawDeckPoster({ deck, tournamentContext = null, creatorName = n
     const w = textWidth(u, "url");
     drawText(R, u, px(PAD + inner) - w, baselineIn("url", px(footTop + footH - 10 * NORMAL_LH("url")), 10, NORMAL_LH("url")), "url", TEXT);
   }
-  return { png: encodePNG(R.px, R.w, R.h), w: R.w, h: R.h, cards };
+  return { png: await encodePNGNative(R.px, R.w, R.h), w: R.w, h: R.h, cards };
 }
 
 function dashHead(R, label, x, y) {

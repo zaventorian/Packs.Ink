@@ -115,7 +115,7 @@ export async function deckPoster(deps, loaded, { creatorName = null, linkUrl = n
   ]);
   const thumbs = new Map();
   cards.forEach((c, i) => { if (pics[i]) thumbs.set(c.card_id, pics[i]); });
-  return drawDeckPoster({
+  return await drawDeckPoster({
     deck, tournamentContext, creatorName, deckCards, cardById,
     costs: posterCosts(deps.index, cards), thumbs, logo, linkUrl,
     // The site prints new Date().toLocaleDateString() in the viewer's locale;
