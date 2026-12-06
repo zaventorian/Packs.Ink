@@ -144,10 +144,46 @@ export function encodePNG(rgb, w, h) {
 // where the one-pixel LZ77 above finds little: the deck poster comes out ~40%
 // smaller (7.6 -> 4.3 MB for a 48-card deck), which is what lets four posters
 // share one Discord message. Async, unlike encodePNG.
+//
+// ⚠ MEMORY: a 2000x4242 poster is 25 MB of pixels, and a Worker isolate has
+// 128 MB. Building every scanline up front (scanlines(), then a Blob copy of
+// it) held two more 25 MB copies at once (measured: one poster peaked ~130 MB
+// above the index). So the rows are fed to zlib 64 at a time, and the
+// compressed pieces are copied once, straight into the finished PNG.
 export async function encodePNGNative(rgb, w, h) {
-  const raw = scanlines(rgb, w, h);
-  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
-  return pngFromZlib(z, w, h);
+  const row = w * 3, ROWS = 64;
+  let y = 0;
+  const rows = new ReadableStream({
+    pull(ctl) {
+      if (y >= h) { ctl.close(); return; }
+      const n = Math.min(ROWS, h - y), buf = new Uint8Array(n * (row + 1));   // filter byte 0 (None) per row
+      for (let i = 0; i < n; i++, y++) buf.set(rgb.subarray(y * row, (y + 1) * row), i * (row + 1) + 1);
+      ctl.enqueue(buf);
+    },
+  });
+  const reader = rows.pipeThrough(new CompressionStream("deflate")).getReader();
+  const parts = [];
+  let zlen = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    parts.push(value); zlen += value.length;
+  }
+  // signature + IHDR (25) + IDAT (12 + zlen) + IEND (12)
+  const png = new Uint8Array(8 + 25 + 12 + zlen + 12), dv = new DataView(png.buffer);
+  png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+  let o = 8;
+  const head = (len, type) => { dv.setUint32(o, len); for (let i = 0; i < 4; i++) png[o + 4 + i] = type.charCodeAt(i); o += 8; };
+  const tail = (len) => { dv.setUint32(o, crc32(png, o - len - 4, o)); o += 4; };
+  head(13, "IHDR");
+  dv.setUint32(o, w); dv.setUint32(o + 4, h); png.set([8, 2, 0, 0, 0], o + 8); o += 13;
+  tail(13);
+  head(zlen, "IDAT");
+  for (const p of parts) { png.set(p, o); o += p.length; }
+  parts.length = 0;
+  tail(zlen);
+  head(0, "IEND"); tail(0);
+  return png;
 }
 
 function pngFromZlib(z, w, h) {
