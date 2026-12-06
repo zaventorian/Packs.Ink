@@ -2064,6 +2064,22 @@ const D = await mod("discord/src/data.js");
   ok(sig && sig[0] === 0x89 && sig[1] === 0x50 && sig[2] === 0x4e && sig[3] === 0x47, "the poster is a PNG");
   const none = await P.deckPoster({ index: idx, assets: null, origin: "x" }, { ...loaded, cards: [{ card_id: "crd_unknown", quantity: 4 }] });
   eq(none, null, "a deck with no card the index knows draws nothing");
+
+  // The "Not tournament legal" banner: the site's checkDeckLegality decides,
+  // the event's format included. This 7-card deck is short of 60, so it gets
+  // one (a 1-line banner, 12px under it: 66.9 CSS px); played in a Super Sealed
+  // event it gets none.
+  const tdb = { ...db, async all(table) {
+    if (table === "tournament_decks") return [{ place: null, place_rank: 38, player_name: "P", tournaments: { name: "Worlds Sealed", num_players: 38, format: "sealed" } }];
+    return db.all(table);
+  } };
+  const sealedLoaded = await P.loadDeck(tdb, "d1");
+  eq(sealedLoaded.tournamentContext && sealedLoaded.tournamentContext.tournament_format, "sealed", "loadDeck carries the event's format");
+  const sealedOut = await P.deckPoster({ index: idx, assets: null, origin: "x" }, sealedLoaded, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const coreOut = await P.deckPoster({ index: idx, assets: null, origin: "x" },
+    { ...sealedLoaded, tournamentContext: { ...sealedLoaded.tournamentContext, tournament_format: "core" } }, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const extra = coreOut.h - sealedOut.h;
+  ok(Math.abs(extra - 66.9 * SCALE) <= 2, `a short constructed deck draws the banner, a Sealed one doesn't (+${extra}px)`);
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

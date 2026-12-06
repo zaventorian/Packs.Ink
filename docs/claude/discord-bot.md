@@ -613,7 +613,8 @@ the site (write some rule somewhere that if we ever change one we change both)."
   (Elsa - Snow Queen's promo: $5,999.99 where the site shows its $2,357.80
   eBay average). Fixed 2026-12-06; `/card`'s headline Low still comes from
   the daily history, as before.
-- Not drawn yet: the legality banner and the Coconut leader tile.
+- The "Not tournament legal" banner IS drawn: its issues come from the site's own `checkDeckLegality` (copied verbatim), given the event's format, so a Super Sealed deck has none (the site's fix, v564). Its sizes were measured in the site's export; the issue text needs each card's text and classifications, which the index already carries (`x`, `k`), for Christopher Robin - Hunny Sage's ink exemption.
+- Not drawn yet: the Coconut leader tile.
 
 ### 2026-10-06: review fixes
 

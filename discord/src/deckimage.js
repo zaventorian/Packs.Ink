@@ -13,9 +13,9 @@
 // fingerprint (POSTER_LAYOUT_FINGERPRINT) is refreshed. See
 // docs/claude/discord-bot.md "2026-12-06: /decks".
 //
-// Not drawn (the site draws them; the bot doesn't yet): the "Not tournament
-// legal" banner and Format Coconut's leader tile. A Coconut deck's cards are
-// all here; its leader is named in the message text instead.
+// Not drawn (the site draws it; the bot doesn't yet): Format Coconut's leader
+// tile. A Coconut deck's cards are all here; its leader is named in the
+// message text instead.
 //
 // Everything below is in the poster's CSS pixels; px() turns them into image
 // pixels. Card pictures are baked at build time (tools/bake_thumbs.mjs) at
@@ -61,6 +61,7 @@ const TEXT = WHITE;                                  // textColor (dark/ink back
 const SUB = [WHITE, 0.72];                           // subColor rgba(255,255,255,0.72)
 const PANEL_LINE = [WHITE, 0.16];                    // panelLine rgba(255,255,255,0.16)
 const PANEL_BG = [BLACK, 0.2];                       // rgba(0,0,0,0.2)
+const AMBER = [245, 158, 11];                        // #f59e0b, the banner's rgba(245,158,11,…)
 
 // ── raster ───────────────────────────────────────────────────────────────
 // How much of the pixel centred at (cx, cy) a rounded box covers, 0..1:
@@ -345,7 +346,21 @@ export async function drawDeckPoster({ deck, tournamentContext = null, creatorNa
     Math.max(0, ...placed.filter((p) => p.row === r).map((p) => (p.g.landscape ? lscapeH : portraitH))));
   const gridH = rowH.reduce((s, h) => s + h, 0) + Math.max(0, rows - 1) * GAP;
   const footH = 11 * NORMAL_LH("foot");
-  const H = PAD + headRowH + 14 + panelH + 16 + gridH + 16 + footH + PAD;
+  // ── measure the "Not tournament legal" banner (between the panel and the grid) ──
+  // The site prints checkDeckLegality's issues on the poster; its one rulebook
+  // (copied verbatim) is what decides, the event's format included (a Super
+  // Sealed deck has no banner). Box: padding 9px 12px + 1px border, radius 8,
+  // marginBottom 12. Title line: 10px/800 uppercase, letter-spacing 0.6, after
+  // a 14px warn icon; measured in Chromium, the line box is 15.4px tall with
+  // the text's own box 1.8px down it. Issues: 11px/400, line-height 1.5.
+  const issues = (() => {
+    try { return S.checkDeckLegality({ ...deck, cards: deckCards }, cardById, null, tournamentContext?.tournament_format).issues || []; }
+    catch { return []; }
+  })();
+  const issueLines = issues.length ? wrapText(issues.join(" · "), "leg", px(inner - 2 - 24)) : [];
+  const bannerH = issues.length ? 2 + 18 + 15.4 + 3 + issueLines.length * 16.5 : 0;
+  const bannerSpace = bannerH ? bannerH + 12 : 0;
+  const H = PAD + headRowH + 14 + panelH + 16 + bannerSpace + gridH + 16 + footH + PAD;
 
   // ── background: the deck's two top inks corner to corner (bgStyle "ink") ──
   const R = new Raster(W, px(H));
@@ -444,8 +459,24 @@ export async function drawDeckPoster({ deck, tournamentContext = null, creatorNa
     cx += c.shape.width;
   }
 
+  // ── the banner ──
+  if (bannerH) {
+    const by = panelTop + panelH + 16;
+    R.roundRect(px(PAD), px(by), px(inner), px(bannerH), px(8), AMBER, 0.16);
+    R.ring(px(PAD), px(by), px(inner), px(bannerH), px(8), px(1), AMBER, 0.4);
+    const tx = PAD + 1 + 12, ty = by + 1 + 9;
+    drawWarnIcon(R, tx, ty, 14, AMBER);
+    const label = (" Not tournament legal" + (coconut ? " — " + S.COCONUT_SET_NAME : "")).toUpperCase();
+    drawText(R, label, px(tx + 14), baselineIn("warn", px(ty + 1.8), 10, NORMAL_LH("warn")), "warn", AMBER, { ls: 0.6 });
+    let ly = ty + 15.4 + 3;
+    for (const line of issueLines) {
+      drawText(R, line, px(tx), baselineIn("leg", px(ly), 11, 1.5), "leg", TEXT);
+      ly += 16.5;
+    }
+  }
+
   // ── the cards ──
-  const gridTop = panelTop + panelH + 16;
+  const gridTop = panelTop + panelH + 16 + bannerSpace;
   const rowTop = [];
   for (let r = 0, y = gridTop; r < rows; r++) { rowTop.push(y); y += rowH[r] + GAP; }
   for (const p of placed) {
@@ -609,6 +640,55 @@ function drawCard(R, c, x, y, landscape, thumbs, showQty) {
   R.shadow(px(bx), px(by), px(bw), px(bh), px(6), px(2), px(5), 0.35);
   R.roundRect(px(bx), px(by), px(bw), px(bh), px(6), BLACK, 0.82);
   drawText(R, t, px(bx + 8), baselineIn("badge", px(by + 3), 14, NORMAL_LH("badge")), "badge", WHITE, { ls: -0.3, tnum: true });
+}
+
+// uiIcon("warn") at `size` CSS px: the site's 24-unit SVG (stroke 1.9, round
+// caps and joins), stroked as polylines with the arcs sampled.
+const WARN_PATHS = [
+  ["M", 10.3, 4.3, "L", 2.8, 17.2, "A", 2, 0, 0, 4.5, 20.2, "L", 19.5, 20.2, "A", 2, 0, 0, 21.2, 17.2,
+    "L", 13.7, 4.3, "A", 2, 0, 0, 10.3, 4.3],
+  ["M", 12, 9.5, "L", 12, 13.5],
+  ["M", 12, 17, "L", 12.01, 17],
+];
+function svgArc(x1, y1, r, fa, fs, x2, y2, steps = 8) {
+  const hx = (x1 - x2) / 2, hy = (y1 - y2) / 2, d2 = hx * hx + hy * hy;
+  const rr = Math.max(r, Math.sqrt(d2));
+  const coef = (fa === fs ? -1 : 1) * Math.sqrt(Math.max(0, (rr * rr - d2) / d2));
+  const cxp = coef * hy, cyp = -coef * hx, cx = cxp + (x1 + x2) / 2, cy = cyp + (y1 + y2) / 2;
+  const t1 = Math.atan2((hy - cyp) / rr, (hx - cxp) / rr);
+  let dt = Math.atan2((-hy - cyp) / rr, (-hx - cxp) / rr) - t1;
+  if (!fs && dt > 0) dt -= 2 * Math.PI;
+  if (fs && dt < 0) dt += 2 * Math.PI;
+  return Array.from({ length: steps }, (_, i) => [cx + rr * Math.cos(t1 + dt * (i + 1) / steps), cy + rr * Math.sin(t1 + dt * (i + 1) / steps)]);
+}
+function drawWarnIcon(R, x, y, size, color) {
+  const k = size / 24, segs = [];
+  for (const p of WARN_PATHS) {
+    let i = 0, cur = null;
+    while (i < p.length) {
+      const op = p[i];
+      if (op === "M") { cur = [p[i + 1], p[i + 2]]; i += 3; }
+      else if (op === "L") { const nx = [p[i + 1], p[i + 2]]; segs.push([cur, nx]); cur = nx; i += 3; }
+      else { // A r fa fs x y
+        let prev = cur;
+        for (const pt of svgArc(cur[0], cur[1], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5])) { segs.push([prev, pt]); prev = pt; }
+        cur = [p[i + 4], p[i + 5]]; i += 6;
+      }
+    }
+  }
+  const S2 = segs.map(([a, b]) => [px(x + a[0] * k), px(y + a[1] * k), px(x + b[0] * k), px(y + b[1] * k)]);
+  const hw = 1.9 * k * SCALE / 2, X0 = Math.floor(px(x)), Y0 = Math.floor(px(y)), N = Math.ceil(px(size)) + 1;
+  for (let j = Y0; j < Y0 + N; j++) for (let i = X0; i < X0 + N; i++) {
+    const qx = i + 0.5, qy = j + 0.5;
+    let d = Infinity;
+    for (const [ax, ay, bx, by] of S2) {
+      const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+      const t = L ? Math.max(0, Math.min(1, ((qx - ax) * vx + (qy - ay) * vy) / L)) : 0;
+      d = Math.min(d, Math.hypot(qx - ax - t * vx, qy - ay - t * vy));
+    }
+    const a = Math.max(0, Math.min(1, hw + 0.5 - d));
+    if (a > 0) R.blend(i, j, color, a);
+  }
 }
 
 // The site's QR: qrcode-generator, type 0 (auto), level M, drawn by

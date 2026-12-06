@@ -61,6 +61,9 @@ export const WANT = [
   // site's deck codec), so the bot reads it the way the site does, and encodes
   // a card id the same way to filter on it.
   "decDeckMeta", "decDeckCards", "encDeckDet",
+  // the poster's "Not tournament legal" banner: the site's one rulebook, which
+  // knows a Super Sealed event's decks are not held to constructed rules
+  "checkDeckLegality", "COCONUT_SET_NAME",
 ];
 // Browser-derived constants the closure would otherwise drag in. SITE_ORIGIN
 // reads window.Capacitor for the native app; the bot is always the web.

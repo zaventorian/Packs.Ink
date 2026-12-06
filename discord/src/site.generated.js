@@ -113,6 +113,8 @@ const canonicalGradedSlot = (cardId, printing) => {
 // ---- site ----
 const EXTRAS_SET_NAME = "Extras & Oddities";
 // ---- site ----
+const COCONUT_SET_NAME = "Format Coconut";
+// ---- site ----
 const MAINLINE_SETS = [
   "The First Chapter","Rise of the Floodborn","Into the Inklands",
   "Ursula's Return","Shimmering Skies","Azurite Sea","Archazia's Island",
@@ -1562,6 +1564,65 @@ const scLocalTime12 = (hhmm) => {
   return `${h}:${m[2]} ${ap}`;
 };
 // ---- site ----
+const SPECIAL_DECK_LIMITS = {
+  "Dalmatian Puppy - Tail Wagger": 99,
+  "Microbots":                     Infinity,
+};
+// ---- site ----
+const getDeckLimit = (productName) => SPECIAL_DECK_LIMITS[productName] ?? 4;
+// ---- site ----
+const cardFamilyKey = (name) => String(name || "")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[\u2018\u2019`\u00b4]/g, "'")
+  .replace(/\s+/g, " ").trim().toLowerCase();
+// ---- site ----
+const PARTY_RULE_RE = /you can have other ([a-z][a-z' -]*?) characters in your deck regardless of ink type/i;
+// ---- site ----
+const partyClassificationOf = (text) => {
+  const m = PARTY_RULE_RE.exec(text || "");
+  return m ? m[1].trim().toLowerCase() : null;
+};
+// ---- site ----
+const MAINLINE_RELEASE_ORDER = [
+  "The First Chapter",       // 1
+  "Rise of the Floodborn",   // 2
+  "Into the Inklands",       // 3
+  "Ursula's Return",         // 4
+  "Shimmering Skies",        // 5
+  "Azurite Sea",             // 6
+  "Archazia's Island",       // 7
+  "Reign of Jafar",          // 8
+  "Fabled",                  // 9
+  "Whispers in the Well",    // 10
+  "Winterspell",             // 11
+  "Wilds Unknown",           // 12
+  "Attack of the Vine!",     // 13
+  "Hyperia City",            // 14 — listed pre-release so it sorts as the newest
+];
+// ---- site ----
+const PRERELEASE_SETS = new Set([
+  ["Attack of the Vine!", "2026-07-17"],
+  ["Hyperia City", "2026-10-16"],
+].filter(([, rel]) => Date.now() < new Date(rel + "T00:00:00").getTime()).map(([name]) => name));
+// ---- site ----
+const CORE_NEXT_SET = MAINLINE_RELEASE_ORDER.find(s => PRERELEASE_SETS.has(s)) || null;
+// ---- site ----
+function computeCoreSets(withNext = false){
+  // Core rotation counts only RELEASED sets — a pre-release set listed for
+  // display ordering must not rotate the format early. `withNext` previews
+  // the rotation as it will stand once CORE_NEXT_SET releases.
+  const released = MAINLINE_RELEASE_ORDER.filter(s => !PRERELEASE_SETS.has(s)
+    || (withNext && s === CORE_NEXT_SET));
+  const latest = released.length; // 1-indexed set number
+  if(latest <= 0) return [];
+  const groupOfLatest = Math.ceil(latest / 4);          // 12 → group 3
+  // The two most recent complete groups + in-progress contribute.
+  // Effectively: latest set's group, plus the one before it.
+  const firstLegalGroup = Math.max(1, groupOfLatest - 1);
+  const firstLegalSetNum = (firstLegalGroup - 1) * 4 + 1;
+  return released.slice(firstLegalSetNum - 1, latest);
+}
+// ---- site ----
 const COCONUT_INK_LIMIT = 3;
 // ---- site ----
 const COCONUT_CARDS = [
@@ -1726,6 +1787,10 @@ const COCONUT_CARDS = [
    ability:"During your turn, you pay 1 {I} less for the first action with cost 4 or more you play."},
 ];
 // ---- site ----
+const coconutInks = (c) => (c && Array.isArray(c.inks) && c.inks.length) ? c.inks : (c && c.ink ? [c.ink] : []);
+// ---- site ----
+const coconutInkLabel = (c) => coconutInks(c).map(i => _term("ink", i)).join("/");
+// ---- site ----
 const REVEAL_WINDOW_HOURS = 96;
 // ---- site ----
 const REVEAL_MAX_CARDS = 36;
@@ -1780,4 +1845,165 @@ const revealSetLabel = (cards) => {
 const COCONUT_BY_SLUG = Object.fromEntries(COCONUT_CARDS.map(c => [c.slug, c]));
 // ---- site ----
 const getCoconutCard = (slug) => (slug && COCONUT_BY_SLUG[slug]) || null;
-export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COCONUT_BY_SLUG, COCONUT_CARDS, COCONUT_INK_LIMIT, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, DASH_LEGEND_ONE_COL, DECK_ENC_KEY_B64, DECK_ENC_PREFIX, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, INK_COLORS, MAINLINE_SETS, NEW_PULL_START, POSTER_INK_ORDER, POSTER_LSCAPE_BADGE_ROOM, POSTER_SECTION_ORDER, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, _deckAesKey, _deckB64d, _deckB64e, _deckKeys, _deckMacKey, _deckTD, _deckTE, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cleanSealedName, computeSeriesDeltas, decDeck, decDeckCards, decDeckMeta, deckDisplayTitle, deriveSealedDisplayType, displayUrl, encDeckDet, fixSealedLows, getCoconutCard, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, groupLandscapeRuns, haversineMi, isLandscapeCard, landscapeRunSpan, makeGradedPrintingLookup, normalizeRarity, pick, posterBgColors, posterCardInks, posterCostBuckets, posterCurveMax, posterDeckCards, posterDeckCosts, posterDeckInks, posterDeckStats, posterInkLabel, posterInkSlices, posterInkwellSlices, posterLegendShape, posterMetaLine, posterOrderedSegments, posterSegmentSortOrder, posterTitleSize, posterTypeSlices, posterVariantsByName, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };
+// ---- site ----
+const coconutDisplayName = (c) => c ? (c.version ? `${c.name} - ${c.version}` : c.name) : "";
+// ---- site ----
+const coconutDeckLimit = (coconut, productName) => {
+  if(!coconut) return getDeckLimit(productName);
+  if(productName === coconut.associated) return 4;
+  const extra = coconut.extraLimits && coconut.extraLimits[productName];
+  if(extra != null) return extra;
+  if(SPECIAL_DECK_LIMITS[productName] != null) return SPECIAL_DECK_LIMITS[productName];
+  return 1;
+};
+// ---- site ----
+const DECK_FORMATS = [
+  {key:"infinity", label:"Infinity",
+   description:"Every released mainline set is legal.",
+   legalSets: () => new Set(MAINLINE_RELEASE_ORDER)},
+  {key:"core",     label:"Core Constructed",
+   description:"Rotating — only the most recent two 4-set groups are legal.",
+   legalSets: () => new Set(computeCoreSets())},
+  // Declared, not derived — a Coconut deck is one that has a leader stored on
+  // it (decks.coconut_card). The other two are inferred from the cards alone,
+  // which is why this entry carries `declared` and no rotation logic. The beta
+  // rules say nothing about set legality, so the pool is treated as Infinity's.
+  {key:"coconut",  label:"Coconut", declared:true,
+   description:"Multiplayer beta — one leader, near-singleton, 3 inks, 25 lore.",
+   legalSets: () => new Set(MAINLINE_RELEASE_ORDER)},
+];
+// ---- site ----
+const getFormat = (key) => DECK_FORMATS.find(f => f.key === key) || DECK_FORMATS[0];
+// ---- site ----
+function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
+  const issues = [];
+  // Coconut is a DECLARED format: the deck carries its leader (see migration
+  // 110). Core/Infinity are derived from the cards, so they can't express
+  // "which leader did you pick" — hence the stored slug is the only signal.
+  const isCoconut = !!deck?.coconut_card;
+  const coconut = getCoconutCard(deck?.coconut_card);
+  if(isCoconut && !coconut){
+    // Slug present but unrecognised (retired beta card, or bad data). Surface
+    // it instead of silently falling back to Infinity, which would relabel the
+    // deck and quietly re-permit 4-ofs.
+    issues.push(`Unknown Coconut card "${deck.coconut_card}"`);
+  }
+
+  const total = (deck.cards||[]).reduce((s,c)=>s+c.quantity, 0);
+  // 60 is the minimum; going over is allowed (Lorcana has no upper cap).
+  // Coconut keeps the same floor.
+  if(total < 60) issues.push(`${total} / 60 cards — need ${60 - total} more`);
+  // A card like Christopher Robin - Hunny Sage ("Gather the Party") grants
+  // OTHER cards of a named classification (Hunny) an ink exemption — their
+  // color doesn't count toward the limit. Gather every such grant in the
+  // deck first (name of the grantor, not its card_id, so any printing of it
+  // still excludes itself from its own grant below).
+  const partyGrants = [];
+  for(const c of deck.cards||[]){
+    const meta = (cardById[c.card_id]||[])[0];
+    const cls = partyClassificationOf(meta?.text);
+    if(cls) partyGrants.push({cls, grantorName: meta?.["Product Name"]});
+  }
+  // Dual-ink cards contribute BOTH colors to the deck's ink set. A deck with
+  // an Emerald/Sapphire dual + an Amber single uses 3 inks (Amber, Emerald,
+  // Sapphire) — over the 2-ink cap.
+  const inks = new Set();
+  for(const c of deck.cards||[]){
+    const meta = (cardById[c.card_id]||[])[0];
+    const name = meta?.["Product Name"];
+    const classes = (meta?.classifications || []).map(x => String(x).toLowerCase());
+    const exempt = partyGrants.some(g => g.grantorName !== name && classes.includes(g.cls));
+    if(exempt) continue;
+    const inksList = (meta?.inks && meta.inks.length) ? meta.inks : (meta?.ink ? [meta.ink] : []);
+    for(const i of inksList) inks.add(i);
+  }
+  // Coconut is the first format to allow a third ink, but one of them has to
+  // match the leader's.
+  const inkLimit = isCoconut ? COCONUT_INK_LIMIT : 2;
+  if(inks.size > inkLimit){
+    issues.push(`${inks.size} inks (${Array.from(inks).join(", ")}) — limit is ${inkLimit}`);
+  }
+  // Skipped while the deck is empty — a fresh Coconut deck already reads
+  // "0 / 60 cards", and adding "must include <ink>" on top is just noise.
+  // ⚠ A dual-ink leader (the whole Beta 2 wave-2 batch) satisfies this with
+  // EITHER of its two inks — the deck still caps at COCONUT_INK_LIMIT total,
+  // this only widens which single ink can be the one that matches.
+  if(coconut){
+    const coconutLeaderInks = coconutInks(coconut);
+    if(inks.size && !coconutLeaderInks.some(i => inks.has(i))){
+      issues.push(`No ${coconutInkLabel(coconut)} cards — one ink must match ${coconutDisplayName(coconut)}`);
+    }
+  }
+
+  // Quantity cap. Default Lorcana is 4-of-any-card, with a few cards
+  // (Dalmatian Puppy - Tail Wagger: 99, Microbots: unlimited) bypassing it via
+  // card text. Coconut inverts the default to 1-of, excepting the leader's
+  // associated card (4) and any extra its text grants. Either way variants
+  // count toward the same total, so we sum by Product Name across card_ids —
+  // each leader name has 1-5 printings sharing one allowance.
+  const qtyByName = {};
+  const nameByKey = {};
+  for(const c of deck.cards||[]){
+    const meta = (cardById[c.card_id]||[])[0];
+    const name = meta?.["Product Name"] || c.card_id;
+    const key = cardFamilyKey(name);
+    if(!(key in nameByKey)) nameByKey[key] = name;
+    qtyByName[key] = (qtyByName[key] || 0) + c.quantity;
+  }
+  for(const [key, qty] of Object.entries(qtyByName)){
+    const name = nameByKey[key];
+    const limit = isCoconut ? coconutDeckLimit(coconut, name) : getDeckLimit(name);
+    if(qty > limit){
+      issues.push(`${qty}× ${name} — limit is ${limit === Infinity ? "unlimited" : limit}`);
+    }
+  }
+
+  // The structural rules above decide infinity vs invalid. Format = Core
+  // additionally requires every card to be in a currently-legal set.
+  if(tournamentFormat === "sealed"){
+    return {format: "sealed", issues: [], total, inkCount: inks.size, coconut: null, legal: true};
+  }
+  const legal = issues.length === 0;
+  let format;
+  if(isCoconut){
+    // Declared, so there's nothing to infer — and the format STICKS even when
+    // the deck breaks the rules. Warn-only is deliberate: people legitimately
+    // build lists that don't validate (a placeholder standing in for a card
+    // that's been announced but isn't in the catalog yet, a deliberately
+    // illegal brew). Collapsing those to "invalid" would strip the leader
+    // showcase and the Coconut poster treatment off exactly the
+    // work-in-progress decks that most need them. `issues` carries the
+    // warnings; `legal` says whether there are any.
+    //
+    // The beta rules say nothing about set legality, so the card pool is left
+    // as Infinity's (see DECK_FORMATS).
+    format = "coconut";
+  } else if(!legal){
+    format = "invalid";
+  } else {
+    const coreLegal = getFormat("core").legalSets();
+    // Reprint-aware: a card is Core-legal if ANY of its printings sits in
+    // a Core-legal set. setsByProductName, when supplied, maps each card's
+    // cardFamilyKey to the full set of sets it's been printed in. When the
+    // map isn't available (legacy caller), fall back to the single printing
+    // present on the row.
+    const allInCore = (deck.cards||[]).every(c => {
+      const meta = (cardById[c.card_id]||[])[0];
+      if(!meta) return false;
+      const sets = (setsByProductName && setsByProductName[cardFamilyKey(meta["Product Name"])])
+        || new Set([meta.Set]);
+      // Only BOOSTER printings grant legality. A promo is a variant of the
+      // booster card — you may play it in place of the original, but it rotates
+      // with the card it promotes, so an old card getting a promo today does not
+      // put it back in Core. SET_PARENT is deliberately not consulted: a set's
+      // own promos are promos of that set's cards, which are in the pool
+      // already. Verified a no-op across all 2,489 catalog names the day this
+      // landed — it closes the hole rather than changing today's answers.
+      for(const s of sets) if(MAINLINE_SETS.includes(s) && coreLegal.has(s)) return true;
+      return false;
+    });
+    format = allInCore ? "core" : "infinity";
+  }
+  return {format, issues, total, inkCount: inks.size, coconut, legal};
+}
+export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COCONUT_BY_SLUG, COCONUT_CARDS, COCONUT_INK_LIMIT, COCONUT_SET_NAME, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, CORE_NEXT_SET, DASH_LEGEND_ONE_COL, DECK_ENC_KEY_B64, DECK_ENC_PREFIX, DECK_FORMATS, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, INK_COLORS, MAINLINE_RELEASE_ORDER, MAINLINE_SETS, NEW_PULL_START, PARTY_RULE_RE, POSTER_INK_ORDER, POSTER_LSCAPE_BADGE_ROOM, POSTER_SECTION_ORDER, PRERELEASE_SETS, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPECIAL_DECK_LIMITS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, _deckAesKey, _deckB64d, _deckB64e, _deckKeys, _deckMacKey, _deckTD, _deckTE, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cardFamilyKey, checkDeckLegality, cleanSealedName, coconutDeckLimit, coconutDisplayName, coconutInkLabel, coconutInks, computeCoreSets, computeSeriesDeltas, decDeck, decDeckCards, decDeckMeta, deckDisplayTitle, deriveSealedDisplayType, displayUrl, encDeckDet, fixSealedLows, getCoconutCard, getDeckLimit, getFormat, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, groupLandscapeRuns, haversineMi, isLandscapeCard, landscapeRunSpan, makeGradedPrintingLookup, normalizeRarity, partyClassificationOf, pick, posterBgColors, posterCardInks, posterCostBuckets, posterCurveMax, posterDeckCards, posterDeckCosts, posterDeckInks, posterDeckStats, posterInkLabel, posterInkSlices, posterInkwellSlices, posterLegendShape, posterMetaLine, posterOrderedSegments, posterSegmentSortOrder, posterTitleSize, posterTypeSlices, posterVariantsByName, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };

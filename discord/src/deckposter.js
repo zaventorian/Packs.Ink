@@ -35,6 +35,9 @@ export function cardByIdFor(index, ids) {
     out[id] = [{
       card_id: id, "Product Name": c.n, card_type: c.t || null, cost: c.cost ?? null,
       inks: c.i || [], inkable: c.ik !== 0,
+      // checkDeckLegality (the poster's banner): Christopher Robin - Hunny
+      // Sage's ink exemption reads the grantor's text and the others' classifications.
+      text: c.x || null, classifications: c.k || [],
     }];
   }
   return out;
@@ -73,7 +76,7 @@ export async function loadDeck(db, deckId, { key } = {}) {
   const [cards, placed] = await Promise.all([
     db.all("deck_cards", { select: "card_id,quantity", deck_id: "eq." + deckId, order: "card_id.asc" }, opts),
     db.all("tournament_decks", {
-      select: "place,place_rank,player_name,tournaments(name,num_players)", deck_id: "eq." + deckId, order: "id.asc",
+      select: "place,place_rank,player_name,tournaments(name,num_players,format)", deck_id: "eq." + deckId, order: "id.asc",
     }, { ...opts, maxRows: 1 }),
   ]);
   await S.decDeckMeta(deck);
@@ -84,6 +87,7 @@ export async function loadDeck(db, deckId, { key } = {}) {
     // The site's tournamentByDeckId entry for this deck.
     tournamentContext: t && t.tournaments ? {
       tournament_name: t.tournaments.name, num_players: t.tournaments.num_players,
+      tournament_format: t.tournaments.format,
       place: t.place, place_rank: t.place_rank, player_name: t.player_name,
     } : null,
   };

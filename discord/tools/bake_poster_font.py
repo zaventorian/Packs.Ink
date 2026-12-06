@@ -50,6 +50,7 @@ FACES = {
     "leg2b":  ("nunito", 20, 700),   # 10px two-column legend count
     "foot":   ("nunito", 22, 600),   # 11px "packs.ink · date"
     "url":    ("nunito", 20, 600),   # 10px link
+    "warn":   ("nunito", 20, 800),   # 10px "NOT TOURNAMENT LEGAL" banner title
 }
 
 
