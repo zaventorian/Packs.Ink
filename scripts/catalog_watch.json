@@ -575,9 +575,9 @@
       "until": "2026-12-15"
     },
     "missing_single:735908": {
-      "why": "intake 2026-12-02: TCGCSV now gives Number 1 (Disney Lorcana Promo Cards) but the image still 403s, so the printed N/SET can't be read; #1 is shared across series (1/P4 is Donald Duck - Taxi Driver, 735906). Re-check when the photo lands",
-      "added": "2026-12-02",
-      "until": "2026-12-08"
+      "why": "intake 2026-12-08: renewed. Mickey Mouse - Brave Little Prince, TCGCSV Number 1 (Disney Lorcana Promo Cards); its product photo still 403s (735906's loads with a browser UA, so the image is not up yet), so the printed N/SET can't be read and #1 is shared across series. Re-check when the photo lands",
+      "added": "2026-12-08",
+      "until": "2026-12-15"
     },
     "missing_single:732638": {
       "why": "intake 2026-12-04: linked on intake/2026-12-04 (TCG_PID_OVERRIDES; the photo reads 9/DIS, Tamatoa - So Shiny!); not on origin/main yet, waiting for push",
