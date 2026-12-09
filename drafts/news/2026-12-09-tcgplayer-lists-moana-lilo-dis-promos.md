@@ -4,9 +4,9 @@ date: 2026-12-09
 slug: tcgplayer-lists-moana-lilo-dis-promos
 ---
 
-# TCG Player lists the last two DIS promos: Moana 10/DIS and Lilo 12/DIS
+# TCG Player lists Moana 10/DIS and Lilo 12/DIS, completing the 9–13/DIS run
 
-**Summary.** TCG Player has added Moana - Kakamora Leader and Lilo - Patient Weaver to its Disney Lorcana Promo Cards group, and its photos show them numbered 10/DIS and 12/DIS. With Tamatoa, Maui and Stitch listed last week, all five DIS promos from 9/DIS to 13/DIS now have a TCG Player listing, though none has a price yet.
+**Summary.** TCG Player has added Moana - Kakamora Leader and Lilo - Patient Weaver to its Disney Lorcana Promo Cards group, and its photos show them numbered 10/DIS and 12/DIS. With Tamatoa, Maui and Stitch listed last week, every DIS promo from 9/DIS to 13/DIS now has a TCG Player listing, though none has a price yet.
 
 ## The two listings
 
@@ -17,7 +17,7 @@ Both were added to the Promo Cards group on December 8. Each is a new printing o
 
 ## On Packs.Ink
 
-Our Magical Places Promos set already has tiles for 9/DIS through 13/DIS. Moana and Lilo are now linked to their TCG Player listings alongside the three from last week, so all five will pick up prices once sellers list copies and the change goes live.
+Our Magical Places Promos set already has tiles for 9/DIS through 13/DIS. Moana and Lilo are now linked to their TCG Player listings alongside the three from last week, so all five will pick up prices once sellers list copies and the change goes live. Our 19/DIS tile still has no TCG Player listing to link.
 
 ## Sources and what is not confirmed
 

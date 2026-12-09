@@ -656,7 +656,7 @@
     },
     "duels-renders:reveal renders:1": {
       "acked": "2026-12-09",
-      "why": "intake 2026-12-09: count fell 2 -> 1 because a promo render left duels.ink's reveal list; the one left is Donald Duck - Taxi Driver (Promo Set 5, already held). No set gallery to import, nothing to do",
+      "why": "intake 2026-12-09: count fell 2 -> 1. The one reveal render left is Donald Duck - Taxi Driver (TCGplayer 735906, acked by intake 12/01). Which card left the list was not identified and no set gallery was checked; re-check when this lapses",
       "until": "2026-12-23"
     }
   }
