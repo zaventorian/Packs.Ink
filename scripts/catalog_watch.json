@@ -480,29 +480,29 @@
       "until": "2027-01-04"
     },
     "card_no_pid:EPCOT Festival of the Arts|9": {
-      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
-      "added": "2026-11-25",
-      "until": "2026-12-09"
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     },
     "card_no_pid:EPCOT Festival of the Arts|10": {
-      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
-      "added": "2026-11-25",
-      "until": "2026-12-09"
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     },
     "card_no_pid:EPCOT Festival of the Arts|11": {
-      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
-      "added": "2026-11-25",
-      "until": "2026-12-09"
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     },
     "card_no_pid:EPCOT Festival of the Arts|12": {
-      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
-      "added": "2026-11-25",
-      "until": "2026-12-09"
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     },
     "card_no_pid:EPCOT Festival of the Arts|13": {
-      "why": "intake 2026-11-25: re-checked every Lorcana group on TCGCSV; only the booster SKUs exist (Tamatoa 159/204, Moana 121/204, Maui 110/204, Lilo 10/207, Stitch 26/204), no promo SKU to link. Renewed; re-check when the ack lapses",
-      "added": "2026-11-25",
-      "until": "2026-12-09"
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     },
     "missing_single:732601": {
       "why": "intake 2026-11-25: still linked only on intake/2026-11-11 (TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1', photo reads 1/PD1); not on origin/main yet, waiting for push. Renewed",
@@ -598,6 +598,16 @@
       "why": "intake 2026-12-04: not a sealed product. 732601 is the single card Beast - Snowfield Troublemaker 1/PD1 (photo read again today); TCGplayer renamed it '(Gift Box Promo)' on 2026-12-02, so the sealed loader's 'gift box' rule filed it as a Gift Set. Its card link sits unpushed on intake/2026-11-11; once that is live the loader skips the pid, and the stray sealed_products row then needs removing by hand (Zaven's call, the routine never deletes).",
       "added": "2026-12-04",
       "until": "2026-12-18"
+    },
+    "missing_single:732636": {
+      "why": "intake 2026-12-09: linked on intake/2026-12-09 (TCG_PID_OVERRIDES; the photo reads 12/DIS, Lilo - Patient Weaver, crd_prestage_dis_12); not on origin/main yet, waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "missing_sealed:732634": {
+      "why": "intake 2026-12-09: not a sealed product. 732634 is the single Moana - Kakamora Leader 10/DIS (photo read today; TCGCSV carries no number so the watch files it as sealed). Linked to crd_prestage_dis_10 on intake/2026-12-09, waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
     }
   },
   "reviews": [

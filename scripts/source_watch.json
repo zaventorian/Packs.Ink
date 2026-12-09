@@ -653,6 +653,11 @@
     "lp-products:curators-collection-festival-collection-2027": {
       "acked": "2026-12-03",
       "why": "intake 2026-12-03: Curator's Collection: Festival Collection 2027, six foil glimmer cards sold only at EPCOT Festival of the Arts 2027-01-15 to 03-01 per lorcanaplayer (Mickey Mouse - Leader of the Band, Little John - Camp Cook, Powerline - Taking the Stage, Piglet - Cocoa Maker, Tiana - Diligent Waitress, Creative Inspiration). Only Creative Inspiration is on our EPCOT set (19/DIS); the other five promo printings wait for a TCGplayer listing with a readable N/SET. Sealed loader picks up the box. News draft 2026-12-03"
+    },
+    "duels-renders:reveal renders:1": {
+      "acked": "2026-12-09",
+      "why": "intake 2026-12-09: count fell 2 -> 1 because a promo render left duels.ink's reveal list; the one left is Donald Duck - Taxi Driver (Promo Set 5, already held). No set gallery to import, nothing to do",
+      "until": "2026-12-23"
     }
   }
 }
