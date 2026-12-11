@@ -7658,6 +7658,9 @@ html[data-mode="dark"] .card-row-price.foil{color:#c0a3ef;}
    flipping to red `.invalid`. Warn-only: nothing about it blocks saving. */
 .deck-legal-badge.coconut{background:rgba(120,53,15,0.16);color:#d97706;border-color:rgba(120,53,15,0.3);}
 .deck-legal-badge.coconut.warn{background:rgba(146,64,14,0.2);color:#f59e0b;border-color:rgba(146,64,14,0.4);}
+/* A deck played in a Super Sealed event (checkDeckLegality's tournamentFormat):
+   built from the event's product, so the constructed rules don't apply. */
+.deck-legal-badge.sealed{background:var(--accent-glow);color:var(--accent);border-color:var(--border-accent);}
 
 /* ── [Format Coconut] leader slot + picker ──────────────────────────── */
 /* Header slot. Empty state is a dashed outline so it reads as "something goes
