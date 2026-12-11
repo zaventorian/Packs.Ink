@@ -154,6 +154,16 @@ OVERRIDES = {
     "Minnie Mouse - Amethyst Champion|20":  718568,
     # Beast 1/PD1, the prerelease promo; TCGplayer listed it 2026-11-11, number read off its photo (intake).
     "Beast - Snowfield Troublemaker|1":     732601,
+    # Promo Set 4 #1, printed 1/P4 · EN · 14, read off TCGplayer's photo 2026-12-01 (intake).
+    "Donald Duck - Taxi Driver|1":          735906,
+    # Magical Places promos, printed 9/DIS, 11/DIS and 13/DIS, read off TCGplayer's
+    # photos 2026-12-04 (intake). Moana 10/DIS and Lilo 12/DIS followed below.
+    "Tamatoa - So Shiny!|9":                732638,
+    "Maui - Stubborn Trickster|11":         732635,
+    "Stitch - Little Trickster|13":         732637,
+    # Moana 10/DIS and Lilo 12/DIS, read off TCGplayer's photos 2026-12-09 (intake).
+    "Moana - Kakamora Leader|10":           732634,
+    "Lilo - Patient Weaver|12":             732636,
 }
 
 

@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=568">
+<link rel="stylesheet" href="styles.css?v=569">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -372,7 +372,7 @@
      the scanner on any given visit. Both scripts only attach globals used when
      the scan modal opens, long after DOMContentLoaded. The heavy parts (OpenCV,
      the ONNX OCR models) load later still, inside the workers. -->
-<script src="scanner.js?v=541" defer></script>
+<script src="scanner.js?v=533" defer></script>
 <script>
 
 // ── Data source: Supabase (PostgREST). Publishable key is safe client-side. ──
@@ -2996,6 +2996,16 @@ const TCG_PID_OVERRIDES = {
   "Minnie Mouse - Amethyst Champion|20":  718568,
   // Beast 1/PD1, the prerelease promo; TCGplayer listed it 2026-11-11, number read off its photo (intake).
   "Beast - Snowfield Troublemaker|1":     732601,
+  // Promo Set 4 #1, printed 1/P4 · EN · 14, read off TCGplayer's photo 2026-12-01 (intake).
+  "Donald Duck - Taxi Driver|1":          735906,
+  // Magical Places promos, printed 9/DIS, 11/DIS and 13/DIS, read off TCGplayer's
+  // photos 2026-12-04 (intake). Moana 10/DIS and Lilo 12/DIS followed below.
+  "Tamatoa - So Shiny!|9":                732638,
+  "Maui - Stubborn Trickster|11":         732635,
+  "Stitch - Little Trickster|13":         732637,
+  // Moana 10/DIS and Lilo 12/DIS, read off TCGplayer's photos 2026-12-09 (intake).
+  "Moana - Kakamora Leader|10":           732634,
+  "Lilo - Patient Weaver|12":             732636,
 };
 
 // Cards whose Normal (non-foil) TCGPlayer listings are foreign-language only —
