@@ -321,9 +321,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:Promo Set 4|1": {
-      "why": "intake 2026-10-27: no TCGplayer listing for Donald Duck - Taxi Driver 1/P4 yet",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-12-01: TCGplayer now lists the 1/P4 promo as 735906 (photo reads 1/P4 EN 14); linked on intake/2026-12-01 (TCG_PID_OVERRIDES 'Donald Duck - Taxi Driver|1'); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-12-01",
+      "until": "2026-12-15"
     },
     "card_no_pid:EPCOT Festival of the Arts|5": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
@@ -331,9 +331,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:EPCOT Festival of the Arts|19": {
-      "why": "intake 2026-10-27: no TCGplayer listing for Creative Inspiration 19/DIS yet (Baymax 5/DIS is listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-12-02: still no Creative Inspiration 19/DIS promo SKU on TCGCSV group 23234; re-check at lapse",
+      "added": "2026-12-02",
+      "until": "2026-12-16"
     },
     "card_no_pid:Ravensburger Play Hub Promos|4": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
@@ -380,19 +380,19 @@
       "until": "2026-10-24"
     },
     "card_no_pid:Ravensburger Play Hub Promos|6": {
-      "why": "intake 2026-10-27: still no TCGplayer listing for Honey Lemon 6/RPH (1-5/RPH are listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-12-02: still no Honey Lemon 6/RPH promo SKU on TCGCSV group 23234; re-check at lapse",
+      "added": "2026-12-02",
+      "until": "2026-12-16"
     },
     "card_no_pid:Ravensburger Play Hub Promos|7": {
-      "why": "intake 2026-10-27: still no TCGplayer listing for Honey Lemon 7/RPH (1-5/RPH are listed and linked today)",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-12-02: still no Honey Lemon 7/RPH promo SKU on TCGCSV group 23234; re-check at lapse",
+      "added": "2026-12-02",
+      "until": "2026-12-16"
     },
     "card_no_pid:Promo Set 4|17": {
-      "why": "Japanese Hyperia City box promo (17/P4 JA). Not an English TCGplayer product; TCGplayer has listed a few JP promos (e.g. 714954), so re-check once rather than ack forever.",
-      "added": "2026-10-03",
-      "until": "2026-11-30"
+      "why": "intake 2026-12-01: ack lapsed 11/30, renewed. TCGplayer 725254 'Minnie Mouse - Urban Visionary (JP Exclusive)', Number 17, is this card (17/P4 JA); linking a pid to a JP exclusive waits on the promo-printing-policy ruling, same as missing_single:725254",
+      "added": "2026-12-01",
+      "until": "2026-12-18"
     },
     "card_no_pid:Into the Inklands|223": {
       "why": "Lorcast's duplicate of the Deep Trouble Piglet #223 (crd_318c41d06e2340debaba878e3c926cdc, indexed 2026-10-03). Suppressed in SUPPRESSED_CARD_IDS; the card we carry is crd_custom_544487_piglet_pooh with pid 544487. Its 4 graded sales were moved there 2026-10-03.",
@@ -400,14 +400,14 @@
       "until": "2026-11-02"
     },
     "missing_sealed:722932": {
-      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
-      "added": "2026-10-08",
-      "until": "2026-11-07"
+      "why": "intake 2026-11-18: renewed. Ink Drop counters (Hyperia City) are modelled as CUSTOM_CARDS extras:ink-drop-en*; sealed loader classifies them Promo Single and skips them by design",
+      "added": "2026-11-18",
+      "until": "2026-12-18"
     },
     "missing_sealed:722933": {
-      "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
-      "added": "2026-10-08",
-      "until": "2026-11-07"
+      "why": "intake 2026-11-18: renewed. Ink Drop counters (Hyperia City) are modelled as CUSTOM_CARDS extras:ink-drop-en*; sealed loader classifies them Promo Single and skips them by design",
+      "added": "2026-11-18",
+      "until": "2026-12-18"
     },
     "missing_sealed:722695": {
       "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
@@ -450,34 +450,169 @@
       "until": "2026-10-24"
     },
     "missing_single:725254": {
-      "why": "intake 2026-10-27: photo reads 17/P4 JA, i.e. our crd_prestage_p4_17 (JAPAN_ONLY label). Linking a pid to a JP-exclusive is the open JP question in the promo-printing-policy review; not linked until Zaven rules",
-      "added": "2026-10-27",
-      "until": "2026-11-10"
+      "why": "intake 2026-11-18: renewed; 17/P4 JA is our crd_prestage_p4_17 (JAPAN_ONLY); linking a pid to a JP exclusive waits on Zaven's promo-printing-policy ruling",
+      "added": "2026-11-18",
+      "until": "2026-12-18"
     },
     "missing_single:729853": {
-      "why": "2026-11-04 intake: serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (TCGplayer Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8, no prices yet). The base card is not in Lorcast or our cards table, so there is nothing to hang a printing on. Model like Golden Mickey (crd_custom row, variant label) once Lorcast indexes the base card; prepare-and-stop work, not an autonomous link.",
-      "added": "2026-11-04",
-      "until": "2026-11-18"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:729854": {
-      "why": "2026-11-04 intake: serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (TCGplayer Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8, no prices yet). The base card is not in Lorcast or our cards table, so there is nothing to hang a printing on. Model like Golden Mickey (crd_custom row, variant label) once Lorcast indexes the base card; prepare-and-stop work, not an autonomous link.",
-      "added": "2026-11-04",
-      "until": "2026-11-18"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_single:729855": {
-      "why": "2026-11-04 intake: serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper (TCGplayer Promo Cards #28 Top 8 / #28 Winner / #29 Worlds Top 8, no prices yet). The base card is not in Lorcast or our cards table, so there is nothing to hang a printing on. Model like Golden Mickey (crd_custom row, variant label) once Lorcast indexes the base card; prepare-and-stop work, not an autonomous link.",
-      "added": "2026-11-04",
-      "until": "2026-11-18"
+      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
     },
     "missing_sealed:730030": {
-      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
-      "added": "2026-11-04",
-      "until": "2026-12-04"
+      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-12-05: the 12-04 until lapsed; extras:ink-drop-ja-merlin re-checked present in Index.html; renewed. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
+      "added": "2026-12-05",
+      "until": "2027-01-04"
     },
     "missing_sealed:730031": {
-      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (blue front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-baymax (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Optional later: add tcgplayer_product_id 730031 to that entry (needs image_small kept + a CACHE_KEY bump).",
-      "added": "2026-11-04",
-      "until": "2026-12-04"
+      "why": "2026-11-04 intake: JP Hyperia City ink drop counter (blue front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-baymax (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-12-05: the 12-04 until lapsed; extras:ink-drop-ja-baymax re-checked present in Index.html; renewed. Optional later: add tcgplayer_product_id 730031 to that entry (needs image_small kept + a CACHE_KEY bump).",
+      "added": "2026-12-05",
+      "until": "2027-01-04"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|9": {
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|10": {
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|11": {
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|12": {
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "card_no_pid:EPCOT Festival of the Arts|13": {
+      "why": "intake 2026-12-09: all five Magical Places promos 9-13/DIS now have TCGplayer pids (9/11/13 on intake/2026-12-04, cherry-picked here; 10 and 12 added today). Waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "missing_single:732601": {
+      "why": "intake 2026-11-25: still linked only on intake/2026-11-11 (TCG_PID_OVERRIDES 'Beast - Snowfield Troublemaker|1', photo reads 1/PD1); not on origin/main yet, waiting for push. Renewed",
+      "added": "2026-11-25",
+      "until": "2026-12-09"
+    },
+    "missing_single:718584": {
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
+    },
+    "missing_sealed:733378": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_sealed:718571": {
+      "why": "intake 2026-11-14: C3 promo printing prepared on intake/2026-11-14 (REPRINT_PROMOS, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-14",
+      "until": "2026-11-28"
+    },
+    "missing_single:718574": {
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
+    },
+    "missing_single:733373": {
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
+    },
+    "missing_single:733378": {
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
+    },
+    "missing_single:718571": {
+      "why": "intake 2026-11-29: ack lapsed 11/28, renewed. C3 promo printing still prepared on intake/2026-11-14 (09ef362, REPRINT_PROMOS in patch_pid_overrides.py, number read off the photo); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-11-29",
+      "until": "2026-12-13"
+    },
+    "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
+      "why": "intake 2026-11-18: not missing; held as set_rph_promos (id minted before Lorcast indexed it). Converging ids is a migration decision for Zaven; keeping ours until then",
+      "added": "2026-11-18",
+      "until": "2026-12-18"
+    },
+    "missing_single:734014": {
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (2/C3 Ursula)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
+    },
+    "missing_single:734009": {
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (3/C3 Be Prepared)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
+    },
+    "missing_single:733751": {
+      "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (16/C3 Gaston foil)",
+      "added": "2026-12-03",
+      "until": "2026-12-17"
+    },
+    "missing_sealed:735908": {
+      "why": "intake 2026-12-01: listed 11/30 in Disney Lorcana Promo Cards with no photo, no Number and no price, so the sealed loader sees it as sealed. Almost certainly a promo printing of Mickey Mouse - Brave Little Prince (Fabled #111/#242), but the printed N/SET can't be read yet; re-check when TCGplayer adds the photo",
+      "added": "2026-12-01",
+      "until": "2026-12-08"
+    },
+    "missing_single:735906": {
+      "why": "intake 2026-12-01: linked on intake/2026-12-01 (TCG_PID_OVERRIDES 'Donald Duck - Taxi Driver|1', photo reads 1/P4 EN 14 = our Promo Set 4 #1); resolves once pushed and patch_pid_overrides.py runs",
+      "added": "2026-12-01",
+      "until": "2026-12-15"
+    },
+    "missing_single:735908": {
+      "why": "intake 2026-12-08: renewed. Mickey Mouse - Brave Little Prince, TCGCSV Number 1 (Disney Lorcana Promo Cards); its product photo still 403s (735906's loads with a browser UA, so the image is not up yet), so the printed N/SET can't be read and #1 is shared across series. Re-check when the photo lands",
+      "added": "2026-12-08",
+      "until": "2026-12-15"
+    },
+    "missing_single:732638": {
+      "why": "intake 2026-12-04: linked on intake/2026-12-04 (TCG_PID_OVERRIDES; the photo reads 9/DIS, Tamatoa - So Shiny!); not on origin/main yet, waiting for push",
+      "added": "2026-12-04",
+      "until": "2026-12-18"
+    },
+    "missing_single:732635": {
+      "why": "intake 2026-12-04: linked on intake/2026-12-04 (TCG_PID_OVERRIDES; the photo reads 11/DIS, Maui - Stubborn Trickster); not on origin/main yet, waiting for push",
+      "added": "2026-12-04",
+      "until": "2026-12-18"
+    },
+    "missing_single:732637": {
+      "why": "intake 2026-12-04: linked on intake/2026-12-04 (TCG_PID_OVERRIDES; the photo reads 13/DIS, Stitch - Little Trickster); not on origin/main yet, waiting for push",
+      "added": "2026-12-04",
+      "until": "2026-12-18"
+    },
+    "sealed_no_set:732601": {
+      "why": "intake 2026-12-04: not a sealed product. 732601 is the single card Beast - Snowfield Troublemaker 1/PD1 (photo read again today); TCGplayer renamed it '(Gift Box Promo)' on 2026-12-02, so the sealed loader's 'gift box' rule filed it as a Gift Set. Its card link sits unpushed on intake/2026-11-11; once that is live the loader skips the pid, and the stray sealed_products row then needs removing by hand (Zaven's call, the routine never deletes).",
+      "added": "2026-12-04",
+      "until": "2026-12-18"
+    },
+    "missing_single:732636": {
+      "why": "intake 2026-12-09: linked on intake/2026-12-09 (TCG_PID_OVERRIDES; the photo reads 12/DIS, Lilo - Patient Weaver, crd_prestage_dis_12); not on origin/main yet, waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "missing_sealed:732634": {
+      "why": "intake 2026-12-09: not a sealed product. 732634 is the single Moana - Kakamora Leader 10/DIS (photo read today; TCGCSV carries no number so the watch files it as sealed). Linked to crd_prestage_dis_10 on intake/2026-12-09, waiting for push",
+      "added": "2026-12-09",
+      "until": "2026-12-23"
+    },
+    "missing_single:732634": {
+      "why": "intake 2026-12-11: same product as the acked missing_sealed:732634; TCGCSV now carries its number (#10), so the watch re-keyed it as a single. It is Moana - Kakamora Leader 10/DIS, linked to crd_prestage_dis_10 on intake/2026-12-09 (TCG_PID_OVERRIDES 'Moana - Kakamora Leader|10'); resolves once that branch is pushed",
+      "added": "2026-12-11",
+      "until": "2026-12-23"
     }
   },
   "reviews": [
@@ -522,7 +657,7 @@
       "how": "RESOLVED 2026-10-05: #9-#17 are all in. #17 now carries the real PD1 art (TCGplayer 722667 photo, card-art/pd1/17.jpg, stored portrait like every Location) and is linked to 722667. Dreamborn ruled (Zaven): 16/D23 is the Mad Hatter, so pd1 -> PD1 and d23 -> D23 Collection, which DREAMBORN_CN_SUFFIX_SETS already says. What is left is the per-set check: PD1 grows with each set (Hyperia City prerelease 2026-10-16), so confirm new PD1 numbers off the card face. OLDER NOTES: #17's ART WAS A STAND-IN and should be replaced. It is a ~15 KB WebP cut from a phone\nphoto, stored INLINE as a data: URI in image_normal (image_small/large are null and\nbuildRow falls back to it, so there is exactly one copy). That is not a mechanism this\nrepo otherwise uses - it was the only write channel available, since the agent session\nhad no service key and no egress to the storage host. Replace it with a real upload:\n  bucket card-art, path pd1/17.jpg, then\n  update cards set image_small=null, image_large=null,\n    image_normal='<SUPABASE_URL>/storage/v1/object/public/card-art/pd1/17.jpg'\n   where id='crd_prestage_pd1_17';\n  !! STORE IT PORTRAIT, ROTATED 90 DEG CCW FROM UPRIGHT. A Location is printed landscape\n  but every art source frames it portrait on its side, and isLandscapeCard() +\n  landscapeArt() rotate it BACK at render, so upright art displays sideways.\n  build_index.py's upright() documents the same convention. The inline stand-in is\n  already in that orientation.\nVerify any inline image survived transfer by comparing md5 of the base64 against the\nlocal file - that is what caught nothing this time and is cheap insurance.\nFOR #9-#15: enumerate the wave rather than adding one card at a time, and confirm each\nprinted number off the card face - cn is identity here.\nRe-check coverage with:\n  select collector_number, name, version, card_type from cards\n   where set_id = 'set_b55bc6fc08484b40841f6956ba416fb2' order by collector_number::int;\nALSO STILL OPEN, NOT FIXED - needs a ruling, one line either way:\nDREAMBORN_CN_SUFFIX_SETS in Index.html maps pd1 -> \"D23 Collection\", but PD1 is a real\nset and the two RANGES COLLIDE card for card:\n  PD1 #4 Vixey - Expert Fisher      vs  D23 #4 Bruno Madrigal - Undetected Uncle\n  PD1 #16 With a Few Good Friends   vs  D23 #16 Mad Hatter - Unruly Eccentric\nso a Dreamborn import line '16/PD1' resolves to the Mad Hatter. Dreamborn writes the\nnumber AS PRINTED, and the cards in hand print 16/PD1 and 17/PD1 and are not D23, so the\nprinted-form evidence says pd1 should map to PD1. NOT changed unilaterally: if Dreamborn\nalso emits PD1 for D23 cards, flipping it breaks D23 imports instead. Confirm against a\nreal Dreamborn export of a D23 card, then set it one way and note which.",
       "due": "2026-10-19",
       "every_days": 90,
-      "last_done": "2026-10-05"
+      "last_done": "2026-10-04"
     },
     {
       "id": "brand-assets",

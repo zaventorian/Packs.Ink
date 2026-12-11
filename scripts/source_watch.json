@@ -470,24 +470,24 @@
   },
   "acks": {
     "lp-pins:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-counters:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-sets:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "lp-products:fetch": {
-      "acked": "2026-11-05",
-      "why": "lorcanaplayer.com answered 200 from this machine on 2026-11-05 (sitemap and pins page) and a local watch_sources run found nothing new. Earlier rulings say GitHub's runners got 403; that is unconfirmed since. One more week: if the runner fetches cleanly, this ack is moot; if it still 403s, dropping or replacing the source is Zaven's call.",
-      "until": "2026-11-12"
+      "acked": "2026-11-30",
+      "why": "intake 2026-11-30: lorcanaplayer.com still 403s this machine (watch_sources and curl with a browser UA), as on 11/16 and 11/23, so pins, lore counters and pre-release set pages stay unwatched. Dropping or replacing the source is Zaven's call; re-check 12/14.",
+      "until": "2026-12-14"
     },
     "official-gallery:fetch": {
       "acked": "2026-10-06",
@@ -495,16 +495,19 @@
       "until": "2026-10-08"
     },
     "ja-products:キュレーターズ・ライブラリー　WHISPERS IN THE WELL:101": {
-      "acked": "2026-10-10",
-      "why": "New Curator's Library wave; ja_core_numbers --check shows 0 discrepancies, JAPAN_CORE consts already match (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "ja-products:キュレーターズ・ライブラリー　WINTERSPELL:109": {
-      "acked": "2026-10-10",
-      "why": "New Curator's Library wave; ja_core_numbers --check shows 0 discrepancies, JAPAN_CORE consts already match (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "ja-products:ハイペリアシティ": {
-      "acked": "2026-10-10",
-      "why": "Japanese Hyperia City (242) already loaded in v533 and counted as fully released by ja_core_numbers; 0 discrepancies (intake 10/10)"
+      "acked": "2026-10-07",
+      "why": "Takara Tomy's card search now lists ハイペリアシティ (242) and a larger Curator's Library wave (Whispers 50->101, Winterspell 87->109). Japanese Hyperia City releases 2026-10-16 and the new Curator's Library cards ship in its packs, so none of it is on sale yet. After release: ja_core_numbers.py --check/--print, add Hyperia City to JAPAN_CORE_FULL_SETS and the newly released numbers only (leave the duels.ink-aligned Fabled/Enchanted-tail entries; that is Zaven's call).",
+      "until": "2026-10-17"
     },
     "lp-products:the-great-hunny-rescue-winnie-the-pooh-playmat": {
       "acked": "2026-10-10",
@@ -523,9 +526,9 @@
       "why": "intake 2026-10-27: already LORCANA_PINS n:45 'Mike Wazowski' (Best Buddies Bundle); this page gives the version, Well-Rounded Entertainer"
     },
     "lp-sets:promo-set-5": {
-      "acked": "2026-10-27",
-      "why": "intake 2026-10-27: Promo Set 5 starts 2026-11-13 (Mickey Mouse - Brave Little Prince ink-pair promo, Challenge London/Tampa per lorcanaplayer). Nothing to price yet; catalog watch catches the TCGplayer group/single",
-      "until": "2026-11-20"
+      "acked": "2026-11-20",
+      "why": "intake 2026-11-20: ack lapsed today, renewed. Promo Set 5 (Mickey Mouse - Brave Little Prince ink-pair promo, Challenge London/Tampa per lorcanaplayer) still has no TCGplayer group or single; the catalog watch catches it when one is listed",
+      "until": "2026-12-20"
     },
     "lp-counters:touch-the-sky-lore-counter": {
       "acked": "2026-10-27",
@@ -610,6 +613,56 @@
     "lp-products:into-the-inkdark-snow-white-playmat": {
       "acked": "2026-10-27",
       "why": "intake 2026-10-27: Into the Inkdark sealed/playmat; the daily sealed loader and playmat ETL pick these up when TCGplayer lists them"
+    },
+    "lp-products:belle-hidden-archer-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:i2i-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:mickey-minnie-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:rapunzel-high-climber-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:robin-hood-and-little-john-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:with-a-few-good-friends-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:woody-buzz-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: already in the playmats table (priced by the playmat ETL); surfaced now because lorcanaplayer.com answers again after the 11/16-11/30 403s"
+    },
+    "lp-products:the-great-hunny-rescue-exclusive-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: Hyperia City exclusive playmat (released 2026-11-13 per lorcanaplayer); not in the playmats table yet, the playmat ETL picks it up once TCGplayer lists it"
+    },
+    "lp-products:creative-inspiration-premium-foil-playmat": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: premium foil playmat, releasing 2027-01-15 per lorcanaplayer (Promotional Items); the playmat ETL picks it up once TCGplayer lists it"
+    },
+    "lp-products:curators-collection-festival-collection-2027": {
+      "acked": "2026-12-03",
+      "why": "intake 2026-12-03: Curator's Collection: Festival Collection 2027, six foil glimmer cards sold only at EPCOT Festival of the Arts 2027-01-15 to 03-01 per lorcanaplayer (Mickey Mouse - Leader of the Band, Little John - Camp Cook, Powerline - Taking the Stage, Piglet - Cocoa Maker, Tiana - Diligent Waitress, Creative Inspiration). Only Creative Inspiration is on our EPCOT set (19/DIS); the other five promo printings wait for a TCGplayer listing with a readable N/SET. Sealed loader picks up the box. News draft 2026-12-03"
+    },
+    "duels-renders:reveal renders:1": {
+      "acked": "2026-12-09",
+      "why": "intake 2026-12-09: count fell 2 -> 1. The one reveal render left is Donald Duck - Taxi Driver (TCGplayer 735906, acked by intake 12/01). Which card left the list was not identified and no set gallery was checked; re-check when this lapses",
+      "until": "2026-12-23"
+    },
+    "duels-renders:reveal renders:0": {
+      "acked": "2026-12-11",
+      "why": "intake 2026-12-11: not a real drop. duels.ink/api/cards no longer returns an imageSource field on any of its 3,477 cards (checked today), so the watch counts 0 reveal renders and 0 placeholders and can no longer tell them apart. Donald Duck - Taxi Driver 14-P4-1 still has an image there. The extractor (and import_duels_art.py's reveal filter) needs a new signal if the field stays gone; re-check at lapse",
+      "until": "2026-12-18"
     }
   }
 }

@@ -152,6 +152,18 @@ OVERRIDES = {
     "Nick Wilde - Providing Backup|5":      723002,
     "Baymax - Lab Assistant|5":             723001,
     "Minnie Mouse - Amethyst Champion|20":  718568,
+    # Beast 1/PD1, the prerelease promo; TCGplayer listed it 2026-11-11, number read off its photo (intake).
+    "Beast - Snowfield Troublemaker|1":     732601,
+    # Promo Set 4 #1, printed 1/P4 · EN · 14, read off TCGplayer's photo 2026-12-01 (intake).
+    "Donald Duck - Taxi Driver|1":          735906,
+    # Magical Places promos, printed 9/DIS, 11/DIS and 13/DIS, read off TCGplayer's
+    # photos 2026-12-04 (intake). Moana 10/DIS and Lilo 12/DIS followed below.
+    "Tamatoa - So Shiny!|9":                732638,
+    "Maui - Stubborn Trickster|11":         732635,
+    "Stitch - Little Trickster|13":         732637,
+    # Moana 10/DIS and Lilo 12/DIS, read off TCGplayer's photos 2026-12-09 (intake).
+    "Moana - Kakamora Leader|10":           732634,
+    "Lilo - Patient Weaver|12":             732636,
 }
 
 
@@ -402,6 +414,19 @@ def main() -> None:
         # Base is the Fabled printing (#99).
         (650037, C3_SET, "1",  "crd_c3_1_mother_knows_best",       711519),
         (650037, C3_SET, "13", "crd_c3_13_mother_knows_best_foil", 711520),
+        # More C3 printings, listed on TCGplayer 2026-11-14. Number read off each
+        # photo (N/C3); the base is the booster printing named by the photo's
+        # "EN . <set>" digit. 733378 and 718571 have no Number on TCGplayer, so
+        # the catalog watch filed them as sealed; a cards row resolves that.
+        (704551, C3_SET, "4",  "crd_c3_4_gaston_superior_archer",             718584),  # AotV #15 (EN 13)
+        (722409, C3_SET, "5",  "crd_c3_5_madam_mim_resourceful_trickster",    733378),  # Hyperia City #59 (EN 14)
+        (650029, C3_SET, "14", "crd_c3_14_ursula_deceiver_foil",              718571),  # foil of 2/C3; Fabled #90 (EN 9), not the ITI #90 / D23 #3 printings
+        (506077, C3_SET, "15", "crd_c3_15_be_prepared_foil",                  718574),  # foil of 3/C3; The First Chapter #128 (EN 1)
+        (722409, C3_SET, "17", "crd_c3_17_madam_mim_resourceful_trickster_foil", 733373),  # foil of 5/C3; TCGplayer titles it "(Foil)"
+        # The non-foil/foil partners, listed 2026-11-19 (foil = N+12). Read off the photos.
+        (650029, C3_SET, "2",  "crd_c3_2_ursula_deceiver",                    734014),  # Fabled #90 (EN 9)
+        (506077, C3_SET, "3",  "crd_c3_3_be_prepared",                        734009),  # The First Chapter #128 (EN 1)
+        (704551, C3_SET, "16", "crd_c3_16_gaston_superior_archer_foil",       733751),  # foil of 4/C3; AotV #15 (EN 13)
         (702677, DIS_SET, "4",  "crd_avp_9_maleficent_exultant",      705086),  # Magical Places promo, 4/DIS (was mis-filed AVP #9 — id kept so owned collection refs don't orphan)
         (659628, DIS_SET, "6",  "crd_dis_6_mickey_mouse_amber_champion",  712042),  # Magical Places promo, 6/DIS
         (555245, DIS_SET, "7",  "crd_dis_7_elsa_the_fifth_spirit",        712044),  # Magical Places promo, 7/DIS
