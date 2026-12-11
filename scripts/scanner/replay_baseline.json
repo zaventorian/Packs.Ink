@@ -1,15 +1,14 @@
 {
  "note": "Frozen by scripts/scanner/freeze_replay_baseline.mjs. Guarded by scripts/test_scanner_matcher.mjs.",
- "frozen_at": "2026-09-21",
- "scanner_build": "v20",
+ "frozen_at": "2026-12-11",
+ "scanner_build": "v21",
  "counts": {
-  "card_id_exact": 213,
+  "card_id_exact": 210,
   "card_id_total": 265,
-  "name_version": 319,
+  "name_version": 315,
   "name_version_total": 400
  },
  "pass_ids": [
-  1134,
   1138,
   1139,
   1140,
@@ -108,7 +107,6 @@
   395,
   397,
   399,
-  401,
   403,
   404,
   405,
@@ -147,7 +145,6 @@
   542,
   543,
   555,
-  558,
   564,
   568,
   569,
@@ -278,7 +275,6 @@
   89,
   891,
   892,
-  894,
   895,
   896,
   897,

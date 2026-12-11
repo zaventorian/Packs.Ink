@@ -17,18 +17,18 @@
   },
   "index": {
    "version_of": "IDXV in scanner.js",
-   "version": "?v=10",
+   "version": "?v=11",
    "files": {
-    "scanner/color.bin": "e14f5a05474faf5a5e4cb45e3ab06b457fc1b7b2ba590331fa4fe527472a862c",
-    "scanner/dhash.bin": "dad066171a924a4c8c81fc776b575f3e27ff923e2d55d9a4d3c1e6851dada64f",
-    "scanner/index.json": "a325af70829700b5c23fa740d1526bdfd20168b77860ddbb7f3aa66ab80bd298"
+    "scanner/color.bin": "20293137454cbaf9107aaee4f0c9df2d2f611dfaa34a12ef8650786d781d29ee",
+    "scanner/dhash.bin": "dc6a692c76c56dbdeff18e7a2138de6056da7f55efd1f05213e0765477b150b8",
+    "scanner/index.json": "c44436897f3060d610e1f6cc662195cdb4ad307561e72adf8fc92b020215266f"
    }
   },
   "text": {
    "version_of": "TXTV in scanner.js",
-   "version": "?v=10",
+   "version": "?v=11",
    "files": {
-    "scanner/text.json": "ef0dc012b5948631ff076a3ce36741724441afa54423fa5ed9545ebc5c27d271"
+    "scanner/text.json": "d005fea7140675be2944723b5bd7f2eef89b61ff605441b0f67d746ed1decb20"
    }
   }
  }
