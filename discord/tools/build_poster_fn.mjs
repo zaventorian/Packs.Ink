@@ -33,7 +33,9 @@ export function moduleGraph(...entries) {
     if (seen.has(f)) continue;
     seen.add(f);
     const src = readFileSync(f, "utf8");
-    for (const m of src.matchAll(IMPORT)) todo.push(resolve(dirname(f), m[1]));
+    // Code only: the JSON the Worker imports (card-index, command-ids) is
+    // written at deploy time and isn't in a fresh checkout.
+    for (const m of src.matchAll(IMPORT)) if (/\.m?js$/.test(m[1])) todo.push(resolve(dirname(f), m[1]));
   }
   return [...seen];
 }
