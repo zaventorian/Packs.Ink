@@ -3339,5 +3339,10 @@
  "LQ": ["LQ", "LQ", "LQ", "LQ"],
  "LQs": ["LQ", "LQs", "LQ", "LQ"],
  "Only Local Qualifier Set Championships": ["ローカル予選のセットチャンピオンシップのみ", "Nur Local-Qualifier-Set-Meisterschaften", "Uniquement les championnats de set Local Qualifier", "Solo i campionati di set Local Qualifier"],
- "No Local Qualifiers in these results. Press All to see everything.": ["この結果にローカル予選はありません。「すべて」を押すとすべて表示されます。", "Keine Local Qualifiers in diesen Ergebnissen. Drücke „Alle“, um alles zu sehen.", "Aucun Local Qualifier dans ces résultats. Appuyez sur « Tout » pour tout voir.", "Nessun Local Qualifier in questi risultati. Premi «Tutti» per vedere tutto."]
+ "No Local Qualifiers in these results. Press All to see everything.": ["この結果にローカル予選はありません。「すべて」を押すとすべて表示されます。", "Keine Local Qualifiers in diesen Ergebnissen. Drücke „Alle“, um alles zu sehen.", "Aucun Local Qualifier dans ces résultats. Appuyez sur « Tout » pour tout voir.", "Nessun Local Qualifier in questi risultati. Premi «Tutti» per vedere tutto."],
+ "Full ({cap})": ["満員（{cap}）", "Voll ({cap})", "Complet ({cap})", "Al completo ({cap})"],
+ "{n}/{cap} signed up": ["{n}/{cap}人登録", "{n}/{cap} angemeldet", "{n}/{cap} inscrits", "{n}/{cap} iscritti"],
+ "{n} signed up": ["{n}人登録", "{n} angemeldet", "{n} inscrits", "{n} iscritti"],
+ "Signed up": ["登録者", "Angemeldet", "Inscrits", "Iscritti"],
+ "Signed up on Ravensburger Play, as of today's update": ["Ravensburger Playでの登録者数（本日の更新時点）", "Anmeldungen bei Ravensburger Play, Stand des heutigen Updates", "Inscrits sur Ravensburger Play, à la mise à jour d'aujourd'hui", "Iscritti su Ravensburger Play, all'aggiornamento di oggi"]
 }

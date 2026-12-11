@@ -3563,6 +3563,8 @@ html[data-mode="dark"] .sc-tile-kind--pre{background:rgba(120,210,130,0.16);colo
 /* Local Qualifier: a Set Championship with an invite on the line. */
 .sc-tile-kind--lq{background:rgba(217,119,6,0.16);color:#b45309;}
 html[data-mode="dark"] .sc-tile-kind--lq{background:rgba(245,158,11,0.18);color:#fbbf24;}
+.sc-tile-signup{white-space:nowrap;}
+.sc-tile-signup.full{color:var(--red);font-weight:700;}
 .sc-box-title-btn{display:flex;align-items:center;gap:6px;background:none;border:none;cursor:pointer;
   text-align:left;min-width:0;padding:2px 0;font-family:'Cinzel',serif;font-size:12px;font-weight:600;
   letter-spacing:0.3px;color:var(--accent);}

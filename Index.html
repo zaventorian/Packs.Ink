@@ -53775,6 +53775,16 @@ const SC_KIND_CLASS = {sc: "sc", prerelease: "pre", other: "other"};
 const scIsLq = (row) => !!(row && (row.occurrences || []).some(o => o && o.is_lq));
 // `lq` in ?scmode= / packsink:scMode turns the LQ-only view on. scParseKinds
 // ignores the token, so an "lq" link still parses to every kind underneath.
+// Sign-ups against spots, the way the Discord bot shows them: "12/32 signed up",
+// "Full (32)". Pre-registration as of the day's intake run, so it lags by up to
+// a day and never counts walk-ins. Nothing when RPH gives neither number.
+const scSignupFull = (o) => !!(o && o.capacity && o.registered_user_count != null && o.registered_user_count >= o.capacity);
+const scSignupLabel = (o) => {
+  if(!o) return "";
+  const n = o.registered_user_count, cap = o.capacity;
+  if(n != null && cap) return scSignupFull(o) ? _t("Full ({cap})", {cap}) : _t("{n}/{cap} signed up", {n, cap});
+  return n ? _t("{n} signed up", {n}) : "";
+};
 const scModeHasLq = (raw) => String(raw || "").toLowerCase().split(/[,+\s]+/).includes("lq");
 
 // ── Which KINDS the finder shows ────────────────────────────────────────────
@@ -54008,6 +54018,11 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
   const isAll = kinds.length === SC_KIND_KEYS.length && !lqOnly;
   const isPre = kinds.length === 1 && kinds[0] === "prerelease" && !lqOnly;
   const KIND_PLURAL = lqOnly ? _t("Local Qualifiers") : scKindsLabel(kinds);
+  // Rendered straight after the Set Champs chip (Zaven, 12/11: "Set Champ, LQ,
+  // pre release…"), since an LQ is a kind of Set Championship.
+  const lqChip = html`<button key="lq" type="button" class=${"sc-mode-btn sc-mode-lq"+(lqOnly?" active":"")}
+    aria-pressed=${lqOnly} title=${_t("Only Local Qualifier Set Championships")}
+    onClick=${()=>setLqOnly(v => !v)}>${_t("LQs")}</button>`;
   // Label for one series, from the `kind` the discovery script classified it as.
   const scKindLabel = (row) => _t(SC_KIND_LABEL[row && row.kind] || "Event");
   const [zip, setZip] = useState(() => { try { return pZip || localStorage.getItem("packsink:scZip") || ""; } catch { return pZip || ""; } });
@@ -54364,11 +54379,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
             class=${"sc-mode-btn sc-mode-kind"+(on?" active":"")+(last?" last":"")}
             aria-pressed=${on} title=${last ? _t("Keep at least one — press All to show everything") : _t(k.long)}
             onClick=${()=>{ if(lqOnly){ setLqOnly(false); setKinds([k.key]); } else if(!last) toggleKind(k.key); }}>
-            ${uiIcon(on ? "checkboxOn" : "checkbox", 12)} ${_t(k.label)}</button>`;
+            ${uiIcon(on ? "checkboxOn" : "checkbox", 12)} ${_t(k.label)}</button>${k.key === "sc" ? lqChip : null}`;
         })}
-        <button type="button" class=${"sc-mode-btn sc-mode-lq"+(lqOnly?" active":"")}
-          aria-pressed=${lqOnly} title=${_t("Only Local Qualifier Set Championships")}
-          onClick=${()=>setLqOnly(v => !v)}>${_t("LQs")}</button>
       </div>
       <form class="sc-search-row" onSubmit=${e=>{ e.preventDefault(); runSearch(zip, radius); }}>
         ${countryOpts.length > 1 && html`<select class="sc-origin-country" value=${country}
@@ -54522,6 +54534,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
                         thing telling an LQ from a plain Set Championship. */""}
                   ${scIsLq(e) && html`<span class="sc-tile-kind sc-tile-kind--lq" title=${_t("Local Qualifier")}>${_t("LQ")}</span>`}
                   ${e.city}, ${e.state}
+                  ${scSignupLabel(next) && html`<span class=${"sc-tile-signup"+(scSignupFull(next)?" full":"")}
+                    title=${_t("Signed up on Ravensburger Play, as of today's update")}> · ${scSignupLabel(next)}</span>`}
                 </span>
               </span>
               <span class="sc-tile-mi">${fmtSCMiles(e._mi)}</span>
@@ -54574,6 +54588,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
             ${s.gameplay_format && html`<div><dt>${_t("Format")}</dt><dd>${s.gameplay_format}</dd></div>`}
             ${cost && html`<div><dt>${_t("Entry")}</dt><dd>${cost}</dd></div>`}
             ${o.capacity != null && html`<div><dt>${_t("Capacity")}</dt><dd>${_t("{n} players", {n: o.capacity})}</dd></div>`}
+            ${scSignupLabel(o) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(o)}</dd></div>`}
             ${cadence && html`<div><dt>${_t("Runs")}</dt><dd>${scCadenceLabel(cadence, s.dow, s.local_time)} · ${_t("{n} upcoming", {n: s.occurrence_count})}</dd></div>`}
           </dl>
           ${/* ⚠ The OCCURRENCE's, not the series'. Each date carries its own, and
