@@ -46519,8 +46519,27 @@ const AutoScrollStrip = ({items, renderItem, keyFor, wrapClass}) => {
   const wrapRef = useRef(null);
   const lastUserScrollRef = useRef(0);
   const hoverRef = useRef(false);
+  const stripRef = useRef(null);
+  // The second pass exists only to make the loop seamless. When every tile
+  // already fits there is nothing to loop, and the copy just shows up beside
+  // the original (one sale read as two identical tiles).
+  const [loop, setLoop] = useState(true);
+  const loopRef = useRef(true);
+  loopRef.current = loop;
   const reducedMotion = useMemo(() =>
     typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  useLayoutEffect(() => {
+    const el = wrapRef.current, strip = stripRef.current;
+    if(!el || !strip) return;
+    const measure = () => {
+      const copy = strip.children[items.length];
+      const oneCopyW = copy ? copy.offsetLeft : strip.scrollWidth;
+      setLoop(oneCopyW > el.clientWidth + 1);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [items]);
   useEffect(() => {
     const el = wrapRef.current;
     if(!el || !items.length || reducedMotion) return;
@@ -46532,7 +46551,7 @@ const AutoScrollStrip = ({items, renderItem, keyFor, wrapClass}) => {
     el.addEventListener("pointerdown", onUser);
     const tick = (now) => {
       const dt = Math.min(64, now - last); last = now;
-      if(!hoverRef.current && (now - lastUserScrollRef.current) > 1500){
+      if(loopRef.current && !hoverRef.current && (now - lastUserScrollRef.current) > 1500){
         pos += (MOVERS_SCROLL_PX_PER_SEC * dt) / 1000;
         const half = el.scrollWidth / 2;
         if(half > 0 && pos >= half) pos -= half;
@@ -46551,9 +46570,9 @@ const AutoScrollStrip = ({items, renderItem, keyFor, wrapClass}) => {
   return html`<div ref=${wrapRef} class=${wrapClass || "graded-movers-strip-wrap"}
       onMouseEnter=${()=>{ hoverRef.current = true; }}
       onMouseLeave=${()=>{ hoverRef.current = false; }}>
-    <div class="graded-movers-strip">
+    <div ref=${stripRef} class="graded-movers-strip">
       ${items.map((it,i) => renderItem(it, keyFor(it,i)))}
-      ${items.map((it,i) => renderItem(it, "dup:" + keyFor(it,i)))}
+      ${loop && items.map((it,i) => renderItem(it, "dup:" + keyFor(it,i)))}
     </div>
   </div>`;
 };

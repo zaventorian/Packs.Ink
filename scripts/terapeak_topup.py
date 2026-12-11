@@ -214,6 +214,9 @@ def scrape_grader(page, grader):
     slug = f"lorcana_{grader.lower()}"
     mx = file_max_date(slug)
     cutoff = (mx - timedelta(days=2)) if mx else (TODAY - timedelta(days=14))
+    # TOPUP_SINCE=YYYY-MM-DD reaches further back, for a window Terapeak filled in late.
+    if os.environ.get("TOPUP_SINCE"):
+        cutoff = min(cutoff, date.fromisoformat(os.environ["TOPUP_SINCE"]))
     out_path = ts.OUTPUT_DIR / f"{slug}.jsonl"
     seen = ts._load_seen(out_path)
     print(f"slug={slug}  file_max={mx}  cutoff={cutoff}  existing_rows={len(seen)}")
