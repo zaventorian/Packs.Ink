@@ -749,7 +749,10 @@ export function shortPlace(loc) {
   const parts = seg.split(",").map((s) => s.trim()).filter(Boolean);
   return clip(parts.length > 2 ? parts.slice(-2).join(", ") : seg, 40);
 }
-export function calendarMessage({ events, kind = "all", region = "all", regions = [], page = 0 }) {
+// `everywhere`: how many there are in every region. When a region hides some
+// (a `near:` picks its region on its own), the reply says so and how to see
+// them all (2026-12-07: "all DLCs … capped out" was North America's 5 of 14).
+export function calendarMessage({ events, kind = "all", region = "all", regions = [], page = 0, everywhere = null }) {
   const all = events || [];
   const pages = Math.max(1, Math.ceil(all.length / CAL_PAGE));
   page = Math.min(Math.max(0, Math.floor(Number(page) || 0)), pages - 1);
@@ -787,6 +790,9 @@ export function calendarMessage({ events, kind = "all", region = "all", regions 
   }
   const label = { all: "Coming up in Lorcana", release: "Set and product releases", dlc: "Upcoming DLCs", ccq: "Upcoming CCQs", comp: "Upcoming DLCs and CCQs" }[kind];
   const regionName = region !== "all" ? (regions.find((r) => r.key === region) || {}).label : null;
+  const noun = { all: "events", release: "releases", dlc: "DLCs", ccq: "CCQs", comp: "DLCs and CCQs" }[kind];
+  const hidden = regionName && everywhere > all.length
+    ? `Showing ${regionName}: **${all.length} of ${everywhere}** ${noun} — pick **Everywhere** in Region for all.` : "";
   const site = new URL(SITE + "/calendar");
   if (kind !== "all") site.searchParams.set("ck", (CAL_FILTERS[kind] || []).join(","));
   if (region !== "all") site.searchParams.set("cr", region);
@@ -794,8 +800,8 @@ export function calendarMessage({ events, kind = "all", region = "all", regions 
     embeds: [{
       title: label + (regionName ? ` · ${regionName}` : ""), color: BRAND_COLOR, url: site.toString(),
       ...(fields.length
-        ? { fields, ...(pages > 1 ? { description: `${all.length} coming up · page ${page + 1} of ${pages}` } : {}) }
-        : { description: "Nothing on the calendar for that — try Everything, or another region." }),
+        ? { fields, ...(pages > 1 || hidden ? { description: [hidden, pages > 1 ? `${all.length} coming up · page ${page + 1} of ${pages}` : ""].filter(Boolean).join("\n") } : {}) }
+        : { description: hidden || "Nothing on the calendar for that — try Everything, or another region." }),
       footer: { text: "📦 release · 🎁 product · 🏆 DLC · 🎟️ CCQ · dates in your time zone · packs.ink/calendar" },
     }],
     components: [

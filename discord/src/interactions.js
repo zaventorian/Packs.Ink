@@ -496,7 +496,8 @@ async function meta(deps) {
 // ── the calendar (/events with no place) ─────────────────────────────────
 async function calendar(deps, kind = "all", region = "all", page = 0) {
   const all = await D.calendarEvents(deps.db);
-  return E.calendarMessage({ events: D.upcomingFiltered(all, { kind, region, n: 0 }), kind, region, regions: CALENDAR_REGIONS, page });
+  const everywhere = region === "all" ? null : D.upcomingFiltered(all, { kind, region: "all", n: 0 }).length;
+  return E.calendarMessage({ events: D.upcomingFiltered(all, { kind, region, n: 0 }), kind, region, regions: CALENDAR_REGIONS, page, everywhere });
 }
 
 // ── /reports (server managers) ───────────────────────────────────────────

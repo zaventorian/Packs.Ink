@@ -369,6 +369,17 @@ const D = await mod("discord/src/data.js");
     }
     const one = E.calendarMessage({ events: calEvents, kind: "all", region: "all", regions: [] });
     ok(!one.embeds[0].description && one.components[2].components.length === 1, "a one-page calendar has no page line and no Previous/Next");
+    // A region that hides some says how many and how to see them all
+    // (2026-12-07: near: picked North America, 5 of 14 DLCs read as a cap).
+    const dlcs = Array.from({ length: 14 }, (_, i) => ({ id: "d" + i, kind: "dlc", title: "DLC " + i, starts_on: `2027-0${1 + (i % 9)}-1${i % 10}`, country: i < 5 ? "US" : "JP" }));
+    const regs = [{ key: "na", label: "North America" }];
+    const na = E.calendarMessage({ events: dlcs.slice(0, 5), kind: "dlc", region: "na", regions: regs, everywhere: 14 });
+    ok(/North America: \*\*5 of 14\*\* DLCs — pick \*\*Everywhere\*\*/.test(na.embeds[0].description || ""), `a region that hides DLCs says so (${na.embeds[0].description})`);
+    checkMessage(na, "calendar narrowed to a region");
+    const none = E.calendarMessage({ events: [], kind: "dlc", region: "na", regions: regs, everywhere: 14 });
+    ok(/0 of 14/.test(none.embeds[0].description || ""), `an empty region still points at Everywhere (${none.embeds[0].description})`);
+    ok(!E.calendarMessage({ events: dlcs, kind: "dlc", region: "all", regions: regs }).embeds[0].description, "Everywhere has no region line");
+    ok(!E.calendarMessage({ events: dlcs.slice(0, 5), kind: "dlc", region: "na", regions: regs, everywhere: 5 }).embeds[0].description, "a region that hides nothing has no line");
   }
   const byKind = {
     sc: [{ next_start: "2026-11-04T17:00:00Z", store_name: "SC Shop", name: "Set Championship", kind: "sc", distance_mi: 12, dow: 6, local_time: "12:00", occurrence_count: 1, gameplay_format: "Core Constructed",
@@ -1202,7 +1213,7 @@ const D = await mod("discord/src/data.js");
     }
     ok(seen.length === 45 && new Set(seen).size === 45, `Next walks through all 45 DLCs and CCQs once each (${seen.length}, ${new Set(seen).size} unique)`);
     b = await ev([s("comp"), { type: 3, name: "region", value: "eu" }], "ev2");
-    ok(/Europe$/.test(b.embeds[0].title) && b.embeds[0].description === "22 coming up · page 1 of 2", `/events region:Europe keeps Europe's 22 (${b.embeds[0].title} · ${b.embeds[0].description})`);
+    ok(/Europe$/.test(b.embeds[0].title) && b.embeds[0].description === "Showing Europe: **22 of 45** DLCs and CCQs — pick **Everywhere** in Region for all.\n22 coming up · page 1 of 2", `/events region:Europe keeps Europe's 22 (${b.embeds[0].title} · ${b.embeds[0].description})`);
     b = await ev([s("dlc"), { type: 3, name: "near", value: "Paris FR" }], "ev3");
     ok(b.embeds[0].title === "Upcoming DLCs · Europe" && names(b).length === 10 && names(b).every((x) => /^DLC/.test(x)), `/events DLCs near Paris: Europe's DLCs (${b.embeds[0].title}, ${names(b).length})`);
     b = await ev([], "ev4");
