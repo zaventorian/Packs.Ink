@@ -120,6 +120,9 @@ COCONUT_SLUGS = {
     # Revealed 2026-10-22 (assumed). Ruby, associated card is Maui - Half-Shark
     # (Azurite Sea #124, TCGplayer 588357).
     30: "maui-half-shark",
+    # Beta 3, revealed 2026-12-10 (assumed). Sapphire, associated card is
+    # Scrooge McDuck - Reformed Ebenezer (Winterspell #152).
+    31: "scrooge-mcduck-reformed-ebenezer",
 }
 
 

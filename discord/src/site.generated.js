@@ -1807,6 +1807,16 @@ const COCONUT_CARDS = [
    ink:"Ruby", artist:"Alexandria Neonakis", associated:"Maui - Half-Shark",
    revealed:"2026-10-22",
    ability:"During your turn, you pay 1 {I} less for the first action with cost 4 or more you play."},
+
+  // First "[Format Coconut] • Beta 3" card. cn 31 is OURS, continuing the
+  // numbering rule on The Vine above. Single-ink (Sapphire). Its associated card
+  // is Scrooge McDuck - Reformed Ebenezer from Winterspell (#152, Enchanted
+  // #235). `revealed` is ASSUMED to be Thursday 2026-12-10, the weekly reveal
+  // day: the render came with no date on it.
+  {slug:"scrooge-mcduck-reformed-ebenezer", cn:31, name:"Scrooge McDuck", version:"Reformed Ebenezer",
+   ink:"Sapphire", artist:"Randy Bishop", associated:"Scrooge McDuck - Reformed Ebenezer",
+   revealed:"2026-12-10",
+   ability:"If a player would put a facedown card from under a character or location into their discard, they may put it into their hand instead."},
 ];
 // ---- site ----
 const coconutInks = (c) => (c && Array.isArray(c.inks) && c.inks.length) ? c.inks : (c && c.ink ? [c.ink] : []);
