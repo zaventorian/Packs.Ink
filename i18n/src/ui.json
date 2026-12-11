@@ -69,7 +69,7 @@
  "Core Constructed — only cards legal in the current rotation": ["コア構築：現在のローテーションで使えるカードのみ", "Kernkonstruiert – nur Karten der aktuellen Rotation", "Construction de base – uniquement les cartes de la rotation actuelle", "Costruzione base: solo le carte della rotazione attuale"],
  "Core": ["コア", "Kern", "Base", "Base"],
  "Infinity — every mainline-legal card": ["インフィニティ：通常セットのすべてのカード", "Infinity – jede reguläre Karte", "Infinity – toutes les cartes des sets réguliers", "Infinity: tutte le carte dei set regolari"],
- "Japan Core — cards released in Japan (sets 1–9 + Wilds Unknown, plus the released cards from Whispers in the Well & Winterspell)": ["日本のコア：日本で発売されたカード（第1～9弾、未知なる彼方へ！、キュレーターズ・ライブラリーの収録カード）", "Japan-Kern – in Japan erschienene Karten", "Base Japon – cartes sorties au Japon", "Base Giappone: carte uscite in Giappone"],
+ "Japan Core — only cards released in Japan. Whispers in the Well and Winterspell cards count once a Japanese set has released them": ["日本のコア：日本で発売済みのカードのみ（第10弾・第11弾のカードは、キュレーターズ・ライブラリーで発売されたものだけ）", "Japan-Kern – in Japan erschienene Karten", "Base Japon – cartes sorties au Japon", "Base Giappone: carte uscite in Giappone"],
  "Japan Core": ["日本のコア", "Japan-Kern", "Base Japon", "Base Giappone"],
  "Set": ["セット", "Set", "Extension", "Espansione"],
  "Rarity": ["レアリティ", "Seltenheit", "Rareté", "Rarità"],
