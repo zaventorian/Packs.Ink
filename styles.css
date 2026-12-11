@@ -3560,6 +3560,9 @@ html[data-mode="dark"] .sc-tile-kind--pre{background:rgba(120,210,130,0.16);colo
 /* Regular play (league nights, weeklies, drafts) — deliberately the quietest of
    the three so the competitive events still read first in "All". */
 .sc-tile-kind--other{background:var(--bg-surface-hover);color:var(--text-muted);}
+/* Local Qualifier: a Set Championship with an invite on the line. */
+.sc-tile-kind--lq{background:rgba(217,119,6,0.16);color:#b45309;}
+html[data-mode="dark"] .sc-tile-kind--lq{background:rgba(245,158,11,0.18);color:#fbbf24;}
 .sc-box-title-btn{display:flex;align-items:center;gap:6px;background:none;border:none;cursor:pointer;
   text-align:left;min-width:0;padding:2px 0;font-family:'Cinzel',serif;font-size:12px;font-weight:600;
   letter-spacing:0.3px;color:var(--accent);}

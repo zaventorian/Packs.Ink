@@ -336,6 +336,9 @@ export async function nearbyEvents(db, place, { radius = 50, kind = null, maxSer
 // occurrence per series: the next date is all a list needs, and each
 // occurrence carries a description of up to 1,000 characters.
 export const EVENT_KINDS = ["sc", "prerelease", "other"];
+// A Local Qualifier Set Championship (lorcana_events.is_lq, migration 208).
+// The flag rides in each occurrence, and an LQ is its own series.
+export const isLqSeries = (s) => !!(s && (s.occurrences || []).some((o) => o && o.is_lq));
 // How many series the RPC is asked for per kind: all of them. The board pages
 // through the list (2026-12-07: "it says and X more but you can't click and
 // see more" — Set Championships stopped at 15). A busy metro at 100 mi is
@@ -346,11 +349,15 @@ export const EVENT_MAX_SERIES = { sc: 400, prerelease: 400, other: 400 };
 // every nearer radius too, because at a cap of 40 the soonest far nights
 // pushed out the store 2 mi away; uncapped, the one answer holds them all.)
 export async function nearbyByKind(db, place, { radius = 50, kind = "all" } = {}) {
-  const want = kind === "all" ? EVENT_KINDS : EVENT_KINDS.filter((k) => k === kind);
-  const out = { sc: [], prerelease: [], other: [], capped: {} };
+  // An LQ is a Set Championship with a flag, so "lq" asks for the Set
+  // Championships and keeps the flagged ones.
+  const want = kind === "all" ? EVENT_KINDS : EVENT_KINDS.filter((k) => k === (kind === "lq" ? "sc" : kind));
+  const out = { sc: [], prerelease: [], other: [], lq: [], capped: {} };
   const got = await Promise.all(want.map((k) => nearbyEvents(db, place, { radius, kind: k, maxSeries: EVENT_MAX_SERIES[k], maxOcc: 1 })
     .then((x) => [k, x || [], (x || []).length >= EVENT_MAX_SERIES[k]], () => [k, null, false])));
   for (const [k, rows, cut] of got) { out[k] = rows; out.capped[k] = cut; }
+  out.lq = out.sc == null ? null : out.sc.filter(isLqSeries);
+  out.capped.lq = out.capped.sc;
   return out;
 }
 

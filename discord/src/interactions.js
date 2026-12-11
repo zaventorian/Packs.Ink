@@ -463,7 +463,7 @@ async function events(o, deps) {
     }
     return calendar(deps, asked, region);
   }
-  const kind = D.EVENT_KINDS.includes(asked) ? asked : "all";
+  const kind = D.EVENT_KINDS.includes(asked) || asked === "lq" ? asked : "all";
   if (!near) return { content: "Set Championships, prereleases and weekly play are found by place — add `near:` with a postal code or town.", embeds: [], components: [] };
   // A lookup that failed twice is not "no such place".
   const place = await D.resolvePlace(deps.db, near).catch((e) => { deps.log && deps.log("place lookup failed", e && e.message); return "failed"; });

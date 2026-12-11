@@ -35,7 +35,9 @@ export const COMMANDS = [
       { type: 3, name: "kind", description: "Which events (default everything)", choices: [
         { name: "Everything", value: "all" }, { name: "DLCs (Disney Lorcana Challenges)", value: "dlc" }, { name: "CCQs", value: "ccq" },
         { name: "DLCs + CCQs", value: "comp" }, { name: "Set and product releases", value: "release" },
-        { name: "Set Championships (needs near)", value: "sc" }, { name: "Prereleases (needs near)", value: "prerelease" },
+        { name: "Set Championships (needs near)", value: "sc" },
+        { name: "LQs: Local Qualifier Set Championships (needs near)", value: "lq" },
+        { name: "Prereleases (needs near)", value: "prerelease" },
         { name: "Weekly play: league nights, locals (needs near)", value: "other" }] },
       { type: 3, name: "region", description: "DLCs, CCQs: which region (default everywhere, or near's)", choices: [
         { name: "Everywhere", value: "all" }, ...CALENDAR_REGIONS.map((r) => ({ name: r.label, value: r.key }))] },
