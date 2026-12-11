@@ -129,6 +129,8 @@ const mod = await import("data:text/javascript," + encodeURIComponent([
   grab("const calCountdown = (ev, todayYmd) => {", NL + "};"),
   grabLine("const CAL_DOW_SHORT = "),
   grab("const calDayLabel = (ymd) => {", NL + "};"),
+  grabLine("const scSignupFull = "),
+  grab("const scSignupLabel = (o) => {", NL + "};"),
   grab("const calPanelRows = (rows, today) => {", NL + "};"),
   grabLine("const _calEnc = "),
   grab("const icsEscape = (s) =>", ".replace(/\\r\\n|\\r|\\n/g, \"\\\\n\");"),
@@ -1721,6 +1723,15 @@ ok("only the day's first row is marked",
 // The whole point: six rendered lines become four.
 ok("three CCQs cost four lines, not six",
   three.reduce((n, r) => n + (r.meta ? 2 : 1), 0) === 4);
+
+// Sign-ups are the EVENT's, so a continuation row that would print nothing
+// still shows its own count (Zaven, 12/11: spot counts on the home rows).
+const sc = (id, n, cap) => ({...ccq(id, "2026-09-19", id), registered_user_count: n, capacity: cap});
+const su = pr([sc("x", 12, 32), sc("y", 16, 16)]);
+ok("a day's first row ends with its sign-ups",
+  su[0].meta === "Sat Sep 19 · in 4 days · Challenge Championship Qualifier · 12/32 signed up", su[0].meta);
+ok("a continuation row shows only its own sign-ups, full included",
+  su[1].meta === "Full (16)", su[1].meta);
 
 // A single-event day must be byte-identical to the old behaviour — the common
 // case does not pay for the multi-event fix.
