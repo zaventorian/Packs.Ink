@@ -193,6 +193,25 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python scripts/watch_calendar_sources.py
 
+  # Japan Core: red only when the Japan Core filter in Index.html no longer
+  # matches the Japanese publisher's (Takara Tomy's) card list. Each Japanese set
+  # adds a wave of Whispers/Winterspell cards through the Curator's Library slot.
+  # Source watch below sees the product COUNT move, but that job is often red
+  # for unrelated reasons, so a new wave could hide in it. This one compares
+  # the actual collector numbers, so green means the filter is right.
+  # Fix: `python scripts/ja_core_numbers.py --print`, paste the consts.
+  japan-core:
+    name: Japan Core check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Compare Japan Core legality with the publisher
+        run: python scripts/ja_core_numbers.py --check --quiet
+
   # The third thing nothing else can see: the sites we RESEARCH from. TCGCSV
   # covers what TCGplayer sells and discovery covers events, but nobody sells a
   # pin and no feed publishes a spoiler. Those lived on a 90-day reminder saying

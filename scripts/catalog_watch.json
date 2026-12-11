@@ -494,7 +494,7 @@
       "id": "japan-core",
       "what": "Refresh JAPAN_CORE_PARTIAL_NUMBERS + the fully-released set list",
       "why": "Japan skipped sets 10 and 11 as standalone releases; their cards trickle out through the Curator's Library pack slot, a new wave per Japanese set. Nothing publishes that list — not Ravensburger, not Lorcast — so the filter silently drifts out of date until someone re-scrapes it.",
-      "how": "Scrape lorhappy.com categories ct139 (Whispers, JA-10) + ct140 (Winterspell, JA-11),\nregex the `N/204 JA-1x` collector numbers out of the product titles, UNION them\ninto JAPAN_CORE_PARTIAL_NUMBERS in Index.html (never replace — a retailer can be\nout of stock on a card).\nAlso add any set that has since released in Japan to JAPAN_CORE_FULL_SETS.\nPlain curl works there with a browser UA; lorcanaplayer.com is Cloudflare-blocked.\nSee the project_japan_core_legality memory for the full method.",
+      "how": "The daily 'Japan Core check' job in catalog-watch.yml now does this and goes red\non drift. This review is the backstop in case that job stops running.\n  python scripts/ja_core_numbers.py --check   # publisher (Takara Tomy) vs Index.html\n  python scripts/ja_core_numbers.py --print   # the consts to paste on drift\nReprints: a Whispers/Winterspell card reprinted from an older set is legal through\nthe old printing, which is why JAPAN_CORE_PARTIAL_NAMES stays. Hiram Flaversham -\nToymaker stays excluded (banned). (lorhappy.com, the old source, 404s.)",
       "due": "2026-11-13",
       "every_days": 90,
       "last_done": "2026-10-30"
