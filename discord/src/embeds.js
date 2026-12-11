@@ -2,7 +2,7 @@
 // has already been fetched and returns {embeds, components} JSON, which is what
 // lets the guard test check a reply without a network.
 import { tcgUrl, tcgSetSearchUrl, amazonForSealed, calEventTitle, calEventSubtitle, scLocalTime12 } from "./site.generated.js";
-import { FIN_PRINTING, RANGES, DEFAULT_RANGE, CAL_FILTERS, META_FALLBACK_DAYS, upcomingSets, EVENT_MAX_SERIES } from "./data.js";
+import { FIN_PRINTING, RANGES, DEFAULT_RANGE, CAL_FILTERS, META_FALLBACK_DAYS, upcomingSets, EVENT_MAX_SERIES, isLqSeries } from "./data.js";
 import { tileUrl } from "./tile.js";
 import { escMd } from "./text.js";
 export { escMd };
@@ -574,7 +574,8 @@ export function notFoundMessage(R, res, query, ids) {
 // label is last because it is free text. Previous/Next ("p") carry the page
 // before the label: "e|p|…|<kind>|<page>|<label>".
 export const EVENT_RADII = [10, 25, 50, 100];
-const EVENT_KIND_BUTTONS = [["all", "Everything"], ["sc", "Set Champs"], ["prerelease", "Prereleases"], ["other", "Weekly play"]];
+// Five is Discord's most buttons in one row: this row is full.
+const EVENT_KIND_BUTTONS = [["all", "Everything"], ["sc", "Set Champs"], ["lq", "LQs"], ["prerelease", "Prereleases"], ["other", "Weekly play"]];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const FORMAT_SHORT = { "Core Constructed": "", "Infinity Constructed": "Infinity", "[Format Coconut]": "Coconut" };
 // One kind's list is paged, this many events (or weekly stores) a page.
@@ -582,7 +583,7 @@ export const EVENT_PAGE = 10;
 export const eventsId = (ctl, s) => `e|${ctl}|${Number(s.lat).toFixed(3)}|${Number(s.lng).toFixed(3)}|${s.radius}|${s.kind}|` +
   (ctl === "p" ? `${s.page || 0}|` : "") + clip(s.label, 40);
 export function parseEventsId(id) {
-  const m = /^e\|([krp])\|(-?\d{1,3}\.\d{1,3})\|(-?\d{1,3}\.\d{1,3})\|(\d{1,3})\|(all|sc|prerelease|other)\|(.*)$/.exec(String(id || ""));
+  const m = /^e\|([krp])\|(-?\d{1,3}\.\d{1,3})\|(-?\d{1,3}\.\d{1,3})\|(\d{1,3})\|(all|sc|lq|prerelease|other)\|(.*)$/.exec(String(id || ""));
   if (!m) return null;
   const pg = m[1] === "p" ? /^(\d{1,3})\|(.*)$/.exec(m[6]) : null;
   if (m[1] === "p" && !pg) return null;
@@ -611,12 +612,12 @@ function linesToFields(name, lines, empty) {
 // with Previous/Next (2026-12-07: "and X more" could not be opened).
 export function eventsMessage({ place, byKind, radius, kind = "all", query, page = 0 }) {
   const where = [place.city, place.state || place.country].filter(Boolean).join(", ") || clip(query, 40);
-  const heading = { all: "Lorcana events", sc: "Set Championships", prerelease: "Prereleases", other: "Weekly Lorcana" }[kind] || "Lorcana events";
+  const heading = { all: "Lorcana events", sc: "Set Championships", lq: "Local Qualifier Set Championships", prerelease: "Prereleases", other: "Weekly Lorcana" }[kind] || "Lorcana events";
   const byTime = (a, b) => String(a.next_start).localeCompare(String(b.next_start));
   const fields = [];
   const within = `within ${radius} mi`;
   // A list as long as the RPC was asked for was CUT: its count is "15+".
-  const plus = (k) => ((byKind.capped ? byKind.capped[k] : (byKind[k] || []).length >= EVENT_MAX_SERIES[k]) ? "+" : "");
+  const plus = (k) => ((byKind.capped ? byKind.capped[k] : (byKind[k] || []).length >= (EVENT_MAX_SERIES[k] || EVENT_MAX_SERIES.sc)) ? "+" : "");
   const oneOff = (s) => {
     const occ = (s.occurrences || [])[0] || {};
     const unix = Math.floor(Date.parse(occ.start_datetime || s.next_start) / 1000);
@@ -626,6 +627,8 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query, page
     // Escaped: a "]" in a store name closed the link early.
     const store = page ? `[${escMd(name)}](${page})` : escMd(name);
     const bits = [`**${when}**`, store, `${Math.round(s.distance_mi || 0)} mi`];
+    // Under Set Champs (and Everything) this tag is the only thing telling an LQ apart.
+    if (kind !== "lq" && isLqSeries(s)) bits.splice(1, 0, "**LQ**");
     const fmt = FORMAT_SHORT[s.gameplay_format] ?? s.gameplay_format;
     if (fmt && s.kind !== "sc") bits.push(fmt);
     if (occ.registered_user_count != null && occ.capacity) {
@@ -650,6 +653,11 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query, page
     lines.push(...tail(kind === "all" ? rows.length - lines.length : 0, more, "", button));
     return linesToFields(title + (rows.length ? ` · ${rows.length}${more}` : ""), lines, empty);
   };
+  if (kind === "lq") {
+    const rows = (byKind.lq || []).slice().sort(byTime);
+    fields.push(...listField("🎟️ Local Qualifier Set Championships", rows, 5,
+      byKind.lq == null ? "*Couldn't load these just now.*" : `None listed ${within} yet — LQs are US-only so far; tap **Set Champs** for every Set Championship.`, plus("lq"), "LQs"));
+  }
   if (kind === "all" || kind === "sc") {
     const rows = (byKind.sc || []).slice().sort(byTime);
     fields.push(...listField("🏆 Set Championships", rows, 5,

@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="18", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="19", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=564">
+<link rel="stylesheet" href="styles.css?v=566">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -53816,6 +53816,24 @@ const scCadenceLabel = (cadence, dow, time) => _t(cadence === "Every other" ? "E
 const SC_KIND_LABEL = {sc: "Set Championship", prerelease: "Prerelease", other: "Event"};
 const SC_KIND_BADGE = {sc: "Set Champ", prerelease: "Prerelease", other: "Locals"};
 const SC_KIND_CLASS = {sc: "sc", prerelease: "pre", other: "other"};
+// A Local Qualifier is a Set Championship with a flag (lorcana_events.is_lq,
+// migration 208), NOT a fourth kind: it stays kind 'sc' and shows under Set
+// Champs, and SC_KINDS is also the follow-a-store list. The flag rides in each
+// occurrence; an LQ is its own series, so any occurrence answers for all.
+const scIsLq = (row) => !!(row && (row.occurrences || []).some(o => o && o.is_lq));
+// `lq` in ?scmode= / packsink:scMode turns the LQ-only view on. scParseKinds
+// ignores the token, so an "lq" link still parses to every kind underneath.
+// Sign-ups against spots, the way the Discord bot shows them: "12/32 signed up",
+// "Full (32)". Pre-registration as of the day's intake run, so it lags by up to
+// a day and never counts walk-ins. Nothing when RPH gives neither number.
+const scSignupFull = (o) => !!(o && o.capacity && o.registered_user_count != null && o.registered_user_count >= o.capacity);
+const scSignupLabel = (o) => {
+  if(!o) return "";
+  const n = o.registered_user_count, cap = o.capacity;
+  if(n != null && cap) return scSignupFull(o) ? _t("Full ({cap})", {cap}) : _t("{n}/{cap} signed up", {n, cap});
+  return n ? _t("{n} signed up", {n}) : "";
+};
+const scModeHasLq = (raw) => String(raw || "").toLowerCase().split(/[,+\s]+/).includes("lq");
 
 // ── Which KINDS the finder shows ────────────────────────────────────────────
 // It was one-of-N: All | Set Champs | Prereleases, with no way to see locals on
@@ -54039,9 +54057,20 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
     try { return scParseKinds(pMode || localStorage.getItem("packsink:scMode")); }
     catch { return scParseKinds(pMode); }
   });
-  const isAll = kinds.length === SC_KIND_KEYS.length;
-  const isPre = kinds.length === 1 && kinds[0] === "prerelease";
-  const KIND_PLURAL = scKindsLabel(kinds);
+  // LQ-only is a view ON TOP of the kinds, not a member of them: it shows just
+  // the Local Qualifier Set Championships, and any kind chip or All leaves it.
+  const [lqOnly, setLqOnly] = useState(() => {
+    try { return scModeHasLq(pMode || localStorage.getItem("packsink:scMode")); }
+    catch { return scModeHasLq(pMode); }
+  });
+  const isAll = kinds.length === SC_KIND_KEYS.length && !lqOnly;
+  const isPre = kinds.length === 1 && kinds[0] === "prerelease" && !lqOnly;
+  const KIND_PLURAL = lqOnly ? _t("Local Qualifiers") : scKindsLabel(kinds);
+  // Rendered straight after the Set Champs chip (Zaven, 12/11: "Set Champ, LQ,
+  // pre release…"), since an LQ is a kind of Set Championship.
+  const lqChip = html`<button key="lq" type="button" class=${"sc-mode-btn sc-mode-lq"+(lqOnly?" active":"")}
+    aria-pressed=${lqOnly} title=${_t("Only Local Qualifier Set Championships")}
+    onClick=${()=>setLqOnly(v => !v)}>${_t("LQs")}</button>`;
   // Label for one series, from the `kind` the discovery script classified it as.
   const scKindLabel = (row) => _t(SC_KIND_LABEL[row && row.kind] || "Event");
   const [zip, setZip] = useState(() => { try { return pZip || localStorage.getItem("packsink:scZip") || ""; } catch { return pZip || ""; } });
@@ -54126,7 +54155,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
   // initial value would erase the stored preference of everyone who had picked
   // one, on mount, before they had searched for anything.
   useEffect(() => { if(linkHold.current) return; try { if(country) localStorage.setItem("packsink:scCountry", country); } catch {} }, [country]);
-  useEffect(() => { if(linkHold.current) return; try { localStorage.setItem("packsink:scMode", kinds.join(",")); } catch {} }, [kinds]);
+  useEffect(() => { if(linkHold.current) return; try { localStorage.setItem("packsink:scMode", lqOnly ? "lq" : kinds.join(",")); } catch {} }, [kinds, lqOnly]);
   useEffect(() => { try { localStorage.setItem("packsink:scCollapsed", collapsed ? "1" : "0"); } catch {} }, [collapsed]);
   useEffect(() => { if(linkHold.current) return; try { localStorage.setItem("packsink:scDateOn", dateOn ? "1" : "0"); } catch {} }, [dateOn]);
   useEffect(() => { if(linkHold.current) return; try { localStorage.setItem("packsink:scDateFrom", dates.join(",")); } catch {} }, [dates]);
@@ -54290,14 +54319,14 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
     const wantDays = dateKey ? new Set(dateKey.split(",")) : null;
     const out = [];
     for(const s of results){
-      if(!wantKinds.includes(scKindOf(s))) continue;
+      if(lqOnly ? !scIsLq(s) : !wantKinds.includes(scKindOf(s))) continue;
       const occ = (s.occurrences || []).map(o => ({...o, _day: scLocalDay(o.start_datetime, s.timezone)}));
       const shown = (dateActive && wantDays) ? occ.filter(o => wantDays.has(o._day)) : occ;
       if(!shown.length) continue;
       out.push({...s, _occ: occ, _shown: shown, _next: shown[0], _mi: s.distance_mi});
     }
     return out;
-  }, [results, dateActive, dateKey, kindKey]);
+  }, [results, dateActive, dateKey, kindKey, lqOnly]);
 
   const isPinned = (k) => pinned.includes(k);
   const togglePin = (k) => setPinned(p => p.includes(k) ? p.filter(x => x !== k) : [...p, k]);
@@ -54318,7 +54347,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
     u.searchParams.set("scdist", String(radius));
     // Both are csv now, and both omit the default: a bare /?sczip= still means
     // "everything, no date filter", so an ordinary link stays short.
-    if(!isAll) u.searchParams.set("scmode", kinds.join(","));
+    if(lqOnly) u.searchParams.set("scmode", "lq");
+    else if(!isAll) u.searchParams.set("scmode", kinds.join(","));
     if(dateActive) u.searchParams.set("scdate", dates.join(","));
     // ⚠ Which VIEW, because a map is the thing being shared — not a preference
     // laid over it. Written BOTH ways, not just for the map: this URL only ever
@@ -54389,15 +54419,15 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
       <div class="sc-mode-toggle" role="group" aria-label=${_t("Event types")}>
         <button type="button" class=${"sc-mode-btn sc-mode-all"+(isAll?" active":"")}
           aria-pressed=${isAll} title=${_t("Show every kind of Lorcana event")}
-          onClick=${()=>setKinds(SC_KIND_KEYS.slice())}>${_t("All")}</button>
+          onClick=${()=>{ setLqOnly(false); setKinds(SC_KIND_KEYS.slice()); }}>${_t("All")}</button>
         ${SC_KINDS.map(k => {
-          const on = kinds.includes(k.key);
+          const on = !lqOnly && kinds.includes(k.key);
           const last = on && kinds.length === 1;
           return html`<button key=${k.key} type="button"
             class=${"sc-mode-btn sc-mode-kind"+(on?" active":"")+(last?" last":"")}
             aria-pressed=${on} title=${last ? _t("Keep at least one — press All to show everything") : _t(k.long)}
-            onClick=${()=>{ if(!last) toggleKind(k.key); }}>
-            ${uiIcon(on ? "checkboxOn" : "checkbox", 12)} ${_t(k.label)}</button>`;
+            onClick=${()=>{ if(lqOnly){ setLqOnly(false); setKinds([k.key]); } else if(!last) toggleKind(k.key); }}>
+            ${uiIcon(on ? "checkboxOn" : "checkbox", 12)} ${_t(k.label)}</button>${k.key === "sc" ? lqChip : null}`;
         })}
       </div>
       <form class="sc-search-row" onSubmit=${e=>{ e.preventDefault(); runSearch(zip, radius); }}>
@@ -54471,6 +54501,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
       ${!loading && results && results.length > 0 && visible.length === 0 && html`<div class="sc-msg muted">
         ${dateActive
           ? _t("No {what} on {when}. Pick another day, or turn the date filter off.", {what: isAll ? _t("events") : KIND_PLURAL, when: dates.length === 1 ? scDateChipLabel(dates[0]) : _t("those {n} dates", {n: dates.length})})
+          : lqOnly ? _t("No Local Qualifiers in these results. Press All to see everything.")
           : _t("No {what} in these results. Turn another kind back on above.", {what: KIND_PLURAL})}</div>`}
       ${/* ⚠ `mapHere` and `mapOn` are different questions. The tile never draws
             a map, so it must never hide its list either — and its toggle must
@@ -54547,7 +54578,12 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
                         a single kind — with a 2-of-3 selection the list is mixed and
                         this badge is the only thing telling the two apart. */""}
                   ${kinds.length > 1 && html`<span class=${"sc-tile-kind sc-tile-kind--"+(SC_KIND_CLASS[e.kind]||"other")}>${SC_KIND_BADGE[e.kind] ? _t(SC_KIND_BADGE[e.kind]) : _t("Event")}</span>`}
+                  ${/* Always, even under Set Champs alone: there it is the only
+                        thing telling an LQ from a plain Set Championship. */""}
+                  ${scIsLq(e) && html`<span class="sc-tile-kind sc-tile-kind--lq" title=${_t("Local Qualifier")}>${_t("LQ")}</span>`}
                   ${e.city}, ${e.state}
+                  ${scSignupLabel(next) && html`<span class=${"sc-tile-signup"+(scSignupFull(next)?" full":"")}
+                    title=${_t("Signed up on Ravensburger Play, as of today's update")}> · ${scSignupLabel(next)}</span>`}
                 </span>
               </span>
               <span class="sc-tile-mi">${fmtSCMiles(e._mi)}</span>
@@ -54590,7 +54626,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
       return html`<div class="sc-modal-overlay" onClick=${()=>setSel(null)}>
         <div class="sc-modal" onClick=${e=>e.stopPropagation()} role="dialog" aria-modal="true">
           <button class="sc-modal-close" onClick=${()=>setSel(null)} aria-label=${_t("Close")}>×</button>
-          <div class="sc-modal-set">${[s.set_name, selLabel].filter(Boolean).join(" ")}</div>
+          <div class="sc-modal-set">${[s.set_name, selLabel].filter(Boolean).join(" ")}${scIsLq(s) ? " · " + _t("Local Qualifier") : ""}</div>
           <h3 class="sc-modal-store">${s.store_name}</h3>
           ${evName && evName.toLowerCase() !== `${(s.set_name||"").toLowerCase()} ${selLabel.toLowerCase()}` && html`<div class="sc-modal-evname">${evName}</div>`}
           <div class="sc-modal-when">${fmtSCDate(o.start_datetime, s.timezone)} · ${fmtSCTime(o.start_datetime, s.timezone)}</div>
@@ -54600,6 +54636,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
             ${s.gameplay_format && html`<div><dt>${_t("Format")}</dt><dd>${s.gameplay_format}</dd></div>`}
             ${cost && html`<div><dt>${_t("Entry")}</dt><dd>${cost}</dd></div>`}
             ${o.capacity != null && html`<div><dt>${_t("Capacity")}</dt><dd>${_t("{n} players", {n: o.capacity})}</dd></div>`}
+            ${scSignupLabel(o) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(o)}</dd></div>`}
             ${cadence && html`<div><dt>${_t("Runs")}</dt><dd>${scCadenceLabel(cadence, s.dow, s.local_time)} · ${_t("{n} upcoming", {n: s.occurrence_count})}</dd></div>`}
           </dl>
           ${/* ⚠ The OCCURRENCE's, not the series'. Each date carries its own, and
