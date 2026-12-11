@@ -1653,7 +1653,7 @@ const COCONUT_CARDS = [
    ability:"Whenever a Princess character of yours sings a song, gain lore equal to her {L}."},
   {slug:"pocahontas-peacekeeper", cn:17, name:"Pocahontas", version:"Peacekeeper",
    ink:"Amber", associated:"Pocahontas - Peacekeeper",
-   ability:"Once during your turn, you may choose a character. Until the start of your next turn, they get +1 {L} and can't challenge and must quest if able."},
+   ability:"At the end of your turn, if none of your characters challenged this turn and 1 or more quested this turn, chosen opposing character gains Adventurous until the start of your next turn and you gain 1 lore. (They can't challenge and must quest each turn if able.)"},
   {slug:"stitch-rock-star", cn:4, name:"Stitch", version:"Rock Star",
    ink:"Amber", associated:"Stitch - Rock Star",
    ability:"Once during your turn, you may play a character with cost 2 or less for free. If that character was named Lilo or Stitch, chosen character gets +1 {L} this turn."},
@@ -1704,7 +1704,7 @@ const COCONUT_CARDS = [
 
   {slug:"john-silver-greedy-treasure-seeker", cn:13, name:"John Silver", version:"Greedy Treasure Seeker",
    ink:"Steel", associated:"John Silver - Greedy Treasure Seeker",
-   ability:"Each of your locations gains Resist +1 for each character there."},
+   ability:"Once during your turn, whenever a character quests while at a location, you may discard your hand. If you do, draw cards equal to that character's {L}."},
   {slug:"scar-finally-king", cn:1, name:"Scar", version:"Finally King",
    ink:"Steel", associated:"Scar - Finally King",
    ability:"During your turn, you pay 1 {I} less for the first Ally character you play."},
@@ -1752,7 +1752,7 @@ const COCONUT_CARDS = [
   {slug:"aladdin-genie-mischievous-pals", cn:23, name:"Aladdin & Genie", version:"Mischievous Pals",
    ink:"Amethyst", inks:["Amethyst","Emerald"], artist:"Natalia Trykowska", associated:"Aladdin & Genie - Mischievous Pals",
    revealed:"2026-09-17",
-   ability:"Whenever you draw a card during your turn, if it's the third card you drew this turn, gain 2 lore."},
+   ability:"During your turn, whenever you draw a card, if it's the third card you drew this turn, gain 1 lore. If you have a character named Aladdin and a character named Genie in play, gain 2 lore instead."},
   {slug:"belle-beast-certain-as-the-sun", cn:24, name:"Belle & Beast", version:"Certain as the Sun",
    ink:"Ruby", inks:["Ruby","Sapphire"], artist:"Ian MacDonald", associated:"Belle & Beast - Certain as the Sun",
    revealed:"2026-09-17",
@@ -1796,7 +1796,7 @@ const COCONUT_CARDS = [
   {slug:"judy-hopps-uncovering-clues", cn:29, name:"Judy Hopps", version:"Uncovering Clues",
    ink:"Sapphire", artist:"Jennifer Park", associated:"Judy Hopps - Uncovering Clues",
    revealed:"2026-10-15",
-   ability:"Whenever one of your Detective characters quests, you may pay 2 {I} to put the top card of your deck into your inkwell facedown and exerted."},
+   ability:"Whenever you play a Detective character, you may look at the top card of your deck. Put it on either the top or the bottom of your deck."},
 
   // Beta 2. cn 30 is OURS, continuing the numbering rule on The Vine above.
   // Single-ink (Ruby). Its associated card is Maui - Half-Shark from Azurite Sea
@@ -1874,7 +1874,7 @@ const revealSetLabel = (cards) => {
   return (top && topN * 2 > (cards || []).length) ? top : null;
 };
 // ---- site ----
-const COCONUT_ART_REV = {4:2, 7:2, 9:2, 10:2, 14:2, 21:2};
+const COCONUT_ART_REV = {4:2, 7:2, 9:2, 10:2, 13:2, 14:2, 17:2, 21:2, 23:2, 29:2};
 // ---- site ----
 const coconutArtUrl = (cn) =>
   `${SUPABASE_URL}/storage/v1/object/public/card-art/coconut/${String(cn).padStart(3,"0")}.jpg`
