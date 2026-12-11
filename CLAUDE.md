@@ -740,6 +740,20 @@ Default 4-of-any-card. `SPECIAL_DECK_LIMITS` in Index.html:
 
 `getDeckLimit(name)` returns cap. `getDeckLimitForUI(name)` clamps Infinity to 99. `checkDeckLegality` sums by Product Name across variants before comparing. DB constraint relaxed to `quantity <= 99` in migration 28.
 
+## Ban list (2026-12-11)
+
+`BANNED_CARDS` in Index.html: format → card → the day its ban took effect, copied from
+disneylorcana.com's list (Core: My Adventure Book 11/3/26; Infinity: Hiram Flaversham - Toymaker
+3/26/26; Coconut: Bend to My Will 11/3/26). `isCardBanned(format, name, asOf)` is the one reader:
+`checkDeckLegality` (a Core ban moves the deck to Infinity and fills `coreBanned`; an Infinity or
+Coconut ban is an issue) and both card legality filters.
+
+- ⚠ **Bans are DATED.** `checkDeckLegality`'s fifth argument is the event's date
+  (`tournamentContext.event_date`): 41 Core tournament lists ran My Adventure Book before its
+  ban and must keep reading as Core. No date means "banned now".
+- A new ban = one line there, the list in `scripts/test_coconut_legality.mjs`, then
+  `node discord/tools/extract_site.mjs` (the bot's poster reads the same rulebook).
+
 ## Ink-limit exceptions ("Gather the Party" cards, 2026-09-16)
 
 Some cards grant **OTHER** characters of a named classification an exemption from the
@@ -1392,6 +1406,7 @@ It was its own home panel until 2026-09-12, a full-screen overlay for a day, and
 Guards: `scripts/test_event_search.mjs`.
 Covers: One box, no country picker — postal code OR town; The country control is built from what RESOLVES, not what could; "Not Chicago?" is the TOWN axis only.
 
+- ⚠ The RPC lists an event until it ENDS (`end_datetime > now()`, migration 209) — its old floor was UTC midnight, so last night's events led the list all morning in the US
 - ⚠ Loosening `scZipReady` turned a mount effect into search-as-you-type — fixed 2026-09-14
 - ⚠ It shares the tile's `subs`, and that is the point.
 - ⚠ NOT rendered while the App overlay is up

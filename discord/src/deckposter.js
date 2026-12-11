@@ -76,7 +76,7 @@ export async function loadDeck(db, deckId, { key } = {}) {
   const [cards, placed] = await Promise.all([
     db.all("deck_cards", { select: "card_id,quantity", deck_id: "eq." + deckId, order: "card_id.asc" }, opts),
     db.all("tournament_decks", {
-      select: "place,place_rank,player_name,tournaments(name,num_players,format)", deck_id: "eq." + deckId, order: "id.asc",
+      select: "place,place_rank,player_name,tournaments(name,num_players,format,event_date)", deck_id: "eq." + deckId, order: "id.asc",
     }, { ...opts, maxRows: 1 }),
   ]);
   await S.decDeckMeta(deck);
@@ -87,7 +87,7 @@ export async function loadDeck(db, deckId, { key } = {}) {
     // The site's tournamentByDeckId entry for this deck.
     tournamentContext: t && t.tournaments ? {
       tournament_name: t.tournaments.name, num_players: t.tournaments.num_players,
-      tournament_format: t.tournaments.format,
+      tournament_format: t.tournaments.format, event_date: t.tournaments.event_date,
       place: t.place, place_rank: t.place_rank, player_name: t.player_name,
     } : null,
   };

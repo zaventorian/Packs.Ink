@@ -715,6 +715,14 @@ const normalizeRarity = r => {
   return m[r]||r;
 };
 // ---- site ----
+const fmtUSD = (n, decimals=2) => {
+  const v = Number(n);
+  const body = Math.abs(v).toLocaleString(undefined, {minimumFractionDigits:decimals, maximumFractionDigits:decimals});
+  return (v < 0 && /[1-9]/.test(body) ? "-" : "") + "$" + body;
+};
+// ---- site ----
+const fmt = n => n==null?"\u2014":fmtUSD(n);
+// ---- site ----
 const pick = a => a?.length?a[Math.floor(Math.random()*a.length)]:null;
 // ---- site ----
 const wPick = opts => {
@@ -1893,10 +1901,32 @@ const DECK_FORMATS = [
    legalSets: () => new Set(MAINLINE_RELEASE_ORDER)},
 ];
 // ---- site ----
+const BANNED_CARDS = {
+  core:     {"My Adventure Book": "2026-11-03"},
+  infinity: {"Hiram Flaversham - Toymaker": "2026-03-26"},
+  coconut:  {"Bend to My Will": "2026-11-03"},
+};
+// ---- site ----
+const BANNED_BY_KEY = Object.fromEntries(Object.entries(BANNED_CARDS).map(([fmt, cards]) =>
+  [fmt, Object.fromEntries(Object.entries(cards).map(([name, from]) => [cardFamilyKey(name), from]))]));
+// ---- site ----
+const isCardBanned = (format, productName, asOf) => {
+  const from = (BANNED_BY_KEY[format] || {})[cardFamilyKey(productName)];
+  return !!from && (!asOf || String(asOf).slice(0, 10) >= from);
+};
+// ---- site ----
 const getFormat = (key) => DECK_FORMATS.find(f => f.key === key) || DECK_FORMATS[0];
 // ---- site ----
-function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
+function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat, asOf){
   const issues = [];
+  const bannedNames = (fmt) => {
+    const out = [];
+    for(const c of deck.cards||[]){
+      const name = (cardById[c.card_id]||[])[0]?.["Product Name"];
+      if(name && isCardBanned(fmt, name, asOf) && !out.includes(name)) out.push(name);
+    }
+    return out;
+  };
   // Coconut is a DECLARED format: the deck carries its leader (see migration
   // 110). Core/Infinity are derived from the cards, so they can't express
   // "which leader did you pick" — hence the stored slug is the only signal.
@@ -1977,6 +2007,11 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
       issues.push(`${qty}× ${name} — limit is ${limit === Infinity ? "unlimited" : limit}`);
     }
   }
+  // A Core ban only moves the deck to Infinity (below); these two leave it
+  // with no format it is legal in.
+  for(const name of bannedNames(isCoconut ? "coconut" : "infinity")){
+    issues.push(`${name} is banned in ${isCoconut ? COCONUT_SET_NAME : "Infinity"}`);
+  }
 
   // The structural rules above decide infinity vs invalid. Format = Core
   // additionally requires every card to be in a currently-legal set.
@@ -1985,6 +2020,7 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
   }
   const legal = issues.length === 0;
   let format;
+  let coreBanned = [];
   if(isCoconut){
     // Declared, so there's nothing to infer — and the format STICKS even when
     // the deck breaks the rules. Warn-only is deliberate: people legitimately
@@ -2022,8 +2058,9 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
       for(const s of sets) if(MAINLINE_SETS.includes(s) && coreLegal.has(s)) return true;
       return false;
     });
-    format = allInCore ? "core" : "infinity";
+    if(allInCore) coreBanned = bannedNames("core");
+    format = allInCore && !coreBanned.length ? "core" : "infinity";
   }
-  return {format, issues, total, inkCount: inks.size, coconut, legal};
+  return {format, issues, total, inkCount: inks.size, coconut, legal, coreBanned};
 }
-export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COCONUT_ART_REV, COCONUT_BY_SLUG, COCONUT_CARDS, COCONUT_INK_LIMIT, COCONUT_SET_NAME, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, CORE_NEXT_SET, DASH_LEGEND_ONE_COL, DECK_ENC_KEY_B64, DECK_ENC_PREFIX, DECK_FORMATS, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, INK_COLORS, MAINLINE_RELEASE_ORDER, MAINLINE_SETS, NEW_PULL_START, PARTY_RULE_RE, POSTER_INK_ORDER, POSTER_LSCAPE_BADGE_ROOM, POSTER_SECTION_ORDER, PRERELEASE_SETS, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPECIAL_DECK_LIMITS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPABASE_URL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, _deckAesKey, _deckB64d, _deckB64e, _deckKeys, _deckMacKey, _deckTD, _deckTE, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cardFamilyKey, checkDeckLegality, cleanSealedName, coconutArtUrl, coconutDeckLimit, coconutDisplayName, coconutInkLabel, coconutInks, computeCoreSets, computeSeriesDeltas, decDeck, decDeckCards, decDeckMeta, deckDisplayTitle, deriveSealedDisplayType, displayUrl, encDeckDet, fixSealedLows, getCoconutCard, getDeckLimit, getFormat, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, groupLandscapeRuns, haversineMi, isLandscapeCard, landscapeRunSpan, makeGradedPrintingLookup, normalizeRarity, partyClassificationOf, pick, posterBgColors, posterCardInks, posterCostBuckets, posterCurveMax, posterDeckCards, posterDeckCosts, posterDeckInks, posterDeckStats, posterInkLabel, posterInkSlices, posterInkwellSlices, posterLegendShape, posterMetaLine, posterOrderedSegments, posterSegmentSortOrder, posterTitleSize, posterTypeSlices, posterVariantsByName, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };
+export { AMAZON_ASIN_BY_SET, AMAZON_DEPT_DEFAULT, AMAZON_PUZZLE_ASINS, AMAZON_SEALED_RULES, AMAZON_TAG, BANNED_BY_KEY, BANNED_CARDS, CALENDAR_KINDS, CALENDAR_KIND_KEYS, CALENDAR_REGIONS, CAL_D, CAL_EST_SUFFIX, CARD_DELTA_WINDOWS, COCONUT_ART_REV, COCONUT_BY_SLUG, COCONUT_CARDS, COCONUT_INK_LIMIT, COCONUT_SET_NAME, COLLECTOR_NUMBER_OVERRIDES, CONNECTING_FOILS, CORE_NEXT_SET, DASH_LEGEND_ONE_COL, DECK_ENC_KEY_B64, DECK_ENC_PREFIX, DECK_FORMATS, EXTRAS_MAP, EXTRAS_SET_NAME, GRADED_FOIL_AXIS, GRADED_FOIL_PRINTINGS, GRADED_NONFOIL_PRINTINGS, INKS, INK_COLORS, MAINLINE_RELEASE_ORDER, MAINLINE_SETS, NEW_PULL_START, PARTY_RULE_RE, POSTER_INK_ORDER, POSTER_LSCAPE_BADGE_ROOM, POSTER_SECTION_ORDER, PRERELEASE_SETS, PRICE_STANDING_HIGH, PRICE_STANDING_LOW, PRICE_STANDING_MIN_POINTS, PRICE_STANDING_MIN_SPAN_RATIO, PRICE_STANDING_MIN_SPREAD, PRICE_STANDING_NEAR_LOW, PRICE_STANDING_WINDOWS, PRODUCT_RELEASE_DATES, PROMO_RARITY_SETS, PULL, PULL_V2, QUEST_SETS, REVEAL_EXCLUDED_SETS, REVEAL_MAX_CARDS, REVEAL_WINDOW_HOURS, SC_GEO_COUNTRIES, SC_GEO_TIMEOUT_MS, SC_PLACE_LABEL_MAX, SC_PLACE_MERGE_MI, SC_POSTAL_FORMATS, SEALED_DISPLAY_TYPE_FOR, SEALED_LOW_MIN_RATIO, SET_CADENCE_DAYS, SET_DISPLAY_NAMES, SET_LGS_WEEKDAY, SET_ORDER, SET_RELEASE_DATES, SET_RELEASE_LABELS, SET_RELEASE_PHASES, SET_RETAIL_LAG_DAYS, SPECIAL_DECK_LIMITS, SPLIT_CARD_PRINTING_OPTIONS, SPLIT_PRINTING_CARD_IDS, STARTER_DECK_FOIL, SUPABASE_URL, SUPPRESSED_CARD_IDS, TCG_AFFILIATE_BASE, TCG_PID_OVERRIDES, UPCOMING_SET_NAMES, _CAL_REGION_BY_CC, _amznNorm, _calKindRank, _calPhaseRank, _calProdKey, _calSetKey, _calSetPhase, _deckAesKey, _deckB64d, _deckB64e, _deckKeys, _deckMacKey, _deckTD, _deckTE, amazonForSealed, amazonSearchUrl, amazonUrl, buildGradedPriceIndex, calAddDays, calEndOf, calEstimated, calEventFullLabel, calEventSubtitle, calEventTitle, calRegionOf, calStoreEventName, calTodayYmd, calUTCToYmd, calYmdParts, calYmdToUTC, calendarEstimatedSetEntries, calendarMergeEvents, calendarProductEntries, calendarSetEntries, calendarSetEstimates, calendarSort, calendarUpcoming, canonicalGradedSlot, cardFamilyKey, checkDeckLegality, cleanSealedName, coconutArtUrl, coconutDeckLimit, coconutDisplayName, coconutInkLabel, coconutInks, computeCoreSets, computeSeriesDeltas, decDeck, decDeckCards, decDeckMeta, deckDisplayTitle, deriveSealedDisplayType, displayUrl, encDeckDet, fixSealedLows, fmt, fmtUSD, getCoconutCard, getDeckLimit, getFormat, getPull, gradedCatalogBuckets, gradedSlotBucket, gradedSplitTiers, groupLandscapeRuns, haversineMi, isCardBanned, isLandscapeCard, landscapeRunSpan, makeGradedPrintingLookup, normalizeRarity, partyClassificationOf, pick, posterBgColors, posterCardInks, posterCostBuckets, posterCurveMax, posterDeckCards, posterDeckCosts, posterDeckInks, posterDeckStats, posterInkLabel, posterInkSlices, posterInkwellSlices, posterLegendShape, posterMetaLine, posterOrderedSegments, posterSegmentSortOrder, posterTitleSize, posterTypeSlices, posterVariantsByName, priceStanding, rawSaleMatch, revealRotation, revealSetLabel, scLocalTime12, scNormalizePostal, scPlaceLabel, scPostalCandidates, scPostalShape, scRankPlaces, scZippo, searchNorm, seriesPricedOn, simPack, tcgSetSearchUrl, tcgUrl, wPick };

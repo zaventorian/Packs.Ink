@@ -382,7 +382,7 @@ export async function drawDeckPoster({ deck, tournamentContext = null, creatorNa
   // a 14px warn icon; measured in Chromium, the line box is 15.4px tall with
   // the text's own box 1.8px down it. Issues: 11px/400, line-height 1.5.
   const issues = (() => {
-    try { return S.checkDeckLegality({ ...deck, cards: deckCards }, cardById, null, tournamentContext?.tournament_format).issues || []; }
+    try { return S.checkDeckLegality({ ...deck, cards: deckCards }, cardById, null, tournamentContext?.tournament_format, tournamentContext?.event_date).issues || []; }
     catch { return []; }
   })();
   const issueLines = issues.length ? wrapText(issues.join(" · "), "leg", px(inner - 2 - 24)) : [];
