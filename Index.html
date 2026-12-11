@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="20", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="21", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=569">
+<link rel="stylesheet" href="styles.css?v=570">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -8861,7 +8861,11 @@ const matchesCardFilter = (row, f, parsed) => {
       if(coreSets && !coreSets.has(row.Set) && !_nameHasDimTok("legality")) return false;
     }
     if(parsed.filters.legality === "japan" && typeof isJapanCoreLegal === "function" && !isJapanCoreLegal(row)) return false;
-    // "infinity" legality is a no-op filter — any mainline-legal card qualifies.
+    // "infinity" keeps every mainline card but the ones banned there; "core"
+    // drops its own banned cards on top of the set check above.
+    if(parsed.filters.legality && typeof isCardBanned === "function"
+       && isCardBanned(parsed.filters.legality === "corenext" ? "core" : parsed.filters.legality, row["Product Name"])
+       && !_nameHasDimTok("legality")) return false;
     if(parsed.filters.illustrator){
       const ills = (row.illustrators||[]).map(s => (s||"").toLowerCase());
       if(!ills.includes(parsed.filters.illustrator.toLowerCase())) return false;
@@ -9031,6 +9035,8 @@ const matchesCardFilter = (row, f, parsed) => {
     if(coreSets && !coreSets.has(row.Set)) return false;
   }
   if(f.legality === "japan" && typeof isJapanCoreLegal === "function" && !isJapanCoreLegal(row)) return false;
+  if(f.legality && typeof isCardBanned === "function"
+     && isCardBanned(f.legality === "corenext" ? "core" : f.legality, row["Product Name"])) return false;
   if(f.dualInk && cardInks.length < 2) return false;
   // Chip-state price. Same semantics as the typed form: a max is satisfied by
   // the CHEAPEST printing, a min by the DEAREST — so "under $5" keeps a card
@@ -12911,9 +12917,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   // often the only thing someone sees, so "why isn't this legal" has to travel
   // with it rather than living in a tooltip back in the editor.
   const posterIssues = useMemo(() => {
-    try { return checkDeckLegality(deck, cardById, null, tournamentContext?.tournament_format).issues || []; }
+    try { return checkDeckLegality(deck, cardById, null, tournamentContext?.tournament_format, tournamentContext?.event_date).issues || []; }
     catch(e){ return []; }
-  }, [deck, cardById, tournamentContext?.tournament_format]);
+  }, [deck, cardById, tournamentContext?.tournament_format, tournamentContext?.event_date]);
   const inkLabel = posterInkLabel(deckInks, posterCoconut);
   // ── DECK-POSTER-LAYOUT begin (see ONE POSTER, TWO DRAWINGS: the bot redraws this) ──
   const textColor = isLightBg ? "#1a1334" : "#fff";
@@ -58039,6 +58045,23 @@ const DECK_FORMATS = [
    description:"Multiplayer beta — one leader, near-singleton, 3 inks, 25 lore.",
    legalSets: () => new Set(MAINLINE_RELEASE_ORDER)},
 ];
+// The official ban list (disneylorcana.com, "Ban List as of Nov 3, 2026"):
+// format -> card -> the day its ban took effect. The day matters: a tournament
+// deck is judged by its EVENT's date, or the 41 Core lists that ran My
+// Adventure Book between its release and the ban would stop reading as Core.
+// Hiram's 2025 Core ban is not listed because his set has rotated out of Core.
+const BANNED_CARDS = {
+  core:     {"My Adventure Book": "2026-11-03"},
+  infinity: {"Hiram Flaversham - Toymaker": "2026-03-26"},
+  coconut:  {"Bend to My Will": "2026-11-03"},
+};
+const BANNED_BY_KEY = Object.fromEntries(Object.entries(BANNED_CARDS).map(([fmt, cards]) =>
+  [fmt, Object.fromEntries(Object.entries(cards).map(([name, from]) => [cardFamilyKey(name), from]))]));
+// asOf is a YYYY-MM-DD event date; without one the question is "banned now".
+const isCardBanned = (format, productName, asOf) => {
+  const from = (BANNED_BY_KEY[format] || {})[cardFamilyKey(productName)];
+  return !!from && (!asOf || String(asOf).slice(0, 10) >= from);
+};
 const getFormat = (key) => DECK_FORMATS.find(f => f.key === key) || DECK_FORMATS[0];
 
 // ── Japan Core legality ──────────────────────────────────────────────
@@ -59591,10 +59614,14 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   // has decks; an explicit tab click always wins.
   useEffect(() => {
     if(!raw || !raw.length || !discoverEntries.length) return;
+    // A tournament deck is held to the ban list of its event's day, so its
+    // event has to be known here too, or it files under a different format
+    // tab than its own page shows.
+    ensureTournamentCtx(discoverEntries.filter(e => e.deck && !e.deck.user_id && !isStarterDeck(e.deck)).map(e => e.deck.id));
     let changed = false;
     const next = discoverEntries.map(e => {
       let f;
-      try { f = checkDeckLegality(e.deck, cardById, setsByProductName).format; }
+      try { f = checkDeckLegality(e.deck, cardById, setsByProductName, null, tournamentByDeckId[e.deck.id]?.event_date).format; }
       catch { f = "infinity"; }
       if(f !== e.format){ changed = true; return {...e, format: f}; }
       return e;
@@ -59611,7 +59638,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         if(other) setDiscoverFormat(other);
       }
     }
-  }, [discoverEntries, cardById, setsByProductName, discoverFormat]);
+  }, [discoverEntries, cardById, setsByProductName, discoverFormat, tournamentByDeckId]);
 
   // Fetch all decks (with cards) for the user. We pull decks + deck_cards
   // separately and stitch on the client — simpler than nested PostgREST.
@@ -60048,7 +60075,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
       // render.
       for(const e of entries){
         try {
-          const leg = checkDeckLegality(e.deck, cardById, setsByProductName);
+          const leg = checkDeckLegality(e.deck, cardById, setsByProductName, null, tournamentByDeckIdRef.current[e.deck.id]?.event_date);
           e.format = leg.format;
         } catch { e.format = "infinity"; }
       }
@@ -61948,8 +61975,18 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
 // rules (60 cards, 2 inks, 4 copies, set rotation) don't apply to it: it is
 // "sealed" and legal. Without this every Worlds Sealed deck (50 cards, 3 inks)
 // printed NOT TOURNAMENT LEGAL on its poster.
-function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
+// asOf is that event's date (tournamentContext.event_date): bans are dated, and
+// a deck is held to the list as it stood the day it was played. See BANNED_CARDS.
+function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat, asOf){
   const issues = [];
+  const bannedNames = (fmt) => {
+    const out = [];
+    for(const c of deck.cards||[]){
+      const name = (cardById[c.card_id]||[])[0]?.["Product Name"];
+      if(name && isCardBanned(fmt, name, asOf) && !out.includes(name)) out.push(name);
+    }
+    return out;
+  };
   // Coconut is a DECLARED format: the deck carries its leader (see migration
   // 110). Core/Infinity are derived from the cards, so they can't express
   // "which leader did you pick" — hence the stored slug is the only signal.
@@ -62030,6 +62067,11 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
       issues.push(`${qty}× ${name} — limit is ${limit === Infinity ? "unlimited" : limit}`);
     }
   }
+  // A Core ban only moves the deck to Infinity (below); these two leave it
+  // with no format it is legal in.
+  for(const name of bannedNames(isCoconut ? "coconut" : "infinity")){
+    issues.push(`${name} is banned in ${isCoconut ? COCONUT_SET_NAME : "Infinity"}`);
+  }
 
   // The structural rules above decide infinity vs invalid. Format = Core
   // additionally requires every card to be in a currently-legal set.
@@ -62038,6 +62080,7 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
   }
   const legal = issues.length === 0;
   let format;
+  let coreBanned = [];
   if(isCoconut){
     // Declared, so there's nothing to infer — and the format STICKS even when
     // the deck breaks the rules. Warn-only is deliberate: people legitimately
@@ -62075,9 +62118,10 @@ function checkDeckLegality(deck, cardById, setsByProductName, tournamentFormat){
       for(const s of sets) if(MAINLINE_SETS.includes(s) && coreLegal.has(s)) return true;
       return false;
     });
-    format = allInCore ? "core" : "infinity";
+    if(allInCore) coreBanned = bannedNames("core");
+    format = allInCore && !coreBanned.length ? "core" : "infinity";
   }
-  return {format, issues, total, inkCount: inks.size, coconut, legal};
+  return {format, issues, total, inkCount: inks.size, coconut, legal, coreBanned};
 }
 
 // Serialize a deck to the plain-text "QTY NAME" format common in Lorcana
@@ -63615,8 +63659,8 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
     return Array.from(inks);
   }, [deck.cards, cardById]);
 
-  const legality = useMemo(() => checkDeckLegality(deck, cardById, setsByProductName, tournamentContext?.tournament_format),
-    [deck, cardById, setsByProductName, tournamentContext?.tournament_format]);
+  const legality = useMemo(() => checkDeckLegality(deck, cardById, setsByProductName, tournamentContext?.tournament_format, tournamentContext?.event_date),
+    [deck, cardById, setsByProductName, tournamentContext?.tournament_format, tournamentContext?.event_date]);
 
   // Aggregate per-cost / per-ink / inkable / per-type counts for the charts.
   // Dual-ink cards form their own bucket keyed by the joined ink names
@@ -63984,6 +64028,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
                 : legality.format === "invalid" ? legality.issues.join(" • ") :
                 legality.format === "sealed" ? tourneyFormatLabel("sealed", true) :
                 legality.format === "core" ? _t("Legal in both Core Constructed and Infinity.") :
+                legality.coreBanned && legality.coreBanned.length ? _t("Legal in Infinity. Banned in Core Constructed: {cards}.", {cards: legality.coreBanned.join(", ")}) :
                 _t("Legal in Infinity. Contains cards from rotated-out sets, so not Core Constructed.")}>
         ${legality.format === "coconut" ? (legality.legal ? _t("Coconut") : html`${_t("Coconut")} ${uiIcon("warn", 11)}`)
         : legality.format === "core" ? _t("Core Constructed")

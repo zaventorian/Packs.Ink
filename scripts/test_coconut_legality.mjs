@@ -36,6 +36,7 @@ const parts = [
   // "what is new" rule). REVEAL_EXCLUDED_SETS reads this, so the slice needs it
   // — the eval is the whole span, not just the declarations this test asserts on.
   slice(/^const EXTRAS_SET_NAME = /m, /^const EXTRAS_SET_NAME = .*$/m, "EXTRAS_SET_NAME"),
+  slice(/^const COCONUT_SET_NAME = /m, /^const COCONUT_SET_NAME = .*$/m, "COCONUT_SET_NAME"),
   slice(/^const QUEST_SETS = \[/m, /^const QUEST_RARITY = .*$/m, "QUEST_SETS"),
   slice(/^const SPECIAL_DECK_LIMITS = \{/m, /^const getFormat = .*$/m, "formats+coconut"),
   slice(/^function checkDeckLegality\(/m, /^\}/m, "checkDeckLegality"),
@@ -45,12 +46,14 @@ const mod = new Function(parts.join("\n\n") + `
   return {checkDeckLegality, COCONUT_CARDS, coconutDeckLimit, getCoconutCard,
           COCONUT_INK_LIMIT, computeCoreSets, getDeckLimit, cardFamilyKey,
           coconutFreshCards, coconutRowId, COCONUT_REVEAL_NEWS_DAYS,
-          COCONUT_REVEAL_MAX_THUMBS, coconutInks, coconutInkLabel};
+          COCONUT_REVEAL_MAX_THUMBS, coconutInks, coconutInkLabel,
+          isCardBanned, BANNED_CARDS};
 `)();
 
 const {checkDeckLegality, COCONUT_CARDS, coconutDeckLimit, getCoconutCard, cardFamilyKey,
        coconutFreshCards, coconutRowId, COCONUT_REVEAL_NEWS_DAYS,
-       COCONUT_REVEAL_MAX_THUMBS, coconutInks, coconutInkLabel} = mod;
+       COCONUT_REVEAL_MAX_THUMBS, coconutInks, coconutInkLabel,
+       isCardBanned, BANNED_CARDS} = mod;
 
 // ── fixtures ──────────────────────────────────────────────────────────
 // Minimal catalog rows keyed the way checkDeckLegality reads them.
@@ -309,6 +312,60 @@ check("no leader -> coconut is null", r.coconut, null);
 // Core/Infinity keep collapsing to "invalid" — warn-only is scoped to the
 // declared format, where the leader gives the deck an identity to preserve.
 check("no leader -> broken deck still 'invalid'", r.format, "invalid");
+
+// ── the ban list (2026-12-11) ─────────────────────────────────────────────
+// disneylorcana.com's list as of Nov 3, 2026. The names are the tripwire: a
+// change here is the prompt to re-read the official page.
+console.log("\n== ban list ==");
+check("the official list, with the day each ban took effect", BANNED_CARDS, {
+  core:     {"My Adventure Book": "2026-11-03"},
+  infinity: {"Hiram Flaversham - Toymaker": "2026-03-26"},
+  coconut:  {"Bend to My Will": "2026-11-03"},
+});
+check("matched like every other 'same card' question (case, spacing)", isCardBanned("core", "my  adventure book"), true);
+check("a ban is per format", isCardBanned("infinity", "My Adventure Book"), false);
+check("the other Hiram is not the banned one", isCardBanned("infinity", "Hiram Flaversham - Intrigued Inventor"), false);
+check("a format with no list bans nothing", isCardBanned("japan", "My Adventure Book"), false);
+{
+  const book = card("My Adventure Book", "Amber", "Attack of the Vine!");
+  const deck = {cards:[{card_id:book, quantity:4}, ...filler(56,"Amber","Wilds Unknown")]};
+  let b = checkDeckLegality(deck, catalog, setsByProductName);
+  check("a Core-banned card moves the deck to Infinity", b.format, "infinity");
+  check("...which is still a legal deck", [b.legal, b.issues], [true, []]);
+  check("...and the result says which card did it", b.coreBanned, ["My Adventure Book"]);
+  // The 41 tournament lists that ran it between its release and the ban.
+  b = checkDeckLegality(deck, catalog, setsByProductName, "core", "2026-10-31");
+  check("an event before the ban still reads Core", [b.format, b.coreBanned], ["core", []]);
+  check("the day before the ban is Core", checkDeckLegality(deck, catalog, setsByProductName, "core", "2026-11-02").format, "core");
+  check("the day of the ban is not", checkDeckLegality(deck, catalog, setsByProductName, "core", "2026-11-03").format, "infinity");
+  check("a Super Sealed event is still not held to constructed rules",
+    checkDeckLegality(deck, catalog, setsByProductName, "sealed", "2026-12-01").format, "sealed");
+
+  const hiram = card("Hiram Flaversham - Toymaker", "Sapphire", "Rise of the Floodborn");
+  const hdeck = {cards:[{card_id:hiram, quantity:4}, ...filler(56,"Sapphire","Wilds Unknown")]};
+  b = checkDeckLegality(hdeck, catalog, setsByProductName);
+  check("an Infinity-banned card leaves no legal format", b.format, "invalid");
+  check("...and names the card", b.issues, ["Hiram Flaversham - Toymaker is banned in Infinity"]);
+  check("before his ban he was Infinity-legal",
+    checkDeckLegality(hdeck, catalog, setsByProductName, "infinity", "2026-03-25").format, "infinity");
+
+  const bend = card("Bend to My Will", "Sapphire", "Azurite Sea");
+  const cdeck = {coconut_card:"moana-curious-explorer",
+    cards:[{card_id:moanaId, quantity:4}, {card_id:bend, quantity:1}, ...filler(55, "Sapphire")]};
+  b = checkDeckLegality(cdeck, catalog, setsByProductName);
+  check("a Coconut ban warns, and the deck stays Coconut", [b.format, b.legal], ["coconut", false]);
+  check("...naming the card and the format", b.issues, ["Bend to My Will is banned in Format Coconut"]);
+  b = checkDeckLegality({cards:[{card_id:bend, quantity:4}, ...filler(56,"Sapphire","Wilds Unknown")]}, catalog, setsByProductName);
+  check("the Coconut ban does not reach a constructed deck", [b.format, b.issues], ["infinity", []]);
+  b = checkDeckLegality({coconut_card:"moana-curious-explorer",
+    cards:[{card_id:moanaId, quantity:4}, {card_id:book, quantity:1}, ...filler(55, "Sapphire")]}, catalog, setsByProductName);
+  check("nor a Core ban a Coconut deck", b.issues.filter(s => /banned/.test(s)), []);
+}
+// The card filters read the same list.
+check("the typed legality filter drops banned cards",
+  /isCardBanned\(parsed\.filters\.legality === "corenext" \? "core" : parsed\.filters\.legality, row\["Product Name"\]\)/.test(SRC), true);
+check("the chip legality filter drops banned cards",
+  /isCardBanned\(f\.legality === "corenext" \? "core" : f\.legality, row\["Product Name"\]\)/.test(SRC), true);
 
 // Lorcast spells some cards differently across printings — "HeiHei" / "Heihei",
 // a curly apostrophe on one and a straight one on the next (12 cards live,
