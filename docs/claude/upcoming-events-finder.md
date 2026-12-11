@@ -229,3 +229,30 @@ effects DO: for anyone with no saved search, the first time the gate turns true 
 - Sections 12 + 13 of `test_event_search.mjs` pin all of it, and both halves were checked
   against the real bug rather than assumed: re-adding `zip` to the deps, or dropping the
   guard from one `catch`, each fails the run.
+
+### Local Qualifiers — a flag on Set Championships, not a kind (2026-12-10)
+
+Zaven: *"they should still show up under Set Champs but also add in buttons for LQs … with the
+lq-template and / or if has LQ in the name (in case they set it up wrong)."*
+
+- **RPH has no LQ field.** The signal is `event_configuration_template`: the LQ Set Championship
+  has its own (`5cefb083-…`, Hyperia City; 224 upcoming, all US, only 52 titled "LQ"). The
+  template list endpoint does not show it (per-id needs auth), so the label is inferred from the
+  data and the event descriptions.
+- **`lorcana_events.is_lq`** (migration 208), set by `discover_events.py`: template in
+  `LQ_TEMPLATES_KNOWN` ∪ derived, OR an SC titled `LQ` / `Local Qualif…`. Titles only, never
+  descriptions: most European SC descriptions mention LQ invites. Config template ids rotate
+  every set, so the script also DERIVES an LQ template (one whose SCs are LQ-titled ≥10% and ≥5
+  times) and warns when LQ-titled SCs carry no LQ template at all.
+- **It stays `kind='sc'`.** `SC_KINDS` is also the follow-a-store list, so LQ is NOT a fourth
+  kind: the finder's **LQs** chip is an LQ-only view laid over the kinds (any kind chip or All
+  leaves it), `?scmode=lq` / `packsink:scMode=lq` reopen it, and every LQ tile wears an **LQ**
+  badge, even under Set Champs alone, where it is the only thing telling them apart.
+- **The RPC carries it per occurrence** (`occurrences[].is_lq`, the 164 pattern: RETURNS TABLE
+  unchanged, grants kept). An LQ is its own series: `|lq` is appended to the series key only
+  when true, so no existing key or pin changed. `scIsLq(series)` reads it.
+- **Not in `CAL_EVENT_COLS`.** The calendar's followed-store fetch loses EVERY event on a
+  missing column, so the flag stays in the finder.
+- **Discord:** `/events kind:lq` and an **LQs** button (the kind row is now at Discord's
+  five-button limit). It fetches the Set Championships and keeps the flagged ones; LQ lines in
+  Set Champs / Everything carry an **LQ** tag.

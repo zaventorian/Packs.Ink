@@ -50,7 +50,7 @@ Usage:
     python discover_events.py --no-prune       # upsert only
 """
 from __future__ import annotations
-import argparse, datetime, json, os, sys, time, urllib.request, urllib.error
+import argparse, datetime, json, os, re, sys, time, urllib.request, urllib.error
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -97,6 +97,37 @@ KEEP_PAST_DAYS = 30
 # prune deleted a Set Championship among them that RPH still listed. The job runs
 # daily, so 36h takes two misses in a row, with room for cron to run late.
 PRUNE_GRACE_HOURS = 36
+
+# ── Local Qualifier Set Championships (is_lq, migration 208) ────────────────
+# RPH has no LQ field: a store picks an event configuration template, and the LQ
+# Set Championship has its own. Measured 2026-12-10 over every upcoming event:
+# 224 on it, all US, all Hyperia City SCs, and only 52 say "LQ" in the title, so
+# the template is the real signal and the title is the backstop for a store that
+# picked the plain SC template (3 more). Config template ids change every set
+# rotation (see SC_PHASE_TEMPLATE_GROUPS), so the next one is also DERIVED: any
+# template whose Set Championships are LQ-titled often enough is taken as one.
+# The plain SC template's LQ-titled share was 3 of 2,432; the LQ one's 52 of 224.
+LQ_TEMPLATES_KNOWN = frozenset({"5cefb083-2816-423d-826a-f1657cc7024a"})  # Hyperia City
+LQ_TITLE = re.compile(r"\bLQ\b|local\s*qualif", re.I)
+LQ_DERIVE_MIN_TITLED = 5
+LQ_DERIVE_MIN_SHARE = 0.10
+
+
+def derive_lq_templates(sc_events: list[dict]) -> set[str]:
+    """Known LQ templates, plus any template carrying LQ-titled SCs at a rate no
+    plain SC template comes near."""
+    total: Counter = Counter()
+    titled: Counter = Counter()
+    for ev in sc_events:
+        t = ev.get("event_configuration_template")
+        if not t:
+            continue
+        total[t] += 1
+        if LQ_TITLE.search(ev.get("name") or ""):
+            titled[t] += 1
+    derived = {t for t, n in titled.items()
+               if n >= LQ_DERIVE_MIN_TITLED and n >= LQ_DERIVE_MIN_SHARE * total[t]}
+    return set(LQ_TEMPLATES_KNOWN) | derived
 
 
 def _sb_headers(extra: dict | None = None) -> dict:
@@ -195,7 +226,7 @@ HISTORY_COLS = (
     "event_id,name,kind,set_name,store_id,store_name,store_website,"
     "start_datetime,end_datetime,timezone,full_address,city,state,country,"
     "latitude,longitude,registered_user_count,capacity,cost_cents,currency,"
-    "gameplay_format,display_status,url,description,last_seen_at"
+    "gameplay_format,display_status,url,description,is_lq,last_seen_at"
 )
 
 
@@ -406,9 +437,15 @@ def main() -> None:
               ", ".join(f"{t[:8]}…({c})" for t, c in
                         sorted(templates.items(), key=lambda kv: -kv[1])))
 
+    lq_templates = derive_lq_templates([ev for ev in raw if is_sc(ev)])
+    new_lq = lq_templates - LQ_TEMPLATES_KNOWN
+    if new_lq:
+        print("  LQ templates derived beyond the known one:", ", ".join(t[:8] + "…" for t in new_lq))
+
     rows: list[dict] = []
     sc_rows: list[dict] = []
     kinds: Counter = Counter()
+    lq_via: Counter = Counter()
     for ev in raw:
         if is_sc(ev):
             kind = "sc"
@@ -436,6 +473,14 @@ def main() -> None:
         row = to_row(ev, set_name)
         if kind == "sc":
             sc_rows.append(dict(row))
+        # After the set_championships copy (that table has no is_lq), and on
+        # EVERY row: a bulk upsert needs identical keys (PGRST102). An LQ stays
+        # kind='sc', so it still shows under Set Champs.
+        by_template = ev.get("event_configuration_template") in lq_templates
+        by_title = kind == "sc" and bool(LQ_TITLE.search(ev.get("name") or ""))
+        row["is_lq"] = by_template or by_title
+        if row["is_lq"]:
+            lq_via["template" if by_template else "title only"] += 1
         row["kind"] = kind
         row["last_seen_at"] = run_start
         row["updated_at"] = run_start
@@ -446,6 +491,13 @@ def main() -> None:
     fmts = Counter((r.get("gameplay_format") or "?") for r in rows)
     print(f"\n{len(rows)} upcoming Lorcana events")
     print("  by kind:", dict(kinds))
+    print(f"  Local Qualifiers: {sum(lq_via.values())} ({dict(lq_via)})")
+    # A rotated LQ template that the derivation didn't catch looks exactly like
+    # this: LQ-titled SCs, every one flagged by title alone.
+    if lq_via["title only"] >= 10 and not lq_via["template"]:
+        print(f"::warning::{lq_via['title only']} LQ-titled Set Championships but none on a known "
+              f"LQ template. RPH may have rotated it; update LQ_TEMPLATES_KNOWN in "
+              f"scripts/elo/discover_events.py.")
     print("  by format:", dict(fmts.most_common(8)))
     print("  by country:", dict(sorted(by_country.items(), key=lambda kv: -kv[1])[:12]))
 
