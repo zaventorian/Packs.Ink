@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=566">
+<link rel="stylesheet" href="styles.css?v=567">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -4403,6 +4403,9 @@ const calendarStoreEntry = (ev, extra) => {
     latitude: typeof ev.latitude === "number" ? ev.latitude : null,
     longitude: typeof ev.longitude === "number" ? ev.longitude : null,
     country: ev.country || null,
+    // Sign-ups against spots ("12/32 signed up"), as of the day's intake run.
+    capacity: ev.capacity != null ? ev.capacity : null,
+    registered_user_count: ev.registered_user_count != null ? ev.registered_user_count : null,
     ...(extra || {}),
   };
 };
@@ -49408,7 +49411,7 @@ const calStoreAllows = (sub, evKind) => {
   return k.includes(CAL_STORE_KIND_KEYS.includes(evKind) ? evKind : "other");
 };
 
-const CAL_EVENT_COLS = "event_id,kind,name,set_name,store_id,store_name,start_datetime,end_datetime,timezone,city,state,country,latitude,longitude,gameplay_format,url";
+const CAL_EVENT_COLS = "event_id,kind,name,set_name,store_id,store_name,start_datetime,end_datetime,timezone,city,state,country,latitude,longitude,gameplay_format,url,capacity,registered_user_count";
 // ⚠ `description` is asked for SEPARATELY and degrades once, because this fetch
 // cannot afford to fail: supabase-js returns {data, error} rather than throwing,
 // so selecting a column the database does not have yields data:null with NO
@@ -50485,7 +50488,7 @@ const CalendarRow = ({ev, today, subs, onOpen, art}) => {
   // plural category name in a sentence about one event. Where there is no
   // subtitle the kind is the only label available, so it shows then — except on
   // a store row, where "My stores" is the filter you are already looking at.
-  const meta = [calEventSubtitle(ev) || (ev.kind === "store" ? null : (k && k.label)), calTimeLabel(ev)]
+  const meta = [calEventSubtitle(ev) || (ev.kind === "store" ? null : (k && k.label)), calTimeLabel(ev), scSignupLabel(ev)]
     .filter(Boolean).join(" · ");
   return html`<li class="cal-row">
     <div class="cal-row-main" role="button" tabIndex="0"
@@ -51207,7 +51210,7 @@ const CalendarDayModal = ({day, events, onOpen, onClose, art}) => {
               <${CalendarKindDot} kind=${ev.kind} ev=${ev} art=${art}/>
               <span class="cal-day-row-txt">
                 <span class="cal-day-row-title">${calEventTitle(ev)}${calEstBadge(ev)}</span>
-                ${(sub || t) && html`<span class="cal-day-row-sub">${[sub, t].filter(Boolean).join(" · ")}</span>`}
+                ${(sub || t || scSignupLabel(ev)) && html`<span class="cal-day-row-sub">${[sub, t, scSignupLabel(ev)].filter(Boolean).join(" · ")}</span>`}
               </span>
               <span class="cal-day-row-go" aria-hidden="true">›</span>
             </button>
@@ -51327,6 +51330,7 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
         ${!ev.location && ev.country && html`<div><dt>${_t("Where")}</dt><dd>${ev.country}</dd></div>`}
         ${region && ev.country && html`<div><dt>${_t("Region")}</dt><dd>${_t(region.label)}</dd></div>`}
         ${ev.rph_kind === "sc" && html`<div><dt>${_t("Type")}</dt><dd>${_t("Set Championship")}</dd></div>`}
+        ${scSignupLabel(ev) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(ev)}</dd></div>`}
         ${end && html`<div><dt>${_t("Runs")}</dt><dd>${_t("{n} days", {n: calDayDiff(ev.starts_on, end) + 1})}</dd></div>`}
       </dl>
       ${ev.rph_kind === "sc" && html`<div class="cal-sc-struct">
@@ -52475,9 +52479,10 @@ const calPanelRows = (rows, today) => {
     const day = ev.starts_on;
     const sub = calEventSubtitle(ev);
     const firstOfDay = day !== prevDay;
-    const meta = firstOfDay
+    // Sign-ups belong to the event, not the day, so they ride on every row.
+    const meta = [firstOfDay
       ? [calDayLabel(day), calCountdown(ev, today), sub].filter(Boolean).join(" · ")
-      : (sub && sub !== prevSub ? sub : "");
+      : (sub && sub !== prevSub ? sub : ""), scSignupLabel(ev)].filter(Boolean).join(" · ");
     prevDay = day; prevSub = sub;
     return {ev, meta, firstOfDay};
   });
@@ -53293,7 +53298,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
               label: CAL_MAP_ANY_LABEL}))}
             dateOf=${(e) => calShortDay(e && e.starts_on)}
             labelOf=${(e) => calEventTitle(e)}
-            subLabelOf=${(e) => [calDayLabel(e && e.starts_on), e && e.location].filter(Boolean).join(" · ")}
+            subLabelOf=${(e) => [calDayLabel(e && e.starts_on), e && e.location, scSignupLabel(e)].filter(Boolean).join(" · ")}
             worldwideOf=${(e) => e && (e.kind === "set" || e.kind === "product")}
             iconOf=${mapIconOf} listTitle="On the map"
             focusEmpty=${!mapFocus ? null
@@ -54490,8 +54495,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
           dateOf=${(e) => e && e._next ? scPinDay(e._next.start_datetime, e.timezone) : ""}
           labelOf=${(e) => e && e.store_name}
           subLabelOf=${(e) => e && e._next
-            ? fmtSCDate(e._next.start_datetime, e.timezone)
-              + " · " + fmtSCTime(e._next.start_datetime, e.timezone)
+            ? [fmtSCDate(e._next.start_datetime, e.timezone), fmtSCTime(e._next.start_datetime, e.timezone),
+               scSignupLabel(e._next)].filter(Boolean).join(" · ")
             : null}
           iconOf=${scSeriesIcon} listTitle="On the map"
           onPick=${(e) => setSel({series: e, occ: e._next})}/>`}
