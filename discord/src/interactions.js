@@ -460,7 +460,9 @@ function deckFilter(sub, deps) {
 // the order picked and no function worker draws two at once.
 //
 // Retried once, and only when Supabase answers that the worker ran out of
-// room (546) or was unavailable (503): it drew nothing then. Never after our
+// room (546) or was unavailable (503): almost always before anything was
+// posted (a function worker's 2 s is shared by the requests it serves, so a
+// busy one can rarely be stopped after posting — a rare duplicate). Never after our
 // own timeout — the poster may already be posted, and a duplicate would also
 // spend one of the five follow-ups a user-installed app gets, crowding out
 // the note below. The whole run stops at POSTER_BUDGET_MS, inside the 30 s

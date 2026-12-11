@@ -618,7 +618,8 @@ the site (write some rule somewhere that if we ever change one we change both)."
   - The 2 s is per function WORKER, which can serve several requests: 3 tall
     posters in one request were cut off (546 WORKER_RESOURCE_LIMIT), and 2 of 8
     sent at once. So the Worker (`postDecks`) asks for ONE deck a request, one
-    after another, retries a 546/503 once (nothing was drawn), never retries
+    after another, retries a 546/503 once (almost always nothing was posted; a
+    busy function worker can rarely be stopped just after), never retries
     its own timeout (it may have posted; a duplicate also spends one of the 5
     follow-ups), and stops at `POSTER_BUDGET_MS` (25 s, inside waitUntil's 30).
   - Secrets: GitHub `DECK_POSTER_SECRET` (synced to the Worker and the

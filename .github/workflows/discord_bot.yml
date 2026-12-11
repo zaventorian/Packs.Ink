@@ -284,7 +284,7 @@ jobs:
           echo "deck-poster deployed; a call without the secret is refused (403) - good"
 
       - name: Command registration failed
-        if: steps.register.outcome == 'failure'
+        if: always() && steps.register.outcome == 'failure'
         run: |
           echo "::error::Registering the slash commands failed (see that step). The card index deployed anyway; commands may be a day stale and /help shows them unclickable."
           exit 1
