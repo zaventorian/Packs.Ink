@@ -336,28 +336,20 @@ export async function nearbyEvents(db, place, { radius = 50, kind = null, maxSer
 // occurrence per series: the next date is all a list needs, and each
 // occurrence carries a description of up to 1,000 characters.
 export const EVENT_KINDS = ["sc", "prerelease", "other"];
-// How many series the RPC is asked for per kind. A list that comes back this
-// long was CUT, so its count reads "15+", never 15.
-export const EVENT_MAX_SERIES = { sc: 15, prerelease: 15, other: 40 };
-// ⚠ Weekly play is asked at every radius button up to the one chosen, merged:
-// the RPC keeps the SOONEST series, so at 50 mi forty sooner, farther nights
-// pushed out the store 2 mi away. A nearer radius's answer is always kept, so
-// a wider radius never drops a nearer store.
-const EVENT_RINGS = [10, 25, 50, 100];
+// How many series the RPC is asked for per kind: all of them. The board pages
+// through the list (2026-12-07: "it says and X more but you can't click and
+// see more" — Set Championships stopped at 15). A busy metro at 100 mi is
+// ~140 weekly series, ~120 KB with one occurrence each. A list that comes back
+// this long was still CUT, so its count reads "400+".
+export const EVENT_MAX_SERIES = { sc: 400, prerelease: 400, other: 400 };
+// One query per kind at the chosen radius. (Weekly play used to be asked at
+// every nearer radius too, because at a cap of 40 the soonest far nights
+// pushed out the store 2 mi away; uncapped, the one answer holds them all.)
 export async function nearbyByKind(db, place, { radius = 50, kind = "all" } = {}) {
   const want = kind === "all" ? EVENT_KINDS : EVENT_KINDS.filter((k) => k === kind);
   const out = { sc: [], prerelease: [], other: [], capped: {} };
-  const ask = (k, r) => nearbyEvents(db, place, { radius: r, kind: k, maxSeries: EVENT_MAX_SERIES[k], maxOcc: 1 });
-  const got = await Promise.all(want.map(async (k) => {
-    const radii = k === "other" ? [...EVENT_RINGS.filter((r) => r < radius), radius] : [radius];
-    // The chosen radius failing is "couldn't load"; a nearer ring failing just adds nothing.
-    const res = await Promise.all(radii.map((r, i) => ask(k, r).then((x) => x || [], () => (i === radii.length - 1 ? null : []))));
-    const outer = res[res.length - 1];
-    if (outer === null) return [k, null, false];
-    const byKey = new Map();
-    for (const s of res.flat()) if (s) byKey.set(s.series_key ?? JSON.stringify([s.store_id, s.dow, s.local_time, s.gameplay_format, s.next_start]), s);
-    return [k, [...byKey.values()], outer.length >= EVENT_MAX_SERIES[k]];
-  }));
+  const got = await Promise.all(want.map((k) => nearbyEvents(db, place, { radius, kind: k, maxSeries: EVENT_MAX_SERIES[k], maxOcc: 1 })
+    .then((x) => [k, x || [], (x || []).length >= EVENT_MAX_SERIES[k]], () => [k, null, false])));
   for (const [k, rows, cut] of got) { out[k] = rows; out.capped[k] = cut; }
   return out;
 }
