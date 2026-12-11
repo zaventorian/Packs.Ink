@@ -64,11 +64,15 @@ const site = loadSite([
   // /new: the site's own reveal reel, to check the inputs stored below still
   // reproduce it.
   "revealRotation", "REVEAL_WINDOW_HOURS",
+  // /decks: the deck poster's prices, per printing (see "Deck poster prices").
+  "posterDeckCosts", "posterVariantsByName",
 ]);
 
 const CARDS_COLS = "id,set_id,name,version,rarity,ink,inks,collector_number,cost,inkable,card_type,"
   + "classifications,text,strength,willpower,lore,move_cost,image_small,image_normal,image_large,tcgplayer_product_id,inserted_at";
-const PRICE_COLS = "tcgplayer_product_id,printing,low_price,market_price,price_date";
+// is_stale and the raw-sales rollup below: a stale or absurd Low takes the
+// site's stale path (recent eBay average, else Market) inside transformSupabaseData.
+const PRICE_COLS = "tcgplayer_product_id,printing,low_price,market_price,price_date,is_stale";
 const SEALED_COLS = "tcgplayer_product_id,set_id,product_type,name,clean_name,low_price,market_price,image_url,printing,price_date,is_stale";
 
 console.log("fetching catalog…");
@@ -85,14 +89,14 @@ const [sets, prices, cards, sealed, tournaments, tdecks, gradedRoll, rawRoll] = 
   // and counting those would make "% of top-cut decks" a whole-field number.
   sbAll("tournament_decks", { select: "tournament_id,deck_id,place_rank", or: "(place_rank.lte.8,place_rank.is.null)", order: "deck_id.asc" }),
   sbAll("graded_sales_rollup", { select: "card_id,sale_count", order: "card_id.asc,grader.asc,grade.asc,printing.asc" }),
-  sbAll("raw_sales_rollup", { select: "card_id", order: "card_id.asc" }).catch(() => []),
+  sbAll("raw_sales_rollup", { select: "card_id,printing,avg_last_5", order: "card_id.asc,printing.asc" }).catch(() => []),
 ]);
 console.log(`  ${cards.length} cards, ${prices.length} prices, ${sets.length} sets, ${sealed.length} sealed, `
   + `${tournaments.length} tournaments / ${tdecks.length} top decks`);
 
 // ── Run the site's transform ────────────────────────────────────────────
 const setNameById = Object.fromEntries(sets.map((s) => [s.id, s.name]));
-const rows = site.transformSupabaseData(prices, cards, setNameById);
+const rows = site.transformSupabaseData(prices, cards, setNameById, rawRoll);
 site.setPrintingBadges(rows);
 const priceDate = prices.reduce((m, p) => (p.price_date && p.price_date > m ? p.price_date : m), "");
 console.log(`  transform -> ${rows.length} catalog rows, newest price ${priceDate}`);
@@ -491,6 +495,49 @@ if (process.argv.includes("--no-art") || process.argv.includes("--no-tiles")) {
     console.log(`::warning::card tiles skipped: ${String(e && e.stack || e).slice(0, 400)}`);
     mkdirSync(tileDir, { recursive: true });
     for (const c of identities) for (const p of c.p) delete p.tl;
+  }
+}
+
+// ── Deck poster prices ──────────────────────────────────────────────────
+// The poster's Non-foil / Foil / Max rarity totals are the site's own
+// posterDeckCosts, which prices each card on its own and multiplies by the
+// quantity. So each printing carries its ONE-copy prices, worked out here over
+// the site's catalog rows exactly as the poster does, and the Worker sums
+// dp x quantity: dp = [non-foil, foil, max rarity], null where the site adds
+// nothing for that card.
+{
+  const byId = {};
+  for (const r of rows) if (r.card_id) (byId[r.card_id] ||= []).push(r);
+  const vbn = site.posterVariantsByName(byId);
+  // Four places, not cents: an eBay average carries fractions of a cent, and
+  // the site rounds only the deck's TOTAL.
+  const cents = (v, hits) => (hits ? Math.round(v * 1e4) / 1e4 : null);
+  let priced = 0;
+  for (const c of identities) for (const p of c.p) {
+    const meta = (byId[p.id] || [])[0];
+    if (!meta) continue;
+    const k = site.posterDeckCosts([{ card_id: p.id, quantity: 1, meta }], byId, vbn);
+    const dp = [cents(k.nonFoil, k.nfHits), cents(k.foil, k.fHits), cents(k.maxRarity, k.mrHits)];
+    if (dp.some((v) => v != null)) { p.dp = dp; priced++; }
+  }
+  console.log(`  deck poster prices: ${priced} printings`);
+}
+
+// ── The deck poster's card pictures ─────────────────────────────────────
+// See bake_thumbs.mjs: one picture per printing, for the poster /decks draws.
+// Like a tile, never fatal: a card with no picture draws as an empty box.
+// --no-art skips it too (it downloads card art); --no-thumbs skips only this.
+const thumbDir = fileURLToPath(new URL("../public/thumb/", import.meta.url));
+if (process.argv.includes("--no-art") || process.argv.includes("--no-thumbs")) {
+  mkdirSync(thumbDir, { recursive: true });
+} else {
+  try {
+    const { bakeThumbs } = await import("./bake_thumbs.mjs");
+    const t = await bakeThumbs(identities, { artDir });
+    for (const f of t.failed.slice(0, 10)) console.log(`::warning::deck poster picture not baked: ${f}`);
+  } catch (e) {
+    console.log(`::warning::deck poster pictures skipped: ${String(e && e.stack || e).slice(0, 400)}`);
+    mkdirSync(thumbDir, { recursive: true });
   }
 }
 

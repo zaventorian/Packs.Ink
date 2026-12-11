@@ -47,6 +47,26 @@ export const WANT = [
   "revealRotation", "revealSetLabel", "REVEAL_WINDOW_HOURS", "REVEAL_MAX_CARDS",
   "SET_DISPLAY_NAMES", "SET_ORDER", "PROMO_RARITY_SETS", "normalizeRarity",
   "SUPPRESSED_CARD_IDS", "TCG_PID_OVERRIDES", "COLLECTOR_NUMBER_OVERRIDES", "EXTRAS_MAP", "CONNECTING_FOILS",
+  // /decks: the deck poster's numbers, order and labels — the bot draws the
+  // site's poster (src/deckimage.js), so it must count and sort exactly as
+  // DeckPosterModal does. The price totals run at BUILD time (they need the
+  // whole catalog); everything else runs per request.
+  "posterDeckCards", "posterDeckInks", "posterVariantsByName", "posterDeckCosts",
+  "posterCostBuckets", "posterOrderedSegments", "posterCurveMax", "posterDeckStats",
+  "posterInkSlices", "posterTypeSlices", "posterInkwellSlices", "posterLegendShape",
+  "posterTitleSize", "posterMetaLine", "posterInkLabel", "posterBgColors",
+  "deckDisplayTitle", "isLandscapeCard", "groupLandscapeRuns", "landscapeRunSpan",
+  "POSTER_LSCAPE_BADGE_ROOM", "INK_COLORS", "displayUrl",
+  // /decks mine / favorites: a user's deck is stored encoded ("e1:", see the
+  // site's deck codec), so the bot reads it the way the site does, and encodes
+  // a card id the same way to filter on it.
+  "decDeckMeta", "decDeckCards", "encDeckDet",
+  // the poster's "Not tournament legal" banner: the site's one rulebook, which
+  // knows a Super Sealed event's decks are not held to constructed rules
+  "checkDeckLegality", "COCONUT_SET_NAME",
+  // Format Coconut's leader tile: the leader (and its bonus card) by slug, and
+  // the leader art the build bakes
+  "getCoconutCard", "COCONUT_CARDS", "coconutArtUrl",
 ];
 // Browser-derived constants the closure would otherwise drag in. SITE_ORIGIN
 // reads window.Capacitor for the native app; the bot is always the web.

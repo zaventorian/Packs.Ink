@@ -77,3 +77,7 @@ export const STOP = new Set((
   "the a an of to in on and for with at from by is it its be as or up out all no not so go " +
   "my your our me you we i this that into over under one his her their who"
 ).split(/\s+/));
+
+// Markdown's special characters, escaped: a name or a typed query shown in a
+// message is text, never a link or bold the bot posted.
+export const escMd = (s) => String(s || "").replace(/[\\*_~`|>[\]()]/g, "\\$&");

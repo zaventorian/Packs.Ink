@@ -17,7 +17,7 @@ import COMMAND_IDS from "./command-ids.json";
 import { createResolver } from "./resolver.js";
 import { handleInteraction } from "./interactions.js";
 import { verifyDiscordRequest } from "./verify.js";
-import { makeDb } from "./db.js";
+import { makeDb, DEFAULT_SUPABASE_URL, DEFAULT_ANON_KEY } from "./db.js";
 import { chartResponse } from "./charts.js";
 
 const INDEX = typeof indexText === "string" ? JSON.parse(indexText) : indexText;
@@ -50,6 +50,12 @@ export default {
           R, index: INDEX, db: makeDb(env), origin: url.origin, commandIds: COMMAND_IDS,
           assets: env.ASSETS,
           appId: env.DISCORD_APPLICATION_ID, discordApi: env.DISCORD_API_BASE,
+          // /decks posters are drawn by the deck-poster Supabase function
+          // (src/posterjob.js); off until the deploy syncs the shared secret.
+          poster: {
+            url: env.DECK_POSTER_URL || `${String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "")}/functions/v1/deck-poster`,
+            key: env.SUPABASE_ANON_KEY || DEFAULT_ANON_KEY, secret: env.DECK_POSTER_SECRET || null,
+          },
           fetch: (...a) => fetch(...a),
           waitUntil: (p) => ctx.waitUntil(p),
           log: (...a) => console.log(...a),

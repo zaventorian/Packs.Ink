@@ -9,7 +9,8 @@
 //
 //   1. The site code copied into discord/src/site.generated.js still matches
 //      Index.html statement for statement — a stale copy would quietly price
-//      or label a card differently from the site.
+//      or label a card differently from the site. And the site's deck poster
+//      layout is the one discord/src/deckimage.js redraws (a fingerprint).
 //   2. The resolver's plain-English contract: no subtitle -> the version that
 //      is played; misspellings; rarity/finish/grade words; sealed; nothing
 //      matching says so instead of guessing.
@@ -29,6 +30,7 @@
 //      a deferred reply when it was only linked — and a refused upload falls
 //      back to the link.
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { webcrypto } from "node:crypto";
 
@@ -50,6 +52,27 @@ const eq = (a, b, msg) => ok(a === b, `${msg} — expected ${JSON.stringify(b)},
   const stale = chunks.filter((c) => !html.includes(c));
   ok(!stale.length, `site.generated.js matches Index.html — ${stale.length} stale statement(s), first: ` +
     JSON.stringify((stale[0] || "").slice(0, 120)) + "\n     re-run: node discord/tools/extract_site.mjs");
+}
+
+// ── 1b. the deck poster's layout is the one the bot draws ────────────────
+// /decks draws the site's deck poster without a browser (discord/src/
+// deckimage.js). Its maths is copied (above); its LAYOUT — sizes, colours,
+// spacing — is redrawn by hand, so a change to the site's poster markup
+// (between the DECK-POSTER-LAYOUT markers in Index.html) fails here until the
+// bot's drawing is updated to match and its fingerprint refreshed (Zaven,
+// 2026-12-06: "if we ever change one we change both"). Comment-only lines are
+// left out, so rewording a comment is not a layout change.
+{
+  const { createHash } = await import("node:crypto");
+  const html = readFileSync(new URL("Index.html", ROOT), "utf8").replace(/\r\n/g, "\n");
+  const regions = [...html.matchAll(/\/\/ ── DECK-POSTER-LAYOUT begin[^\n]*\n([\s\S]*?)\n[ \t]*\/\/ ── DECK-POSTER-LAYOUT end/g)].map((m) => m[1]);
+  ok(regions.length === 2, `Index.html holds both DECK-POSTER-LAYOUT regions (${regions.length})`);
+  const code = regions.join("\n").split("\n").map((l) => l.trimEnd()).filter((l) => l && !/^\s*\/\//.test(l)).join("\n");
+  const fp = createHash("sha256").update(code).digest("hex").slice(0, 16);
+  const { POSTER_LAYOUT_FINGERPRINT } = await mod("discord/src/deckimage.js");
+  ok(fp === POSTER_LAYOUT_FINGERPRINT, `the site's deck poster layout changed (fingerprint ${fp}, the bot draws ${POSTER_LAYOUT_FINGERPRINT}).\n` +
+    "     Update discord/src/deckimage.js to draw the same thing, check a side-by-side of both exports, then set\n" +
+    `     POSTER_LAYOUT_FINGERPRINT = "${fp}" in discord/src/deckimage.js.`);
 }
 
 const { createResolver } = await mod("discord/src/resolver.js");
@@ -2046,6 +2069,229 @@ const D = await mod("discord/src/data.js");
     const reused = new Uint8Array(await (await chartResponse(url, db, { history: { pid: Number(f[1]), printing, days: D.HISTORY_DAYS, rows: hist.filter((r) => r.date >= new Date(now - D.HISTORY_DAYS * DAYMS).toISOString().slice(0, 10)) } })).arrayBuffer());
     ok(fresh.length === reused.length && fresh.every((b, i) => b === reused[i]), "a chart drawn from the reused rows is the chart a fresh read draws");
   }
+}
+
+// ── 15. /decks: the deck poster, drawn from live data (2026-12-06) ──────
+// The Worker's own path over a fake database: a user's encoded deck decodes,
+// the price totals are the site's per-copy prices x quantity, the link is the
+// site's short link (the long one when it can't be minted, none for a private
+// deck), and a deck with a Location draws (the landscape run).
+{
+  const S = await mod("discord/src/site.generated.js");
+  const P = await mod("discord/src/deckposter.js");
+  const { POSTER_W, SCALE } = await mod("discord/src/deckimage.js");
+  // The fixture slice holds no Location, so the deck brings its own.
+  const place = { n: "Test Harbor - Quiet Docks", c: "Test Harbor", v: "Quiet Docks", t: "Location", cost: 2,
+    i: ["Amber"], ik: 1, k: [], w: [], p: [{ id: "crd_00000000000000000000000000000001", s: 0, no: "1", r: "Rare", f: [] }] };
+  const idx = { ...index, cards: [...index.cards, place] };
+  const pick = (re) => idx.cards.find((c) => re.test(c.t || "") && c.p.length);
+  const chosen = [pick(/^Character$/), pick(/Song/), pick(/Location/)].filter(Boolean);
+  ok(chosen.length === 3, `fixture has a character, a song and a location (${chosen.length})`);
+  chosen.forEach((c, i) => { c.p[0].dp = [1.25 * (i + 1), 2.5 * (i + 1), i === 2 ? null : 10]; });
+  const ids = chosen.map((c) => c.p[0].id);
+  const qty = [4, 2, 1];
+  const enc = await Promise.all(ids.map((id) => S.encDeckDet(id)));
+  const calls = [];
+  const db = {
+    async all(table) {
+      calls.push(table);
+      if (table === "decks") return [{ id: "d1", name: "My deck", coconut_card: null, visibility: "unlisted", share_token: "tok", user_id: "u1" }];
+      if (table === "deck_cards") return enc.map((card_id, i) => ({ card_id, quantity: qty[i] }));
+      return [];
+    },
+    async rpc(fn, body) { calls.push(fn + ":" + body.p_token); if (this.noCode) throw new Error("no"); return "abcdefghjkmn"; },
+  };
+  const loaded = await P.loadDeck(db, "d1");
+  eq(loaded.cards.map((c) => c.card_id).join(","), ids.join(","), "an encoded deck's card ids decode");
+  eq(await P.deckLink(db, loaded.deck), "https://packs.ink/?d=abcdefghjkmn", "the link is the site's short link");
+  ok(calls.includes("deck_short_code:tok"), "an unlisted deck's short link is minted with its share token");
+  db.noCode = true;
+  eq(await P.deckLink(db, loaded.deck), "https://packs.ink/?deck=d1&token=tok", "no short code -> the long link");
+  eq(await P.deckLink(db, { ...loaded.deck, visibility: "private" }), null, "a private deck prints no link");
+  const k = P.posterCosts(idx, loaded.cards);
+  eq(Math.round(k.nonFoil * 100), Math.round((1.25 * 4 + 2.5 * 2 + 3.75 * 1) * 100), "non-foil total = per-copy x quantity");
+  eq(Math.round(k.maxRarity * 100), Math.round((10 * 4 + 10 * 2) * 100), "a card with no max-rarity price adds nothing");
+  const out = await P.deckPoster({ index: idx, assets: null, origin: "https://bot.example" }, loaded, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  ok(out && out.w === POSTER_W * SCALE && out.h > 1000, `the poster draws at the site's 2x width (${out && out.w} x ${out && out.h})`);
+  const sig = out && out.png.slice(0, 4);
+  ok(sig && sig[0] === 0x89 && sig[1] === 0x50 && sig[2] === 0x4e && sig[3] === 0x47, "the poster is a PNG");
+  const none = await P.deckPoster({ index: idx, assets: null, origin: "x" }, { ...loaded, cards: [{ card_id: "crd_unknown", quantity: 4 }] });
+  eq(none, null, "a deck with no card the index knows draws nothing");
+
+  // The "Not tournament legal" banner: the site's checkDeckLegality decides,
+  // the event's format included. This 7-card deck is short of 60, so it gets
+  // one (a 1-line banner, 12px under it: 66.9 CSS px); played in a Super Sealed
+  // event it gets none.
+  const tdb = { ...db, async all(table) {
+    if (table === "tournament_decks") return [{ place: null, place_rank: 38, player_name: "P", tournaments: { name: "Worlds Sealed", num_players: 38, format: "sealed" } }];
+    return db.all(table);
+  } };
+  const sealedLoaded = await P.loadDeck(tdb, "d1");
+  eq(sealedLoaded.tournamentContext && sealedLoaded.tournamentContext.tournament_format, "sealed", "loadDeck carries the event's format");
+  const sealedOut = await P.deckPoster({ index: idx, assets: null, origin: "x" }, sealedLoaded, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const coreOut = await P.deckPoster({ index: idx, assets: null, origin: "x" },
+    { ...sealedLoaded, tournamentContext: { ...sealedLoaded.tournamentContext, tournament_format: "core" } }, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const extra = coreOut.h - sealedOut.h;
+  ok(Math.abs(extra - 66.9 * SCALE) <= 2, `a short constructed deck draws the banner, a Sealed one doesn't (+${extra}px)`);
+
+  // The Coconut leader tile: it takes the first 2x2 cells and the cards flow
+  // around it, so the grid is at least 2 rows. These 3 cards fit one row on
+  // their own; with Robin Hood (who brings a bonus card) a second, portrait
+  // row appears: one card height + one gap taller. Sealed, so no banner.
+  const D = await mod("discord/src/deckimage.js");
+  eq(D.leaderFile(14, true), "coconut-014-b.png", "a leader with a bonus bakes its own file");
+  eq(D.leaderFile(7, false), "coconut-007.png", "a leader without one bakes the full-cell file");
+  const robin = S.getCoconutCard("robin-hood-sneaky-sleuth");
+  ok(robin && robin.bonus, "Robin Hood - Sneaky Sleuth carries a bonus card");
+  const coco = await P.deckPoster({ index: idx, assets: null, origin: "x" },
+    { ...sealedLoaded, deck: { ...sealedLoaded.deck, coconut_card: "robin-hood-sneaky-sleuth" } }, { linkUrl: "https://packs.ink/?d=abcdefghjkmn" });
+  const gap = D.leaderCell().w - 2 * D.CELL_W, cardH = (D.leaderCell().h - gap) / 2;
+  const grow = coco && coco.h - sealedOut.h;
+  ok(coco && Math.abs(grow - (cardH + gap) * SCALE) <= 2, `a Coconut deck draws its leader in a 2-row grid (+${grow}px, want ${((cardH + gap) * SCALE).toFixed(1)})`);
+}
+
+// ── 16. /decks: the lists and the posting (2026-12-06) ──────────────────
+// The search box reads "core red green" as a format and two inks; the filter
+// survives a page button (100-character custom_id); the database is asked for
+// exactly those filters; picking decks posts one PUBLIC message per poster and
+// tells the picker alone about a deck that is no longer public.
+{
+  const DK = await mod("discord/src/decks.js");
+  const { handleInteraction } = await mod("discord/src/interactions.js");
+  const q = DK.parseSearch("Tourney, core, red green Bob");
+  eq(JSON.stringify(q), JSON.stringify({ format: "core", inks: ["Emerald", "Ruby"], text: "bob" }), "“tourney, core, red green Bob” = Core, Emerald + Ruby, player bob");
+  eq(DK.parseSearch("infinity amber/steel").inks.join(","), "Amber,Steel", "ink names and slashes read too");
+  const f = { sub: "t", format: "infinity", inks: ["Ruby", "Steel"], event: "f2240a3f-d0ac-4514-8af4-bc5b5f6b1c2a",
+    card: "crd_030ea6413a8847c49ec5035dda032698", text: "a long player name, forty characters max" };
+  const cid = DK.listId(f, 3);
+  ok(cid.length <= 100, `a page button's custom_id fits (${cid.length})`);
+  eq(JSON.stringify(DK.parseListId(cid)), JSON.stringify({ sub: "t", page: 3, format: "infinity", inks: ["Ruby", "Steel"],
+    event: f.event, card: f.card, text: f.text }), "the filter survives the round trip");
+  eq(DK.parseListId(DK.listId({ ...f, card: "crd_quest_q2_15", event: null, text: "" }, 0)).card, "crd_quest_q2_15", "a card id that isn't hex survives too");
+
+  // The list over a fake database: what it asked for, what it shows.
+  const card = index.cards.find((c) => c.p.length > 1) || index.cards[0];
+  const asked = [];
+  const rows = Array.from({ length: 26 }, (_, i) => ({ deck_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    tournament_name: "Worlds", event_date: "2026-12-04", tournament_format: "core", num_players: 38,
+    place: i === 0 ? "1st" : null, player_name: i === 1 ? "A_b*c" : "P" + i, deck_inks: ["Emerald", "Ruby"] }));
+  const db = { async get(table, params) { asked.push({ table, params }); return table === "tournament_results_v" ? rows : []; } };
+  const lf = { sub: "t", format: "core", inks: ["Emerald", "Ruby"], event: null, card: card.p[0].id, text: "bob" };
+  const list = await DK.decksList({ db, index }, lf, 0);
+  const p0 = asked.find((a) => a.table === "tournament_results_v").params;
+  eq(p0.tournament_format, "eq.core", "format -> tournament_format");
+  eq(p0.deck_inks, "cs.{Emerald,Ruby}", "inks -> decks holding both");
+  eq(p0.player_name, "ilike.*bob*", "the rest -> player name");
+  eq(p0["deck_cards.card_id"], `in.(${card.p.map((p) => `"${p.id}"`).join(",")})`, "a card -> every printing of it");
+  ok(/deck_cards!inner/.test(p0.select), "the card filter is an inner join");
+  eq(p0.limit, 26, "one row past the page tells whether there is a next one");
+  const desc = list.embeds[0].description;
+  ok(/^1\. \*\*1st\*\* · Emerald\/Ruby · P0 — Worlds/m.test(desc), "a placing is printed when the event has one");
+  ok(/^2\. Emerald\/Ruby · A\\_b\\\*c — Worlds/m.test(desc), "no placing, no rank; a player's name is escaped");
+  const menu = list.components[0].components[0];
+  eq(menu.max_values, 4, "up to four can be picked");
+  eq(menu.options.length, 25, "25 a page");
+  const older = list.components[1].components[1];
+  ok(older.custom_id === DK.listId(lf, 1) && !older.disabled, "Older goes to page 2");
+
+  // Picking, part 1 — the deck-poster function's job (posterjob.js): each deck
+  // is read again, drawn, posted on its own, publicly; a deck the public key
+  // can't read comes back as a reason for the picker's note.
+  const PJ = await mod("discord/src/posterjob.js");
+  const okId = "00000000-0000-4000-8000-000000000001", goneId = "00000000-0000-4000-8000-000000000002";
+  const ch = index.cards.find((c) => c.t === "Character" && c.p.length);
+  const posts = [];
+  const pdb = {
+    async all(table, params) {
+      const id = String(params.id || params.deck_id || "").replace("eq.", "");
+      if (table === "decks") return id === okId ? [{ id: okId, name: "Hello", coconut_card: null, visibility: "public", share_token: null, user_id: null }] : [];
+      if (table === "deck_cards") return [{ card_id: ch.p[0].id, quantity: 4 }];
+      return [];
+    },
+    async rpc() { return "abcdefghjkmn"; },
+    async get() { return []; },
+  };
+  const jobDeps = {
+    db: pdb, index, origin: "https://bot.example", assets: null, appId: "app", log: () => {},
+    fetch: async (url, init) => {
+      const form = init.body instanceof FormData;
+      posts.push({ url, json: JSON.parse(form ? init.body.get("payload_json") : init.body), files: form ? [...init.body.keys()].filter((k) => k.startsWith("files")).length : 0 });
+      return new Response("{}", { status: 200 });
+    },
+  };
+  const tok = "a".repeat(40);
+  eq(JSON.stringify(await PJ.drawAndPost(jobDeps, { deckId: okId, token: tok, who: "42" })), '{"posted":true}', "a public deck is drawn and posted");
+  ok(posts.length === 1 && posts[0].files === 1 && !posts[0].json.flags && /Shared by <@42>/.test(posts[0].json.content) && /packs\.ink\/\?d=abcdefghjkmn/.test(posts[0].json.content),
+    "the poster is posted publicly, with who shared it and the deck's link");
+  eq(posts[0].url, `https://discord.com/api/v10/webhooks/app/${tok}`, "the webhook is the function's own app id + the token, nothing else from the caller");
+  ok(posts[0].json.allowed_mentions && posts[0].json.allowed_mentions.parse.length === 0, "nobody is pinged");
+  eq((await PJ.drawAndPost(jobDeps, { deckId: goneId, token: tok, who: "42" })).skipped, "a deck that is no longer public", "a deck that isn't public is not posted");
+  eq(posts.length, 1, "...and nothing went out for it");
+  ok(PJ.isToken(tok) && !PJ.isToken("a/../b" + tok) && !PJ.isToken("") && PJ.isSnowflake("123456789012345678") && !PJ.isSnowflake("42<@&1>"),
+    "the function takes a plain token and a numeric user id only");
+
+  // Picking, part 2 — the Worker (postDecks): one function call per deck, in
+  // order; a 546/503 is retried once, a timeout never (it may have posted);
+  // the run stops at the budget; the picker alone hears what didn't go out.
+  const { POSTER_BUDGET_MS } = await mod("discord/src/interactions.js");
+  const ids4 = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  let clock = 0;
+  const calls = [], notes = [];
+  const reply = (status, body) => new Response(JSON.stringify(body), { status });
+  const answers = {
+    [ids4[0]]: [reply(546, { code: "WORKER_RESOURCE_LIMIT" }), reply(200, { posted: true })],
+    [ids4[1]]: [reply(200, { skipped: "a deck that is no longer public" })],
+  };
+  const pending2 = [];
+  const t0 = Date.now();
+  const res2 = await handleInteraction({ type: 3, token: tok, member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [...ids4, "not-a-uuid"] }, message: {} }, {
+    R, index, db: pdb, origin: "https://bot.example", assets: null, appId: "app",
+    poster: { url: "https://fn.example/deck-poster", key: "anon", secret: "s3cret" },
+    now: () => clock, sleep: async () => {},
+    fetch: async (url, init) => {
+      if (url !== "https://fn.example/deck-poster") { notes.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); }
+      const b = JSON.parse(init.body);
+      calls.push({ ...b, secret: init.headers["x-poster-secret"] });
+      if (b.deck_id === ids4[1]) clock = POSTER_BUDGET_MS - 2600;   // so the third deck's wait is ~2.6 s, not 15
+      const queue = answers[b.deck_id];
+      if (queue && queue.length) return queue.shift();
+      // The third deck hangs until the Worker gives up on it; then the clock
+      // has nearly run out, so the fourth is never asked for.
+      return new Promise((_, rej) => init.signal.addEventListener("abort", () => { clock = POSTER_BUDGET_MS - 1000; rej(new Error("aborted")); }));
+    },
+    waitUntil: (p) => pending2.push(p), log: () => {},
+  });
+  await Promise.all(pending2);
+  eq(res2.type, 6, "picking acknowledges the list without changing it");
+  eq(calls.map((c) => c.deck_id.slice(-1)).join(","), "1,1,2,3", "deck 1 retried after a 546, deck 3 asked once (timed out), deck 4 never asked");
+  ok(calls.every((c) => c.secret === "s3cret" && c.token === tok && c.user_id === "42"), "each call carries the shared secret, the token and the picker");
+  ok(Date.now() - t0 < 10000, "a hung call is given up on inside the budget");
+  eq(notes.length, 1, "one note to the picker");
+  ok(notes[0].flags === 64 && /^Posted 1\. Couldn't post a deck that is no longer public, one deck \\\(it took too long/.test(notes[0].content) && /ran out of time/.test(notes[0].content),
+    "the note says what went out and what didn't: " + (notes[0] && notes[0].content));
+
+  // No secret synced yet: the picker is told, nothing is called.
+  const notes3 = [], pending3 = [];
+  await handleInteraction({ type: 3, token: tok, member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [okId] }, message: {} }, {
+    R, index, db: pdb, origin: "x", assets: null, appId: "app", poster: { url: "https://fn.example/deck-poster", key: "anon", secret: null },
+    fetch: async (url, init) => { notes3.push({ url, body: JSON.parse(init.body) }); return new Response("{}", { status: 200 }); },
+    waitUntil: (p) => pending3.push(p), log: () => {},
+  });
+  await Promise.all(pending3);
+  ok(notes3.length === 1 && notes3[0].body.flags === 64 && /aren't switched on/.test(notes3[0].body.content), "posters not set up: the picker is told, the function isn't called");
+
+  // The Worker no longer draws: its bundle must not carry the poster (the
+  // font alone is ~780 KB); the function's lib carries exactly the poster.
+  const { moduleGraph, functionEntries } = await mod("discord/tools/build_poster_fn.mjs");
+  const worker = moduleGraph(fileURLToPath(new URL("discord/src/index.js", ROOT))).map((f) => f.replace(/\\/g, "/"));
+  ok(!worker.some((f) => /deckimage|deckposter|posterfont|posterjob/.test(f)), "the Worker's bundle has no poster code");
+  // The lib follows index.ts's own imports: a module index.ts reaches for
+  // directly (db.js) once went missing and the deploy failed to bundle.
+  const entries = functionEntries().map((f) => f.replace(/\\/g, "/"));
+  ok(entries.some((f) => f.endsWith("discord/src/posterjob.js")) && entries.some((f) => f.endsWith("discord/src/db.js")),
+    "the function's lib is built from index.ts's own imports");
+  const fn = moduleGraph(...functionEntries()).map((f) => f.replace(/\\/g, "/"));
+  ok(fn.some((f) => f.endsWith("discord/src/deckimage.js")) && !fn.some((f) => /interactions|embeds|resolver/.test(f)), "the function's lib is the poster and no more");
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

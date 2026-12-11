@@ -4,6 +4,8 @@
 import { tcgUrl, tcgSetSearchUrl, amazonForSealed, calEventTitle, calEventSubtitle, scLocalTime12 } from "./site.generated.js";
 import { FIN_PRINTING, RANGES, DEFAULT_RANGE, CAL_FILTERS, META_FALLBACK_DAYS, upcomingSets, EVENT_MAX_SERIES, isLqSeries } from "./data.js";
 import { tileUrl } from "./tile.js";
+import { escMd } from "./text.js";
+export { escMd };
 import { INK_MARK, inkMarks, statsLineFor } from "./stats.js";
 export { INK_MARK, inkMarks };
 
@@ -860,6 +862,7 @@ export function helpMessage(ids) {
           `${c("events")} — DLCs, CCQs and set releases coming up, by region`,
           `${c("events")} \`near: 60614\` — Set Championships, prereleases and weekly play near you`,
           `${c("meta")} — which ink pairs win, the most-played cards, the latest big events`,
+          `${c("decks tournament")} \`core red green\` — tournament decks as packs.ink deck pictures: pick up to 4 to post`,
         ].join("\n") },
         { name: "For fun", value: `${c("open")} — open a booster pack (or a box) at real prices` },
         { name: "Server managers", value: `${c("reports daily")} — the day's price moves that held, posted in a channel · ${c("reports send")} — post one now` },
@@ -900,7 +903,6 @@ export function standingLine(price) {
   return (st.tone === "high" ? "↗ " : "↘ ") + st.label + (price.low != null ? " (Market)" : "");
 }
 
-export const escMd = (s) => String(s || "").replace(/[\\*_~`|>[\]()]/g, "\\$&");
 export function deckPageUrl(r) {
   const u = new URL(SITE + "/decks");
   u.searchParams.set("deck", r.deck_id);

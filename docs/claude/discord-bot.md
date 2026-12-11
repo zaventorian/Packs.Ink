@@ -562,6 +562,99 @@ move is usually one listing (Low changes on ~9% of cards a day): the daily of
   every booster set's week as a bar, then the market chart). Daily sections carry
   no thumbnails beside the board. The fonts carry no ▲ ▼ →, so those are drawn.
 
+### 2026-12-06: /decks draws the site's deck poster
+
+Zaven: share a deck as the packs.ink deck image, including a deck made five
+minutes ago, so the bot DRAWS the poster from live data when asked (no
+browser, no pre-baked images). "New drawing is fine, since we can make it match
+the site (write some rule somewhere that if we ever change one we change both)."
+
+- **⚠ ONE POSTER, TWO DRAWINGS.** `DeckPosterModal` (Index.html) and
+  `discord/src/deckimage.js` draw the same poster. Two tripwires keep them
+  together:
+  - the maths is shared top-level code (`posterDeckCards`, `posterDeckCosts`,
+    `posterInkSlices`, `posterDeckStats`, `posterLegendShape`,
+    `posterTitleSize`, `posterMetaLine`, `deckDisplayTitle`, `displayUrl`,
+    `groupLandscapeRuns`…) copied verbatim by `extract_site.mjs`, so the copy
+    guard fails when it drifts;
+  - the LAYOUT (sizes, colours, spacing) between the two pairs of
+    `DECK-POSTER-LAYOUT` markers is fingerprinted: the guard fails until
+    `deckimage.js` is redrawn and `POSTER_LAYOUT_FINGERPRINT` refreshed.
+    Comment-only lines don't count. **Before refreshing, compare a side-by-side
+    of the site's export and the bot's drawing.**
+- **It matches the EXPORT, not the live preview.** html2canvas draws SVG
+  `<text>` without web fonts, so the donut numbers come out in the browser's
+  fallback sans: the bot bakes Arimo (Arial's metric clone) for them. The
+  site's export (Windows Chrome) shows the centre numbers a touch heavier and
+  wider than Arimo Bold, likely a heavier fallback face for weight 800; it
+  differs by platform, so the bot does not chase it. The swatches' 1px box-shadow ring does not survive html2canvas either,
+  so neither draws one.
+- A portrait card's `<img>` is INLINE, so each portrait row is 1.4W plus the
+  14px body font's descent (~5px): the bot adds it, or a 4-row deck comes out
+  ~40px short.
+- The QR is `createDataURL(4, 4)`: 4px modules in a 4 PIXEL (one-module)
+  margin, not a 4-module quiet zone. The link is the site's short link
+  (`deck_short_code` RPC → `packs.ink/?d=<code>`), the same code the site gets.
+- Card pictures: `tools/bake_thumbs.mjs` bakes one 255x357 256-colour PNG per
+  printing (a Location turned a quarter clockwise, as the site's CSS turns it)
+  into `public/thumb/` from the tile baker's art cache. The baked PNGs are
+  cached there too (`thumb-<hash>.png`): quantising all ~3,600 takes ~14 min,
+  a warm deploy only copies. The Worker inflates them with
+  `DecompressionStream`; a missing one draws an empty box.
+- Fonts: `tools/bake_poster_font.py` (Cinzel, Nunito Sans, Arimo; 4-bit alpha
+  at 2x) → `src/posterfont.generated.js`.
+- **Who draws: a Supabase Edge Function, not the Worker** (decided 2026-12-07:
+  Zaven would rather not pay for Workers Paid). A poster is 0.3-0.7 s of CPU
+  (measured in the function: a Worlds deck ~0.3 s, a 60-card Coconut deck
+  ~0.7 s, ~1 s a request with the reads); the Worker's free plan allows 10 ms,
+  the function 2 s a request. `supabase/functions/deck-poster/index.ts` is a
+  thin wrapper (shared-secret check, input check) around `src/posterjob.js`
+  (`drawAndPost`: re-read, draw, post the follow-up). Its `lib/` is a copy of
+  the modules `index.ts` imports and everything they import, plus the day's
+  card index, written by `tools/build_poster_fn.mjs` (never committed; qrcode
+  gains an `export default`, the index becomes a JS module). The bot workflow
+  deploys it after the Worker on every run, so both carry the same poster and
+  catalog; card pictures come from the Worker's `/thumb/` static files.
+  - The 2 s is per function WORKER, which can serve several requests: 3 tall
+    posters in one request were cut off (546 WORKER_RESOURCE_LIMIT), and 2 of 8
+    sent at once. So the Worker (`postDecks`) asks for ONE deck a request, one
+    after another, retries a 546/503 once (almost always nothing was posted; a
+    busy function worker can rarely be stopped just after), never retries
+    its own timeout (it may have posted; a duplicate also spends one of the 5
+    follow-ups), and stops at `POSTER_BUDGET_MS` (25 s, inside waitUntil's 30).
+  - Secrets: GitHub `DECK_POSTER_SECRET` (synced to the Worker and the
+    function) and `SUPABASE_ACCESS_TOKEN` (the CLI deploy). Without them the
+    step skips with a notice and a pick says posters aren't switched on. The
+    function builds the webhook URL from its own `DISCORD_APPLICATION_ID`, so
+    a caller names a token, never a URL; it never logs the token.
+  - Memory: pixels are 25 MB; `encodePNGNative` streams scanlines into zlib 64
+    rows at a time (peak ~39 MB above the index, was ~130 MB). The function
+    has 256 MB.
+- `/decks tournament` and `/decks public` (`src/decks.js`): an ephemeral list,
+  25 a page, from `tournament_results_v` / public non-tournament `decks` with
+  the publishable key. `search` reads format words (core, infinity, sealed,
+  coconut) and ink names or colours ("red green" = decks with Ruby AND
+  Emerald); the rest matches the player (tournaments) or the deck's name,
+  maker or Coconut leader (public, filtered after decoding: names are
+  encrypted). `card` joins `deck_cards` over every printing of the card (plain
+  and `encDeckDet` ids). Worlds Swiss rows have no `place` (rank = field
+  size), so no rank is printed and they sort by ink pair, then player. The
+  filter rides in the page buttons' `custom_id` (`dk|…`, uuids as base64url).
+  Picking (up to 4, `dp|…`) acknowledges the list and posts each poster as its
+  OWN public follow-up (a poster is 2-5 MB; Discord's limit is 20 MiB per
+  file), re-reading each deck with the public key first; what couldn't go out
+  is told to the picker alone. A user-installed app used in a server that
+  hasn't added it gets 5 follow-ups per interaction: 4 posters + 1 note fit.
+  `/decks mine` and `favorites` wait for linking (migration 207).
+- The bot's index used to run the site's transform WITHOUT `is_stale` and the
+  raw-sales rollup, so a stale or absurd Low stayed the raw TCGplayer Low
+  (Elsa - Snow Queen's promo: $5,999.99 where the site shows its $2,357.80
+  eBay average). Fixed 2026-12-06; `/card`'s headline Low still comes from
+  the daily history, as before.
+- The "Not tournament legal" banner IS drawn: its issues come from the site's own `checkDeckLegality` (copied verbatim), given the event's format, so a Super Sealed deck has none (the site's fix, v564). Its sizes were measured in the site's export; the issue text needs each card's text and classifications, which the index already carries (`x`, `k`), for Christopher Robin - Hunny Sage's ink exemption.
+- The Coconut leader tile IS drawn: it takes the grid's first 2x2 cells and the cards flow around it (sparse auto-placement, at least 2 rows; a row the leader holds alone is a portrait row). Its art is the site's `coconutArtUrl` picture; a leader with a bonus card (Robin Hood - Sneaky Sleuth) draws at 78% width with the bonus card tilted 8 degrees behind it and the "+ BONUS" tag. `bake_thumbs.mjs` bakes both (`coconut-NNN[-b].png`, `coconut-bonus-<slug>.png`) at the sizes `leaderBakeSize`/`bonusBakeSize` give.
+- No box-shadows anywhere on the bot's poster: the site's html2canvas export draws none (not on cards, the qty badge, the leader, the bonus card or its tag; checked in exported PNGs 2026-12-06), even though the page on screen shows them. Match the export, not the screen.
+
 ### 2026-10-06: review fixes
 
 Each is guarded (section 10 of `test_discord_bot.mjs`, and `test_discord_reports.py`).

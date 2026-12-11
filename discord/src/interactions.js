@@ -12,16 +12,14 @@ import { CALENDAR_REGIONS, calRegionOf } from "./site.generated.js";
 import { setNumber, setQuery, setScore } from "./resolver.js";
 import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
+import * as DK from "./decks.js";
+import { sender, DISCORD_API, EPHEMERAL, QUIET } from "./send.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
 export const R_ = { PONG: 1, MESSAGE: 4, DEFERRED: 5, DEFERRED_UPDATE: 6, AUTOCOMPLETE: 8, MODAL: 9 };
-const EPHEMERAL = 64;
 import { applyLayout, layoutOfMessage } from "./layout.js";
 const MANAGE_GUILD = 1n << 5n;
-export const DISCORD_API = "https://discord.com/api/v10";
-// Nothing the bot says may ping anyone — the "closest match for …" line
-// echoes what a user typed, and that could be "@everyone".
-const QUIET = { parse: [] };
+export { DISCORD_API };
 
 const opt = (options, name) => (options || []).find((o) => o.name === name);
 const optVal = (options, name, dflt) => { const o = opt(options, name); return o ? o.value : dflt; };
@@ -44,10 +42,16 @@ export async function handleInteraction(it, deps) {
 }
 
 // ── autocomplete ─────────────────────────────────────────────────────────
-function autocomplete(it, { R }) {
+function autocomplete(it, deps) {
+  const { R } = deps;
   const focused = (it.data.options || []).find((o) => o.focused)
     || (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.focused);
   const q = focused ? String(focused.value || "") : "";
+  // /decks tournament event: — the events on record, newest first.
+  if (focused && focused.name === "event") {
+    return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
+      .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
+  }
   if (focused && focused.name === "set") {
     const choices = R.suggestSets(q, 25).map((si) => ({ name: setChoiceLabel(R.sets[si]).slice(0, 100), value: R.sets[si].n.slice(0, 100) }));
     return { type: R_.AUTOCOMPLETE, data: { choices } };
@@ -56,6 +60,11 @@ function autocomplete(it, { R }) {
   // suggestion would answer with the raw price. A finish is in the key already.
   const g = q ? R.parse(q).A.dims.grade : null;
   const gTok = g ? "|" + g.grader + (g.grade || "") : "";
+  // /decks card: — cards only (no sealed products, no grades).
+  if (focused && focused.name === "card") {
+    const choices = R.suggest(q, 25).filter((s) => s.kind === "card").map((s) => ({ name: s.label.slice(0, 100), value: s.value.slice(0, 100) }));
+    return { type: R_.AUTOCOMPLETE, data: { choices } };
+  }
   const choices = R.suggest(q, 25).map((s) => ({ name: s.label.slice(0, 100),
     value: s.kind === "card" && (s.value + gTok).length <= 100 ? s.value + gTok : s.value.slice(0, 100) }));
   return { type: R_.AUTOCOMPLETE, data: { choices } };
@@ -77,6 +86,13 @@ function command(it, deps) {
     case "calendar": return deferred(it, deps, priv, () => calendar(deps));
     case "meta": return deferred(it, deps, priv, () => meta(deps));
     case "new": return deferred(it, deps, priv, () => newReply(deps));
+    case "decks": {
+      // The list answers the asker alone; what they pick is posted publicly.
+      const sub = o[0] || {};
+      const f = deckFilter(sub, deps);
+      if (typeof f === "string") return instant({ content: f }, true);
+      return deferred(it, deps, true, () => DK.decksList(deps, f, 0));
+    }
     case "kaylee": return instant(kayleeStats(), priv);
     case "help": return { type: R_.MESSAGE, data: { ...E.helpMessage(deps.commandIds), flags: EPHEMERAL, allowed_mentions: QUIET } };
     // "send" posts the latest report HERE, publicly; the rest of /reports
@@ -125,44 +141,12 @@ function deferredUpdate(it, deps, build) {
 
 const webhookUrl = (it, deps) => `${deps.discordApi || DISCORD_API}/webhooks/${deps.appId || it.application_id}/${it.token}`;
 
-// A rate limit (429), a Discord outage (5xx) or a dropped connection is worth
-// one more try: without it the person who asked is left on "thinking…" for
-// good. Anything else is Discord's verdict on the request and is not retried.
-const RETRY_MAX_WAIT_MS = 2500;
-const retryable = (status) => status === 0 || status === 429 || status >= 500;
-
 async function patchOriginal(it, deps, payload, { update = false } = {}) {
   const layout = (payload && payload._layout) || "embed";
   // The price history cardPayload already read, so the chart needn't read it again.
   const history = (payload && payload._history) || null;
   if (payload && ("_layout" in payload || "_history" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; }
-  const sleep = deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));
-  const once = async (method, url, body, files) => {
-    try {
-      const json = JSON.stringify({ allowed_mentions: QUIET, ...body });
-      if (!files || !files.length) return await deps.fetch(url, { method, headers: { "Content-Type": "application/json" }, body: json });
-      const form = new FormData();
-      form.append("payload_json", json);
-      files.forEach((f, i) => form.append(`files[${i}]`, new Blob([f.data], { type: f.type }), f.name));
-      return await deps.fetch(url, { method, body: form });
-    } catch (e) {
-      // A thrown fetch used to escape waitUntil unhandled, with nothing sent.
-      deps.log && deps.log("send threw", e && e.message);
-      return { ok: false, status: 0, text: async () => "", json: async () => ({}) };
-    }
-  };
-  const send = async (method, url, body, files) => {
-    const r = await once(method, url, body, files);
-    if (r.ok || !retryable(r.status)) return r;
-    let wait = 600;
-    if (r.status === 429) {
-      const j = await r.clone().json().catch(() => ({}));
-      wait = Math.min(RETRY_MAX_WAIT_MS, Math.max(200, Math.ceil((Number(j && j.retry_after) || 1) * 1000)));
-    }
-    deps.log && deps.log("retrying after", r.status, wait);
-    await sleep(wait);
-    return once(method, url, body, files);
-  };
+  const send = sender(deps);
   const orig = webhookUrl(it, deps) + "/messages/@original";
   // `attachments: []` on every plain edit: a card reply that switches from
   // its uploaded picture to the chart would otherwise keep the old file,
@@ -391,6 +375,16 @@ function component(it, deps) {
     if (!deps.R.sets[st.si]) return { type: R_.MESSAGE, data: { content: "That set is gone from the catalog.", flags: EPHEMERAL } };
     return instant(setReplyAt(st.si, deps), eph);
   }
+  // /decks: a page of the list, or the decks picked from it.
+  const dl = DK.parseListId(id);
+  if (dl) return deferredUpdate(it, deps, () => DK.decksList(deps, dl, dl.page));
+  const dp = DK.parsePickId(id);
+  if (dp) {
+    const ids = (it.data.values || []).filter(DK.isUuid).slice(0, DK.MAX_PICK);
+    if (!ids.length) return { type: R_.DEFERRED_UPDATE };
+    deps.waitUntil(postDecks(it, deps, ids));
+    return { type: R_.DEFERRED_UPDATE };
+  }
   const cal = E.parseCalendarId(id);
   if (cal) {
     if (id.startsWith("cl|r|")) {
@@ -442,6 +436,85 @@ async function byKey(key, view, range, deps, grade) {
   // where cardPayload looks for a grade the user asked for.
   if (grade) res.dims = { ...(res.dims || {}), grade };
   return cardPayload(res, { view: view === "graded" ? "chart" : view, range }, deps);
+}
+
+// ── /decks ───────────────────────────────────────────────────────────────
+// The subcommand's options -> the list's filter, or a sentence saying why not.
+function deckFilter(sub, deps) {
+  const so = sub.options || [];
+  const f = { sub: sub.name === "public" ? "p" : "t", event: null, card: null, ...DK.parseSearch(optVal(so, "search", "")) };
+  const ev = String(optVal(so, "event", "")).trim();
+  if (ev) {
+    if (!DK.isUuid(ev)) return "Pick the event from the list that appears as you type.";
+    f.event = ev;
+  }
+  const card = DK.cardFilterFrom(deps.R, optVal(so, "card", ""));
+  if (card === undefined) return `Couldn't find the card “${E.escMd(String(optVal(so, "card", "")).slice(0, 60))}”. Pick it from the list as you type.`;
+  f.card = card;
+  return f;
+}
+
+// Each picked deck goes out as its own public message, drawn and posted by the
+// deck-poster Supabase function (posterjob.js): the Worker's free plan has no
+// CPU for a poster. One deck a request, one after another, so they post in
+// the order picked and no function worker draws two at once.
+//
+// Retried once, and only when Supabase answers that the worker ran out of
+// room (546) or was unavailable (503): almost always before anything was
+// posted (a function worker's 2 s is shared by the requests it serves, so a
+// busy one can rarely be stopped after posting — a rare duplicate). Never after our
+// own timeout — the poster may already be posted, and a duplicate would also
+// spend one of the five follow-ups a user-installed app gets, crowding out
+// the note below. The whole run stops at POSTER_BUDGET_MS, inside the 30 s
+// waitUntil allows; what didn't make it is told to the picker alone.
+export const POSTER_BUDGET_MS = 25000;
+const POSTER_TRY_MS = 15000;
+async function postDecks(it, deps, ids) {
+  const send = sender(deps);
+  const url = webhookUrl(it, deps);
+  const who = String(((it.member && it.member.user) || it.user || {}).id || "");
+  const sleep = deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));
+  const now = deps.now || (() => Date.now());
+  const end = now() + POSTER_BUDGET_MS;
+  const skipped = [];
+  let posted = 0;
+  if (!deps.poster || !deps.poster.url || !deps.poster.secret) {
+    await send("POST", url, { content: "Deck posters aren't switched on yet — try again later.", flags: EPHEMERAL });
+    return;
+  }
+  const ask = async (id) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), Math.max(1000, Math.min(POSTER_TRY_MS, end - now())));
+    try {
+      return await deps.fetch(deps.poster.url, {
+        method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", apikey: deps.poster.key, Authorization: "Bearer " + deps.poster.key, "x-poster-secret": deps.poster.secret },
+        body: JSON.stringify({ deck_id: id, token: it.token, user_id: who }),
+      });
+    } catch (e) {
+      return { ok: false, status: 0, aborted: ctl.signal.aborted, text: async () => String(e && e.message) };
+    } finally { clearTimeout(t); }
+  };
+  for (const id of ids) {
+    if (now() > end - 2000) { skipped.push("one deck (ran out of time)"); continue; }
+    let r = await ask(id);
+    if ((r.status === 546 || r.status === 503) && now() < end - 3000) {
+      deps.log && deps.log("poster retry after", r.status);
+      await sleep(700);
+      r = await ask(id);
+    }
+    if (r.ok) {
+      const j = await r.json().catch(() => ({}));
+      if (j && j.posted) posted++;
+      else skipped.push(String((j && j.skipped) || "one deck"));
+    } else {
+      deps.log && deps.log("poster failed", r.status, (await r.text().catch(() => "")).slice(0, 300));
+      skipped.push(r.aborted ? "one deck (it took too long — it may still appear)" : "one deck (something went wrong drawing it)");
+    }
+  }
+  if (skipped.length) {
+    await send("POST", url, { content: `${posted ? "Posted " + posted + ". " : ""}Couldn't post ${skipped.map((s) => E.escMd(s)).join(", ")}.`, flags: EPHEMERAL });
+  }
 }
 
 // ── /events ──────────────────────────────────────────────────────────────

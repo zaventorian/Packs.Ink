@@ -43,8 +43,8 @@ def ttf_path() -> pathlib.Path:
     return p
 
 
-def bake(size: int, weight: int):
-    font = ImageFont.truetype(str(ttf_path()), size)
+def bake(size: int, weight: int, ttf: pathlib.Path | None = None, chars: str = CHARS):
+    font = ImageFont.truetype(str(ttf or ttf_path()), size)
     axes = font.get_variation_axes()
     values = []
     for ax in axes:
@@ -55,7 +55,7 @@ def bake(size: int, weight: int):
     glyphs = {}
     blob = bytearray()
     nibbles = []
-    for ch in CHARS:
+    for ch in chars:
         adv = font.getlength(ch)
         x0, y0, x1, y1 = font.getbbox(ch, anchor="ls")
         w, h = max(0, x1 - x0), max(0, y1 - y0)

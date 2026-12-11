@@ -12201,6 +12201,283 @@ const encodePosterPngUnderBudget = async (canvas) => {
   return png;  // smallest we managed — caller reports the size
 };
 
+// ── The deck poster's numbers, order and labels ─────────────────────────
+// ⚠ ONE POSTER, TWO DRAWINGS (Zaven, 2026-12-06: "if we ever change one we change
+// both"). DeckPosterModal draws the poster here; the Discord bot (`/decks`)
+// draws the same poster without a browser (discord/src/deckimage.js). Every
+// function in this block is COPIED VERBATIM into the bot by
+// discord/tools/extract_site.mjs, and its guard fails when a copy drifts, so a
+// change here reaches the bot's numbers on the next copy. The LAYOUT (sizes,
+// colours, spacing) can't be copied: the bot's guard fingerprints the poster's
+// render below (between the DECK-POSTER-LAYOUT markers) and fails until
+// deckimage.js is updated to match and the fingerprint refreshed.
+const POSTER_SECTION_ORDER = ["Character","Action","Song","Item","Location"];
+const POSTER_INK_ORDER = ["Amber","Amethyst","Emerald","Ruby","Sapphire","Steel"];
+const posterCardInks = (meta) => meta.inks?.length ? meta.inks : (meta.ink ? [meta.ink] : []);
+// One entry per card_id with its summed quantity, in Lorcana's section order
+// (chars / actions / songs / items / locations), then cost, then name. A card
+// the catalog doesn't know is dropped (the poster shows only what it can draw).
+const posterDeckCards = (deckCards, cardById, coconutSlug) => {
+  const seen = new Map();
+  for(const c of (deckCards || [])){
+    if(!c.card_id) continue;
+    if(seen.has(c.card_id)) seen.get(c.card_id).quantity += c.quantity;
+    else {
+      const meta = (cardById[c.card_id]||[])[0];
+      if(!meta) continue;
+      // Export quality: feed html2canvas the largest art. It rasterizes the
+      // <img> at the SOURCE bitmap's resolution, so the ~400w /normal/ asset
+      // (the only size in the slimmed catalog cache) left card art soft and
+      // rules text unreadable — worst when the PNG is zoomed on a phone.
+      // Upgrade the proxied URL's size segment to /large/ (Lorcast 734w);
+      // the proxy/Lorcast serve /large/ at the rewritten URL even on
+      // cache-replay sessions (img_large is stripped from cache), so no DB
+      // fetch is needed. Same transform the Mulligan view uses (~line 5775).
+      const rawImg = meta.img_large || meta.img_normal || meta.img_small;
+      const bigImg = rawImg ? rawImg.replace("/normal/", "/large/").replace("/small/", "/large/") : rawImg;
+      seen.set(c.card_id, {
+        card_id: c.card_id, quantity: c.quantity, meta,
+        img: bigImg,
+      });
+    }
+  }
+  const sectionOf = (t) => {
+    if(t === "Action - Song") return "Song";
+    const i = POSTER_SECTION_ORDER.indexOf(t);
+    return i < 0 ? "Other" : t;
+  };
+  const arr = Array.from(seen.values());
+  arr.sort((a,b) => {
+    const sa = POSTER_SECTION_ORDER.indexOf(sectionOf(a.meta.card_type));
+    const sb = POSTER_SECTION_ORDER.indexOf(sectionOf(b.meta.card_type));
+    if(sa !== sb) return (sa<0?99:sa) - (sb<0?99:sb);
+    const ca = a.meta.cost ?? 99, cb = b.meta.cost ?? 99;
+    if(ca !== cb) return ca - cb;
+    return (a.meta["Product Name"]||"").localeCompare(b.meta["Product Name"]||"");
+  });
+  // The leader's own card (the only 4-of) leads the grid, right beside the
+  // leader tile it matches. Stable partition — everything else keeps the
+  // section/cost order above.
+  const leader = getCoconutCard(coconutSlug);
+  if(leader){
+    const isLeaderCard = (x) => x.meta["Product Name"] === leader.associated;
+    return [...arr.filter(isLeaderCard), ...arr.filter(x => !isLeaderCard(x))];
+  }
+  return arr;
+};
+// The deck's inks, most-played first (the background gradient takes the top two).
+const posterDeckInks = (cards) => {
+  const counts = new Map();
+  for(const c of cards){
+    for(const i of posterCardInks(c.meta)) counts.set(i, (counts.get(i)||0) + c.quantity);
+  }
+  return Array.from(counts.entries()).sort((a,b) => b[1]-a[1]).map(e => e[0]);
+};
+const posterVariantsByName = (cardById) => {
+  const m = new Map();
+  for(const arr of Object.values(cardById || {})){
+    for(const r of (arr || [])){
+      const n = r?.["Product Name"];
+      if(!n) continue;
+      if(!m.has(n)) m.set(n, []);
+      m.get(n).push(r);
+    }
+  }
+  return m;
+};
+// Three deck-cost totals using the same Low-Price field shown elsewhere on
+// the site. Enchanted / Iconic / Epic / Promo variants live under DIFFERENT
+// card_ids than the base printing, so we group by Product Name (per Set) to
+// collect every variant for a given card. For each deck entry × quantity:
+//   - nonFoil: the Normal printing's price (skipped if no Normal exists).
+//   - foil:    cheapest foil-tier printing (Cold Foil / Foil / Holofoil);
+//              excludes Enchanted / Iconic / Epic chase tiers.
+//   - maxRarity: most-expensive chase-tier variant
+//              (Enchanted / Iconic / Epic / Promo) across ALL printings of
+//              that Product Name; falls back to the Normal price when the
+//              card has no chase printing. No exclusions — every priced
+//              chase printing counts (the old Promo Set 1 #1-7 and
+//              >$1000-promo filters were removed 2026-09-18, Zaven).
+const posterDeckCosts = (cards, cardById, variantsByName) => {
+  const priceOf = (v) => v?.["Low Price"] ?? v?.["TCGPlayer Market"] ?? null;
+  let nonFoil = 0, foil = 0, maxRarity = 0;
+  let nfHits = 0, fHits = 0, mrHits = 0;
+  for(const c of cards){
+    const productName = c.meta?.["Product Name"];
+    const byId = (cardById[c.card_id] || []).filter(Boolean);
+    const byName = (productName && variantsByName.get(productName)) || [];
+    // Dedupe by (card_id|tcg_printing) — byId variants are a subset of byName.
+    const seen = new Set();
+    const variants = [];
+    for(const v of [...byId, ...byName]){
+      const k = (v.card_id||"") + "|" + (v.tcg_printing||v.Printing||"");
+      if(seen.has(k)) continue;
+      seen.add(k);
+      variants.push(v);
+    }
+    if(!variants.length && c.meta) variants.push(c.meta);
+    const normal = variants.find(v => v?.Printing === "Normal" || v?.tcg_printing === "Normal");
+    const normalPrice = priceOf(normal);
+    if(normalPrice != null){ nonFoil += normalPrice * c.quantity; nfHits++; }
+
+    const foilVariants = variants.filter(v => {
+      if(!v) return false;
+      const rar = v.Rarity || "";
+      if(/Enchanted|Iconic|Epic/i.test(rar)) return false;
+      return v.Printing === "Foil" || /foil/i.test(v.tcg_printing||"");
+    });
+    const foilPrices = foilVariants.map(priceOf).filter(p => p != null);
+    const foilPrice = foilPrices.length ? Math.min(...foilPrices) : null;
+    if(foilPrice != null){ foil += foilPrice * c.quantity; fHits++; }
+
+    const chaseVariants = variants.filter(v => {
+      if(!v) return false;
+      const rar = v.Rarity || "";
+      if(!/Enchanted|Iconic|Epic|Promo/i.test(rar)) return false;
+      const p = priceOf(v);
+      if(p == null) return false;
+      return true;
+    });
+    const chasePrices = chaseVariants.map(priceOf).filter(p => p != null);
+    const chaseMax = chasePrices.length ? Math.max(...chasePrices) : null;
+    const mr = chaseMax ?? normalPrice;
+    if(mr != null){ maxRarity += mr * c.quantity; mrHits++; }
+  }
+  return {nonFoil, foil, maxRarity, nfHits, fHits, mrHits};
+};
+// Cost curve buckets 1..9+, keyed by ink composition. Single-ink cards
+// contribute to their ink's bar; dual-ink cards form their OWN bucket
+// keyed by "Ink1/Ink2" so the bar segment can be rendered as a 135°
+// gradient (matches the deck editor's in-app cost curve treatment).
+const posterCostBuckets = (cards) => {
+  const b = Array.from({length:9}, () => ({}));
+  for(const c of cards){
+    const cost = c.meta.cost == null ? 0 : Math.max(0, Math.min(9, c.meta.cost));
+    if(cost < 1) continue;
+    const inks = (c.meta.inks && c.meta.inks.length)
+      ? c.meta.inks : (c.meta.ink ? [c.meta.ink] : []);
+    // Dual-ink: composite key like "Emerald/Sapphire". Single: solo ink.
+    // No-ink: Steel placeholder.
+    const key = !inks.length ? "Steel"
+              : inks.length === 1 ? inks[0]
+              : inks.slice(0,2).join("/");
+    b[cost-1][key] = (b[cost-1][key]||0) + c.quantity;
+  }
+  return b;
+};
+// Composite keys present across all buckets — we need a <linearGradient>
+// entry in <defs> for each one. Stable ordering for the deterministic ID.
+const posterDualKeys = (costBuckets) => {
+  const s = new Set();
+  for(const bucket of costBuckets){
+    for(const k of Object.keys(bucket)) if(k.includes("/")) s.add(k);
+  }
+  return Array.from(s).sort();
+};
+const posterSegmentSortOrder = (key) => {
+  if(key.includes("/")){
+    // Dual segments stack after single-ink segments. Within duals, sort
+    // alphabetically for deterministic placement.
+    return [1, key];
+  }
+  const i = POSTER_INK_ORDER.indexOf(key);
+  return [0, i < 0 ? 99 : i];
+};
+// A bar's segments bottom-up: singles by POSTER_INK_ORDER, then duals A-Z.
+const posterOrderedSegments = (bucket) => Object.keys(bucket).sort((a,b) => {
+  const [pa, ka] = posterSegmentSortOrder(a);
+  const [pb, kb] = posterSegmentSortOrder(b);
+  if(pa !== pb) return pa - pb;
+  return String(ka).localeCompare(String(kb));
+});
+const posterCurveMax = (costBuckets) => Math.max(1, ...costBuckets.map(b =>
+  Object.values(b).reduce((s,v) => s+v, 0)));
+// Counts by section + inkable split for the stats badges.
+const posterDeckStats = (cards) => {
+  let chars=0, actions=0, songs=0, items=0, locations=0, inkable=0, uninkable=0;
+  for(const c of cards){
+    const t = c.meta.card_type;
+    if(t === "Character") chars += c.quantity;
+    else if(t === "Action") actions += c.quantity;
+    else if(t === "Song" || t === "Action - Song") songs += c.quantity;
+    else if(t === "Item") items += c.quantity;
+    else if(t === "Location") locations += c.quantity;
+    if(c.meta.inkable === false) uninkable += c.quantity;
+    else inkable += c.quantity;
+  }
+  return {chars, actions, songs, items, locations, inkable, uninkable};
+};
+// The Inks donut: single inks first, then dual pairs, each by count — a dual is
+// a combination of two rows already listed, so it reads as a footnote under
+// them rather than wedged between Amber and Emerald.
+const posterInkSlices = (cards) => {
+  const m = new Map();
+  for(const c of cards){
+    const inks = posterCardInks(c.meta);
+    const key = !inks.length ? "None" : inks.length === 1 ? inks[0] : inks.slice(0,2).join("/");
+    m.set(key, (m.get(key)||0) + c.quantity);
+  }
+  return Array.from(m.entries())
+    .sort((a,b) => (a[0].includes("/") - b[0].includes("/")) || (b[1]-a[1]))
+    .map(([k,v]) => {
+      const pair = k.includes("/") ? k.split("/") : null;
+      return {
+        label: pair ? pair.join(" / ") : k,
+        // Short form for the two-column legend: "Amethyst / Sapphire" is ~105px
+        // at 11px and a column there is ~85px, so the full name pushed the count
+        // out past the panel (reported 2026-09-18).
+        short: pair ? pair.map(s => s.slice(0,3)).join(" / ") : k,
+        value: v,
+        color: pair ? "#475569" : (INK_COLORS[k]?.border || "#888"),
+        pair,
+      };
+    });
+};
+const posterTypeSlices = (stats) => [
+  {label:"Characters", value:stats.chars, color:"#5b9bd5"},
+  {label:"Actions", value:stats.actions, color:"#3f8e88"},
+  {label:"Songs", value:stats.songs, color:"#8a6fc0"},
+  {label:"Items", value:stats.items, color:"#c07f3c"},
+  {label:"Locations", value:stats.locations, color:"#6f9e57"},
+];
+const posterInkwellSlices = (stats) => [
+  {label:"Inkable", value:stats.inkable, color:"#e8c547"},
+  {label:"Uninkable", value:stats.uninkable, color:"#15161c"},
+];
+// Legend layout rules — one place decides the shape so every donut follows them:
+//   ≤ DASH_LEGEND_ONE_COL (5) rows → one column, full names.
+//   more → two columns, filled top-to-bottom (column-major, so the biggest
+//          inks still read first), and dual pairs use their 3-letter form.
+// 5, because Types can list five rows and that height is already the panel's;
+// anything taller than Types is what made the panel grow.
+const DASH_LEGEND_ONE_COL = 5;
+const posterLegendShape = (slices) => {
+  const n = slices.filter(s => s.value > 0).length;
+  const cols = n > DASH_LEGEND_ONE_COL ? 2 : 1;
+  const hasDual = slices.some(s => s.value > 0 && s.short && s.short !== s.label);
+  // One column needs room for a full dual name; two columns hold the short form.
+  const width = cols === 2 ? 168 : hasDual ? 150 : 108;
+  return {cols, rows: Math.ceil(n / cols), width};
+};
+// A tournament deck with no name of its own is TITLED by its tournament, so
+// the meta line must not repeat it — it did, and the pair wrapped the header
+// onto four lines and crushed the price strip. Long titles step down in size
+// so they hold one line in the common case.
+const posterTitleSize = (title) => title.length > 44 ? 20 : title.length > 26 ? 26 : 34;
+const posterMetaLine = (deck, tournamentContext, creatorName) => {
+  const fromEvent = !(deck?.name || "").trim() && !!tournamentContext?.tournament_name;
+  return tournamentContext
+    ? [!fromEvent && tournamentContext.tournament_name,
+       !fromEvent && tournamentContext.place,
+       tournamentContext.num_players && `${tournamentContext.num_players} players`,
+       tournamentContext.player_name && `by ${tournamentContext.player_name}`].filter(Boolean).join(" · ")
+    : (creatorName ? `by ${creatorName}` : "");
+};
+const posterInkLabel = (deckInks, coconut) =>
+  deckInks.slice(0, coconut ? COCONUT_INK_LIMIT : 2).join(" · ") || "—";
+// The background: the deck's top two inks corner to corner ("ink", the default).
+const posterBgColors = (deckInks) => deckInks.slice(0, 2).map(i => (INK_COLORS[i]?.border) || "#3c3c3c");
+
 // Tournament decks are allowed to have no name (migration 116) — the uploader
 // blanked it, or it predates 117 and got nulled by the cleanup. Fall back to
 // the event and placement rather than inventing "<Player>'s deck".
@@ -12250,55 +12527,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   useEscToClose(autoCopy ? null : onClose);
   // Card list: one entry per card_id with quantity, sorted into Lorcana's
   // standard section order (chars / actions / songs / items / locations).
-  const cards = useMemo(() => {
-    const seen = new Map();
-    for(const c of (deck.cards || [])){
-      if(!c.card_id) continue;
-      if(seen.has(c.card_id)) seen.get(c.card_id).quantity += c.quantity;
-      else {
-        const meta = (cardById[c.card_id]||[])[0];
-        if(!meta) continue;
-        // Export quality: feed html2canvas the largest art. It rasterizes the
-        // <img> at the SOURCE bitmap's resolution, so the ~400w /normal/ asset
-        // (the only size in the slimmed catalog cache) left card art soft and
-        // rules text unreadable — worst when the PNG is zoomed on a phone.
-        // Upgrade the proxied URL's size segment to /large/ (Lorcast 734w);
-        // the proxy/Lorcast serve /large/ at the rewritten URL even on
-        // cache-replay sessions (img_large is stripped from cache), so no DB
-        // fetch is needed. Same transform the Mulligan view uses (~line 5775).
-        const rawImg = meta.img_large || meta.img_normal || meta.img_small;
-        const bigImg = rawImg ? rawImg.replace("/normal/", "/large/").replace("/small/", "/large/") : rawImg;
-        seen.set(c.card_id, {
-          card_id: c.card_id, quantity: c.quantity, meta,
-          img: bigImg,
-        });
-      }
-    }
-    const SECTION_ORDER = ["Character","Action","Song","Item","Location"];
-    const sectionOf = (t) => {
-      if(t === "Action - Song") return "Song";
-      const i = SECTION_ORDER.indexOf(t);
-      return i < 0 ? "Other" : t;
-    };
-    const arr = Array.from(seen.values());
-    arr.sort((a,b) => {
-      const sa = SECTION_ORDER.indexOf(sectionOf(a.meta.card_type));
-      const sb = SECTION_ORDER.indexOf(sectionOf(b.meta.card_type));
-      if(sa !== sb) return (sa<0?99:sa) - (sb<0?99:sb);
-      const ca = a.meta.cost ?? 99, cb = b.meta.cost ?? 99;
-      if(ca !== cb) return ca - cb;
-      return (a.meta["Product Name"]||"").localeCompare(b.meta["Product Name"]||"");
-    });
-    // The leader's own card (the only 4-of) leads the grid, right beside the
-    // leader tile it matches. Stable partition — everything else keeps the
-    // section/cost order above.
-    const leader = getCoconutCard(deck.coconut_card);
-    if(leader){
-      const isLeaderCard = (x) => x.meta["Product Name"] === leader.associated;
-      return [...arr.filter(isLeaderCard), ...arr.filter(x => !isLeaderCard(x))];
-    }
-    return arr;
-  }, [deck.cards, cardById, deck.coconut_card]);
+  // Order and grouping: posterDeckCards (shared with the Discord bot).
+  const cards = useMemo(() => posterDeckCards(deck.cards, cardById, deck.coconut_card),
+    [deck.cards, cardById, deck.coconut_card]);
 
   // Landscape cards, grouped into RUNS. Locations sort last, so in practice a
   // deck's Locations arrive as one contiguous run — and a run gets ONE grid
@@ -12333,14 +12564,7 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   const catalogPending = declaredCards > 0 && cards.length === 0;
 
   // Primary ink(s) for the background gradient.
-  const deckInks = useMemo(() => {
-    const counts = new Map();
-    for(const c of cards){
-      const inks = c.meta.inks?.length ? c.meta.inks : (c.meta.ink ? [c.meta.ink] : []);
-      for(const i of inks) counts.set(i, (counts.get(i)||0) + c.quantity);
-    }
-    return Array.from(counts.entries()).sort((a,b) => b[1]-a[1]).map(e => e[0]);
-  }, [cards]);
+  const deckInks = useMemo(() => posterDeckInks(cards), [cards]);
 
   const [cols, setCols] = useState(7);
   const [bgStyle, setBgStyle] = useState("ink");      // ink | dark | light
@@ -12359,150 +12583,29 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   const [showCost, setShowCost] = useState({nonFoil:true, foil:true, maxRarity:true});
   const [error, setError] = useState(null);
 
-  // Three deck-cost totals using the same Low-Price field shown elsewhere on
-  // the site. Enchanted / Iconic / Epic / Promo variants live under DIFFERENT
-  // card_ids than the base printing, so we group by Product Name (per Set) to
-  // collect every variant for a given card. For each deck entry × quantity:
-  //   - nonFoil: the Normal printing's price (skipped if no Normal exists).
-  //   - foil:    cheapest foil-tier printing (Cold Foil / Foil / Holofoil);
-  //              excludes Enchanted / Iconic / Epic chase tiers.
-  //   - maxRarity: most-expensive chase-tier variant
-  //              (Enchanted / Iconic / Epic / Promo) across ALL printings of
-  //              that Product Name; falls back to the Normal price when the
-  //              card has no chase printing. No exclusions — every priced
-  //              chase printing counts (the old Promo Set 1 #1-7 and
-  //              >$1000-promo filters were removed 2026-09-18, Zaven).
-  const variantsByName = useMemo(() => {
-    const m = new Map();
-    for(const arr of Object.values(cardById || {})){
-      for(const r of (arr || [])){
-        const n = r?.["Product Name"];
-        if(!n) continue;
-        if(!m.has(n)) m.set(n, []);
-        m.get(n).push(r);
-      }
-    }
-    return m;
-  }, [cardById]);
-  const costs = useMemo(() => {
-    const priceOf = (v) => v?.["Low Price"] ?? v?.["TCGPlayer Market"] ?? null;
-    let nonFoil = 0, foil = 0, maxRarity = 0;
-    let nfHits = 0, fHits = 0, mrHits = 0;
-    for(const c of cards){
-      const productName = c.meta?.["Product Name"];
-      const byId = (cardById[c.card_id] || []).filter(Boolean);
-      const byName = (productName && variantsByName.get(productName)) || [];
-      // Dedupe by (card_id|tcg_printing) — byId variants are a subset of byName.
-      const seen = new Set();
-      const variants = [];
-      for(const v of [...byId, ...byName]){
-        const k = (v.card_id||"") + "|" + (v.tcg_printing||v.Printing||"");
-        if(seen.has(k)) continue;
-        seen.add(k);
-        variants.push(v);
-      }
-      if(!variants.length && c.meta) variants.push(c.meta);
-      const normal = variants.find(v => v?.Printing === "Normal" || v?.tcg_printing === "Normal");
-      const normalPrice = priceOf(normal);
-      if(normalPrice != null){ nonFoil += normalPrice * c.quantity; nfHits++; }
-
-      const foilVariants = variants.filter(v => {
-        if(!v) return false;
-        const rar = v.Rarity || "";
-        if(/Enchanted|Iconic|Epic/i.test(rar)) return false;
-        return v.Printing === "Foil" || /foil/i.test(v.tcg_printing||"");
-      });
-      const foilPrices = foilVariants.map(priceOf).filter(p => p != null);
-      const foilPrice = foilPrices.length ? Math.min(...foilPrices) : null;
-      if(foilPrice != null){ foil += foilPrice * c.quantity; fHits++; }
-
-      const chaseVariants = variants.filter(v => {
-        if(!v) return false;
-        const rar = v.Rarity || "";
-        if(!/Enchanted|Iconic|Epic|Promo/i.test(rar)) return false;
-        const p = priceOf(v);
-        if(p == null) return false;
-        return true;
-      });
-      const chasePrices = chaseVariants.map(priceOf).filter(p => p != null);
-      const chaseMax = chasePrices.length ? Math.max(...chasePrices) : null;
-      const mr = chaseMax ?? normalPrice;
-      if(mr != null){ maxRarity += mr * c.quantity; mrHits++; }
-    }
-    return {nonFoil, foil, maxRarity, nfHits, fHits, mrHits};
-  }, [cards, cardById, variantsByName]);
+  // The numbers: shared with the Discord bot (see posterDeckCosts and friends).
+  const variantsByName = useMemo(() => posterVariantsByName(cardById), [cardById]);
+  const costs = useMemo(() => posterDeckCosts(cards, cardById, variantsByName),
+    [cards, cardById, variantsByName]);
   const fmtUSD = (n) => "$" + n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
-
-  // Cost curve buckets 1..9+, keyed by ink composition. Single-ink cards
-  // contribute to their ink's bar; dual-ink cards form their OWN bucket
-  // keyed by "Ink1/Ink2" so the bar segment can be rendered as a 135°
-  // gradient (matches the deck editor's in-app cost curve treatment).
-  const INK_ORDER = ["Amber","Amethyst","Emerald","Ruby","Sapphire","Steel"];
-  const costBuckets = useMemo(() => {
-    const b = Array.from({length:9}, () => ({}));
-    for(const c of cards){
-      const cost = c.meta.cost == null ? 0 : Math.max(0, Math.min(9, c.meta.cost));
-      if(cost < 1) continue;
-      const inks = (c.meta.inks && c.meta.inks.length)
-        ? c.meta.inks : (c.meta.ink ? [c.meta.ink] : []);
-      // Dual-ink: composite key like "Emerald/Sapphire". Single: solo ink.
-      // No-ink: Steel placeholder.
-      const key = !inks.length ? "Steel"
-                : inks.length === 1 ? inks[0]
-                : inks.slice(0,2).join("/");
-      b[cost-1][key] = (b[cost-1][key]||0) + c.quantity;
-    }
-    return b;
-  }, [cards]);
-  // Composite keys present across all buckets — we need a <linearGradient>
-  // entry in <defs> for each one. Stable ordering for the deterministic ID.
-  const dualKeys = useMemo(() => {
-    const s = new Set();
-    for(const bucket of costBuckets){
-      for(const k of Object.keys(bucket)) if(k.includes("/")) s.add(k);
-    }
-    return Array.from(s).sort();
-  }, [costBuckets]);
-  const segmentSortOrder = (key) => {
-    if(key.includes("/")){
-      // Dual segments stack after single-ink segments. Within duals, sort
-      // alphabetically for deterministic placement.
-      return [1, key];
-    }
-    const i = INK_ORDER.indexOf(key);
-    return [0, i < 0 ? 99 : i];
-  };
+  const costBuckets = useMemo(() => posterCostBuckets(cards), [cards]);
+  const dualKeys = useMemo(() => posterDualKeys(costBuckets), [costBuckets]);
   const fillForKey = (key) => {
     if(key.includes("/")) return `url(#poster-gradient-${key.replace(/\//g, "-")})`;
     return (INK_COLORS[key]?.border) || "#888";
   };
-  const curveMax = useMemo(() => Math.max(1, ...costBuckets.map(b =>
-    Object.values(b).reduce((s,v) => s+v, 0))), [costBuckets]);
-
-  // Counts by section + inkable split for the stats badges.
-  const stats = useMemo(() => {
-    let chars=0, actions=0, songs=0, items=0, locations=0, inkable=0, uninkable=0;
-    for(const c of cards){
-      const t = c.meta.card_type;
-      if(t === "Character") chars += c.quantity;
-      else if(t === "Action") actions += c.quantity;
-      else if(t === "Song" || t === "Action - Song") songs += c.quantity;
-      else if(t === "Item") items += c.quantity;
-      else if(t === "Location") locations += c.quantity;
-      if(c.meta.inkable === false) uninkable += c.quantity;
-      else inkable += c.quantity;
-    }
-    return {chars, actions, songs, items, locations, inkable, uninkable};
-  }, [cards]);
+  const curveMax = useMemo(() => posterCurveMax(costBuckets), [costBuckets]);
+  const stats = useMemo(() => posterDeckStats(cards), [cards]);
 
   const totalCount = cards.reduce((s,c) => s+c.quantity, 0);
   const totalUnique = cards.length;
 
+  // ── DECK-POSTER-LAYOUT begin (see ONE POSTER, TWO DRAWINGS: the bot redraws this) ──
   const bgCss = useMemo(() => {
     if(bgStyle === "dark")  return "linear-gradient(180deg,#1a1334 0%,#0d0a1f 100%)";
     if(bgStyle === "light") return "linear-gradient(180deg,#f5f1e8 0%,#e6dfcb 100%)";
     // "ink" — gradient driven by the deck's top inks.
-    const colors = deckInks.slice(0, 2).map(i => (INK_COLORS[i]?.border) || "#3c3c3c");
+    const colors = posterBgColors(deckInks);
     if(colors.length === 2) return `linear-gradient(135deg,${colors[0]} 0%,${colors[1]} 100%)`;
     if(colors.length === 1) return `linear-gradient(180deg,${colors[0]} 0%,#0d0a1f 100%)`;
     return "linear-gradient(180deg,#2a2a2a 0%,#0a0a0a 100%)";
@@ -12515,11 +12618,12 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   const bgFlat = useMemo(() => {
     if(bgStyle === "dark")  return "#0d0a1f";
     if(bgStyle === "light") return "#e6dfcb";
-    const colors = deckInks.slice(0, 2).map(i => (INK_COLORS[i]?.border) || "#3c3c3c");
+    const colors = posterBgColors(deckInks);
     return colors[colors.length - 1] || "#0a0a0a";
   }, [bgStyle, deckInks]);
 
   const isLightBg = bgStyle === "light";
+  // ── DECK-POSTER-LAYOUT end ──
 
   const posterRef = useRef(null);
   const wrapRef = useRef(null);   // outer .deck-poster-wrap (holds the scale transform)
@@ -12798,7 +12902,8 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     try { return checkDeckLegality(deck, cardById, null, tournamentContext?.tournament_format).issues || []; }
     catch(e){ return []; }
   }, [deck, cardById, tournamentContext?.tournament_format]);
-  const inkLabel = deckInks.slice(0, posterCoconut ? COCONUT_INK_LIMIT : 2).join(" · ") || "—";
+  const inkLabel = posterInkLabel(deckInks, posterCoconut);
+  // ── DECK-POSTER-LAYOUT begin (see ONE POSTER, TWO DRAWINGS: the bot redraws this) ──
   const textColor = isLightBg ? "#1a1334" : "#fff";
   const subColor  = isLightBg ? "rgba(0,0,0,0.65)" : "rgba(255,255,255,0.72)";
   const accent    = isLightBg ? "#3f9352" : "#a7e3b3";
@@ -12869,14 +12974,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
       const x = padL + (innerW/colCount)*i;
       const yBaseline = H - padB;
       let yCursor = yBaseline;
-      // Sort keys: singles by INK_ORDER first, then duals alphabetically.
+      // Sort keys: singles by POSTER_INK_ORDER first, then duals alphabetically.
       // Stable order across re-renders.
-      const orderedKeys = Object.keys(bucket).sort((a,b) => {
-        const [pa, ka] = segmentSortOrder(a);
-        const [pb, kb] = segmentSortOrder(b);
-        if(pa !== pb) return pa - pb;
-        return String(ka).localeCompare(String(kb));
-      });
+      const orderedKeys = posterOrderedSegments(bucket);
       for(const key of orderedKeys){
         const v = bucket[key] || 0;
         if(v <= 0) continue;
@@ -12907,32 +13007,11 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   // a row of loose numbers. Colours
   // are LITERALS, never var(--…): html2canvas rasterises the SVG outside the
   // page's cascade, so a CSS variable would paint black in the export.
-  const inkSlices = useMemo(() => {
-    const m = new Map();
-    for(const c of cards){
-      const inks = c.meta.inks?.length ? c.meta.inks : (c.meta.ink ? [c.meta.ink] : []);
-      const key = !inks.length ? "None" : inks.length === 1 ? inks[0] : inks.slice(0,2).join("/");
-      m.set(key, (m.get(key)||0) + c.quantity);
-    }
-    // Singles first, then dual pairs, each by count: a dual is a combination of
-    // two rows already listed, so it reads as a footnote under them rather than
-    // wedged between Amber and Emerald.
-    return Array.from(m.entries())
-      .sort((a,b) => (a[0].includes("/") - b[0].includes("/")) || (b[1]-a[1]))
-      .map(([k,v]) => {
-        const pair = k.includes("/") ? k.split("/") : null;
-        return {
-          label: pair ? pair.join(" / ") : k,
-          // Short form for the two-column legend: "Amethyst / Sapphire" is ~105px
-          // at 11px and a column there is ~85px, so the full name pushed the count
-          // out past the panel (reported 2026-09-18).
-          short: pair ? pair.map(s => s.slice(0,3)).join(" / ") : k,
-          value: v,
-          color: pair ? "#475569" : (INK_COLORS[k]?.border || "#888"),
-          swatch: pair ? `linear-gradient(135deg, ${INK_COLORS[pair[0]]?.border || "#888"} 50%, ${INK_COLORS[pair[1]]?.border || "#888"} 50%)` : null,
-        };
-      });
-  }, [cards]);
+  // Slices from posterInkSlices (shared with the Discord bot); a dual pair's
+  // swatch is its two inks split corner to corner.
+  const inkSlices = useMemo(() => posterInkSlices(cards).map(s => ({...s,
+    swatch: s.pair ? `linear-gradient(135deg, ${INK_COLORS[s.pair[0]]?.border || "#888"} 50%, ${INK_COLORS[s.pair[1]]?.border || "#888"} 50%)` : null,
+  })), [cards]);
   const dashDonut = (slices, center, centerLbl) => {
     const size = 74, r = size/2, t = 13, total = slices.reduce((s,x) => s+x.value, 0) || 1;
     const sep = isLightBg ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.5)";
@@ -12964,23 +13043,10 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
       })()}
     </svg>`;
   };
-  // Legend layout rules — one place decides the shape so every donut follows them:
-  //   ≤ DASH_LEGEND_ONE_COL (5) rows → one column, full names.
-  //   more → two columns, filled top-to-bottom (column-major, so the biggest
-  //          inks still read first), and dual pairs use their 3-letter form.
-  // Each row is a grid (swatch | label | count) with the label allowed to shrink,
+  // The legend's shape: posterLegendShape (shared with the Discord bot). Each
+  // row is a grid (swatch | label | count) with the label allowed to shrink,
   // so a long name ellipses instead of shoving its count outside the cell.
-  // 5, because Types can list five rows and that height is already the panel's;
-  // anything taller than Types is what made the panel grow.
-  const DASH_LEGEND_ONE_COL = 5;
-  const dashLegendShape = (slices) => {
-    const n = slices.filter(s => s.value > 0).length;
-    const cols = n > DASH_LEGEND_ONE_COL ? 2 : 1;
-    const hasDual = slices.some(s => s.value > 0 && s.short && s.short !== s.label);
-    // One column needs room for a full dual name; two columns hold the short form.
-    const width = cols === 2 ? 168 : hasDual ? 150 : 108;
-    return {cols, rows: Math.ceil(n / cols), width};
-  };
+  const dashLegendShape = posterLegendShape;
   const dashLegend = (slices, shape) => html`<div style=${{display:"grid",
     gridTemplateColumns:`repeat(${shape.cols},minmax(0,1fr))`,
     gridTemplateRows:`repeat(${shape.rows},auto)`,gridAutoFlow:"column",
@@ -13016,18 +13082,8 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     <div ref=${curveBoxRef} style=${{position:"relative",flex:"1 1 auto",minHeight:130}}>${curveSvg}</div></div>`, "1 1 330px"]);
   if(showStats){
     dashCells.push(["inks", dashChart("Inks", inkSlices, totalCount, "CARDS")]);
-    dashCells.push(["inkable", dashChart("Inkwell", [
-      {label:"Inkable", value:stats.inkable, color:"#e8c547"},
-      {label:"Uninkable", value:stats.uninkable, color:"#15161c"},
-    ], stats.inkable, "INKABLE")]);
-    const typeSlices = [
-      {label:"Characters", value:stats.chars, color:"#5b9bd5"},
-      {label:"Actions", value:stats.actions, color:"#3f8e88"},
-      {label:"Songs", value:stats.songs, color:"#8a6fc0"},
-      {label:"Items", value:stats.items, color:"#c07f3c"},
-      {label:"Locations", value:stats.locations, color:"#6f9e57"},
-    ];
-    dashCells.push(["types", dashChart("Types", typeSlices, totalUnique, ["UNIQUE","CARDS"])]);
+    dashCells.push(["inkable", dashChart("Inkwell", posterInkwellSlices(stats), stats.inkable, "INKABLE")]);
+    dashCells.push(["types", dashChart("Types", posterTypeSlices(stats), totalUnique, ["UNIQUE","CARDS"])]);
   }
   // Deck cost rides the TOP row as one compact strip (same size + colour for all
   // three — no hero number), which fills the dead space beside the title and
@@ -13046,19 +13102,10 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
       <div style=${{fontSize:17,fontWeight:800,lineHeight:1.2,marginTop:4,fontVariantNumeric:"tabular-nums"}}>${fmtUSD(v)}</div>
     </div>`)}
   </div>`;
-  // A tournament deck with no name of its own is TITLED by its tournament, so
-  // the meta line must not repeat it — it did, and the pair wrapped the header
-  // onto four lines and crushed the price strip. Long titles step down in size
-  // so they hold one line in the common case.
+  // Title, its size and the line under it: shared with the Discord bot.
   const dashTitle = deckDisplayTitle(deck, tournamentContext);
-  const dashTitleFromEvent = !(deck?.name || "").trim() && !!tournamentContext?.tournament_name;
-  const dashTitleSize = dashTitle.length > 44 ? 20 : dashTitle.length > 26 ? 26 : 34;
-  const dashMeta = tournamentContext
-    ? [!dashTitleFromEvent && tournamentContext.tournament_name,
-       !dashTitleFromEvent && tournamentContext.place,
-       tournamentContext.num_players && `${tournamentContext.num_players} players`,
-       tournamentContext.player_name && `by ${tournamentContext.player_name}`].filter(Boolean).join(" · ")
-    : (creatorName ? `by ${creatorName}` : "");
+  const dashTitleSize = posterTitleSize(dashTitle);
+  const dashMeta = posterMetaLine(deck, tournamentContext, creatorName);
   const dashHeader = html`<div style=${{marginBottom:16}}>
     <div style=${{display:"flex",alignItems:"center",gap:16,marginBottom:14}}>
       <img src="Logos/packs-ink-logo.png?v=5" alt="packs.ink" crossOrigin="anonymous"
@@ -13265,6 +13312,7 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
       </div>
     </div>
   </div>`;
+  // ── DECK-POSTER-LAYOUT end ──
 
   // Headless one-click capture: the poster lives off-screen so the user
   // sees nothing while the tile-level "Copy image" snapshots it. Width is

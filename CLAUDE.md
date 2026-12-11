@@ -949,6 +949,7 @@ Covers: The decklist round trip; One card, however it's spelled — `cardFamilyK
 
 `DeckPosterModal` renders the poster as live HTML, snapshots via html2canvas on Copy/Save.
 
+- **⚠ ONE POSTER, TWO DRAWINGS — change one, change both** (Zaven, 2026-12-06). The Discord bot's `/decks` draws this same poster without a browser (`discord/src/deckimage.js`). The poster's maths (`posterDeckCards`, `posterDeckCosts`, the slices, title, meta line…) is shared top-level code that `extract_site.mjs` copies verbatim; the LAYOUT between the `DECK-POSTER-LAYOUT` markers is fingerprinted by `scripts/test_discord_bot.mjs`, which fails until `deckimage.js` is redrawn to match and `POSTER_LAYOUT_FINGERPRINT` refreshed. Check a side-by-side of both exports before refreshing it. Details: `docs/claude/discord-bot.md` (2026-12-06).
 - **Always renders at desktop width (`min-width: 1000px`).** Wrap is `overflow-x: auto` so mobile users can swipe-scroll the preview — but exports always produce the desktop layout regardless of viewport. (Previous `@media (max-width:560px)` vertical-stack broke mobile exports.)
 - **Header layout**: title + costs (left) | stats + cost-curve (middle) | logo + QR stacked (top right).
 - **Cost curve and stats align at x=0** — curve SVG has `padL=0` and bar formula skips leading `gap/2` so first bar starts flush with "60 CARDS".
