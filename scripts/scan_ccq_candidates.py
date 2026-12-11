@@ -46,12 +46,26 @@ note saying so) ONLY when every gate holds -- see auto_publish_ok():
 Everything else stays an unconfirmed proposal for a person. An auto row is
 distinguishable (source) so it can be audited, and a person overriding one
 should set source to something else, which freezes it against this script.
-Known limit: nothing UNPUBLISHES an auto row if the store later cancels it.
+
+KEPT IN STEP (2026-12-11). Every upcoming row this script made (source
+'ccq-scan' or 'ccq-scan-auto'), published or not, is re-read against its
+listing on each run -- see step_patch():
+  * the listing's day moved -> the row's dates follow (La Competència sat on
+    Dec 19 for weeks after the shop moved it to Jan 23);
+  * the listing's map point moved -> location and coordinates follow. Organisers
+    add the hall AFTER listing the event: InkFest and the Wichita CCQ were both
+    published at the shop and were really 26 km and 5.7 km away;
+  * the listing says canceled -> the row is hidden (confirmed = false), and a
+    canceled listing is never proposed or published;
+  * the listing is gone from the feed -> reported only. Absence is weaker
+    evidence than a cancellation, so a person decides.
+A title a person confirmed is never overwritten (the intake renames bare "CCQ"
+listings), and location text is only rewritten when the map point moves, so a
+hand-written venue name survives.
 
 IDEMPOTENT: rows are keyed on calendar_events.event_id (unique), which is the
-RPH event id, so re-running proposes nothing twice and never disturbs a row a
-person has already ruled on — an UPDATE only refreshes the date/title of a row
-still sitting at confirmed=false and source='ccq-scan'.
+RPH event id, so re-running proposes nothing twice, and a row already in step
+with its listing is not written to.
 """
 from __future__ import annotations
 
@@ -109,6 +123,11 @@ HEDGES = ("possible", "maybe", "tentative", "tbc", "tbd")
 NOT_OFFICIAL = ("german championship", "national championship", "league championship",
                 "legendz")
 AUTO_MIN_CAPACITY = 128
+# Rows this script made and therefore keeps in step with their listings.
+SCAN_SOURCES = ("ccq-scan", "ccq-scan-auto")
+# A listing's map point further than this from the row's means the venue moved
+# (a shop's own pin and its street address differ by ~0.1 km).
+MOVED_KM = 0.5
 
 
 def http_json(url: str, method: str = "GET", body=None, extra_headers=None):
@@ -128,13 +147,17 @@ def http_json(url: str, method: str = "GET", body=None, extra_headers=None):
     return json.loads(raw) if raw.strip() else []
 
 
+LISTING_COLS = ("event_id,name,start_datetime,end_datetime,timezone,store_name,"
+                "city,state,country,latitude,longitude,capacity,url,gameplay_format,"
+                "full_address,display_status")
+
+
 def fetch_candidates():
     """Upcoming lorcana_events whose title trips the CCQ net."""
     ors = ",".join(f"name.ilike.*{urllib.parse.quote(term)}*" for term in INCLUDE)
     url = (
         f"{SUPABASE_URL}/rest/v1/lorcana_events"
-        "?select=event_id,name,start_datetime,end_datetime,timezone,store_name,"
-        "city,state,country,latitude,longitude,capacity,url,gameplay_format"
+        f"?select={LISTING_COLS}"
         f"&or=({ors})"
         "&start_datetime=gte.now()"
         "&order=start_datetime.asc&limit=500"
@@ -146,7 +169,8 @@ def fetch_existing():
     """Everything already proposed or ruled on, keyed by RPH event id."""
     url = (
         f"{SUPABASE_URL}/rest/v1/calendar_events"
-        "?select=id,event_id,confirmed,source,starts_on,title&event_id=not.is.null&limit=2000"
+        "?select=id,event_id,confirmed,source,starts_on,title,latitude,longitude"
+        "&event_id=not.is.null&limit=2000"
     )
     try:
         return {r["event_id"]: r for r in http_json(url)}
@@ -154,6 +178,57 @@ def fetch_existing():
         # Migration 139 not applied yet — say so plainly instead of dying with a
         # PostgREST stack trace.
         raise SystemExit(f"could not read calendar_events ({e}) — is migration 139 applied?")
+
+
+def fetch_listings(event_ids):
+    """The feed's rows for these event ids, whatever their titles say now."""
+    if not event_ids:
+        return {}
+    ids = ",".join(str(i) for i in sorted(event_ids))
+    url = (f"{SUPABASE_URL}/rest/v1/lorcana_events?select={LISTING_COLS}"
+           f"&event_id=in.({ids})&limit=2000")
+    return {r["event_id"]: r for r in http_json(url)}
+
+
+def is_canceled(ev) -> bool:
+    return (ev.get("display_status") or "").lower() in ("canceled", "cancelled")
+
+
+def venue_text(ev) -> str:
+    """Where the event is held. city/state are the organising SHOP's; a listing
+    held somewhere else (a school gym, a hall) says so only in full_address."""
+    city = (ev.get("city") or "").strip()
+    addr = (ev.get("full_address") or "").strip()
+    if city and addr and city.casefold() not in addr.casefold():
+        return addr
+    return ", ".join(x for x in (city, ev.get("state"), ev.get("country")) if x)
+
+
+def km_apart(lat1, lon1, lat2, lon2) -> float:
+    import math
+    p = math.pi / 180
+    a = (math.sin((lat2 - lat1) * p / 2) ** 2
+         + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lon2 - lon1) * p / 2) ** 2)
+    return 12742 * math.asin(math.sqrt(a))
+
+
+def step_patch(prior, row) -> dict:
+    """What to write so a row this script made matches its listing again.
+    `prior` is the calendar row, `row` is to_row() of the listing today."""
+    patch = {}
+    if prior.get("starts_on") != row["starts_on"]:
+        patch.update(starts_on=row["starts_on"], starts_at=row["starts_at"],
+                     ends_on=row.get("ends_on"))
+    lat, lon = row.get("latitude"), row.get("longitude")
+    if lat is not None and lon is not None:
+        plat, plon = prior.get("latitude"), prior.get("longitude")
+        if plat is None or plon is None or km_apart(plat, plon, lat, lon) > MOVED_KM:
+            patch.update(location=row["location"], latitude=lat, longitude=lon)
+    # A confirmed 'ccq-scan' row was ruled on by a person, who may have renamed it.
+    person_ruled = prior.get("source") == "ccq-scan" and prior.get("confirmed")
+    if not person_ruled and prior.get("title") != row["title"]:
+        patch["title"] = row["title"]
+    return patch
 
 
 def local_day(row) -> str | None:
@@ -203,6 +278,8 @@ def auto_publish_ok(ev, row) -> bool:
     low = (ev.get("name") or "").lower()
     if any(h in low for h in HEDGES) or any(n in low for n in NOT_OFFICIAL) or SIDE_RE.search(low):
         return False
+    if is_canceled(ev):
+        return False
     if (ev.get("capacity") or 0) < AUTO_MIN_CAPACITY:
         return False
     if ev.get("latitude") is None or ev.get("longitude") is None or not ev.get("country"):
@@ -223,7 +300,7 @@ def to_row(ev) -> dict | None:
     day = local_day(ev)
     if not day:
         return None
-    where = ", ".join(x for x in (ev.get("city"), ev.get("state"), ev.get("country")) if x)
+    where = venue_text(ev)
     note_bits = ["Proposed by scan_ccq_candidates.py from the Ravensburger Play listing."]
     if any(h in low for h in HEDGES):
         note_bits.append("⚠ The store's own title hedges — confirm before publishing.")
@@ -266,7 +343,7 @@ def main():
     existing = fetch_existing()
     print(f"RPH upcoming events matching the CCQ net: {len(events)}")
 
-    new_rows, refresh, promote, skipped = [], [], [], 0
+    new_rows, promote, skipped, canceled = [], [], 0, 0
     for ev in events:
         row = to_row(ev)
         if row is None:
@@ -274,16 +351,39 @@ def main():
             continue
         prior = existing.get(row["event_id"])
         if prior is None:
-            new_rows.append(row)
+            if is_canceled(ev):
+                canceled += 1
+            else:
+                new_rows.append(row)
         elif prior.get("source") == "ccq-scan" and not prior.get("confirmed") and row["confirmed"]:
             promote.append((prior["id"], row))
-        elif (prior.get("source") == "ccq-scan" and not prior.get("confirmed")) or prior.get("source") == "ccq-scan-auto":
-            # Still un-ruled: refresh the date/title in case the store edited it.
-            if prior.get("starts_on") != row["starts_on"] or prior.get("title") != row["title"]:
-                refresh.append((prior["id"], row))
+
+    # Keep every upcoming row this script made in step with its listing.
+    today = _now_iso()[:10]
+    promoted = {_id for _id, _ in promote}
+    tracked = {eid: r for eid, r in existing.items()
+               if r.get("source") in SCAN_SOURCES and (r.get("starts_on") or "") >= today
+               and r["id"] not in promoted}
+    listings = fetch_listings(tracked)
+    refresh, unpublish, gone = [], [], []
+    for eid, prior in tracked.items():
+        ev = listings.get(eid)
+        if ev is None:
+            if prior["starts_on"] > today:   # the feed drops a listing once it has run
+                gone.append(prior)
+        elif is_canceled(ev):
+            if prior.get("confirmed"):
+                unpublish.append(prior)
+        else:
+            row = to_row(ev)
+            patch = step_patch(prior, row) if row else {}
+            if patch:
+                refresh.append((prior, patch))
 
     print(f"  rejected by the exclude list: {skipped}")
-    print(f"  already ruled on or proposed: {len(events) - skipped - len(new_rows)}")
+    if canceled:
+        print(f"  canceled listings, not proposed: {canceled}")
+    print(f"  already ruled on or proposed: {len(events) - skipped - canceled - len(new_rows)}")
     print(f"  NEW candidates: {len(new_rows)}")
     for r in new_rows:
         flag = " ⚠hedged" if "hedges" in (r["notes"] or "") else ""
@@ -293,9 +393,17 @@ def main():
         for _id, r in promote:
             print(f"    {r['starts_on']}  {r['title'][:58]}")
     if refresh:
-        print(f"  candidates whose listing changed: {len(refresh)}")
-        for _id, r in refresh:
-            print(f"    {r['starts_on']}  {r['title'][:58]}")
+        print(f"  rows out of step with their listing: {len(refresh)}")
+        for prior, patch in refresh:
+            print(f"    {prior['starts_on']}  {prior['title'][:44]}  -> {', '.join(sorted(patch))}")
+    if unpublish:
+        print(f"  published rows whose listing is CANCELED (hidden on --apply): {len(unpublish)}")
+        for prior in unpublish:
+            print(f"    {prior['starts_on']}  {prior['title'][:58]}")
+    if gone:
+        print(f"  ⚠ rows whose listing is GONE from the feed (left as they are; check by hand): {len(gone)}")
+        for prior in gone:
+            print(f"    {prior['starts_on']}  {prior['title'][:44]}  event {prior['event_id']}")
 
     if not args.apply:
         print("\nDRY RUN — nothing written. Re-run with --apply.")
@@ -315,17 +423,22 @@ def main():
         http_json(f"{SUPABASE_URL}/rest/v1/calendar_events", "POST", new_rows,
                   {"Prefer": "resolution=ignore-duplicates,return=minimal"})
         print(f"proposed {len(new_rows)} candidate(s)")
-    for _id, row in refresh:
-        http_json(f"{SUPABASE_URL}/rest/v1/calendar_events?id=eq.{_id}", "PATCH",
-                  {"starts_on": row["starts_on"], "title": row["title"],
-                   "starts_at": row["starts_at"], "url": row["url"]},
-                  {"Prefer": "return=minimal"})
+    for prior, patch in refresh:
+        http_json(f"{SUPABASE_URL}/rest/v1/calendar_events?id=eq.{prior['id']}", "PATCH",
+                  patch, {"Prefer": "return=minimal"})
     if refresh:
         print(f"refreshed {len(refresh)} changed listing(s)")
-    if not new_rows and not refresh and not promote:
+    for prior in unpublish:
+        http_json(f"{SUPABASE_URL}/rest/v1/calendar_events?id=eq.{prior['id']}", "PATCH",
+                  {"confirmed": False,
+                   "notes": f"Hidden {today} by scan_ccq_candidates.py: the Ravensburger Play "
+                            "listing shows canceled. Re-confirm only if the listing is live again."},
+                  {"Prefer": "return=minimal"})
+    if unpublish:
+        print(f"hid {len(unpublish)} canceled qualifier(s)")
+    if not new_rows and not refresh and not promote and not unpublish:
         print("nothing to do")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
