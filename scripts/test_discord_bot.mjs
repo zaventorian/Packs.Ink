@@ -392,6 +392,17 @@ const D = await mod("discord/src/data.js");
     }
     const one = E.calendarMessage({ events: calEvents, kind: "all", region: "all", regions: [] });
     ok(!one.embeds[0].description && one.components[2].components.length === 1, "a one-page calendar has no page line and no Previous/Next");
+    // A region that hides some says how many and how to see them all
+    // (2026-12-07: near: picked North America, 5 of 14 DLCs read as a cap).
+    const dlcs = Array.from({ length: 14 }, (_, i) => ({ id: "d" + i, kind: "dlc", title: "DLC " + i, starts_on: `2027-0${1 + (i % 9)}-1${i % 10}`, country: i < 5 ? "US" : "JP" }));
+    const regs = [{ key: "na", label: "North America" }];
+    const na = E.calendarMessage({ events: dlcs.slice(0, 5), kind: "dlc", region: "na", regions: regs, everywhere: 14 });
+    ok(/North America: \*\*5 of 14\*\* DLCs — pick \*\*Everywhere\*\*/.test(na.embeds[0].description || ""), `a region that hides DLCs says so (${na.embeds[0].description})`);
+    checkMessage(na, "calendar narrowed to a region");
+    const none = E.calendarMessage({ events: [], kind: "dlc", region: "na", regions: regs, everywhere: 14 });
+    ok(/0 of 14/.test(none.embeds[0].description || ""), `an empty region still points at Everywhere (${none.embeds[0].description})`);
+    ok(!E.calendarMessage({ events: dlcs, kind: "dlc", region: "all", regions: regs }).embeds[0].description, "Everywhere has no region line");
+    ok(!E.calendarMessage({ events: dlcs.slice(0, 5), kind: "dlc", region: "na", regions: regs, everywhere: 5 }).embeds[0].description, "a region that hides nothing has no line");
   }
   const byKind = {
     sc: [{ next_start: "2026-11-04T17:00:00Z", store_name: "SC Shop", name: "Set Championship", kind: "sc", distance_mi: 12, dow: 6, local_time: "12:00", occurrence_count: 1, gameplay_format: "Core Constructed",
@@ -1225,7 +1236,7 @@ const D = await mod("discord/src/data.js");
     }
     ok(seen.length === 45 && new Set(seen).size === 45, `Next walks through all 45 DLCs and CCQs once each (${seen.length}, ${new Set(seen).size} unique)`);
     b = await ev([s("comp"), { type: 3, name: "region", value: "eu" }], "ev2");
-    ok(/Europe$/.test(b.embeds[0].title) && b.embeds[0].description === "22 coming up · page 1 of 2", `/events region:Europe keeps Europe's 22 (${b.embeds[0].title} · ${b.embeds[0].description})`);
+    ok(/Europe$/.test(b.embeds[0].title) && b.embeds[0].description === "Showing Europe: **22 of 45** DLCs and CCQs — pick **Everywhere** in Region for all.\n22 coming up · page 1 of 2", `/events region:Europe keeps Europe's 22 (${b.embeds[0].title} · ${b.embeds[0].description})`);
     b = await ev([s("dlc"), { type: 3, name: "near", value: "Paris FR" }], "ev3");
     ok(b.embeds[0].title === "Upcoming DLCs · Europe" && names(b).length === 10 && names(b).every((x) => /^DLC/.test(x)), `/events DLCs near Paris: Europe's DLCs (${b.embeds[0].title}, ${names(b).length})`);
     b = await ev([], "ev4");
@@ -1928,28 +1939,69 @@ const D = await mod("discord/src/data.js");
     const one = await D.resolvePlace({ async get() { return elgins; } }, "Elgin IL");
     ok(one.state === "IL" && !E.eventsMessage({ place: one, byKind: { sc: [], prerelease: [], other: [] }, radius: 50, kind: "all", query: "Elgin IL" }).embeds[0].description,
       "a town with its state gets no hint");
-    // A count at the RPC's cap is "15+", not 15.
+    // A count at the RPC's cap reads "N+", not N.
     const place = { lat: 41.9, lng: -87.6, city: "Chicago", state: "IL" };
     const sc = (n) => Array.from({ length: n }, (_, i) => ({ kind: "sc", store_name: "Store " + i, distance_mi: i, next_start: "2026-12-0" + (1 + (i % 9)) + "T18:00:00Z", occurrences: [{ event_id: 100 + i }] }));
     const capped = E.eventsMessage({ place, byKind: { sc: sc(D.EVENT_MAX_SERIES.sc), prerelease: [], other: [] }, radius: 50, kind: "sc", query: "Chicago" });
-    ok(/· 15\+$/.test(capped.embeds[0].fields[0].name) && /\d+\+ more/.test(capped.embeds[0].fields[0].value), `a capped count reads 15+ (${capped.embeds[0].fields[0].name})`);
+    ok(new RegExp(`· ${D.EVENT_MAX_SERIES.sc}\\+$`).test(capped.embeds[0].fields[0].name), `a capped count reads N+ (${capped.embeds[0].fields[0].name})`);
+    checkMessage(capped, "events, a capped list");
     const few = E.eventsMessage({ place, byKind: { sc: sc(3), prerelease: [], other: [] }, radius: 50, kind: "sc", query: "Chicago" });
     ok(/· 3$/.test(few.embeds[0].fields[0].name), `an uncapped count is exact (${few.embeds[0].fields[0].name})`);
-    // Weekly play: the RPC returns the SOONEST series, capped, so at 50 mi a
-    // store 2 mi away fell off behind forty sooner, farther nights. Nearer
-    // radii are asked too, so a wider radius never drops a nearer store.
+    ok(!few.embeds[0].description && !few.components[2].components.some((b) => b.custom_id), "a one-page list has no page line and no Previous/Next");
+    // 2026-12-07: "it says and X more but you can't click and see more".
+    // One kind alone is the WHOLE list, a page at a time: walk Next from the
+    // first page and every event shows up exactly once, in order.
     const weekly = (name, mi, key) => ({ series_key: key, kind: "other", store_id: key, store_name: name, distance_mi: mi, dow: 2, local_time: "18:00", next_start: "2026-12-01T18:00:00Z", occurrences: [{ event_id: key }] });
-    const radii = [];
-    const ringDb = { async rpc(fn, b) {
-      if (b.p_kind !== "other") return [];
-      radii.push(b.p_radius_mi);
-      return b.p_radius_mi <= 10 ? [weekly("Corner Store", 2, 1)] : Array.from({ length: 40 }, (_, i) => weekly("Far " + i, 30 + i, 100 + i));
+    for (const [k, byKind, count, re] of [
+      ["sc", { sc: sc(39), prerelease: [], other: [] }, 39, /\[Store (\d+)\]/g],
+      ["prerelease", { sc: [], prerelease: sc(56).map((e) => ({ ...e, kind: "prerelease" })), other: [] }, 56, /\[Store (\d+)\]/g],
+      ["other", { sc: [], prerelease: [], other: Array.from({ length: 117 }, (_, i) => weekly("Shop " + i, i, 500 + i)) }, 117, /\[Shop (\d+)\]/g],
+    ]) {
+      const seen = [];
+      let msg = E.eventsMessage({ place, byKind, radius: 100, kind: k, query: "60614" });
+      for (let hops = 0; hops < 50; hops++) {
+        checkMessage(msg, `events ${k} page ${hops + 1}`);
+        const txt = msg.embeds[0].fields.map((f) => f.value).join("\n");
+        for (const m of txt.matchAll(re)) seen.push(Number(m[1]));
+        ok(!/more within|more stores/.test(txt), `a paged ${k} list has no dead-end "…and N more" (page ${hops + 1})`);
+        const next = msg.components[2].components.find((b) => b.label === "Next ▶");
+        if (!next || next.disabled) break;
+        const st = E.parseEventsId(next.custom_id);
+        ok(st && st.kind === k && st.radius === 100 && st.label === "Chicago, IL", `Next keeps the board (${next.custom_id})`);
+        msg = E.eventsMessage({ place, byKind, radius: st.radius, kind: st.kind, query: st.label, page: st.page });
+      }
+      const order = k === "sc" ? sc(39).slice().sort((a, b) => String(a.next_start).localeCompare(String(b.next_start))).map((e) => Number(e.store_name.split(" ")[1])) : [...Array(count).keys()];
+      ok(seen.length === count && seen.every((v, i) => v === order[i]), `every ${k} event is reachable through the pages, once each (${seen.length}/${count})`);
+      ok(new RegExp(`Page 1 of ${Math.ceil(count / E.EVENT_PAGE)}`).test(E.eventsMessage({ place, byKind, radius: 100, kind: k, query: "x" }).embeds[0].description || ""), `${k}: the page line counts the pages`);
+    }
+    // Everything is the summary: its "…and N more" names the button that has the rest.
+    const sum = E.eventsMessage({ place, byKind: { sc: sc(39), prerelease: [], other: [] }, radius: 100, kind: "all", query: "60614" });
+    ok(/34 more within 100 mi — tap \*\*Set Champs\*\*/.test(sum.embeds[0].fields[0].value) && !sum.components[2].components.some((b) => b.custom_id),
+      `Everything says which button holds the rest, and has no pages (${sum.embeds[0].fields[0].value.split("\n").pop()})`);
+    // A page past the end (the list shrank since) shows the last page.
+    const late = E.eventsMessage({ place, byKind: { sc: sc(12), prerelease: [], other: [] }, radius: 50, kind: "sc", query: "x", page: 9 });
+    ok(/Page 2 of 2/.test(late.embeds[0].description || ""), `a page past the end shows the last one (${late.embeds[0].description})`);
+    // Page ids: the place label is free text and often digits ("60614").
+    const pst = { lat: 41.8781, lng: -87.6298, radius: 100, kind: "other", label: "60614", page: 7 };
+    const pb = E.parseEventsId(E.eventsId("p", pst));
+    ok(pb && pb.page === 7 && pb.label === "60614" && pb.kind === "other", `a page id round-trips with a postal-code label (${JSON.stringify(pb)})`);
+    const old = E.parseEventsId("e|k|41.878|-87.630|50|sc|12|34 Main");
+    ok(old && old.page === 0 && old.label === "12|34 Main", "a kind/radius id never reads a page out of its label");
+    ok(E.eventsId("p", { ...pst, page: 999, kind: "prerelease", lat: -41.8781, lng: -187.6298, label: "x".repeat(200) }).length <= 100, "a page id stays within 100 characters");
+    // Weekly play: ONE query per kind at the chosen radius, for every series,
+    // so the store 2 mi away is never pushed out by sooner, farther nights.
+    const asked = [];
+    const oneDb = { async rpc(fn, b) {
+      asked.push(b);
+      return b.p_kind !== "other" ? [] : [...Array.from({ length: 40 }, (_, i) => weekly("Far " + i, 30 + i, 100 + i)), weekly("Corner Store", 2, 1)];
     } };
-    const bk = await D.nearbyByKind(ringDb, place, { radius: 50, kind: "other" });
+    const bk = await D.nearbyByKind(oneDb, place, { radius: 50, kind: "other" });
     const wk = E.eventsMessage({ place, byKind: bk, radius: 50, kind: "other", query: "Chicago" });
-    ok(radii.includes(10) && radii.includes(50) && /Corner Store/.test(wk.embeds[0].fields[0].value.split("\n")[0]),
-      `the nearest weekly store survives a wider radius (${radii.join(",")}; ${wk.embeds[0].fields[0].value.split("\n")[0].slice(0, 60)})`);
-    ok(/stores?\b.*$/.test(wk.embeds[0].fields[0].name) && /\+ stores/.test(wk.embeds[0].fields[0].name), `a capped weekly count reads N+ (${wk.embeds[0].fields[0].name})`);
+    ok(asked.length === 1 && asked[0].p_radius_mi === 50 && asked[0].p_max_series === D.EVENT_MAX_SERIES.other && /Corner Store/.test(wk.embeds[0].fields[0].value.split("\n")[0]),
+      `one query for every weekly series; the nearest store leads (${asked.map((b) => b.p_radius_mi + "/" + b.p_max_series).join(",")})`);
+    ok(/· 41 stores$/.test(wk.embeds[0].fields[0].name), `an uncapped weekly count is exact (${wk.embeds[0].fields[0].name})`);
+    const failDb = { async rpc() { throw new Error("down"); } };
+    ok((await D.nearbyByKind(failDb, place, { radius: 50, kind: "sc" })).sc === null, "a failed query is \"couldn't load\", not an empty list");
     // A "]" in a store name no longer closes the link early.
     const br = E.eventsMessage({ place, byKind: { sc: [{ ...sc(1)[0], store_name: "Cards ] Games" }], prerelease: [], other: [weekly("Dice [&] Co", 3, 7)] }, radius: 50, kind: "all", query: "Chicago" });
     const txt = br.embeds[0].fields.map((f) => f.value).join("\n");

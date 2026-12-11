@@ -571,24 +571,45 @@ export function notFoundMessage(R, res, query, ids) {
 // weekly play grouped BY STORE (one line a shop, its nights listed), because
 // "every Monday at Pixel and Packs" is one fact, not four list rows.
 // custom_id "e|<control>|<lat>|<lng>|<radius>|<kind>|<place label>" — the
-// label is last because it is free text.
+// label is last because it is free text. Previous/Next ("p") carry the page
+// before the label: "e|p|…|<kind>|<page>|<label>".
 export const EVENT_RADII = [10, 25, 50, 100];
 const EVENT_KIND_BUTTONS = [["all", "Everything"], ["sc", "Set Champs"], ["prerelease", "Prereleases"], ["other", "Weekly play"]];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const FORMAT_SHORT = { "Core Constructed": "", "Infinity Constructed": "Infinity", "[Format Coconut]": "Coconut" };
-export const eventsId = (ctl, s) => `e|${ctl}|${Number(s.lat).toFixed(3)}|${Number(s.lng).toFixed(3)}|${s.radius}|${s.kind}|${clip(s.label, 40)}`;
+// One kind's list is paged, this many events (or weekly stores) a page.
+export const EVENT_PAGE = 10;
+export const eventsId = (ctl, s) => `e|${ctl}|${Number(s.lat).toFixed(3)}|${Number(s.lng).toFixed(3)}|${s.radius}|${s.kind}|` +
+  (ctl === "p" ? `${s.page || 0}|` : "") + clip(s.label, 40);
 export function parseEventsId(id) {
-  const m = /^e\|([kr])\|(-?\d{1,3}\.\d{1,3})\|(-?\d{1,3}\.\d{1,3})\|(\d{1,3})\|(all|sc|prerelease|other)\|(.*)$/.exec(String(id || ""));
+  const m = /^e\|([krp])\|(-?\d{1,3}\.\d{1,3})\|(-?\d{1,3}\.\d{1,3})\|(\d{1,3})\|(all|sc|prerelease|other)\|(.*)$/.exec(String(id || ""));
   if (!m) return null;
-  return { lat: Number(m[2]), lng: Number(m[3]), radius: Number(m[4]), kind: m[5], label: m[6] };
+  const pg = m[1] === "p" ? /^(\d{1,3})\|(.*)$/.exec(m[6]) : null;
+  if (m[1] === "p" && !pg) return null;
+  return { lat: Number(m[2]), lng: Number(m[3]), radius: Number(m[4]), kind: m[5], page: pg ? Number(pg[1]) : 0, label: pg ? pg[2] : m[6] };
+}
+// Lines into fields of at most 1,024 characters each, whole lines only; the
+// fields after the first carry an invisible name so the list reads as one.
+function linesToFields(name, lines, empty) {
+  if (!lines.length) return [{ name, value: empty }];
+  const out = [];
+  let kept = [];
+  for (const l of lines) {
+    if (kept.length && kept.join("\n").length + 1 + l.length > 1024) { out.push(kept.join("\n")); kept = []; }
+    kept.push(l);
+  }
+  out.push(kept.join("\n"));
+  return out.map((value, i) => ({ name: i ? "​" : name, value }));
 }
 
 // ⚠ A field's value holds at most 1,024 characters, its "…and N more" tail
-// included. The lists stopped at 1,000 and then added the tail, which took a
-// busy metro's field to ~1,037, and Discord refuses the whole reply for it.
-const EVENT_FIELD_MAX = 1024;
-const EVENT_TAIL_ROOM = 48;      // "*…and 9999 more stores within 100 mi*" + newline
-export function eventsMessage({ place, byKind, radius, kind = "all", query }) {
+// included (a busy metro's field once reached ~1,037 and Discord refused the
+// whole reply), so a list runs on into more fields rather than past it.
+//
+// "Everything" is a summary: the first few of each kind, then "…and N more —
+// tap Set Champs". One kind alone is the whole list, EVENT_PAGE at a time,
+// with Previous/Next (2026-12-07: "and X more" could not be opened).
+export function eventsMessage({ place, byKind, radius, kind = "all", query, page = 0 }) {
   const where = [place.city, place.state || place.country].filter(Boolean).join(", ") || clip(query, 40);
   const heading = { all: "Lorcana events", sc: "Set Championships", prerelease: "Prereleases", other: "Weekly Lorcana" }[kind] || "Lorcana events";
   const byTime = (a, b) => String(a.next_start).localeCompare(String(b.next_start));
@@ -614,29 +635,33 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query }) {
     if (occ.cost_cents > 0) bits.push((occ.currency || "USD").toUpperCase() === "USD" ? money(occ.cost_cents / 100).replace(/\.00$/, "") : `${(occ.cost_cents / 100).toFixed(0)} ${occ.currency}`);
     return bits.join(" · ");
   };
-  const listField = (title, rows, cap, empty, more = "") => {
-    const lines = [];
-    for (const s of rows.slice(0, cap)) {
-      const line = oneOff(s);
-      if (lines.join("\n").length + line.length + 1 > EVENT_FIELD_MAX - EVENT_TAIL_ROOM) break;
-      lines.push(line);
-    }
-    const rest = rows.length - lines.length;
-    if (rest > 0) lines.push(`*…and ${rest}${more} more ${within}*`);
-    return { name: title + (rows.length ? ` · ${rows.length}${more}` : ""), value: lines.length ? lines.join("\n") : empty };
+  // The one kind shown alone is paged; in "Everything" each kind shows its
+  // first `cap` and says which button holds the rest.
+  let pages = 1;
+  const slice = (rows, cap) => {
+    if (kind === "all") return rows.slice(0, cap);
+    pages = Math.max(1, Math.ceil(rows.length / EVENT_PAGE));
+    page = Math.min(Math.max(0, Math.floor(Number(page) || 0)), pages - 1);
+    return rows.slice(page * EVENT_PAGE, (page + 1) * EVENT_PAGE);
+  };
+  const tail = (rest, more, what, button) => (rest > 0 ? [`*…and ${rest}${more} more ${what}${within} — tap **${button}** for the full list*`] : []);
+  const listField = (title, rows, cap, empty, more, button) => {
+    const lines = slice(rows, cap).map(oneOff);
+    lines.push(...tail(kind === "all" ? rows.length - lines.length : 0, more, "", button));
+    return linesToFields(title + (rows.length ? ` · ${rows.length}${more}` : ""), lines, empty);
   };
   if (kind === "all" || kind === "sc") {
     const rows = (byKind.sc || []).slice().sort(byTime);
-    fields.push(listField("🏆 Set Championships", rows, kind === "sc" ? 12 : 5,
-      byKind.sc == null ? "*Couldn't load these just now.*" : `None listed ${within} yet — stores post them a few weeks ahead.`, plus("sc")));
+    fields.push(...listField("🏆 Set Championships", rows, 5,
+      byKind.sc == null ? "*Couldn't load these just now.*" : `None listed ${within} yet — stores post them a few weeks ahead.`, plus("sc"), "Set Champs"));
   }
   // A set's prereleases all fall on one weekend, so the question is WHERE:
   // nearest first. Set Championships spread over months: soonest first.
   if (kind === "all" || kind === "prerelease") {
     const rows = (byKind.prerelease || []).slice().sort((a, b) => (a.distance_mi || 0) - (b.distance_mi || 0) || byTime(a, b));
     if (rows.length || kind === "prerelease") {
-      fields.push(listField("✨ Prereleases", rows, kind === "prerelease" ? 12 : 5,
-        byKind.prerelease == null ? "*Couldn't load these just now.*" : `None listed ${within} right now.`, plus("prerelease")));
+      fields.push(...listField("✨ Prereleases", rows, 5,
+        byKind.prerelease == null ? "*Couldn't load these just now.*" : `None listed ${within} right now.`, plus("prerelease"), "Prereleases"));
     }
   }
   if (kind === "all" || kind === "other") {
@@ -658,8 +683,7 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query }) {
       g.slots.set(sk, slot);
     }
     const list = [...stores.values()].sort((a, b) => a.mi - b.mi);
-    const lines = [];
-    for (const g of list) {
+    const lines = slice(list, 6).map((g) => {
       const slots = [...g.slots.values()].sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7) || String(a.time).localeCompare(String(b.time)))
         .slice(0, 4).map((x) => {
           const f = [...x.fmts];
@@ -667,16 +691,17 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query }) {
           return `${DOW[x.dow] || ""} ${scLocalTime12(x.time)}${label}`.trim();
         });
       const name = clip(g.name, 40);
-      const line = `${g.url ? `[${escMd(name)}](${g.url})` : `**${escMd(name)}**`} · ${Math.round(g.mi)} mi — ${slots.join(", ")}`;
-      if (lines.join("\n").length + line.length + 1 > EVENT_FIELD_MAX - EVENT_TAIL_ROOM || lines.length >= (kind === "other" ? 12 : 6)) break;
-      lines.push(line);
-    }
+      return `${g.url ? `[${escMd(name)}](${g.url})` : `**${escMd(name)}**`} · ${Math.round(g.mi)} mi — ${slots.join(", ")}`;
+    });
     const more = plus("other");
-    if (list.length > lines.length) lines.push(`*…and ${list.length - lines.length}${more} more stores ${within}*`);
-    fields.push({ name: `🗓️ Weekly play${list.length ? ` · ${list.length}${more} store${list.length === 1 && !more ? "" : "s"}` : ""}`,
-      value: lines.length ? lines.join("\n") : (byKind.other == null ? "*Couldn't load these just now.*" : `No weekly events listed ${within}.`) });
+    lines.push(...tail(kind === "all" ? list.length - lines.length : 0, more, "stores ", "Weekly play"));
+    fields.push(...linesToFields(`🗓️ Weekly play${list.length ? ` · ${list.length}${more} store${list.length === 1 && !more ? "" : "s"}` : ""}`,
+      lines, byKind.other == null ? "*Couldn't load these just now.*" : `No weekly events listed ${within}.`));
   }
   const state = { lat: place.lat, lng: place.lng, radius, kind, label: where };
+  const placeHint = place.alt && place.city ? `Not the ${escMd(place.city)} you meant? Add the state or country — e.g. \`${codeSafe(place.city)}, ${codeSafe(place.alt)}\`.` : "";
+  const pageLine = pages > 1 ? `Page ${page + 1} of ${pages}` : "";
+  const description = [pageLine, placeHint].filter(Boolean).join("\n");
   const finder = new URL(SITE + "/");
   finder.searchParams.set("sczip", clip(query || where, 60));
   finder.searchParams.set("scdist", String(radius));
@@ -684,14 +709,18 @@ export function eventsMessage({ place, byKind, radius, kind = "all", query }) {
   return {
     embeds: [{
       title: clip(`${heading} near ${where}`, 256), color: BRAND_COLOR, fields,
-      // A bare town that names several places: how to ask for another.
-      ...(place.alt && place.city ? { description: `Not the ${escMd(place.city)} you meant? Add the state or country — e.g. \`${codeSafe(place.city)}, ${codeSafe(place.alt)}\`.` } : {}),
+      // The page, and for a bare town that names several places, how to ask for another.
+      ...(description ? { description } : {}),
       footer: { text: `Within ${radius} mi · dates in your time zone, weekly times in the store's · from Ravensburger Play · packs.ink` },
     }],
     components: [
       { type: 1, components: EVENT_KIND_BUTTONS.map(([k, l]) => ({ type: 2, style: k === kind ? 1 : 2, label: l, custom_id: eventsId("k", { ...state, kind: k }), disabled: k === kind })) },
       { type: 1, components: EVENT_RADII.map((r) => ({ type: 2, style: r === radius ? 1 : 2, label: `${r} mi`, custom_id: eventsId("r", { ...state, radius: r }), disabled: r === radius })) },
       { type: 1, components: [
+        ...(pages > 1 ? [
+          { type: 2, style: 2, label: "◀ Previous", custom_id: eventsId("p", { ...state, page: Math.max(0, page - 1) }), disabled: page === 0 },
+          { type: 2, style: 2, label: "Next ▶", custom_id: eventsId("p", { ...state, page: page + 1 }), disabled: page >= pages - 1 },
+        ] : []),
         { type: 2, style: 5, label: "Open the event finder", url: finder.toString() },
         { type: 2, style: 5, label: "Lorcana calendar", url: `${SITE}/calendar` },
       ] },
@@ -722,7 +751,10 @@ export function shortPlace(loc) {
   const parts = seg.split(",").map((s) => s.trim()).filter(Boolean);
   return clip(parts.length > 2 ? parts.slice(-2).join(", ") : seg, 40);
 }
-export function calendarMessage({ events, kind = "all", region = "all", regions = [], page = 0 }) {
+// `everywhere`: how many there are in every region. When a region hides some
+// (a `near:` picks its region on its own), the reply says so and how to see
+// them all (2026-12-07: "all DLCs … capped out" was North America's 5 of 14).
+export function calendarMessage({ events, kind = "all", region = "all", regions = [], page = 0, everywhere = null }) {
   const all = events || [];
   const pages = Math.max(1, Math.ceil(all.length / CAL_PAGE));
   page = Math.min(Math.max(0, Math.floor(Number(page) || 0)), pages - 1);
@@ -760,6 +792,9 @@ export function calendarMessage({ events, kind = "all", region = "all", regions 
   }
   const label = { all: "Coming up in Lorcana", release: "Set and product releases", dlc: "Upcoming DLCs", ccq: "Upcoming CCQs", comp: "Upcoming DLCs and CCQs" }[kind];
   const regionName = region !== "all" ? (regions.find((r) => r.key === region) || {}).label : null;
+  const noun = { all: "events", release: "releases", dlc: "DLCs", ccq: "CCQs", comp: "DLCs and CCQs" }[kind];
+  const hidden = regionName && everywhere > all.length
+    ? `Showing ${regionName}: **${all.length} of ${everywhere}** ${noun} — pick **Everywhere** in Region for all.` : "";
   const site = new URL(SITE + "/calendar");
   if (kind !== "all") site.searchParams.set("ck", (CAL_FILTERS[kind] || []).join(","));
   if (region !== "all") site.searchParams.set("cr", region);
@@ -767,8 +802,8 @@ export function calendarMessage({ events, kind = "all", region = "all", regions 
     embeds: [{
       title: label + (regionName ? ` · ${regionName}` : ""), color: BRAND_COLOR, url: site.toString(),
       ...(fields.length
-        ? { fields, ...(pages > 1 ? { description: `${all.length} coming up · page ${page + 1} of ${pages}` } : {}) }
-        : { description: "Nothing on the calendar for that — try Everything, or another region." }),
+        ? { fields, ...(pages > 1 || hidden ? { description: [hidden, pages > 1 ? `${all.length} coming up · page ${page + 1} of ${pages}` : ""].filter(Boolean).join("\n") } : {}) }
+        : { description: hidden || "Nothing on the calendar for that — try Everything, or another region." }),
       footer: { text: "📦 release · 🎁 product · 🏆 DLC · 🎟️ CCQ · dates in your time zone · packs.ink/calendar" },
     }],
     components: [
