@@ -608,6 +608,11 @@
       "why": "intake 2026-12-09: not a sealed product. 732634 is the single Moana - Kakamora Leader 10/DIS (photo read today; TCGCSV carries no number so the watch files it as sealed). Linked to crd_prestage_dis_10 on intake/2026-12-09, waiting for push",
       "added": "2026-12-09",
       "until": "2026-12-23"
+    },
+    "missing_single:732634": {
+      "why": "intake 2026-12-11: same product as the acked missing_sealed:732634; TCGCSV now carries its number (#10), so the watch re-keyed it as a single. It is Moana - Kakamora Leader 10/DIS, linked to crd_prestage_dis_10 on intake/2026-12-09 (TCG_PID_OVERRIDES 'Moana - Kakamora Leader|10'); resolves once that branch is pushed",
+      "added": "2026-12-11",
+      "until": "2026-12-23"
     }
   },
   "reviews": [

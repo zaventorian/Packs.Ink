@@ -658,6 +658,11 @@
       "acked": "2026-12-09",
       "why": "intake 2026-12-09: count fell 2 -> 1. The one reveal render left is Donald Duck - Taxi Driver (TCGplayer 735906, acked by intake 12/01). Which card left the list was not identified and no set gallery was checked; re-check when this lapses",
       "until": "2026-12-23"
+    },
+    "duels-renders:reveal renders:0": {
+      "acked": "2026-12-11",
+      "why": "intake 2026-12-11: not a real drop. duels.ink/api/cards no longer returns an imageSource field on any of its 3,477 cards (checked today), so the watch counts 0 reveal renders and 0 placeholders and can no longer tell them apart. Donald Duck - Taxi Driver 14-P4-1 still has an image there. The extractor (and import_duels_art.py's reveal filter) needs a new signal if the field stays gone; re-check at lapse",
+      "until": "2026-12-18"
     }
   }
 }
