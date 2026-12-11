@@ -4,6 +4,8 @@
 import { tcgUrl, tcgSetSearchUrl, amazonForSealed, calEventTitle, calEventSubtitle, scLocalTime12 } from "./site.generated.js";
 import { FIN_PRINTING, RANGES, DEFAULT_RANGE, CAL_FILTERS, META_FALLBACK_DAYS, upcomingSets, EVENT_MAX_SERIES } from "./data.js";
 import { tileUrl } from "./tile.js";
+import { escMd } from "./text.js";
+export { escMd };
 import { INK_MARK, inkMarks, statsLineFor } from "./stats.js";
 export { INK_MARK, inkMarks };
 
@@ -858,7 +860,6 @@ export function standingLine(price) {
   return (st.tone === "high" ? "↗ " : "↘ ") + st.label + (price.low != null ? " (Market)" : "");
 }
 
-export const escMd = (s) => String(s || "").replace(/[\\*_~`|>[\]()]/g, "\\$&");
 export function deckPageUrl(r) {
   const u = new URL(SITE + "/decks");
   u.searchParams.set("deck", r.deck_id);

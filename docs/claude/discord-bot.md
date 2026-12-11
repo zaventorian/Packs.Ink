@@ -603,14 +603,32 @@ the site (write some rule somewhere that if we ever change one we change both)."
   `DecompressionStream`; a missing one draws an empty box.
 - Fonts: `tools/bake_poster_font.py` (Cinzel, Nunito Sans, Arimo; 4-bit alpha
   at 2x) → `src/posterfont.generated.js`.
-- Cost (measured 2026-12-06, warm, Node): ~0.8 s CPU for a 1-row-of-text
-  Worlds deck (1.8 MB PNG), ~1.7 s for a 60-card Coconut deck (5.1 MB);
-  ~20-60 asset reads each. The Workers FREE plan's 10 ms cannot draw one;
-  this needs Workers Paid (30 s CPU by default). Memory: the pixels are
-  25 MB and the isolate has 128 MB, so `encodePNGNative` streams scanlines
-  into zlib 64 rows at a time (building them all first, plus a Blob copy,
-  peaked ~130 MB above the index; now ~39 MB), and `/decks` draws the picked
-  decks ONE AT A TIME.
+- **Who draws: a Supabase Edge Function, not the Worker** (decided 2026-12-07:
+  Zaven would rather not pay for Workers Paid). A poster is 0.3-0.7 s of CPU
+  (measured in the function: a Worlds deck ~0.3 s, a 60-card Coconut deck
+  ~0.7 s, ~1 s a request with the reads); the Worker's free plan allows 10 ms,
+  the function 2 s a request. `supabase/functions/deck-poster/index.ts` is a
+  thin wrapper (shared-secret check, input check) around `src/posterjob.js`
+  (`drawAndPost`: re-read, draw, post the follow-up). Its `lib/` is a copy of
+  the modules `index.ts` imports and everything they import, plus the day's
+  card index, written by `tools/build_poster_fn.mjs` (never committed; qrcode
+  gains an `export default`, the index becomes a JS module). The bot workflow
+  deploys it after the Worker on every run, so both carry the same poster and
+  catalog; card pictures come from the Worker's `/thumb/` static files.
+  - The 2 s is per function WORKER, which can serve several requests: 3 tall
+    posters in one request were cut off (546 WORKER_RESOURCE_LIMIT), and 2 of 8
+    sent at once. So the Worker (`postDecks`) asks for ONE deck a request, one
+    after another, retries a 546/503 once (nothing was drawn), never retries
+    its own timeout (it may have posted; a duplicate also spends one of the 5
+    follow-ups), and stops at `POSTER_BUDGET_MS` (25 s, inside waitUntil's 30).
+  - Secrets: GitHub `DECK_POSTER_SECRET` (synced to the Worker and the
+    function) and `SUPABASE_ACCESS_TOKEN` (the CLI deploy). Without them the
+    step skips with a notice and a pick says posters aren't switched on. The
+    function builds the webhook URL from its own `DISCORD_APPLICATION_ID`, so
+    a caller names a token, never a URL; it never logs the token.
+  - Memory: pixels are 25 MB; `encodePNGNative` streams scanlines into zlib 64
+    rows at a time (peak ~39 MB above the index, was ~130 MB). The function
+    has 256 MB.
 - `/decks tournament` and `/decks public` (`src/decks.js`): an ephemeral list,
   25 a page, from `tournament_results_v` / public non-tournament `decks` with
   the publishable key. `search` reads format words (core, infinity, sealed,

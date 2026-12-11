@@ -151,3 +151,8 @@ _ccq_contact.png
 
 # Swiss replay: cached RPH rounds (python scripts/swiss_replay.py fetch)
 scripts/swiss_replay_cache/
+# The deck-poster function's copy of the bot's poster code + card index,
+# written by discord/tools/build_poster_fn.mjs at deploy time.
+supabase/functions/deck-poster/lib/
+# The Supabase CLI's local cache (linked project, version check).
+supabase/.temp/

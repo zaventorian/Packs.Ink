@@ -30,6 +30,7 @@
 //      a deferred reply when it was only linked — and a refused upload falls
 //      back to the link.
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { webcrypto } from "node:crypto";
 
@@ -2141,8 +2142,10 @@ const D = await mod("discord/src/data.js");
   const older = list.components[1].components[1];
   ok(older.custom_id === DK.listId(lf, 1) && !older.disabled, "Older goes to page 2");
 
-  // Picking: each deck is read again, drawn, posted on its own; a deck the
-  // public key can't read is reported to the picker alone.
+  // Picking, part 1 — the deck-poster function's job (posterjob.js): each deck
+  // is read again, drawn, posted on its own, publicly; a deck the public key
+  // can't read comes back as a reason for the picker's note.
+  const PJ = await mod("discord/src/posterjob.js");
   const okId = "00000000-0000-4000-8000-000000000001", goneId = "00000000-0000-4000-8000-000000000002";
   const ch = index.cards.find((c) => c.t === "Character" && c.p.length);
   const posts = [];
@@ -2156,23 +2159,87 @@ const D = await mod("discord/src/data.js");
     async rpc() { return "abcdefghjkmn"; },
     async get() { return []; },
   };
-  const pending = [];
-  const res = await handleInteraction({ type: 3, token: "t", member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [okId, goneId, "not-a-uuid"] }, message: {} }, {
-    R, index, db: pdb, origin: "https://bot.example", assets: null, appId: "app",
+  const jobDeps = {
+    db: pdb, index, origin: "https://bot.example", assets: null, appId: "app", log: () => {},
     fetch: async (url, init) => {
       const form = init.body instanceof FormData;
-      posts.push({ json: JSON.parse(form ? init.body.get("payload_json") : init.body), files: form ? [...init.body.keys()].filter((k) => k.startsWith("files")).length : 0 });
+      posts.push({ url, json: JSON.parse(form ? init.body.get("payload_json") : init.body), files: form ? [...init.body.keys()].filter((k) => k.startsWith("files")).length : 0 });
       return new Response("{}", { status: 200 });
     },
-    waitUntil: (p) => pending.push(p), log: () => {},
-  });
-  await Promise.all(pending);
-  eq(res.type, 6, "picking acknowledges the list without changing it");
-  eq(posts.length, 2, "one post for the deck, one note");
-  ok(posts[0].files === 1 && !posts[0].json.flags && /Shared by <@42>/.test(posts[0].json.content) && /packs\.ink\/\?d=abcdefghjkmn/.test(posts[0].json.content),
+  };
+  const tok = "a".repeat(40);
+  eq(JSON.stringify(await PJ.drawAndPost(jobDeps, { deckId: okId, token: tok, who: "42" })), '{"posted":true}', "a public deck is drawn and posted");
+  ok(posts.length === 1 && posts[0].files === 1 && !posts[0].json.flags && /Shared by <@42>/.test(posts[0].json.content) && /packs\.ink\/\?d=abcdefghjkmn/.test(posts[0].json.content),
     "the poster is posted publicly, with who shared it and the deck's link");
-  ok(posts[1].json.flags === 64 && /no longer public/.test(posts[1].json.content), "a deck that isn't public is told to the picker alone");
-  ok(posts.every((p) => p.json.allowed_mentions && p.json.allowed_mentions.parse.length === 0), "nobody is pinged");
+  eq(posts[0].url, `https://discord.com/api/v10/webhooks/app/${tok}`, "the webhook is the function's own app id + the token, nothing else from the caller");
+  ok(posts[0].json.allowed_mentions && posts[0].json.allowed_mentions.parse.length === 0, "nobody is pinged");
+  eq((await PJ.drawAndPost(jobDeps, { deckId: goneId, token: tok, who: "42" })).skipped, "a deck that is no longer public", "a deck that isn't public is not posted");
+  eq(posts.length, 1, "...and nothing went out for it");
+  ok(PJ.isToken(tok) && !PJ.isToken("a/../b" + tok) && !PJ.isToken("") && PJ.isSnowflake("123456789012345678") && !PJ.isSnowflake("42<@&1>"),
+    "the function takes a plain token and a numeric user id only");
+
+  // Picking, part 2 — the Worker (postDecks): one function call per deck, in
+  // order; a 546/503 is retried once, a timeout never (it may have posted);
+  // the run stops at the budget; the picker alone hears what didn't go out.
+  const { POSTER_BUDGET_MS } = await mod("discord/src/interactions.js");
+  const ids4 = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  let clock = 0;
+  const calls = [], notes = [];
+  const reply = (status, body) => new Response(JSON.stringify(body), { status });
+  const answers = {
+    [ids4[0]]: [reply(546, { code: "WORKER_RESOURCE_LIMIT" }), reply(200, { posted: true })],
+    [ids4[1]]: [reply(200, { skipped: "a deck that is no longer public" })],
+  };
+  const pending2 = [];
+  const t0 = Date.now();
+  const res2 = await handleInteraction({ type: 3, token: tok, member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [...ids4, "not-a-uuid"] }, message: {} }, {
+    R, index, db: pdb, origin: "https://bot.example", assets: null, appId: "app",
+    poster: { url: "https://fn.example/deck-poster", key: "anon", secret: "s3cret" },
+    now: () => clock, sleep: async () => {},
+    fetch: async (url, init) => {
+      if (url !== "https://fn.example/deck-poster") { notes.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); }
+      const b = JSON.parse(init.body);
+      calls.push({ ...b, secret: init.headers["x-poster-secret"] });
+      if (b.deck_id === ids4[1]) clock = POSTER_BUDGET_MS - 2600;   // so the third deck's wait is ~2.6 s, not 15
+      const queue = answers[b.deck_id];
+      if (queue && queue.length) return queue.shift();
+      // The third deck hangs until the Worker gives up on it; then the clock
+      // has nearly run out, so the fourth is never asked for.
+      return new Promise((_, rej) => init.signal.addEventListener("abort", () => { clock = POSTER_BUDGET_MS - 1000; rej(new Error("aborted")); }));
+    },
+    waitUntil: (p) => pending2.push(p), log: () => {},
+  });
+  await Promise.all(pending2);
+  eq(res2.type, 6, "picking acknowledges the list without changing it");
+  eq(calls.map((c) => c.deck_id.slice(-1)).join(","), "1,1,2,3", "deck 1 retried after a 546, deck 3 asked once (timed out), deck 4 never asked");
+  ok(calls.every((c) => c.secret === "s3cret" && c.token === tok && c.user_id === "42"), "each call carries the shared secret, the token and the picker");
+  ok(Date.now() - t0 < 10000, "a hung call is given up on inside the budget");
+  eq(notes.length, 1, "one note to the picker");
+  ok(notes[0].flags === 64 && /^Posted 1\. Couldn't post a deck that is no longer public, one deck \\\(it took too long/.test(notes[0].content) && /ran out of time/.test(notes[0].content),
+    "the note says what went out and what didn't: " + (notes[0] && notes[0].content));
+
+  // No secret synced yet: the picker is told, nothing is called.
+  const notes3 = [], pending3 = [];
+  await handleInteraction({ type: 3, token: tok, member: { user: { id: "42" } }, data: { custom_id: DK.pickId("t"), values: [okId] }, message: {} }, {
+    R, index, db: pdb, origin: "x", assets: null, appId: "app", poster: { url: "https://fn.example/deck-poster", key: "anon", secret: null },
+    fetch: async (url, init) => { notes3.push({ url, body: JSON.parse(init.body) }); return new Response("{}", { status: 200 }); },
+    waitUntil: (p) => pending3.push(p), log: () => {},
+  });
+  await Promise.all(pending3);
+  ok(notes3.length === 1 && notes3[0].body.flags === 64 && /aren't switched on/.test(notes3[0].body.content), "posters not set up: the picker is told, the function isn't called");
+
+  // The Worker no longer draws: its bundle must not carry the poster (the
+  // font alone is ~780 KB); the function's lib carries exactly the poster.
+  const { moduleGraph, functionEntries } = await mod("discord/tools/build_poster_fn.mjs");
+  const worker = moduleGraph(fileURLToPath(new URL("discord/src/index.js", ROOT))).map((f) => f.replace(/\\/g, "/"));
+  ok(!worker.some((f) => /deckimage|deckposter|posterfont|posterjob/.test(f)), "the Worker's bundle has no poster code");
+  // The lib follows index.ts's own imports: a module index.ts reaches for
+  // directly (db.js) once went missing and the deploy failed to bundle.
+  const entries = functionEntries().map((f) => f.replace(/\\/g, "/"));
+  ok(entries.some((f) => f.endsWith("discord/src/posterjob.js")) && entries.some((f) => f.endsWith("discord/src/db.js")),
+    "the function's lib is built from index.ts's own imports");
+  const fn = moduleGraph(...functionEntries()).map((f) => f.replace(/\\/g, "/"));
+  ok(fn.some((f) => f.endsWith("discord/src/deckimage.js")) && !fn.some((f) => /interactions|embeds|resolver/.test(f)), "the function's lib is the poster and no more");
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

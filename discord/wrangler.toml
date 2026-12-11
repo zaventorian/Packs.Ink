@@ -31,5 +31,7 @@ binding = "ASSETS"
 #   DISCORD_PUBLIC_KEY       the application's public key (verifies requests)
 #   DISCORD_APPLICATION_ID   the application id (follow-up messages, /invite)
 #   SUPABASE_SERVICE_KEY     only for /reports subscriptions (optional)
+#   DECK_POSTER_SECRET       shared with the deck-poster Supabase function, which
+#                            draws /decks posters (src/posterjob.js)
 [observability]
 enabled = true
