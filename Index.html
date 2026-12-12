@@ -63302,10 +63302,12 @@ const drawAtLeastOne = (deckSize, copies, seen) => {
   for(let i = 0; i < seen; i++) miss *= Math.max(0, deckSize - copies - i) / (deckSize - i);
   return 1 - miss;
 };
-const DeckDrawOdds = ({cards, deckSize}) => {
+// qtys: copies per card NAME (deckQtyByName), so 2 normal + 2 foil, or a
+// regular copy beside an Enchanted one, count as the one 4-of they are.
+const DeckDrawOdds = ({qtys, deckSize}) => {
   // How many different cards the deck runs at each copy count.
   const byCopies = new Map();
-  for(const c of (cards || [])) if(c.quantity > 0) byCopies.set(c.quantity, (byCopies.get(c.quantity) || 0) + 1);
+  for(const q of (qtys || [])) if(q > 0) byCopies.set(q, (byCopies.get(q) || 0) + 1);
   const rows = [...byCopies.entries()].sort((a, b) => b[0] - a[0]);
   if(!rows.length || deckSize < 20) return null;
   const pct = (x) => Math.round(1000 * x) / 10 + "%";
@@ -64406,7 +64408,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
             colorOf=${TYPE_PIE_COLOR}/>
         </div>
       </div>`}
-      ${totalCount > 0 && html`<${DeckDrawOdds} cards=${deck.cards} deckSize=${totalCount}/>`}
+      ${totalCount > 0 && html`<${DeckDrawOdds} qtys=${[...deckQtyByName.values()]} deckSize=${totalCount}/>`}
       ${(deck.description || deck.youtube_url) && (() => {
         const videoId = youtubeIdFromUrl(deck.youtube_url);
         return html`<div class="deck-notes-block">
