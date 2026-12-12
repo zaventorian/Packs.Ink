@@ -10570,6 +10570,105 @@ const GradedPrivateSaleModal = ({cardId, cardName, onClose, onAdded}) => {
 // and no currency -- reading "$42,865" where 42,865 COPIES is meant would be a
 // category error on a panel that sits directly under a price block.
 const fmtInt = (n) => Number(n || 0).toLocaleString(undefined, {maximumFractionDigits: 0});
+// ── Tournament play rate on the card page (2026-12-11) ──────────────────────
+// "In 38% of top-8 Core decks" beside the price: the one place the two
+// audiences (players, collectors) meet, and no other site joins them.
+// Source: the tournament decklists we already hold (tournament_results_v +
+// deck_cards). Counted by card NAME, not printing, so an Enchanted copy and a
+// reprint count as the card they are. Top 8 only (an event can carry its whole
+// field), Core only (Infinity is a different game), last PLAY_RATE_DAYS days.
+// Fetched once per session on the first card opened; ~300 decks, a few requests.
+// ⚠ Every failure resolves to null and the panel renders nothing: a card page
+// must not change shape because an optional source is down.
+const PLAY_RATE_DAYS = 60;
+const PLAY_RATE_MIN_DECKS = 20;   // below this a percentage is noise
+let _playRates = null;
+const fetchPlayRates = () => _playRates || (_playRates = (async () => {
+  const since = localYmdDaysAgo(PLAY_RATE_DAYS);
+  const {data: ts, error: tErr} = await sbClient.from("tournaments")
+    .select("id").eq("format", "core").gte("event_date", since).limit(400);
+  if(tErr) throw tErr;
+  const tIds = (ts || []).map(t => t.id);
+  if(!tIds.length) return {deckCount: 0, events: 0, byCardId: new Map()};
+  const deckIds = new Set();
+  for(let i = 0; i < tIds.length; i += 60){
+    const {data: rs, error: rErr} = await sbClient.from("tournament_results_v")
+      .select("tournament_id,deck_id").in("tournament_id", tIds.slice(i, i + 60))
+      .lte("place_rank", 8).limit(2000);
+    if(rErr) throw rErr;
+    for(const r of (rs || [])) if(r.deck_id) deckIds.add(r.deck_id);
+  }
+  const ids = [...deckIds];
+  // card_id -> Map(deck_id -> copies)
+  const byCardId = new Map();
+  for(let i = 0; i < ids.length; i += 100){
+    const rows = await fetchDeckCardsFor(ids.slice(i, i + 100), "deck_id,card_id,quantity");
+    for(const r of rows){
+      let m = byCardId.get(r.card_id);
+      if(!m) byCardId.set(r.card_id, m = new Map());
+      m.set(r.deck_id, (m.get(r.deck_id) || 0) + (r.quantity || 0));
+    }
+  }
+  return {deckCount: ids.length, events: tIds.length, byCardId};
+})().catch(e => { console.warn("[play rate] unavailable", e); _playRates = null; return null; }));
+// Every card_id that shares this card's name, from the catalog in memory.
+const _playRateNameIdx = new WeakMap();
+const playRateIdsFor = (raw, name) => {
+  let idx = _playRateNameIdx.get(raw);
+  if(!idx){
+    idx = new Map();
+    for(const r of (raw || [])){
+      if(!r || !r.card_id) continue;
+      const k = cardFamilyKey(r["Product Name"]);
+      let s = idx.get(k);
+      if(!s) idx.set(k, s = new Set());
+      s.add(r.card_id);
+    }
+    _playRateNameIdx.set(raw, idx);
+  }
+  return idx.get(cardFamilyKey(name)) || new Set();
+};
+const CardPlayRate = ({group}) => {
+  const raw = useContext(CatalogContext);
+  const [pr, setPr] = useState(null);
+  const name = group && group["Product Name"];
+  const skip = !group || group.isCoconut;
+  useEffect(() => {
+    if(skip) return;
+    let live = true;
+    fetchPlayRates().then(d => { if(live) setPr(d); });
+    return () => { live = false; };
+  }, [skip]);
+  const stat = useMemo(() => {
+    if(!pr || !name || pr.deckCount < PLAY_RATE_MIN_DECKS) return null;
+    const decks = new Map();
+    for(const id of playRateIdsFor(raw, name)){
+      const m = pr.byCardId.get(id);
+      if(m) for(const [d, q] of m) decks.set(d, (decks.get(d) || 0) + q);
+    }
+    if(!decks.size) return null;
+    let copies = 0;
+    for(const q of decks.values()) copies += q;
+    return {n: decks.size, pct: Math.round(1000 * decks.size / pr.deckCount) / 10,
+            avg: Math.round(10 * copies / decks.size) / 10};
+  }, [pr, raw, name]);
+  if(skip || !stat) return null;
+  return html`<div class="cd-pop cd-play">
+    <div class="cd-pop-title">${_t("Tournament play")}</div>
+    <div class="cd-pop-summary">
+      <div class="cd-pop-stat cd-pop-stat--gem">
+        <span class="cd-pop-stat-n">${stat.pct}%</span>
+        <span class="cd-pop-stat-l">${_t("of top-8 Core decks")}</span>
+      </div>
+      <div class="cd-pop-stat">
+        <span class="cd-pop-stat-n">${stat.avg}</span>
+        <span class="cd-pop-stat-l">${_t("copies when played")}</span>
+      </div>
+    </div>
+    <div class="cd-pop-foot"><span>${_t("In {n} of {total} top-8 decks from {events} Core events in the last {days} days.", {n: stat.n, total: pr.deckCount, events: pr.events, days: PLAY_RATE_DAYS})}</span></div>
+  </div>`;
+};
+
 const GradedPopPanel = ({group}) => {
   const [pop, setPop] = useState(null);
   const setName = group && group.Set, name = group && group["Product Name"], num = group && group.Number;
@@ -11585,6 +11684,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
              It sits OUTSIDE the prices conditional on purpose: a card can have
              population without this modal showing it a price block. */""}
         <${GradedPopPanel} group=${group}/>
+        <${CardPlayRate} group=${group}/>
       </div>
     </div>
 
