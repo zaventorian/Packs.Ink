@@ -3353,5 +3353,9 @@
  "Tournament play": ["大会での採用", "Turnier-Einsatz", "Jeu en tournoi", "Uso nei tornei"],
  "of top-8 Core decks": ["コア構築トップ8デッキ中", "der Top-8-Core-Decks", "des decks Core du top 8", "dei mazzi Core in top 8"],
  "copies when played": ["採用時の平均枚数", "Kopien, wenn gespielt", "exemplaires quand jouée", "copie quando giocata"],
- "In {n} of {total} top-8 decks from {events} Core events in the last {days} days.": ["直近{days}日間のコア構築大会{events}件、トップ8デッキ{total}個のうち{n}個に採用。", "In {n} von {total} Top-8-Decks aus {events} Core-Turnieren der letzten {days} Tage.", "Dans {n} des {total} decks du top 8 de {events} tournois Core des {days} derniers jours.", "In {n} dei {total} mazzi in top 8 di {events} tornei Core negli ultimi {days} giorni."]
+ "In {n} of {total} top-8 decks from {events} Core events in the last {days} days.": ["直近{days}日間のコア構築大会{events}件、トップ8デッキ{total}個のうち{n}個に採用。", "In {n} von {total} Top-8-Decks aus {events} Core-Turnieren der letzten {days} Tage.", "Dans {n} des {total} decks du top 8 de {events} tournois Core des {days} derniers jours.", "In {n} dei {total} mazzi in top 8 di {events} tornei Core negli ultimi {days} giorni."],
+ "Draw odds": ["ドロー確率", "Ziehwahrscheinlichkeit", "Probabilités de pioche", "Probabilità di pesca"],
+ "Turn 3, on the play": ["3ターン目（先攻）", "Zug 3, als Startspieler", "Tour 3, en premier", "Turno 3, di mano"],
+ "Turn 3, on the draw": ["3ターン目（後攻）", "Zug 3, als zweiter Spieler", "Tour 3, en second", "Turno 3, di pesca"],
+ "Chance of at least one copy in a {size}-card deck, before any mulligan.": ["{size}枚のデッキで1枚以上引く確率（マリガン前）。", "Chance auf mindestens ein Exemplar in einem Deck mit {size} Karten, vor einem Mulligan.", "Chance d'avoir au moins un exemplaire dans un deck de {size} cartes, avant tout mulligan.", "Probabilità di almeno una copia in un mazzo da {size} carte, prima di un mulligan."]
 }

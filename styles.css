@@ -12648,3 +12648,11 @@ html[data-mode="dark"] .chip.coconut-filter-chip svg{color:#c99a62;}
   .tl-pick-grid{grid-template-columns:repeat(auto-fill, minmax(58px, 1fr));}
   .tl-tiles{grid-template-columns:1fr;}
 }
+/* Deck view: draw odds (hypergeometric), a closed <details> under the charts. */
+.deck-odds{margin:4px 0 14px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;}
+.deck-odds summary{cursor:pointer;font-weight:700;font-size:13px;min-height:24px;}
+.deck-odds-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px;font-variant-numeric:tabular-nums;}
+.deck-odds-table th,.deck-odds-table td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--border);}
+.deck-odds-table th[scope="row"],.deck-odds-table thead th:first-child{text-align:left;}
+.deck-odds-table thead th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);font-weight:700;}
+.deck-odds-note{font-size:11px;margin-top:6px;}

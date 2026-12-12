@@ -63291,6 +63291,43 @@ const DeckTileGrid = ({className, items, renderItem, min, gap}) => {
   </div>`;
 };
 
+// ── Draw odds (2026-12-11) ──────────────────────────────────────────────────
+// Chance of seeing at least one copy of a card: hypergeometric, no mulligan.
+// Lorcana: 7-card hand, the player going first skips their first draw, so by
+// your turn 3 you have seen 9 cards on the play and 10 on the draw.
+const drawAtLeastOne = (deckSize, copies, seen) => {
+  if(copies <= 0 || deckSize <= 0) return 0;
+  if(seen >= deckSize) return 1;
+  let miss = 1;
+  for(let i = 0; i < seen; i++) miss *= Math.max(0, deckSize - copies - i) / (deckSize - i);
+  return 1 - miss;
+};
+const DeckDrawOdds = ({cards, deckSize}) => {
+  // How many different cards the deck runs at each copy count.
+  const byCopies = new Map();
+  for(const c of (cards || [])) if(c.quantity > 0) byCopies.set(c.quantity, (byCopies.get(c.quantity) || 0) + 1);
+  const rows = [...byCopies.entries()].sort((a, b) => b[0] - a[0]);
+  if(!rows.length || deckSize < 20) return null;
+  const pct = (x) => Math.round(1000 * x) / 10 + "%";
+  return html`<details class="deck-odds">
+    <summary>${_t("Draw odds")}</summary>
+    <table class="deck-odds-table">
+      <thead><tr>
+        <th scope="col">${_t("Copies")}</th>
+        <th scope="col">${_t("Opening hand")}</th>
+        <th scope="col">${_t("Turn 3, on the play")}</th>
+        <th scope="col">${_t("Turn 3, on the draw")}</th>
+      </tr></thead>
+      <tbody>${rows.map(([k, n]) => html`<tr key=${k}>
+        <th scope="row">${k}× <span class="muted">(${_t("{n} cards", {n})})</span></th>
+        <td>${pct(drawAtLeastOne(deckSize, k, 7))}</td>
+        <td>${pct(drawAtLeastOne(deckSize, k, 9))}</td>
+        <td>${pct(drawAtLeastOne(deckSize, k, 10))}</td>
+      </tr>`)}</tbody>
+    </table>
+    <div class="deck-odds-note muted">${_t("Chance of at least one copy in a {size}-card deck, before any mulligan.", {size: deckSize})}</div>
+  </details>`;
+};
 const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, raw, theme, pending,
                      user, onSignIn,
                      onBack, onRename, onDelete, onDuplicate,
@@ -64369,6 +64406,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
             colorOf=${TYPE_PIE_COLOR}/>
         </div>
       </div>`}
+      ${totalCount > 0 && html`<${DeckDrawOdds} cards=${deck.cards} deckSize=${totalCount}/>`}
       ${(deck.description || deck.youtube_url) && (() => {
         const videoId = youtubeIdFromUrl(deck.youtube_url);
         return html`<div class="deck-notes-block">
