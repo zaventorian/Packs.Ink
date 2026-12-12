@@ -114,5 +114,21 @@ for (const p of ["/", "/decks", "/Decks", "/price-graphing", "/how-it-works", "/
 r = await get("https://packs.ink/Logos/nope.png");
 check("a missing file is still the plain-text 404", r.status === 404 && r.meta === null);
 
+// Drift guard: every path the app routes (VIEW_PATHS, MARKET_SUB_PATHS and the
+// PATH_TO_VIEW aliases in Index.html) must be in KNOWN_SPA_PATHS, or a new page
+// would ship answering 404 with noindex.
+{
+  const { readFileSync } = await import("node:fs");
+  const { KNOWN_SPA_PATHS } = await import(new URL("../worker/previews.mjs", import.meta.url).href);
+  const src = readFileSync(new URL("../Index.html", import.meta.url), "utf8");
+  const block = (name) => { const i = src.indexOf("const " + name + " = {"); return i < 0 ? "" : src.slice(i, src.indexOf("};", i)); };
+  const routed = new Set();
+  for (const b of [block("VIEW_PATHS"), block("MARKET_SUB_PATHS")]) for (const m of b.matchAll(/:\s*"(\/[^"]*)"/g)) routed.add(m[1].toLowerCase());
+  for (const m of src.matchAll(/m\["(\/[^"]+)"\]\s*=/g)) routed.add(m[1].toLowerCase());
+  check("found the app's routes in Index.html", routed.size >= 14, routed.size);
+  const missing = [...routed].filter(r => !KNOWN_SPA_PATHS.has(r));
+  check("every app route is a known worker path", missing.length === 0, missing.join(", "));
+}
+
 if (fails) { console.log(`\n${fails} failure(s)`); process.exit(1); }
 console.log("\nworker previews: all passed");
