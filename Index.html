@@ -5641,73 +5641,6 @@ const tcgSetSearchUrl = (setName) => {
   return TCG_AFFILIATE_BASE + "?u=" + encodeURIComponent(dest);
 };
 
-// ── TCGplayer Cyber Weekend 2026 — TEMPORARY, delete after 12/2 ──────────────
-// TCGplayer's promo terms: 10% back in store credit on all products,
-// 9am ET Fri 11/27 → 11pm ET Mon 11/30 (corrected 11/27; the 11/16 email's
-// Sat 11/28 → Tue 12/1 was wrong). Show nothing before 11/27, a "Today" note
-// from midnight to 9am ET on 11/27, then LIVE for the sale, then gone on its own.
-// Every date here is EST (UTC-5): DST ended 11/1.
-// Two placements: a thin strip on Home (TcgSaleStrip) and one line under the
-// deck page's Buy the deck tile (TcgSaleDeckNote). ⚠ The teaser carries NO link,
-// since nothing is on sale yet; the live strip's link is the affiliate hop with
-// its "affiliate link" label beside it. Guard: scripts/test_tcg_sale.mjs.
-const TCG_SALE = {
-  id: "cyber2026",
-  teaserMs: Date.UTC(2026, 10, 27, 5),  // Fri 11/27 00:00 ET
-  todayMs:  Date.UTC(2026, 10, 27, 5),  // same instant: the sale starts the same day, so no "Tomorrow"
-  startMs:  Date.UTC(2026, 10, 27, 14), // Fri 11/27 09:00 ET
-  endMs:    Date.UTC(2026, 11, 1, 4),   // Mon 11/30 23:00 ET
-};
-const tcgSalePhase = (now) =>
-  now < TCG_SALE.teaserMs ? null
-  : now < TCG_SALE.todayMs ? "tomorrow"
-  : now < TCG_SALE.startMs ? "today"
-  : now < TCG_SALE.endMs ? "live"
-  : null;
-const tcgSaleShopUrl = () => TCG_AFFILIATE_BASE + "?u=" +
-  encodeURIComponent("https://www.tcgplayer.com/search/lorcana/product?productLineName=lorcana&Language=English");
-// Re-renders at the next boundary, so a tab left open flips on its own.
-const useTcgSalePhase = () => {
-  const [now, setNow] = React.useState(() => Date.now());
-  React.useEffect(() => {
-    const next = [TCG_SALE.teaserMs, TCG_SALE.todayMs, TCG_SALE.startMs, TCG_SALE.endMs].find(t => t > now);
-    if(next == null) return;
-    const id = setTimeout(() => setNow(Date.now()), Math.min(next - now + 500, 2147483647));
-    return () => clearTimeout(id);
-  }, [now]);
-  return tcgSalePhase(now);
-};
-const TCG_SALE_TAG = {tomorrow: "Tomorrow", today: "Today", live: "Live"};
-const TcgSaleStrip = () => {
-  const phase = useTcgSalePhase();
-  // Dismissed per stage: closing the teaser still shows the LIVE strip.
-  const key = "packsink:saleDismissed:" + TCG_SALE.id + ":" + (phase === "live" ? "live" : "soon");
-  const [goneKey, setGoneKey] = React.useState(null);
-  if(!phase || goneKey === key) return null;
-  try { if(localStorage.getItem(key) === "1") return null; } catch(e) {}
-  const dismiss = () => {
-    try { localStorage.setItem(key, "1"); } catch(e) {}
-    setGoneKey(key);
-  };
-  const live = phase === "live";
-  return html`<div class=${"tcg-sale-strip" + (live ? " is-live" : "")} role="note">
-    <span class="tcg-sale-tag">${_t(TCG_SALE_TAG[phase])}</span>
-    <span class="tcg-sale-text">${live
-      ? _tRich("**TCGplayer Cyber Weekend:** 10% back in store credit on every order, through Mon 11/30, 11pm ET.")
-      : _tRich("**TCGplayer Cyber Weekend** starts today at 9am ET: 10% back in store credit on every order, through Mon 11/30.")}</span>
-    ${live && html`<a class="tcg-sale-link" href=${tcgSaleShopUrl()} target="_blank" rel="noopener nofollow sponsored">${_t("Shop Lorcana on TCGplayer")} ${extIcon()}</a>
-      <span class="tcg-sale-aff">${_t("affiliate link")}</span>`}
-    <button type="button" class="tcg-sale-x" onClick=${dismiss} aria-label=${_t("Dismiss")} title=${_t("Dismiss")}>×</button>
-  </div>`;
-};
-const TcgSaleDeckNote = () => {
-  const phase = useTcgSalePhase();
-  if(!phase) return null;
-  return html`<div class="tcg-sale-note">${phase === "live"
-    ? _tRich("**10% back** in TCGplayer store credit through Mon 11/30, 11pm ET. Tip: hit **Optimize** in your TCGplayer cart to cut shipping.")
-    : _tRich("TCGplayer's **10% back** weekend starts today at 9am ET.")}</div>`;
-};
-
 // ── Amazon affiliate URLs ─────────────────────────────────────────
 // Approved 2026-09-10, associate tag `packsink-20`. Amazon COMPLEMENTS
 // TCGplayer here rather than competing with it, and the split is clean:
@@ -27642,7 +27575,7 @@ const SEALED_PRODUCT_INFO = {
     date: "2026-10-02",
     msrp: 59.99,
     box: "50-card Vine scenario deck with storage box, two 60-card player decks with storage boxes, 10 Vine Tendril cards, 6 Encounter cards, a 5-card prize pack, 30 tokens, game board and rulebook.",
-    more: "Not yet released as of Sep 30, 2026. A solo or co-op quest to save Piglet from the Vine.",
+    more: "A solo or co-op quest to save Piglet from the Vine.",
     src: ["https://lorcanaplayer.com/product/illumineers-quest-the-great-hunny-rescue/", "https://inksighttcg.com/guides/illumineers-quest-great-hunny-rescue.html"],
   },
   // Disney Lorcana: Curator's Collection: Heroines Edition
@@ -27661,7 +27594,7 @@ const SEALED_PRODUCT_INFO = {
     date: "2026-10-16",
     msrp: 49.99,
     box: "Eight Hyperia City booster packs, storage box, lore counter, six card dividers and six dice.",
-    more: "Not yet released as of Sep 30, 2026. Game stores Oct 16, mass retail Oct 23.",
+    more: "Game stores Oct 16, mass retail Oct 23.",
     src: ["https://lorcanaplayer.com/product/hyperia-city-illumineers-trove/"],
   },
   // Disney Lorcana: D23 Collection - 2026
@@ -27680,7 +27613,7 @@ const SEALED_PRODUCT_INFO = {
     date: "2026-10-23",
     msrp: 29.99,
     box: "Two 60-card decks, Technically Terrific (Emerald/Sapphire, Baymax) and Madcap Whimsy (Amethyst/Steel, Madam Mim), 4 foil cards total, 2 deck boxes, 2 lore counters, 13 tokens and a quick-start rulebook. No booster packs.",
-    more: "Not yet released as of Sep 30, 2026; prerelease weekend starts Oct 16.",
+    more: "Prerelease weekend Oct 16; wide release Oct 23.",
     src: ["https://www.thornberrymedia.com/post/disney-lorcana-hyperia-city-2-player-starter-set", "https://lorcanaplayer.com/product/hyperia-city-2-player-starter-set/", "https://www.fantasylandnews.com/2026/09/22/disney-lorcana-hyperia-city-release-date-coco-ink-drops/"],
   },
   // Disney Lorcana: Hyperia City Gift Box - Beast
@@ -27688,7 +27621,7 @@ const SEALED_PRODUCT_INFO = {
     date: "2026-11-13",
     msrp: 29.99,
     box: "1 Beast - Snowfield Troublemaker glimmer foil promo, a Beast storage box (holds ~250 sleeved cards), 5 booster packs, and 3 punch-out dividers.",
-    more: "Not yet released as of Sep 30, 2026; retail channels not verified.",
+    more: "Retail channels not verified.",
     src: ["https://lorcanaplayer.com/product/beast-gift-box/", "https://tcgsealedalerts.com/blog/hyperia-city-sealed-product-preview"],
   },
   // Disney Lorcana: Wilds Unknown Best Buddies Bundle
@@ -34586,6 +34519,7 @@ function EloTournaments({onEventClick, onPlayerClick}){
   const [search, setSearch] = useSessionPref("packsink:elo:ev:search", "");
   const [sortCol, setSortCol] = useSessionPref("packsink:elo:ev:sort", "event_date");
   const [sortDir, setSortDir] = useSessionPref("packsink:elo:ev:dir", "desc");
+  const today = localYmd();
   const setSort = (col, dir) => { setSortCol(col); setSortDir(dir); };
 
   useEffect(() => {
@@ -34616,6 +34550,7 @@ function EloTournaments({onEventClick, onPlayerClick}){
     if(!events) return null;
     const q = search.trim().toLowerCase();
     const rows = events.filter(e => {
+      if(e.event_date && String(e.event_date).slice(0, 10) > today) return false;
       if(seasonFilter !== "all" && e.season !== seasonFilter) return false;
       if(q && !((e.store || "") + " " + (e.location || "") + " " + (e.name || "")).toLowerCase().includes(q)) return false;
       return true;
@@ -34628,7 +34563,9 @@ function EloTournaments({onEventClick, onPlayerClick}){
       if(av == null) return 1; if(bv == null) return -1;
       return (av - bv) * dir;
     });
-  }, [events, seasonFilter, search, sortCol, sortDir]);
+  }, [events, seasonFilter, search, sortCol, sortDir, today]);
+  // Results only: a scheduled event has no champion yet (Upcoming SCs lists those).
+  const pastCount = useMemo(() => events ? events.filter(e => !e.event_date || String(e.event_date).slice(0, 10) <= today).length : 0, [events, today]);
 
   return html`<div class="elo-tournaments">
     <div class="elo-toolbar">
@@ -34641,7 +34578,7 @@ function EloTournaments({onEventClick, onPlayerClick}){
                value=${search} onInput=${e=>setSearch(e.target.value)}/>
       </div>
     </div>
-    ${filtered && html`<div class="elo-count">${filtered.length} of ${events.length} events</div>`}
+    ${filtered && html`<div class="elo-count">${filtered.length} of ${pastCount} events</div>`}
     ${loadErr && !events ? html`<div class="elo-empty">Couldn't load the tournaments.${" "}
         <button class="elo-chip" onClick=${() => { setLoadErr(false); setReloadN(n => n + 1); }}>Try again</button></div>` :
       filtered === null ? html`<div class="elo-loading">Loading tournaments…</div>` :
@@ -40848,7 +40785,10 @@ function PriceDatabase({raw, sets, theme, priceEpoch = 0, user, collection, upda
 
   const activePresets = showGraded ? GRADED_PRESETS : PRICE_DB_PRESETS;
   const activePreset = activePresets.find(([k]) => k === preset);
-  const presetDesc = activePreset ? activePreset[2] : "";
+  // Sealed mode shares the raw presets; its default line must not say "card".
+  const presetDesc = !activePreset ? ""
+    : showSealed && activePreset[0] === "all" ? "Default view — every tracked sealed product sorted by today's biggest 1D movers (gainers and droppers, by absolute Δ%). Use the filters below or click any column header to retune the view."
+    : activePreset[2];
   // Visible Δ% columns. "All windows" expands to all 6. The Gainers /
   // Losers presets center the 3-column slice on the active window (so a
   // user picking 1M sees 1W / 1M / 3M); every other preset uses a stable
@@ -56903,7 +56843,6 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         openCardsWithSearch=${openCardsWithSearch}
         onOpenSealed=${setSelectedSealed}/>
     </div>
-    ${!editing && html`<${TcgSaleStrip}/>`}
     ${/* Only the EDITING controls sit up here, and only while editing: sticky,
           so Done and Cancel stay reachable while you rearrange. The launcher
           lives at the FOOT of the page (see home-edit-foot) -- as a permanent
@@ -60181,6 +60120,15 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   useEffect(() => {
     if(!incomingDeckId) return;
     let cancelled = false;
+    // A mangled link (cut short when pasted, a typo) is not a deck id at all;
+    // the database answers with "invalid input syntax for type uuid", which is
+    // no use to the person holding the link.
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(incomingDeckId))){
+      setExternalDeck({error: "This deck link isn't complete. Check that it was copied whole."});
+      onConsumedIncomingDeckId && onConsumedIncomingDeckId();
+      onConsumedIncomingShareToken && onConsumedIncomingShareToken();
+      return;
+    }
     (async () => {
       // 1. Resolve the deck row. Token path first if one's in the URL.
       let deckRow = null;
@@ -64309,7 +64257,6 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
         <span class="muted">${_t("Too many for one TCGplayer cart link — add each part (they all go into the same cart):")}</span>
         ${massEntry.map((p, i) => html`<a key=${i} class="setdet-buy-part" href=${p.url} target="_blank" rel="noopener nofollow sponsored">${_t("Part {i} · {n} copies", {i: i + 1, n: p.copies})} ${extIcon()}</a>`)}
       </div>`}
-      ${massEntryUrl && html`<${TcgSaleDeckNote}/>`}
       ${totalCount > 0 && html`<div class="deck-charts">
         <${DeckCostChart} costByInk=${aggregates.costByInk} cardCountLabel=${cardCountLabel} uniqueCount=${uniqueCount}/>
         <div class="deck-pie-row">
@@ -65593,6 +65540,7 @@ function App(){
   viewRef.current = view;
   useEffect(() => {
     if(LANDED_ON_UNKNOWN_PATH) flashToast(_t("That page doesn't exist — here's the home page instead."), 5000);
+    if(window.__packsinkDeckLinkMissed) flashToast(_t("Couldn't open that deck link. It may be private now, or the link was changed."), 6000);
   }, []);
   // A /scan landing opens the scanner. The address becomes "/" FIRST, so the
   // entry openScan pushes sits on the home page and Back closes the scanner onto
@@ -69171,15 +69119,17 @@ class ErrorBoundary extends React.Component {
       <img src="Logos/packs-ink-logo-sm.png?v=5" alt="" class="boot-error-logo"/>
       <div class="boot-loading-spinner" aria-hidden="true"></div>
       <h2 class="title-font">Opening the deck…</h2></div>`);
-    const bail = setTimeout(() => settle("/decks"), 8000);
+    // A miss is announced by App's landing toasts once it mounts, not swallowed.
+    const miss = () => { window.__packsinkDeckLinkMissed = true; settle("/decks"); };
+    const bail = setTimeout(miss, 8000);
     sbClient.rpc("resolve_deck_short_code", {p_code: shortCode}).then(({data, error}) => {
       clearTimeout(bail);
       const row = !error && Array.isArray(data) ? data[0] : null;
-      if(!row || !row.deck_id){ settle("/decks"); return; }
+      if(!row || !row.deck_id){ miss(); return; }
       const q = new URLSearchParams({deck: row.deck_id});
       if(row.share_token) q.set("token", row.share_token);
       settle("/decks?" + q.toString());
-    }, () => { clearTimeout(bail); settle("/decks"); });
+    }, () => { clearTimeout(bail); miss(); });
     return;
   }
   if(seasonMeta){
