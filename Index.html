@@ -68407,6 +68407,7 @@ function App(){
   const viewsReady = !bootFailed && !bootLoading;
 
   return html`<${TipsContext.Provider} value=${tipsEnabled}><${CatalogContext.Provider} value=${raw}><${GradedPremiumContext.Provider} value=${canViewGradedPremium && gradedTosOk}><${GradedAdminContext.Provider} value=${isGradedAdmin}><${ScoutContext.Provider} value=${canScout}><div>
+    <a class="skip-link" href="#main">${_t("Skip to content")}</a>
     <${EnlargedCardOverlay}/>
     <${ImageSaverOverlay}/>
     ${!isOnline && html`<div class="offline-pill" role="status">${uiIcon("offline", 13)} ${_t("Offline — showing saved data")}</div>`}
@@ -68758,6 +68759,8 @@ function App(){
       <h2 class="title-font">${_t("Loading the card database…")}</h2>
       <p class="muted">${loadProgress.current || _t("Fetching the latest prices")} — ${_t("the first visit takes a few seconds; after that it's instant.")}</p>
     </div>`}
+    <main id="main" tabindex="-1">
+    ${view === "home" && html`<h1 class="sr-only">${_t("Packs.Ink: Disney Lorcana card prices, decks and collection tracker")}</h1>`}
     <${ErrorBoundary} key=${"view:" + view} scope="view" onHome=${view === "home" ? null : ()=>onTabClick("home")}>
     ${viewsReady&&view==="home"&&html`<${HomeView} raw=${raw} sets=${sets} avgs=${avgs} theme=${theme} priceEpoch=${priceEpoch}
       user=${user} collection=${collection} collectionLoading=${collectionLoading}
@@ -68877,6 +68880,7 @@ function App(){
       onFindEvents=${openEventFinder} sealedPrices=${sealedPrices}/>`}
     ${viewsReady&&view==="elo"&&html`<${EloView} eloPinned=${eloPinned} setEloPinned=${setEloPinned} user=${user} onSignIn=${signIn}/>`}
     <//>
+    </main>
     ${eventFinderOpen&&html`<${UpcomingSCsBox} overlay=${true} user=${user}
       onClose=${closeEventFinder}/>`}
     <${Footer} lastEtlDate=${lastEtlDate} lastRawPriceDate=${lastRawPriceDate}
