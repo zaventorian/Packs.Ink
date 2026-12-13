@@ -1,0 +1,145 @@
+// Link previews for decks, tournaments and calendar events, plus the table of
+// SPA paths. Same rules as the card preview in index.js: bots only, one
+// timeout, and EVERY failure (bad id, private deck, Supabase down) returns
+// null so the plain shell is served. Values go into HTML attributes only
+// through HTMLRewriter's setAttribute, which escapes them; the clamp below
+// just keeps a pasted novel out of a preview.
+//
+// ⚠ Only PUBLIC decks are ever named. An unlisted deck's link is a secret and a
+// private deck's name must not leave the database; the query asks for
+// visibility=public explicitly rather than trusting RLS alone. User decks
+// store their name as an "e1:" blob (decrypted client-side), so those preview
+// by their inks or event context, never by name. profiles is not readable by
+// the anon key, so there is no owner name.
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHORT_CODE_RE = /^[A-Za-z0-9]{6,24}$/;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const clean = (s, max = 160) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function ymd(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+  return m && MONTHS[+m[2] - 1] ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : null;
+}
+function zoned(iso, tz) {
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  try { return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: tz || "UTC" }).format(d); }
+  catch { return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(d); }
+}
+const ordinal = (n) => { const v = n % 100; return n + (["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"); };
+const FORMAT_NAMES = { core: "Core", infinity: "Infinity" };
+const fmtName = (f) => FORMAT_NAMES[String(f || "").toLowerCase()] || clean(f, 30);
+
+// /?d=<code> or ?deck=<uuid>[&token=…] -> preview or null.
+// sbGet: GET helper; sbRpc: POST helper (short codes resolve through an RPC).
+export async function deckPreview(url, sbGet, sbRpc) {
+  let id = url.searchParams.get("deck");
+  const code = url.searchParams.get("d");
+  if (!id && code && SHORT_CODE_RE.test(code)) {
+    const rows = await sbRpc("resolve_deck_short_code", { p_code: code });
+    id = rows && rows[0] && rows[0].deck_id;
+  }
+  if (!id || !UUID_RE.test(id)) return null;
+  const q = encodeURIComponent(id);
+  const [decks, ctx] = await Promise.all([
+    sbGet(`decks?select=name,inks&id=eq.${q}&visibility=eq.public&limit=1`),
+    sbGet(`tournament_results_v?select=player_name,place,place_rank,tournament_name,deck_inks&deck_id=eq.${q}&deck_visibility=eq.public&limit=1`).catch(() => []),
+  ]);
+  const d = decks && decks[0];
+  if (!d) return null;
+  const t = ctx && ctx[0];
+  const inks = (Array.isArray(d.inks) && d.inks.length ? d.inks : t && t.deck_inks) || [];
+  const named = typeof d.name === "string" && d.name && !d.name.startsWith("e1:") ? clean(d.name, 80) : "";
+  const label = named || (inks.length ? inks.slice(0, 2).map((x) => clean(x, 20)).join("/") + " deck" : "Lorcana deck");
+  const bits = [];
+  if (t && t.tournament_name) {
+    const place = t.place_rank ? ordinal(t.place_rank) + " place" : clean(t.place, 20);
+    bits.push([t.player_name ? clean(t.player_name, 40) + "'s deck" : "Tournament deck", place && "- " + place, "at " + clean(t.tournament_name, 90)].filter(Boolean).join(" "));
+  } else {
+    bits.push("A public Lorcana deck.");
+  }
+  bits[0] = bits[0].replace(/\.?$/, ".");
+  bits.push("See the full list, card prices and a printable poster on Packs.Ink.");
+  return {
+    title: label + " | Packs.Ink",
+    desc: bits.join(" "),
+    image: null,
+    url: "https://packs.ink/decks?deck=" + id,
+  };
+}
+
+// /decks?tourney=<uuid> -> event name, date, size, winner.
+export async function tournamentPreview(url, sbGet) {
+  const id = url.searchParams.get("tourney");
+  if (!id || !UUID_RE.test(id)) return null;
+  const q = encodeURIComponent(id);
+  const [ts, win] = await Promise.all([
+    sbGet(`tournaments?select=name,event_date,format,num_players&id=eq.${q}&limit=1`),
+    sbGet(`tournament_results_v?select=player_name&tournament_id=eq.${q}&place_rank=eq.1&limit=1`).catch(() => []),
+  ]);
+  const t = ts && ts[0];
+  if (!t || !t.name) return null;
+  const facts = [fmtName(t.format), ymd(t.event_date), t.num_players ? plural(t.num_players, "player") : null].filter(Boolean).join(" · ");
+  const winner = win && win[0] && win[0].player_name ? `Winner: ${clean(win[0].player_name, 40)}.` : "";
+  return {
+    title: clean(t.name, 100) + " | Packs.Ink",
+    desc: [facts && facts + ".", winner, "Top decks and full results on Packs.Ink."].filter(Boolean).join(" "),
+    image: null,
+    url: "https://packs.ink/decks?tourney=" + id,
+  };
+}
+
+// /calendar?ce=<uuid | ev:<n>> -> title, date, place. (Set and product release
+// ids - "set:…", "product:…" - are computed in the page, not stored: plain shell.)
+export async function calendarPreview(url, sbGet) {
+  const ce = url.searchParams.get("ce") || "";
+  let title, when, where, image = null, link;
+  if (UUID_RE.test(ce)) {
+    const rows = await sbGet(`calendar_events?select=title,subtitle,starts_on,starts_at,timezone,location,image_url&id=eq.${encodeURIComponent(ce)}&confirmed=eq.true&limit=1`);
+    const e = rows && rows[0];
+    if (!e || !e.title) return null;
+    title = clean(e.title, 100);
+    when = ymd(e.starts_on) || zoned(e.starts_at, e.timezone);
+    where = clean(e.location, 120);
+    if (e.subtitle) title += " - " + clean(e.subtitle, 60);
+    if (typeof e.image_url === "string" && /^https:\/\//.test(e.image_url)) image = e.image_url;
+    link = ce;
+  } else {
+    const m = /^ev:(\d{1,12})$/.exec(ce);
+    if (!m) return null;
+    const rows = await sbGet(`lorcana_events?select=name,store_name,city,state,country,start_datetime,timezone,gameplay_format&event_id=eq.${m[1]}&limit=1`);
+    const e = rows && rows[0];
+    if (!e || !e.name) return null;
+    title = clean(e.name, 100);
+    when = zoned(e.start_datetime, e.timezone);
+    where = [e.store_name, [e.city, e.state].filter(Boolean).join(", ")].filter(Boolean).map((x) => clean(x, 60)).join(" · ");
+    if (e.gameplay_format) title += " - " + clean(e.gameplay_format, 40);
+    link = ce;
+  }
+  return {
+    title: title + " | Packs.Ink",
+    desc: [[when, where].filter(Boolean).join(" · "), "Add it to your Lorcana calendar on Packs.Ink."].filter(Boolean).join(". ").replace(/\.?$/, "."),
+    image,
+    url: "https://packs.ink/calendar?ce=" + encodeURIComponent(link),
+  };
+}
+
+// ── Unknown paths ───────────────────────────────────────────────────────────
+// Mirrors VIEW_PATHS + MARKET_SUB_PATHS + the aliases in Index.html's
+// PATH_TO_VIEW, plus the standalone pages. Matching is case-insensitive on
+// purpose (conservative: a case variant the app may or may not read stays 200).
+// Only a SINGLE-segment path can be called unknown: /t/<token> and any other
+// deeper path the app may read stays 200.
+export const KNOWN_SPA_PATHS = new Set([
+  "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
+  "/how-it-works", "/gear", "/news", "/calendar", "/elo", "/ticker", "/tierlist",
+  "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
+]);
+export function isUnknownSpaPath(pathname) {
+  const p = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
+  if (KNOWN_SPA_PATHS.has(p)) return false;
+  return p.split("/").length === 2; // "/x" only
+}

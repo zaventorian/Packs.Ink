@@ -27,6 +27,7 @@
 // Index.html still references both.
 import { tierPreview } from "./tierlist.mjs";
 import { langAliasTarget } from "./lang_alias.mjs";
+import { deckPreview, tournamentPreview, calendarPreview, isUnknownSpaPath } from "./previews.mjs";
 
 const PROXIES = [
   ["/img-proxy/", "https://cards.lorcast.io/"],
@@ -137,6 +138,17 @@ async function sbGet(path) {
   return res.json();
 }
 
+// POST to an RPC (short deck codes resolve through one). Not edge-cached.
+async function sbRpc(fn, args) {
+  const res = await fetch(SB_URL + "/rest/v1/rpc/" + fn, {
+    method: "POST",
+    headers: { apikey: SB_KEY, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) throw new Error("sb " + res.status);
+  return res.json();
+}
+
 const usd = (n) => n == null ? null : "$" + Number(n).toFixed(2);
 
 // The fetchers that read a page for its Open Graph tags and never run the app.
@@ -211,8 +223,10 @@ function rewritePreview(res, p) {
     .on('meta[property="og:url"]', set(p.url))
     // A preview with no picture of its own keeps the site's default image.
     .on('meta[property="og:image"]', p.image ? set(p.image) : {})
-    .on('meta[property="og:image:width"]', p.image ? set(String(p.w)) : {})
-    .on('meta[property="og:image:height"]', p.image ? set(String(p.h)) : {})
+    // An image of unknown size (a calendar event's own picture) drops the
+    // site banner's 1200x630 rather than lying about it.
+    .on('meta[property="og:image:width"]', p.image ? (p.w ? set(String(p.w)) : drop) : {})
+    .on('meta[property="og:image:height"]', p.image ? (p.h ? set(String(p.h)) : drop) : {})
     .on('meta[name="twitter:title"]', set(p.title))
     .on('meta[name="twitter:description"]', set(p.desc))
     .on('meta[name="twitter:image"]', p.image ? set(p.image) : {})
@@ -319,6 +333,26 @@ export default {
     const tickerIsSpa = url.pathname === "/ticker" &&
       !url.searchParams.has("bar") && !url.searchParams.has("embed");
 
+    // Decks, tournaments and calendar events (worker/previews.mjs). Same rule
+    // as the card preview: any failure serves the plain shell.
+    // Runs BEFORE the asset lookup: a short deck link is /?d=<code>, and "/"
+    // is an asset that would otherwise answer first.
+    const isBot = PREVIEW_BOT_RE.test(request.headers.get("User-Agent") || "");
+    const sp = url.searchParams;
+    const otherPreview = !isBot ? null
+      : (url.pathname === "/" || url.pathname === "/decks") && (sp.has("deck") || sp.has("d")) ? () => deckPreview(url, sbGet, sbRpc)
+      : url.pathname === "/decks" && sp.has("tourney") ? () => tournamentPreview(url, sbGet)
+      : url.pathname === "/calendar" && sp.has("ce") ? () => calendarPreview(url, sbGet)
+      : null;
+    if (otherPreview) {
+      const plain = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));
+      if (plain.ok) {
+        let preview = null;
+        try { preview = await withTimeout(otherPreview(), PREVIEW_TIMEOUT_MS); } catch { preview = null; }
+        if (preview) return rewritePreview(plain, preview);
+        return new Response(plain.body, { status: 200, headers: plain.headers });
+      }
+    }
     const asset = tickerIsSpa ? null : await env.ASSETS.fetch(request);
     if (asset && asset.status !== 404) return isTickerBar(url) ? frameableBar(asset) : asset;
 
@@ -346,6 +380,21 @@ export default {
       return Response.redirect(url.origin + (url.pathname.replace(/\/+$/, "") || "/") + url.search, 301);
     }
 
+    // A single-segment path that is not a page of the app (/definitely-not-a-page)
+    // still gets the shell, because the app tells the visitor the link is
+    // gone and sends them home, but with a real 404 so crawlers drop it, and
+    // noindex for the ones that ignore the status. Never conditional (no 304).
+    if (isUnknownSpaPath(url.pathname)) {
+      const plain = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));
+      if (plain.ok) {
+        const headers = previewHeaders(plain);
+        headers.set("Cache-Control", "no-store");
+        return new HTMLRewriter()
+          .on("head", { element(el) { el.append('<meta name="robots" content="noindex">', { html: true }); } })
+          .transform(new Response(plain.body, { status: 404, headers }));
+      }
+    }
+
     // SPA fallback. 200, not a redirect, so the original path survives in
     // window.location.pathname for the client router to parse (/decks,
     // /screener, ?deck=…&token=… and friends).
@@ -365,7 +414,6 @@ export default {
     // and returns the shell with no ETag, so a PERSON on a card link waited on
     // both and re-downloaded the whole shell every time, for meta tags only a
     // bot reads. People get the ordinary shell (and its 304) below.
-    const isBot = PREVIEW_BOT_RE.test(request.headers.get("User-Agent") || "");
     // A tier list link carries its set and title in the query, so the
     // preview can name them (worker/tierlist.mjs). Bare: no picture.
     if (isBot && url.pathname === "/tierlist"
