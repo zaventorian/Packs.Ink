@@ -7052,20 +7052,6 @@ html[data-mode="dark"] .deck-card-vis.vis-unlisted{color:#e8b664;}
 .deck-stat-sub{font-size:10px;color:var(--text-muted);margin-top:2px;}
 /* Signed out: the Owned stat is a way to sign in, not a 0%. A <button>, so it
    undoes the global button rule's centring. */
-/* TCGplayer Cyber Weekend 2026: TEMPORARY, see TCG_SALE in Index.html. */
-.tcg-sale-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 12px;padding:6px 4px 6px 12px;
-  background:var(--bg-card);border:1px solid var(--border);border-radius:8px;font-size:13px;line-height:1.4;color:var(--text-muted);}
-.tcg-sale-strip strong,.tcg-sale-note strong{color:var(--text);font-weight:700;}
-.tcg-sale-tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;
-  border-radius:4px;border:1px solid var(--border-accent);color:var(--accent);}
-.tcg-sale-strip.is-live .tcg-sale-tag{background:var(--green);border-color:var(--green);color:#fff;}
-.tcg-sale-text{flex:1 1 300px;min-width:0;}
-.tcg-sale-link{color:var(--accent);font-weight:700;text-decoration:underline;white-space:nowrap;}
-.tcg-sale-aff{font-size:11px;opacity:.75;white-space:nowrap;}
-.tcg-sale-x{flex:none;margin-left:auto;background:none;border:0;color:var(--text-muted);font-size:18px;line-height:1;
-  cursor:pointer;min-width:36px;min-height:36px;}
-.tcg-sale-x:hover{color:var(--text);}
-.tcg-sale-note{margin:-6px 0 14px;font-size:12px;line-height:1.45;color:var(--text-muted);}
 .deck-stat--signin{display:block;width:100%;text-align:left;font:inherit;}
 .deck-stat--signin:hover{border-color:var(--border-accent);}
 .deck-stat--signin .deck-stat-val{color:var(--accent);}
@@ -7680,6 +7666,11 @@ html[data-mode="dark"] .card-row-price.foil{color:#c0a3ef;}
 .deck-coconut-slot:disabled{cursor:default;}
 /* Text for screen readers only (the standard clip-path recipe — display:none
    and visibility:hidden hide it from them too). */
+/* Keyboard users jump past the nav; hidden until focused (WCAG 2.4.1). */
+.skip-link{position:absolute;left:8px;top:-60px;z-index:10000;padding:8px 14px;border-radius:8px;
+  background:var(--bg-card);color:var(--text);border:2px solid var(--accent);font-weight:700;text-decoration:none;}
+.skip-link:focus{top:8px;}
+#main:focus{outline:none;}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip-path:inset(50%);white-space:nowrap;border:0;}
 /* Square character-crop thumb (coconutThumbUrl) — was a 16×22 whole-card
@@ -12657,3 +12648,11 @@ html[data-mode="dark"] .chip.coconut-filter-chip svg{color:#c99a62;}
   .tl-pick-grid{grid-template-columns:repeat(auto-fill, minmax(58px, 1fr));}
   .tl-tiles{grid-template-columns:1fr;}
 }
+/* Deck view: draw odds (hypergeometric), a closed <details> under the charts. */
+.deck-odds{margin:4px 0 14px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;}
+.deck-odds summary{cursor:pointer;font-weight:700;font-size:13px;min-height:24px;}
+.deck-odds-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px;font-variant-numeric:tabular-nums;}
+.deck-odds-table th,.deck-odds-table td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--border);}
+.deck-odds-table th[scope="row"],.deck-odds-table thead th:first-child{text-align:left;}
+.deck-odds-table thead th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);font-weight:700;}
+.deck-odds-note{font-size:11px;margin-top:6px;}
