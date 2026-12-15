@@ -6481,6 +6481,11 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 
 /* Per-deck ink shields + inkable/uninkable count on the deck-list cards. */
 .deck-card-chips{display:flex;align-items:center;gap:10px;margin:6px 0 4px;}
+/* Archetype label ("Circle"): a pill beside the ink shields. */
+.deck-card-arch,.tdc-arch{display:inline-block;padding:1px 8px;border-radius:999px;
+  background:var(--bg-solid);border:1px solid var(--border);color:var(--text);
+  font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;}
+.tdc-arch{flex:0 0 auto;font-size:10px;}
 .deck-card-inks{display:inline-flex;gap:3px;}
 .deck-card-inks img{width:16px;height:16px;object-fit:contain;display:block;}
 .deck-card-inkable{display:inline-flex;align-items:center;gap:6px;}
