@@ -58515,7 +58515,8 @@ const TournamentCardStats = ({tid, results, onPick}) => {
       if(!name) continue;
       const k = cardFamilyKey(name);
       let e = m.get(k);
-      if(!e) m.set(k, e = {k, name, meta, decks: new Map()});
+      // `name` shows (card language); `k` stays the English identity.
+      if(!e) m.set(k, e = {k, name: cardDisplayName(meta) || name, meta, decks: new Map()});
       e.decks.set(dc.deck_id, (e.decks.get(dc.deck_id) || 0) + (dc.quantity || 0));
     }
     const list = [...m.values()].map(e => {
@@ -58531,7 +58532,7 @@ const TournamentCardStats = ({tid, results, onPick}) => {
   </div>`;
   if(!stats) return html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`;
   const fq = cardFamilyKey(q);
-  const list = stats.list.filter(e => !fq || e.k.includes(fq)).sort(
+  const list = stats.list.filter(e => !fq || e.k.includes(fq) || cardFamilyKey(e.name).includes(fq)).sort(
     sort === "avg" ? (a, b) => b.avg - a.avg || b.n - a.n
     : sort === "name" ? (a, b) => a.name.localeCompare(b.name)
     : (a, b) => b.n - a.n || b.avg - a.avg || a.name.localeCompare(b.name));
