@@ -6525,6 +6525,46 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
    sits above the section tabs, which scrolls out of reach once you're a few
    hundred decks deep — same inkFilter state, just reachable from here. */
 .tournament-alldecks-inks{margin:-4px 0 8px;}
+/* One event: Decks / Ink pairs / Cards tabs, the filter chip they set, and
+   the two breakdowns. Rows are buttons (each one narrows the deck list). */
+.tdetail-tabs{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;}
+.tdetail-filter{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12px;}
+.tmeta{display:flex;flex-direction:column;gap:4px;}
+.tmeta-note{font-size:12px;margin:0 0 6px;}
+.tmeta-row{display:grid;grid-template-columns:44px minmax(0,1.4fr) minmax(60px,2fr) 48px 70px minmax(0,1fr);
+  align-items:center;gap:10px;width:100%;padding:7px 10px;text-align:left;font-size:13px;
+  background:var(--bg-surface);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;}
+.tmeta-row:hover,.tcards-row:hover{border-color:var(--accent);}
+.tmeta-inks{display:inline-flex;gap:2px;flex:none;}
+.tmeta-inks img{width:18px;height:18px;display:block;}
+.tmeta-name{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tmeta-bar{display:block;height:8px;border-radius:4px;background:var(--border);overflow:hidden;flex:1;min-width:40px;}
+.tmeta-bar i{display:block;height:100%;background:var(--accent);min-width:2px;}
+.tmeta-pct{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;}
+.tmeta-n,.tmeta-best{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tcards{display:flex;flex-direction:column;gap:4px;}
+.tcards-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;}
+.tcards-q{flex:1 1 180px;max-width:280px;padding:6px 10px;font-size:13px;}
+.tcards-hint{font-size:12px;}
+.tcards-head,.tcards-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(90px,1.4fr) 84px;align-items:center;gap:12px;}
+.tcards-head{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:0 10px;white-space:nowrap;}
+.tcards-head span:last-child,.tcards-avg{text-align:right;font-variant-numeric:tabular-nums;}
+.tcards-row{width:100%;padding:6px 10px;text-align:left;font-size:13px;background:var(--bg-surface);
+  border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;}
+.tcards-name{display:flex;align-items:center;gap:6px;min-width:0;}
+.tcards-cost{flex:none;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--border);
+  font-size:11px;font-weight:700;line-height:18px;text-align:center;}
+.tcards-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
+.tcards-share{display:flex;align-items:center;gap:8px;}
+@media (max-width:600px){
+  .tmeta-row{grid-template-columns:44px minmax(0,1fr) 48px 64px;}
+  .tmeta-row .tmeta-bar,.tmeta-row .tmeta-best{display:none;}
+  .tcards-head,.tcards-row{grid-template-columns:minmax(0,1fr) 60px 52px;gap:8px;}
+  .tcards-head{white-space:normal;font-size:10px;line-height:1.2;align-items:end;}
+  .tcards-head span:nth-child(2),.tcards-share{justify-content:flex-end;text-align:right;}
+  .tcards-share .tmeta-bar{display:none;}
+  .tcards-hint{display:none;}
+}
 /* Compact all-decks list: one row per deck instead of a card grid. */
 .tdeck-compact-list{display:flex;flex-direction:column;gap:4px;}
 .tdeck-compact{display:flex;align-items:center;gap:8px;
@@ -6555,6 +6595,8 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
   /* Byline + event don't survive a phone width alongside the title; the tile
      view is the place to read those. Keep place + inks + title + actions. */
   .tdc-by,.tdc-event{display:none;}
+  /* Most tournament decks have no name: then the player IS the title. */
+  .tdeck-compact:not(:has(.tdc-title)) .tdc-by{display:block;flex:1 1 auto;}
   .tdc-place{min-width:44px;font-size:10px;}
   .tdeck-compact{gap:6px;padding:6px 8px;}
   /* Icon-only buttons at desktop density come out ~28x24 — too small to hit.

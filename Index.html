@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="22", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="23", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -58415,11 +58415,172 @@ async function fetchTournamentResultRows(filter){
 // (DLC Ghent, ~1,800 decks) rendered at once stalls the page, phones worst.
 const TOURNEY_TILE_PAGE = 200;
 
+// ── An event's own meta: ink pairs + card stats (2026-12-15) ─────────────────
+// Ink pairs come straight off the result rows (deck_inks), no extra fetch.
+// Card stats read the event's decklists once, on the first visit to the Cards
+// tab. Neither shows a placement-based number (top-8 share, average place): an
+// event uploaded before its standings (Worlds 2026: every deck ranked last)
+// would turn those into confident nonsense.
+const tourneyInkList = (inks) => (inks || [])
+  .map(s => s ? String(s).charAt(0).toUpperCase() + String(s).slice(1).toLowerCase() : null)
+  .filter(Boolean).sort();
+const tourneyInkLabel = (key) => key ? key.split("/").map(i => _term("ink", i)).join(" / ") : _t("Unknown");
+const tourneyInkIcons = (key) => (key ? key.split("/") : []).map(i => INK_ICONS[i]
+  ? html`<img key=${i} src=${INK_ICONS[i]} alt="" width="18" height="18"/>` : null);
+
+const TournamentInkBreakdown = ({results, numPlayers, onPick}) => {
+  const rows = useMemo(() => {
+    const m = new Map();
+    for(const r of results || []){
+      const k = tourneyInkList(r.deck_inks).join("/");
+      let e = m.get(k);
+      if(!e) m.set(k, e = {key: k, n: 0, best: null});
+      e.n++;
+      if(r.place && r.place_rank != null && (!e.best || r.place_rank < e.best.place_rank)) e.best = r;
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
+  }, [results]);
+  const total = (results || []).length;
+  if(!total) return null;
+  return html`<div class="tmeta">
+    ${numPlayers > total && html`<div class="muted tmeta-note">
+      ${_t("From the {n} decklists we have; {p} people played.", {n: total, p: numPlayers})}</div>`}
+    ${rows.map(e => {
+      const pct = Math.round(1000 * e.n / total) / 10;
+      return html`<button type="button" key=${e.key} class="tmeta-row" onClick=${() => onPick(e.key)}
+          title=${_t("Show these decks")}>
+        <span class="tmeta-inks">${tourneyInkIcons(e.key)}</span>
+        <span class="tmeta-name">${tourneyInkLabel(e.key)}</span>
+        <span class="tmeta-bar"><i style=${{width: pct + "%"}}></i></span>
+        <span class="tmeta-pct">${pct}%</span>
+        <span class="tmeta-n muted">${e.n === 1 ? _t("1 deck") : _t("{n} decks", {n: e.n})}</span>
+        <span class="tmeta-best muted">${e.best ? _t("Best: {place}", {place: localizePlace(e.best.place)}) : ""}</span>
+      </button>`;
+    })}
+  </div>`;
+};
+
+// tournament id -> Promise of its decklist rows. Batches of 100 deck ids keep
+// the .in() URL short (DLC Ghent is ~1,800 decks); four batches run at once.
+const _eventDecklists = new Map();
+const fetchEventDecklists = (tid, deckIds) => {
+  const key = tid + "|" + deckIds.length;
+  let p = _eventDecklists.get(key);
+  if(!p){
+    p = (async () => {
+      const chunks = [];
+      for(let i = 0; i < deckIds.length; i += 100) chunks.push(deckIds.slice(i, i + 100));
+      const out = [];
+      for(let i = 0; i < chunks.length; i += 4){
+        const got = await Promise.all(chunks.slice(i, i + 4).map(c => fetchDeckCardsFor(c, "deck_id,card_id,quantity")));
+        for(const rows of got) out.push(...rows);
+      }
+      return decDeckCards(out);
+    })();
+    p.catch(() => _eventDecklists.delete(key));
+    _eventDecklists.set(key, p);
+  }
+  return p;
+};
+
+const TOURNEY_CARD_PAGE = 60;
+const TournamentCardStats = ({tid, results, onPick}) => {
+  const raw = useContext(CatalogContext);
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("share");
+  const [shown, setShown] = useState(TOURNEY_CARD_PAGE);
+  const deckIds = useMemo(() => [...new Set((results || []).map(r => r.deck_id).filter(Boolean))], [results]);
+  useEffect(() => {
+    let live = true;
+    setErr(false);
+    fetchEventDecklists(tid, deckIds).then(r => { if(live) setRows(r); }, () => { if(live) setErr(true); });
+    return () => { live = false; };
+  }, [tid, deckIds, retry]);
+  const byId = useMemo(() => {
+    const m = new Map();
+    for(const c of raw || []) if(c && c.card_id && !m.has(c.card_id)) m.set(c.card_id, c);
+    return m;
+  }, [raw]);
+  // Counted by card NAME, like the card page's play rate: an Enchanted copy
+  // and a reprint are the card they are.
+  const stats = useMemo(() => {
+    if(!rows) return null;
+    const m = new Map(), decks = new Set();
+    for(const dc of rows){
+      decks.add(dc.deck_id);
+      const meta = byId.get(dc.card_id), name = meta?.["Product Name"];
+      if(!name) continue;
+      const k = cardFamilyKey(name);
+      let e = m.get(k);
+      if(!e) m.set(k, e = {k, name, meta, decks: new Map()});
+      e.decks.set(dc.deck_id, (e.decks.get(dc.deck_id) || 0) + (dc.quantity || 0));
+    }
+    const list = [...m.values()].map(e => {
+      let c = 0;
+      for(const v of e.decks.values()) c += v;
+      return {...e, n: e.decks.size, avg: c / e.decks.size};
+    });
+    return {list, total: decks.size};
+  }, [rows, byId]);
+  if(err) return html`<div class="load-fail">
+    <div>${_t("Couldn't load the decklists.")}</div>
+    <button type="button" class="load-fail-retry" onClick=${() => setRetry(n => n + 1)}>${_t("Try again")}</button>
+  </div>`;
+  if(!stats) return html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`;
+  const fq = cardFamilyKey(q);
+  const list = stats.list.filter(e => !fq || e.k.includes(fq)).sort(
+    sort === "avg" ? (a, b) => b.avg - a.avg || b.n - a.n
+    : sort === "name" ? (a, b) => a.name.localeCompare(b.name)
+    : (a, b) => b.n - a.n || b.avg - a.avg || a.name.localeCompare(b.name));
+  return html`<div class="tcards">
+    <div class="tcards-bar">
+      <input type="search" class="tcards-q" value=${q} placeholder=${_t("Search cards")}
+        aria-label=${_t("Search cards")} onInput=${e => { setQ(e.target.value); setShown(TOURNEY_CARD_PAGE); }}/>
+      <select class="deck-sort-select" value=${sort} onChange=${e => setSort(e.target.value)} aria-label=${_t("Sort by")}>
+        <option value="share">${_t("Most played")}</option>
+        <option value="avg">${_t("Most copies")}</option>
+        <option value="name">${_t("Name")}</option>
+      </select>
+      <span class="muted tcards-hint">${_t("Click a card to see the decks that play it.")}</span>
+    </div>
+    <div class="tcards-head muted" aria-hidden="true">
+      <span>${_t("Card")}</span><span>${_t("Share of decks")}</span><span>${_t("Avg copies")}</span>
+    </div>
+    ${list.slice(0, shown).map(e => {
+      const pct = Math.round(1000 * e.n / stats.total) / 10;
+      const inks = tourneyInkList(e.meta?.inks && e.meta.inks.length ? e.meta.inks : [e.meta?.ink]).join("/");
+      return html`<button type="button" key=${e.k} class="tcards-row" onClick=${() => onPick({name: e.name, decks: new Set(e.decks.keys())})}
+          title=${_t("{n} of {total} decks play it", {n: e.n, total: stats.total})}>
+        <span class="tcards-name">
+          <span class="tmeta-inks">${tourneyInkIcons(inks)}</span>
+          ${e.meta?.cost != null && html`<span class="tcards-cost">${e.meta.cost}</span>`}
+          <span class="tcards-nm">${e.name}</span>
+        </span>
+        <span class="tcards-share"><span class="tmeta-bar"><i style=${{width: pct + "%"}}></i></span><span class="tmeta-pct">${pct}%</span></span>
+        <span class="tcards-avg">${e.avg.toFixed(1)}</span>
+      </button>`;
+    })}
+    ${list.length > shown && html`<div style=${{textAlign:"center",margin:"14px 0"}}>
+      <button onClick=${() => setShown(n => n + TOURNEY_CARD_PAGE)} style=${{fontSize:13,padding:"7px 14px"}}>
+        ${_t("Show {n} more", {n: Math.min(TOURNEY_CARD_PAGE, list.length - shown)})}</button>
+    </div>`}
+  </div>`;
+};
+
 // `complete` is false while only the event's top 8 is loaded (the Decks tab
 // fetches the full field on open); `total` is its real deck count meanwhile.
 const TournamentDetailView = ({tournament, results, total, complete, loadFailed, onRetryLoad, onBack, onOpenDeck, isAdmin, onEdit, onDelete, onAddDeck, onEditDeck, onDeleteDeck,
-                               theme, onCopyDecklist, onCopyDeckImage, onCopyDeckLink, onViewDeckImage, onInkClick, loading}) => {
+                               theme, onCopyDecklist, onCopyDeckImage, onCopyDeckLink, onViewDeckImage, onInkClick, loading,
+                               density, onDensity}) => {
   const [shown, setShown] = useState(TOURNEY_TILE_PAGE);
+  const [tab, setTab] = useState("decks");
+  // Narrow the deck list from the Meta tab (one ink pair) or the Cards tab
+  // (the decks that play one card).
+  const [pairFilter, setPairFilter] = useState(null);
+  const [cardFilter, setCardFilter] = useState(null);
   // A /decks?tourney= link lands here before the tournament list has
   // arrived; saying "not found" then was a false claim about a real event.
   if(!tournament && loading) return html`<div class="muted deck-feed-state">${_t("Loading tournament…")}</div>`;
@@ -58430,6 +58591,12 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
     return ar - br;
   });
   const deckCount = complete ? sorted.length : (total ?? sorted.length);
+  const visible = sorted.filter(r => (pairFilter == null || tourneyInkList(r.deck_inks).join("/") === pairFilter)
+    && (!cardFilter || cardFilter.decks.has(r.deck_id)));
+  // A Super Sealed "deck" is one player's pool: its card counts say what was
+  // opened, not what anyone chose to play.
+  const hasCards = tournament.format !== "sealed";
+  const compact = density === "compact";
   return html`<div>
     <div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
       <button onClick=${onBack} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
@@ -58451,20 +58618,41 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
       ${onInkClick && html`<div class="muted" style=${{fontSize:11,marginTop:6}}>
         ${_t("Tip: click an ink shield on any deck to browse every tournament deck in that ink.")}</div>`}
     </div>
-    ${sorted.length === 0
+    ${sorted.length > 1 && html`<div class="tdetail-tabs">
+      <div class="seg-toggle" role="group" aria-label=${_t("Show")}>
+        <button class=${tab === "decks" ? "active" : ""} aria-pressed=${tab === "decks"} onClick=${() => setTab("decks")}>${_t("Decks")}</button>
+        <button class=${tab === "meta" ? "active" : ""} aria-pressed=${tab === "meta"} onClick=${() => setTab("meta")}>${_t("Ink pairs")}</button>
+        ${hasCards && html`<button class=${tab === "cards" ? "active" : ""} aria-pressed=${tab === "cards"} onClick=${() => setTab("cards")}>${_t("Card stats")}</button>`}
+      </div>
+      ${tab === "decks" && onDensity && html`<div class="seg-toggle" role="group" aria-label=${_t("Density")}>
+        <button class=${!compact ? "active" : ""} aria-pressed=${!compact} onClick=${() => onDensity("cards")}>${_t("▦ Cards")}</button>
+        <button class=${compact ? "active" : ""} aria-pressed=${compact} onClick=${() => onDensity("compact")}>${_t("☰ Compact")}</button>
+      </div>`}
+    </div>`}
+    ${tab === "meta" && complete && html`<${TournamentInkBreakdown} results=${sorted} numPlayers=${tournament.num_players}
+      onPick=${k => { setPairFilter(k); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); }}/>`}
+    ${tab === "cards" && complete && html`<${TournamentCardStats} tid=${tournament.id} results=${sorted}
+      onPick=${c => { setCardFilter(c); setPairFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); }}/>`}
+    ${tab === "decks" && (pairFilter != null || cardFilter) && html`<div class="tdetail-filter">
+      <span class="muted">${visible.length === 1 ? _t("1 deck") : _t("{n} decks", {n: visible.length})}</span>
+      <button type="button" class="deck-filter-clear" title=${_t("Show every deck")}
+        onClick=${() => { setPairFilter(null); setCardFilter(null); }}>
+        ${cardFilter ? _t("Playing {card}", {card: cardFilter.name}) : tourneyInkLabel(pairFilter)} ✕</button>
+    </div>`}
+    ${tab !== "decks" ? null : sorted.length === 0
       ? html`<div class="muted" style=${{fontSize:13,padding:"24px 0",textAlign:"center"}}>${_t("No decks linked to this tournament.")}${isAdmin ? " " + _t("Click + Add deck above.") : ""}</div>`
-      : html`<div class="deck-list">
-          ${sorted.slice(0, shown).map(r => html`<${TournamentDeckTile} key=${r.result_id}
-            r=${r} theme=${theme} isAdmin=${isAdmin}
+      : html`<div class=${compact ? "tdeck-compact-list" : "deck-list"}>
+          ${visible.slice(0, shown).map(r => html`<${TournamentDeckTile} key=${r.result_id}
+            r=${r} theme=${theme} isAdmin=${isAdmin} compact=${compact}
             onOpenDeck=${onOpenDeck}
             onCopyDeckLink=${onCopyDeckLink} onCopyDecklist=${onCopyDecklist} onCopyDeckImage=${onCopyDeckImage}
             onViewDeckImage=${onViewDeckImage}
             onEditDeck=${onEditDeck} onDeleteDeck=${onDeleteDeck}
             onInkClick=${onInkClick}/>`)}
         </div>`}
-    ${sorted.length > shown && html`<div style=${{textAlign:"center",margin:"14px 0"}}>
+    ${tab === "decks" && visible.length > shown && html`<div style=${{textAlign:"center",margin:"14px 0"}}>
       <button onClick=${()=>setShown(n => n + TOURNEY_TILE_PAGE)} style=${{fontSize:13,padding:"7px 14px"}}>
-        ${_t("Show {n} more", {n: Math.min(TOURNEY_TILE_PAGE, sorted.length - shown)})}</button>
+        ${_t("Show {n} more", {n: Math.min(TOURNEY_TILE_PAGE, visible.length - shown)})}</button>
     </div>`}
     ${!complete && sorted.length > 0 && (loadFailed
       ? html`<div class="load-fail">
@@ -61830,7 +62018,8 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
             onCopyDeckImage=${copyDeckImageFromResult}
             onCopyDeckLink=${copyDeckLinkFromResult}
             onViewDeckImage=${viewDeckImageFromResult}
-            onInkClick=${goAllDecksWithInk}/>`
+            onInkClick=${goAllDecksWithInk}
+            density=${tourneyDensity} onDensity=${setTourneyDensity}/>`
         : tourneyDeckView === "alldecks"
           ? html`<div>
               <div class="tournament-alldecks-bar">
@@ -61850,7 +62039,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                   <div class="seg-toggle tourney-density-seg" role="group" aria-label=${_t("Density")}>
                     ${[["cards","▦ Cards"],["compact","☰ Compact"]].map(([k,l]) => html`<button key=${k}
                       class=${tourneyDensity===k?"active":""}
-                      onClick=${()=>setTourneyDensity(k)}>${l}</button>`)}
+                      onClick=${()=>setTourneyDensity(k)}>${_t(l)}</button>`)}
                   </div>
                   ${(inkFilter.size > 0 || tourneyFormat !== "all" || tourneyEvent !== "all") && html`<button class="deck-filter-clear"
                     onClick=${()=>{ setInkFilter(new Set()); setTourneyFormat("all"); setTourneyEvent("all"); }}>${_t("✕ Clear filters")}</button>`}

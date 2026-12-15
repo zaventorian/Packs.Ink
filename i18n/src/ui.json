@@ -3357,5 +3357,22 @@
  "Draw odds": ["ドロー確率", "Ziehwahrscheinlichkeit", "Probabilités de pioche", "Probabilità di pesca"],
  "Turn 3, on the play": ["3ターン目（先攻）", "Zug 3, als Startspieler", "Tour 3, en premier", "Turno 3, di mano"],
  "Turn 3, on the draw": ["3ターン目（後攻）", "Zug 3, als zweiter Spieler", "Tour 3, en second", "Turno 3, di pesca"],
- "Chance of at least one copy in a {size}-card deck, before any mulligan.": ["{size}枚のデッキで1枚以上引く確率（マリガン前）。", "Chance auf mindestens ein Exemplar in einem Deck mit {size} Karten, vor einem Mulligan.", "Chance d'avoir au moins un exemplaire dans un deck de {size} cartes, avant tout mulligan.", "Probabilità di almeno una copia in un mazzo da {size} carte, prima di un mulligan."]
+ "Chance of at least one copy in a {size}-card deck, before any mulligan.": ["{size}枚のデッキで1枚以上引く確率（マリガン前）。", "Chance auf mindestens ein Exemplar in einem Deck mit {size} Karten, vor einem Mulligan.", "Chance d'avoir au moins un exemplaire dans un deck de {size} cartes, avant tout mulligan.", "Probabilità di almeno una copia in un mazzo da {size} carte, prima di un mulligan."],
+ "Ink pairs": ["インクの組み合わせ", "Farbkombinationen", "Paires d'encres", "Coppie di inchiostri"],
+ "Card stats": ["カードの統計", "Kartenstatistik", "Stats des cartes", "Statistiche delle carte"],
+ "▦ Cards": ["▦ カード", "▦ Karten", "▦ Cartes", "▦ Carte"],
+ "☰ Compact": ["☰ リスト", "☰ Kompakt", "☰ Compact", "☰ Compatto"],
+ "Show these decks": ["これらのデッキを表示", "Diese Decks zeigen", "Afficher ces decks", "Mostra questi mazzi"],
+ "Show every deck": ["すべてのデッキを表示", "Alle Decks zeigen", "Afficher tous les decks", "Mostra tutti i mazzi"],
+ "Playing {card}": ["{card}を採用", "Mit {card}", "Avec {card}", "Con {card}"],
+ "Best: {place}": ["最高順位：{place}", "Bestes: {place}", "Meilleur : {place}", "Migliore: {place}"],
+ "From the {n} decklists we have; {p} people played.": ["手元にある{n}件のデッキリストから集計（参加者{p}人）。", "Aus den {n} Decklisten, die uns vorliegen; {p} Personen haben gespielt.", "D'après les {n} listes que nous avons ; {p} joueurs ont participé.", "Dalle {n} liste che abbiamo; hanno giocato {p} persone."],
+ "Loading decklists…": ["デッキリストを読み込み中…", "Decklisten werden geladen…", "Chargement des listes…", "Caricamento delle liste…"],
+ "Couldn't load the decklists.": ["デッキリストを読み込めませんでした。", "Die Decklisten konnten nicht geladen werden.", "Impossible de charger les listes.", "Impossibile caricare le liste."],
+ "Most played": ["採用率順", "Am häufigsten gespielt", "Les plus jouées", "Più giocate"],
+ "Most copies": ["平均枚数順", "Meiste Exemplare", "Le plus d'exemplaires", "Più copie"],
+ "Click a card to see the decks that play it.": ["カードをクリックすると、それを採用したデッキが表示されます。", "Klicke auf eine Karte, um die Decks zu sehen, die sie spielen.", "Cliquez sur une carte pour voir les decks qui la jouent.", "Clicca su una carta per vedere i mazzi che la giocano."],
+ "Share of decks": ["採用率", "Anteil der Decks", "Part des decks", "Quota di mazzi"],
+ "Avg copies": ["平均枚数", "Ø Exemplare", "Exemplaires moy.", "Copie medie"],
+ "{n} of {total} decks play it": ["{total}デッキ中{n}デッキが採用", "{n} von {total} Decks spielen sie", "{n} decks sur {total} la jouent", "{n} mazzi su {total} la giocano"]
 }
