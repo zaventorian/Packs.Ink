@@ -64194,9 +64194,24 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
       if(!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push({...c, meta});
     }
+    // Set sections run oldest release first. A set's key is its release rank;
+    // an Extras row keeps its origin set_id, so that bucket is pinned last
+    // (with Unknown) instead of taking whichever origin set it saw first.
+    const setRank = new Map();
+    if(groupBy === "set"){
+      for(const [k, items] of buckets){
+        const r = (k === EXTRAS_SET_NAME || k === "Unknown") ? null
+          : items.map(it => _setRankById.get(it.meta?.set_id)).filter(Boolean).sort()[0];
+        setRank.set(k, r || "9999");
+      }
+    }
     // Deterministic section order: rarity uses RARS ladder; cost numeric;
-    // others alphabetical.
+    // set by release; others alphabetical.
     const sectionOrder = (a, b) => {
+      if(groupBy === "set"){
+        const ra = setRank.get(a), rb = setRank.get(b);
+        return ra < rb ? -1 : ra > rb ? 1 : a.localeCompare(b);
+      }
       if(groupBy === "rarity"){
         const idx = (k) => { const i = RARS.indexOf(k); return i < 0 ? 999 : i; };
         return idx(a) - idx(b);
