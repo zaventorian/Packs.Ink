@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=577">
+<link rel="stylesheet" href="styles.css?v=578">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -58436,14 +58436,19 @@ const tourneyInkIcons = (key) => (key ? key.split("/") : []).map(i => INK_ICONS[
 // [ink pair, label, signature card]: a deck in that pair with 2+ copies of the
 // card (English cardFamilyKey name) is that archetype; first match wins, so
 // Circle sits above Songs (Circle lists run the songs too). Names follow
-// inkDecks' and stay English, as players say them. Fitted to the Hyperia City
-// Core meta: it reproduces inkDecks' Worlds 2026 labels 38 of 38, and the
-// signature cards come from inkDecks' Core meta page (12/15). Older or
-// other-format events fall back to the ink pair. An admin override
+// inkDecks' and stay English, as players say them. Checked deck by deck
+// against inkDecks' own labels (12/15): of the decks a rule names, 481/485 at
+// DLC Bangkok and 100/101 at Ch'Nordcana Days 4 carry inkDecks' name; the
+// rest show their pair. A pair keeps a rule only where one card
+// tells its archetypes apart; Amber/Steel (Aggro / Steelsong / Lilo & Stitch),
+// Amber/Ruby and Amethyst/Steel Midrange had none, so they show the ink pair:
+// a plain pair is honest, a wrong name is not. An admin override
 // (tournament_decks.archetype, migration 211) beats the rule everywhere.
-// Two decks share "Aggro" (A/E and A/St), so group by pair + label, never label.
+// Two decks can share a name, so group by pair + label, never label alone.
+// `since`: inkDecks files Lorca-Breizh (10/24) under Set 13 Core, so the
+// Hyperia City meta starts after it; `until` = Into the Inkdark's release.
 const TOURNEY_ARCHETYPES = {
-  format: "core", since: "2026-10-16",
+  format: "core", since: "2026-10-25", until: "2027-02-05",
   rules: [
     ["Amber/Emerald", "Circle", "circle of life"],
     ["Amber/Emerald", "Aggro", "pocahontas - guiding the tribe"],
@@ -58451,13 +58456,11 @@ const TOURNEY_ARCHETYPES = {
     ["Amber/Amethyst", "Merida", "merida - wisp conjurer"],
     ["Amber/Amethyst", "Pocahontas", "pocahontas - following the wind"],
     ["Amber/Amethyst", "Midrange", "demona - scourge of the wyvern clan"],
-    ["Amber/Ruby", "Actions", "olaf - snowman of action"],
     ["Amber/Sapphire", "Detectives", "judy hopps - lead detective"],
     ["Amber/Sapphire", "Princesses", "cinderella - dream come true"],
-    ["Amber/Steel", "Aggro", "lilo & stitch - fun-loving friends"],
     ["Amethyst/Emerald", "Retro", "retro evolution device"],
     ["Amethyst/Ruby", "Midrange", "demona - scourge of the wyvern clan"],
-    ["Amethyst/Steel", "Midrange", "demona - scourge of the wyvern clan"],
+    ["Amethyst/Steel", "Shere Khan", "luisa madrigal - pushing through"],
     ["Emerald/Ruby", "Actions", "improvise"],
     ["Emerald/Sapphire", "Mickey & Minnie", "mickey mouse & minnie mouse - adventuring duo"],
     ["Emerald/Steel", "Evasive", "vixey - forest friend"],
@@ -58465,7 +58468,7 @@ const TOURNEY_ARCHETYPES = {
   ],
 };
 const tourneyArchetypesApply = (t) => !!t && t.format === TOURNEY_ARCHETYPES.format
-  && !!t.event_date && t.event_date >= TOURNEY_ARCHETYPES.since;
+  && !!t.event_date && t.event_date >= TOURNEY_ARCHETYPES.since && t.event_date < TOURNEY_ARCHETYPES.until;
 // deck id -> rule label, for the decks a rule matches.
 const classifyTourneyArchetypes = (rows, raw, pairByDeck) => {
   const sig = new Set(TOURNEY_ARCHETYPES.rules.map(r => r[2]));
@@ -58493,7 +58496,8 @@ const classifyTourneyArchetypes = (rows, raw, pairByDeck) => {
   return out;
 };
 // An event's rule labels, once its decklists load (the same cached fetch the
-// Card stats tab reads). null while loading or when the rules don't apply.
+// Card stats tab reads). map is null while loading or when the rules don't
+// apply; failed + retry drive the tab's error state.
 const useTourneyArchetypes = (tournament, results, complete) => {
   const raw = useContext(CatalogContext);
   const on = complete && tourneyArchetypesApply(tournament);
@@ -58503,15 +58507,19 @@ const useTourneyArchetypes = (tournament, results, complete) => {
     return m;
   }, [on, results]);
   const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const tid = tournament ? tournament.id : null;
   useEffect(() => {
     setRows(null);
+    setFailed(false);
     if(!on || !pairByDeck.size) return;
     let live = true;
-    fetchEventDecklists(tid, [...pairByDeck.keys()]).then(r => { if(live) setRows(r); }, () => {});
+    fetchEventDecklists(tid, [...pairByDeck.keys()]).then(r => { if(live) setRows(r); }, () => { if(live) setFailed(true); });
     return () => { live = false; };
-  }, [on, tid, pairByDeck]);
-  return useMemo(() => rows ? classifyTourneyArchetypes(rows, raw, pairByDeck) : null, [rows, raw, pairByDeck]);
+  }, [on, tid, pairByDeck, attempt]);
+  const map = useMemo(() => rows ? classifyTourneyArchetypes(rows, raw, pairByDeck) : null, [rows, raw, pairByDeck]);
+  return {map, failed, retry: () => setAttempt(n => n + 1)};
 };
 // A result's label: the admin's, else the rule's, else null (show the pair).
 const tourneyArchetypeOf = (r, ruleMap) => r.archetype || (ruleMap && r.deck_id && ruleMap.get(r.deck_id)) || null;
@@ -58682,7 +58690,8 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
   // {key, arch}: a tourneyGroupKey, by archetype (arch) or by ink pair.
   const [pairFilter, setPairFilter] = useState(null);
   const [cardFilter, setCardFilter] = useState(null);
-  const ruleArch = useTourneyArchetypes(tournament, results, complete);
+  const archState = useTourneyArchetypes(tournament, results, complete);
+  const ruleArch = archState.map;
   const archOf = useCallback(r => tourneyArchetypeOf(r, ruleArch), [ruleArch]);
   // A /decks?tourney= link lands here before the tournament list has
   // arrived; saying "not found" then was a false claim about a real event.
@@ -58737,7 +58746,12 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
       </div>`}
     </div>`}
     ${tab === "arch" && complete && (rulesApply && !ruleArch
-      ? html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`
+      ? (archState.failed
+        ? html`<div class="load-fail">
+            <div>${_t("Couldn't load the decklists.")}</div>
+            <button type="button" class="load-fail-retry" onClick=${archState.retry}>${_t("Try again")}</button>
+          </div>`
+        : html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`)
       : html`<${TournamentInkBreakdown} results=${sorted} numPlayers=${tournament.num_players} archOf=${archOf} onPick=${pickGroup(true)}/>`)}
     ${tab === "meta" && complete && html`<${TournamentInkBreakdown} results=${sorted} numPlayers=${tournament.num_players}
       onPick=${pickGroup(false)}/>`}
