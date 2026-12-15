@@ -3374,5 +3374,9 @@
  "Click a card to see the decks that play it.": ["カードをクリックすると、それを採用したデッキが表示されます。", "Klicke auf eine Karte, um die Decks zu sehen, die sie spielen.", "Cliquez sur une carte pour voir les decks qui la jouent.", "Clicca su una carta per vedere i mazzi che la giocano."],
  "Share of decks": ["採用率", "Anteil der Decks", "Part des decks", "Quota di mazzi"],
  "Avg copies": ["平均枚数", "Ø Exemplare", "Exemplaires moy.", "Copie medie"],
- "{n} of {total} decks play it": ["{total}デッキ中{n}デッキが採用", "{n} von {total} Decks spielen sie", "{n} decks sur {total} la jouent", "{n} mazzi su {total} la giocano"]
+ "{n} of {total} decks play it": ["{total}デッキ中{n}デッキが採用", "{n} von {total} Decks spielen sie", "{n} decks sur {total} la jouent", "{n} mazzi su {total} la giocano"],
+ "Archetypes": ["アーキタイプ", "Archetypen", "Archétypes", "Archetipi"],
+ "Archetype": ["アーキタイプ", "Archetyp", "Archétype", "Archetipo"],
+ "{name} (from its cards)": ["{name}（カードから判定）", "{name} (aus den Karten)", "{name} (d'après ses cartes)", "{name} (dalle sue carte)"],
+ "Blank shows the ink pair": ["空欄ならインクの組み合わせを表示", "Leer zeigt die Farbkombination", "Vide : la paire d'encres s'affiche", "Se vuoto, mostra la coppia di inchiostri"]
 }

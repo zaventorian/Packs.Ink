@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="23", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="24", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=577">
+<link rel="stylesheet" href="styles.css?v=578">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -58275,7 +58275,7 @@ function cheapestCardPrice(rowsForCardId){
 //   the all-decks grid where tiles span multiple events).
 // - `compact`: single-line row instead of a card. Same data, same actions
 //   (icon-only), sized so a few hundred decks stay scannable in one list.
-const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact,
+const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact, archetype,
                              onOpenDeck, onCopyDeckLink, onCopyDecklist, onCopyDeckImage, onViewDeckImage,
                              onEditDeck, onDeleteDeck, onInkClick}) => {
   const tints = DARK_THEMES_GLOBAL.has(theme) ? INK_TINT_DARK : INK_TINT_LIGHT;
@@ -58305,6 +58305,8 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact,
   // "by <player>" carries the tile. isInkOnlyName still matters for rows
   // uploaded before migration 117 nulled those autofilled names out.
   const titleText = (isInkOnlyName || !rawName) ? null : rawName;
+  // The event view passes its rule label; elsewhere only an admin's shows.
+  const arch = archetype || r.archetype || null;
   const bg = buildBg(inks);
   const hasDeck = !!r.deck_id;
   const tileHref = hasDeck
@@ -58329,6 +58331,7 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact,
         onClick=${navHandler((e)=>hasDeck && onOpenDeck && onOpenDeck(r.deck_id, r.deck_share_token))}>
       <span class="tdc-place" title=${_t("Placed {place}", {place: localizePlace(r.place) || "—"})}>${uiIcon("trophy", 12)} ${r.place || "—"}</span>
       ${inks.length > 0 && inkShields("tdc-inks")}
+      ${arch && html`<span class="tdc-arch">${arch}</span>`}
       ${titleText && html`<span class="tdc-title">${titleText}</span>`}
       <span class="tdc-by muted">${playerName}</span>
       ${showEvent && event && html`<span class="tdc-event muted" title=${event.name}>${event.name}</span>`}
@@ -58367,8 +58370,9 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact,
       <span class="dct-place">${r.place || "—"}</span>
       <span class="dct-name">${_t("by {name}", {name: playerName})}</span>
     </div>
-    ${inks.length > 0 && html`<div class="deck-card-chips">
-      ${inkShields("deck-card-inks")}
+    ${(inks.length > 0 || arch) && html`<div class="deck-card-chips">
+      ${inks.length > 0 && inkShields("deck-card-inks")}
+      ${arch && html`<span class="deck-card-arch">${arch}</span>`}
     </div>`}
     ${onViewDeckImage && html`<button class="deck-card-preview" disabled=${!hasDeck}
       onClick=${e=>{e.stopPropagation(); onViewDeckImage(r);}}
@@ -58428,18 +58432,121 @@ const tourneyInkLabel = (key) => key ? key.split("/").map(i => _term("ink", i)).
 const tourneyInkIcons = (key) => (key ? key.split("/") : []).map(i => INK_ICONS[i]
   ? html`<img key=${i} src=${INK_ICONS[i]} alt="" width="18" height="18"/>` : null);
 
-const TournamentInkBreakdown = ({results, numPlayers, onPick}) => {
+// ── Archetypes (2026-12-15) ──────────────────────────────────────────────────
+// [ink pair, label, signature card]: a deck in that pair with 2+ copies of the
+// card (English cardFamilyKey name) is that archetype; first match wins, so
+// Circle sits above Songs (Circle lists run the songs too). Names follow
+// inkDecks' and stay English, as players say them. Checked deck by deck
+// against inkDecks' own labels (12/15): of the decks a rule names, 481/485 at
+// DLC Bangkok and 100/101 at Ch'Nordcana Days 4 carry inkDecks' name; the
+// rest show their pair. A pair keeps a rule only where one card
+// tells its archetypes apart; Amber/Steel (Aggro / Steelsong / Lilo & Stitch),
+// Amber/Ruby and Amethyst/Steel Midrange had none, so they show the ink pair:
+// a plain pair is honest, a wrong name is not. An admin override
+// (tournament_decks.archetype, migration 211) beats the rule everywhere.
+// Two decks can share a name, so group by pair + label, never label alone.
+// `since`: inkDecks files Lorca-Breizh (10/24) under Set 13 Core, so the
+// Hyperia City meta starts after it; `until` = Into the Inkdark's release.
+const TOURNEY_ARCHETYPES = {
+  format: "core", since: "2026-10-25", until: "2027-02-05",
+  rules: [
+    ["Amber/Emerald", "Circle", "circle of life"],
+    ["Amber/Emerald", "Aggro", "pocahontas - guiding the tribe"],
+    ["Amber/Emerald", "Songs", "malicious, mean, and scary"],
+    ["Amber/Amethyst", "Merida", "merida - wisp conjurer"],
+    ["Amber/Amethyst", "Pocahontas", "pocahontas - following the wind"],
+    ["Amber/Amethyst", "Midrange", "demona - scourge of the wyvern clan"],
+    ["Amber/Sapphire", "Detectives", "judy hopps - lead detective"],
+    ["Amber/Sapphire", "Princesses", "cinderella - dream come true"],
+    ["Amethyst/Emerald", "Retro", "retro evolution device"],
+    ["Amethyst/Ruby", "Midrange", "demona - scourge of the wyvern clan"],
+    ["Amethyst/Steel", "Shere Khan", "luisa madrigal - pushing through"],
+    ["Emerald/Ruby", "Actions", "improvise"],
+    ["Emerald/Sapphire", "Mickey & Minnie", "mickey mouse & minnie mouse - adventuring duo"],
+    ["Emerald/Steel", "Evasive", "vixey - forest friend"],
+    ["Sapphire/Steel", "Princesses", "merida - formidable archer"],
+  ],
+};
+const tourneyArchetypesApply = (t) => !!t && t.format === TOURNEY_ARCHETYPES.format
+  && !!t.event_date && t.event_date >= TOURNEY_ARCHETYPES.since && t.event_date < TOURNEY_ARCHETYPES.until;
+// deck id -> rule label, for the decks a rule matches.
+const classifyTourneyArchetypes = (rows, raw, pairByDeck) => {
+  const sig = new Set(TOURNEY_ARCHETYPES.rules.map(r => r[2]));
+  const keyById = new Map();
+  for(const c of raw || []){
+    if(!c || !c.card_id || keyById.has(c.card_id)) continue;
+    const k = cardFamilyKey(c["Product Name"]);
+    if(sig.has(k)) keyById.set(c.card_id, k);
+  }
+  const qty = new Map();
+  for(const dc of rows || []){
+    const k = keyById.get(dc.card_id);
+    if(!k) continue;
+    let m = qty.get(dc.deck_id);
+    if(!m) qty.set(dc.deck_id, m = new Map());
+    m.set(k, (m.get(k) || 0) + (dc.quantity || 0));
+  }
+  const out = new Map();
+  for(const [deck, pair] of pairByDeck){
+    const m = qty.get(deck);
+    if(!m) continue;
+    const hit = TOURNEY_ARCHETYPES.rules.find(([p, , k]) => p === pair && (m.get(k) || 0) >= 2);
+    if(hit) out.set(deck, hit[1]);
+  }
+  return out;
+};
+// An event's rule labels, once its decklists load (the same cached fetch the
+// Card stats tab reads). map is null while loading or when the rules don't
+// apply; failed + retry drive the tab's error state.
+const useTourneyArchetypes = (tournament, results, complete) => {
+  const raw = useContext(CatalogContext);
+  const on = complete && tourneyArchetypesApply(tournament);
+  const pairByDeck = useMemo(() => {
+    const m = new Map();
+    if(on) for(const r of results || []) if(r.deck_id) m.set(r.deck_id, tourneyInkList(r.deck_inks).join("/"));
+    return m;
+  }, [on, results]);
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const tid = tournament ? tournament.id : null;
+  useEffect(() => {
+    setRows(null);
+    setFailed(false);
+    if(!on || !pairByDeck.size) return;
+    let live = true;
+    fetchEventDecklists(tid, [...pairByDeck.keys()]).then(r => { if(live) setRows(r); }, () => { if(live) setFailed(true); });
+    return () => { live = false; };
+  }, [on, tid, pairByDeck, attempt]);
+  const map = useMemo(() => rows ? classifyTourneyArchetypes(rows, raw, pairByDeck) : null, [rows, raw, pairByDeck]);
+  return {map, failed, retry: () => setAttempt(n => n + 1)};
+};
+// A result's label: the admin's, else the rule's, else null (show the pair).
+const tourneyArchetypeOf = (r, ruleMap) => r.archetype || (ruleMap && r.deck_id && ruleMap.get(r.deck_id)) || null;
+
+// Grouping key of a result: its ink pair, or with `archOf` "pair|label"
+// (label "" when nothing names the deck; it then shows as its pair).
+const tourneyGroupKey = (r, archOf) => {
+  const pair = tourneyInkList(r.deck_inks).join("/");
+  return archOf ? pair + "|" + (archOf(r) || "") : pair;
+};
+const tourneyGroupLabel = (key) => {
+  const i = key ? key.indexOf("|") : -1;
+  if(i < 0) return tourneyInkLabel(key);
+  return key.slice(i + 1) || tourneyInkLabel(key.slice(0, i));
+};
+const TournamentInkBreakdown = ({results, numPlayers, onPick, archOf}) => {
   const rows = useMemo(() => {
     const m = new Map();
     for(const r of results || []){
-      const k = tourneyInkList(r.deck_inks).join("/");
+      const k = tourneyGroupKey(r, archOf);
       let e = m.get(k);
       if(!e) m.set(k, e = {key: k, n: 0, best: null});
       e.n++;
       if(r.place && r.place_rank != null && (!e.best || r.place_rank < e.best.place_rank)) e.best = r;
     }
     return [...m.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
-  }, [results]);
+  }, [results, archOf]);
   const total = (results || []).length;
   if(!total) return null;
   return html`<div class="tmeta">
@@ -58449,8 +58556,8 @@ const TournamentInkBreakdown = ({results, numPlayers, onPick}) => {
       const pct = Math.round(1000 * e.n / total) / 10;
       return html`<button type="button" key=${e.key} class="tmeta-row" onClick=${() => onPick(e.key)}
           title=${_t("Show these decks")}>
-        <span class="tmeta-inks">${tourneyInkIcons(e.key)}</span>
-        <span class="tmeta-name">${tourneyInkLabel(e.key)}</span>
+        <span class="tmeta-inks">${tourneyInkIcons(e.key.split("|")[0])}</span>
+        <span class="tmeta-name">${tourneyGroupLabel(e.key)}</span>
         <span class="tmeta-bar"><i style=${{width: pct + "%"}}></i></span>
         <span class="tmeta-pct">${pct}%</span>
         <span class="tmeta-n muted">${e.n === 1 ? _t("1 deck") : _t("{n} decks", {n: e.n})}</span>
@@ -58580,8 +58687,12 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
   const [tab, setTab] = useState("decks");
   // Narrow the deck list from the Meta tab (one ink pair) or the Cards tab
   // (the decks that play one card).
+  // {key, arch}: a tourneyGroupKey, by archetype (arch) or by ink pair.
   const [pairFilter, setPairFilter] = useState(null);
   const [cardFilter, setCardFilter] = useState(null);
+  const archState = useTourneyArchetypes(tournament, results, complete);
+  const ruleArch = archState.map;
+  const archOf = useCallback(r => tourneyArchetypeOf(r, ruleArch), [ruleArch]);
   // A /decks?tourney= link lands here before the tournament list has
   // arrived; saying "not found" then was a false claim about a real event.
   if(!tournament && loading) return html`<div class="muted deck-feed-state">${_t("Loading tournament…")}</div>`;
@@ -58592,12 +58703,15 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
     return ar - br;
   });
   const deckCount = complete ? sorted.length : (total ?? sorted.length);
-  const visible = sorted.filter(r => (pairFilter == null || tourneyInkList(r.deck_inks).join("/") === pairFilter)
+  const visible = sorted.filter(r => (pairFilter == null || tourneyGroupKey(r, pairFilter.arch ? archOf : null) === pairFilter.key)
     && (!cardFilter || cardFilter.decks.has(r.deck_id)));
   // A Super Sealed "deck" is one player's pool: its card counts say what was
   // opened, not what anyone chose to play.
   const hasCards = tournament.format !== "sealed";
   const compact = density === "compact";
+  const rulesApply = tourneyArchetypesApply(tournament);
+  const hasArch = rulesApply || sorted.some(r => r.archetype);
+  const pickGroup = (arch) => k => { setPairFilter({key: k, arch}); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); };
   return html`<div>
     <div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
       <button onClick=${onBack} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
@@ -58622,6 +58736,7 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
     ${sorted.length > 1 && html`<div class="tdetail-tabs">
       <div class="seg-toggle" role="group" aria-label=${_t("Show")}>
         <button class=${tab === "decks" ? "active" : ""} aria-pressed=${tab === "decks"} onClick=${() => setTab("decks")}>${_t("Decks")}</button>
+        ${hasArch && html`<button class=${tab === "arch" ? "active" : ""} aria-pressed=${tab === "arch"} onClick=${() => setTab("arch")}>${_t("Archetypes")}</button>`}
         <button class=${tab === "meta" ? "active" : ""} aria-pressed=${tab === "meta"} onClick=${() => setTab("meta")}>${_t("Ink pairs")}</button>
         ${hasCards && html`<button class=${tab === "cards" ? "active" : ""} aria-pressed=${tab === "cards"} onClick=${() => setTab("cards")}>${_t("Card stats")}</button>`}
       </div>
@@ -58630,21 +58745,29 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
         <button class=${compact ? "active" : ""} aria-pressed=${compact} onClick=${() => onDensity("compact")}>${_t("☰ Compact")}</button>
       </div>`}
     </div>`}
+    ${tab === "arch" && complete && (rulesApply && !ruleArch
+      ? (archState.failed
+        ? html`<div class="load-fail">
+            <div>${_t("Couldn't load the decklists.")}</div>
+            <button type="button" class="load-fail-retry" onClick=${archState.retry}>${_t("Try again")}</button>
+          </div>`
+        : html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`)
+      : html`<${TournamentInkBreakdown} results=${sorted} numPlayers=${tournament.num_players} archOf=${archOf} onPick=${pickGroup(true)}/>`)}
     ${tab === "meta" && complete && html`<${TournamentInkBreakdown} results=${sorted} numPlayers=${tournament.num_players}
-      onPick=${k => { setPairFilter(k); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); }}/>`}
+      onPick=${pickGroup(false)}/>`}
     ${tab === "cards" && complete && html`<${TournamentCardStats} tid=${tournament.id} results=${sorted}
       onPick=${c => { setCardFilter(c); setPairFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); }}/>`}
     ${tab === "decks" && (pairFilter != null || cardFilter) && html`<div class="tdetail-filter">
       <span class="muted">${visible.length === 1 ? _t("1 deck") : _t("{n} decks", {n: visible.length})}</span>
       <button type="button" class="deck-filter-clear" title=${_t("Show every deck")}
         onClick=${() => { setPairFilter(null); setCardFilter(null); }}>
-        ${cardFilter ? _t("Playing {card}", {card: cardFilter.name}) : tourneyInkLabel(pairFilter)} ✕</button>
+        ${cardFilter ? _t("Playing {card}", {card: cardFilter.name}) : tourneyGroupLabel(pairFilter.key)} ✕</button>
     </div>`}
     ${tab !== "decks" ? null : sorted.length === 0
       ? html`<div class="muted" style=${{fontSize:13,padding:"24px 0",textAlign:"center"}}>${_t("No decks linked to this tournament.")}${isAdmin ? " " + _t("Click + Add deck above.") : ""}</div>`
       : html`<div class=${compact ? "tdeck-compact-list" : "deck-list"}>
           ${visible.slice(0, shown).map(r => html`<${TournamentDeckTile} key=${r.result_id}
-            r=${r} theme=${theme} isAdmin=${isAdmin} compact=${compact}
+            r=${r} theme=${theme} isAdmin=${isAdmin} compact=${compact} archetype=${archOf(r)}
             onOpenDeck=${onOpenDeck}
             onCopyDeckLink=${onCopyDeckLink} onCopyDecklist=${onCopyDecklist} onCopyDeckImage=${onCopyDeckImage}
             onViewDeckImage=${onViewDeckImage}
@@ -58838,6 +58961,9 @@ const TournamentDeckEditModal = ({tournament, result, raw, onClose, onSaved}) =>
   const [place, setPlace] = useState(result?.place || "");
   const [playerName, setPlayerName] = useState(result?.player_name || "");
   const [deckName, setDeckName] = useState(result?.deck_name || "");
+  // Archetype override (edit only): blank = the rule's label, shown as the placeholder.
+  const [arch, setArch] = useState(result?.archetype || "");
+  const [ruleArch, setRuleArch] = useState(null);
   const [deckText, setDeckText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -58862,7 +58988,13 @@ const TournamentDeckEditModal = ({tournament, result, raw, onClose, onSaved}) =>
           .eq("deck_id", result.deck_id);
         if(cancelled) return;
         if(e){ setError("Couldn't load deck cards: " + e.message); setLoaded(true); return; }
-        const lines = (await decDeckCards(data || [])).map(dc => {
+        const decoded = await decDeckCards(data || []);
+        if(tourneyArchetypesApply(tournament)){
+          const pair = tourneyInkList(result.deck_inks).join("/");
+          setRuleArch(classifyTourneyArchetypes(decoded.map(dc => ({...dc, deck_id: result.deck_id})), raw,
+            new Map([[result.deck_id, pair]])).get(result.deck_id) || null);
+        }
+        const lines = decoded.map(dc => {
           const c = cardById[dc.card_id];
           const name = c?.["Product Name"] || dc.card_id;
           return `${dc.quantity} ${name}`;
@@ -58924,6 +59056,12 @@ const TournamentDeckEditModal = ({tournament, result, raw, onClose, onSaved}) =>
           p_cards: entries.map(e => ({card_id: e.card_id, quantity: e.quantity})),
         });
         if(cardsRes.error) throw cardsRes.error;
+        if(arch.trim() !== (result.archetype || "")){
+          const archRes = await sbClient.rpc("admin_set_tournament_deck_archetype", {
+            p_result_id: result.result_id, p_archetype: arch.trim() || null,
+          });
+          if(archRes.error) throw archRes.error;
+        }
       } else {
         const addRes = await sbClient.rpc("admin_add_tournament_deck", {
           p_tid: tournament.id,
@@ -58972,6 +59110,12 @@ const TournamentDeckEditModal = ({tournament, result, raw, onClose, onSaved}) =>
                   style=${{width:"100%",padding:"7px 10px",border:"1px solid var(--btn-border)",borderRadius:6,background:"var(--bg-solid)",color:"var(--text)",fontSize:13}}/>
               </label>
             </div>
+            ${isEdit && html`<label style=${{display:"block",marginBottom:10}}>
+              <div class="muted" style=${{fontSize:11,fontWeight:600,textTransform:"uppercase",marginBottom:4}}>${_t("Archetype")}</div>
+              <input type="text" value=${arch} maxLength=${40} onInput=${e=>setArch(e.target.value)}
+                placeholder=${ruleArch ? _t("{name} (from its cards)", {name: ruleArch}) : _t("Blank shows the ink pair")}
+                style=${{width:"100%",padding:"7px 10px",border:"1px solid var(--btn-border)",borderRadius:6,background:"var(--bg-solid)",color:"var(--text)",fontSize:13}}/>
+            </label>`}
             <label style=${{display:"block",marginBottom:6}}>
               <div class="muted" style=${{fontSize:11,fontWeight:600,textTransform:"uppercase",marginBottom:4}}>${_t("Decklist")}</div>
               <textarea value=${deckText} onInput=${e=>setDeckText(e.target.value)}
