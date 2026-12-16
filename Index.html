@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="24", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="25", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=578">
+<link rel="stylesheet" href="styles.css?v=579">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -58316,7 +58316,8 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact, arche
     ${inks.map(ink => INK_ICONS[ink]
       ? (onInkClick
           ? html`<button key=${ink} type="button" class="deck-card-ink-btn"
-              title=${_t("Show all tournament decks in {ink}", {ink: _term("ink", ink)})}
+              title=${showEvent ? _t("Show all tournament decks in {ink}", {ink: _term("ink", ink)})
+                : _t("Filter by ink") + ": " + _term("ink", ink)}
               onClick=${e=>{e.stopPropagation(); e.preventDefault(); onInkClick(ink);}}>
               <img src=${INK_ICONS[ink]} alt=${ink}/>
             </button>`
@@ -58431,6 +58432,16 @@ const tourneyInkList = (inks) => (inks || [])
 const tourneyInkLabel = (key) => key ? key.split("/").map(i => _term("ink", i)).join(" / ") : _t("Unknown");
 const tourneyInkIcons = (key) => (key ? key.split("/") : []).map(i => INK_ICONS[i]
   ? html`<img key=${i} src=${INK_ICONS[i]} alt="" width="18" height="18"/>` : null);
+// The set an event was played under: the newest set released (LGS date) on or
+// before its date. By date only: names lie ("Attack Of The Vine $1K" ran
+// 11/28, in the Hyperia City meta).
+const tourneySetEra = (t) => t && t.event_date ? inferEventSet(null, t.event_date) : null;
+// Search text: case, accents and curly quotes folded, same as card identity.
+const tourneyNorm = cardFamilyKey;
+// One event's view state (tab, search, inks, sort, chips, page), kept per
+// tournament id for this page load: opening a deck unmounts the event view, and
+// Back used to land on a reset list.
+const _tourneyViewMemo = new Map();
 
 // ── Archetypes (2026-12-15) ──────────────────────────────────────────────────
 // [ink pair, label, signature card]: a deck in that pair with 2+ copies of the
@@ -58681,18 +58692,67 @@ const TournamentCardStats = ({tid, results, onPick}) => {
 // `complete` is false while only the event's top 8 is loaded (the Decks tab
 // fetches the full field on open); `total` is its real deck count meanwhile.
 const TournamentDetailView = ({tournament, results, total, complete, loadFailed, onRetryLoad, onBack, onOpenDeck, isAdmin, onEdit, onDelete, onAddDeck, onEditDeck, onDeleteDeck,
-                               theme, onCopyDecklist, onCopyDeckImage, onCopyDeckLink, onViewDeckImage, onInkClick, loading,
+                               theme, onCopyDecklist, onCopyDeckImage, onCopyDeckLink, onViewDeckImage, loading,
                                density, onDensity}) => {
-  const [shown, setShown] = useState(TOURNEY_TILE_PAGE);
-  const [tab, setTab] = useState("decks");
+  const tid = tournament ? tournament.id : null;
+  const memo = (tid && _tourneyViewMemo.get(tid)) || {};
+  const [shown, setShown] = useState(memo.shown || TOURNEY_TILE_PAGE);
+  const [tab, setTab] = useState(memo.tab || "decks");
   // Narrow the deck list from the Meta tab (one ink pair) or the Cards tab
   // (the decks that play one card).
   // {key, arch}: a tourneyGroupKey, by archetype (arch) or by ink pair.
-  const [pairFilter, setPairFilter] = useState(null);
-  const [cardFilter, setCardFilter] = useState(null);
+  const [pairFilter, setPairFilter] = useState(memo.pairFilter || null);
+  const [cardFilter, setCardFilter] = useState(memo.cardFilter || null);
+  // Decks tab search (player, deck name, archetype, card), ink chips, sort.
+  const [q, setQ] = useState(memo.q || "");
+  const [inks, setInks] = useState(() => new Set(memo.inks || []));
+  const [sortBy, setSortBy] = useState(memo.sortBy || "place");
+  useEffect(() => {
+    if(tid) _tourneyViewMemo.set(tid, {shown, tab, pairFilter, cardFilter, q, inks: [...inks], sortBy});
+  }, [tid, shown, tab, pairFilter, cardFilter, q, inks, sortBy]);
   const archState = useTourneyArchetypes(tournament, results, complete);
   const ruleArch = archState.map;
   const archOf = useCallback(r => tourneyArchetypeOf(r, ruleArch), [ruleArch]);
+  // Card-name search reads the event's decklists (the cached fetch Card stats
+  // uses), only once someone types and the whole field is here. deck id ->
+  // "|key|key|", English identity plus the card-language name.
+  const raw = useContext(CatalogContext);
+  const nq = tourneyNorm(q);
+  const wantCards = nq.length >= 3 && complete && tournament?.format !== "sealed";
+  const [deckCards, setDeckCards] = useState(null);
+  const [deckCardsErr, setDeckCardsErr] = useState(false);
+  useEffect(() => { setDeckCards(null); }, [results]);
+  useEffect(() => {
+    if(!wantCards || deckCards || deckCardsErr) return;
+    const ids = [...new Set((results || []).map(r => r.deck_id).filter(Boolean))];
+    if(!ids.length) return;
+    let live = true;
+    setDeckCardsErr(false);
+    fetchEventDecklists(tid, ids).then(rows => {
+      if(!live) return;
+      const byId = new Map();
+      for(const c of raw || []) if(c && c.card_id && !byId.has(c.card_id)) byId.set(c.card_id, c);
+      const sets = new Map();
+      for(const dc of rows){
+        const meta = byId.get(dc.card_id);
+        if(!meta) continue;
+        let s = sets.get(dc.deck_id);
+        if(!s) sets.set(dc.deck_id, s = new Set());
+        s.add(cardFamilyKey(meta["Product Name"]));
+        const shownName = cardDisplayName(meta);
+        if(shownName) s.add(cardFamilyKey(shownName));
+      }
+      const out = new Map();
+      for(const [d, s] of sets) out.set(d, "|" + [...s].join("|") + "|");
+      setDeckCards(out);
+    }, () => { if(live) setDeckCardsErr(true); });
+    return () => { live = false; };
+  }, [wantCards, deckCards, deckCardsErr, tid, results, raw]);
+  const toggleInk = useCallback(ink => {
+    setInks(prev => { const n = new Set(prev); if(n.has(ink)) n.delete(ink); else n.add(ink); return n; });
+    setShown(TOURNEY_TILE_PAGE);
+    setTab("decks");
+  }, []);
   // A /decks?tourney= link lands here before the tournament list has
   // arrived; saying "not found" then was a false claim about a real event.
   if(!tournament && loading) return html`<div class="muted deck-feed-state">${_t("Loading tournament…")}</div>`;
@@ -58703,18 +58763,37 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
     return ar - br;
   });
   const deckCount = complete ? sorted.length : (total ?? sorted.length);
-  const visible = sorted.filter(r => (pairFilter == null || tourneyGroupKey(r, pairFilter.arch ? archOf : null) === pairFilter.key)
-    && (!cardFilter || cardFilter.decks.has(r.deck_id)));
   // A Super Sealed "deck" is one player's pool: its card counts say what was
   // opened, not what anyone chose to play.
   const hasCards = tournament.format !== "sealed";
   const compact = density === "compact";
   const rulesApply = tourneyArchetypesApply(tournament);
   const hasArch = rulesApply || sorted.some(r => r.archetype);
+  // Text first (player, deck name, archetype or pair label, place), then the
+  // card names once the decklists are in.
+  const matchesQ = r => {
+    if(!nq) return true;
+    const text = [r.player_name, r.deck_name, archOf(r), tourneyInkLabel(tourneyInkList(r.deck_inks).join("/")), r.place]
+      .map(tourneyNorm).join("|");
+    if(text.includes(nq)) return true;
+    const cards = wantCards && deckCards && r.deck_id ? deckCards.get(r.deck_id) : null;
+    return !!cards && cards.includes(nq);
+  };
+  const visible = sorted.filter(r => (pairFilter == null || tourneyGroupKey(r, pairFilter.arch ? archOf : null) === pairFilter.key)
+    && (!cardFilter || cardFilter.decks.has(r.deck_id))
+    && (!inks.size || [...inks].every(i => tourneyInkList(r.deck_inks).includes(i)))
+    && matchesQ(r));
+  if(sortBy === "player") visible.sort((a, b) => (a.player_name || "~").localeCompare(b.player_name || "~", SITE_LANG));
+  else if(sortBy === "group"){
+    const lab = r => tourneyGroupLabel(tourneyGroupKey(r, hasArch ? archOf : null));
+    visible.sort((a, b) => lab(a).localeCompare(lab(b), SITE_LANG));   // stable: place order within a group
+  }
+  const filtersOn = pairFilter != null || !!cardFilter || !!nq || inks.size > 0;
+  const clearFilters = () => { setPairFilter(null); setCardFilter(null); setQ(""); setInks(new Set()); setShown(TOURNEY_TILE_PAGE); };
   const pickGroup = (arch) => k => { setPairFilter({key: k, arch}); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); };
   return html`<div>
     <div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-      <button onClick=${onBack} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
+      <button onClick=${() => { _tourneyViewMemo.delete(tid); onBack(); }} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
       ${isAdmin ? html`<div style=${{display:"flex",gap:6}}>
         <button onClick=${onAddDeck} style=${{fontSize:12,padding:"5px 10px"}}>${_t("+ Add deck")}</button>
         <button onClick=${onEdit} disabled=${!complete} style=${{fontSize:12,padding:"5px 10px"}}>${uiIcon("edit")} ${_t("Edit all")}</button>
@@ -58729,9 +58808,8 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
         ${deckCount === 1 ? _t("1 deck") : _t("{n} decks", {n: deckCount})}
         ${tournament.num_players ? " · " + _t("{n} players", {n: tournament.num_players}) : ""}
         ${tournament.format ? " · " + tourneyFormatLabel(tournament.format, true) : ""}
+        ${tourneySetEra(tournament) ? " · " + _term("set", tourneySetEra(tournament)) : ""}
       </div>
-      ${onInkClick && html`<div class="muted" style=${{fontSize:11,marginTop:6}}>
-        ${_t("Tip: click an ink shield on any deck to browse every tournament deck in that ink.")}</div>`}
     </div>
     ${sorted.length > 1 && html`<div class="tdetail-tabs">
       <div class="seg-toggle" role="group" aria-label=${_t("Show")}>
@@ -58757,11 +58835,37 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
       onPick=${pickGroup(false)}/>`}
     ${tab === "cards" && complete && html`<${TournamentCardStats} tid=${tournament.id} results=${sorted}
       onPick=${c => { setCardFilter(c); setPairFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); }}/>`}
-    ${tab === "decks" && (pairFilter != null || cardFilter) && html`<div class="tdetail-filter">
-      <span class="muted">${visible.length === 1 ? _t("1 deck") : _t("{n} decks", {n: visible.length})}</span>
-      <button type="button" class="deck-filter-clear" title=${_t("Show every deck")}
-        onClick=${() => { setPairFilter(null); setCardFilter(null); }}>
-        ${cardFilter ? _t("Playing {card}", {card: cardFilter.name}) : tourneyGroupLabel(pairFilter.key)} ✕</button>
+    ${tab === "decks" && sorted.length > 1 && html`<div class="tdetail-tools">
+      <input type="search" class="deck-search-input tdetail-q" value=${q}
+        placeholder=${hasCards ? _t("Search player, deck or card…") : _t("Search player or deck…")}
+        aria-label=${_t("Search this event's decks")}
+        onInput=${e => { setQ(e.target.value); setShown(TOURNEY_TILE_PAGE); }}/>
+      <select class="deck-sort-select" value=${sortBy} aria-label=${_t("Sort by")}
+        onChange=${e => { setSortBy(e.target.value); setShown(TOURNEY_TILE_PAGE); }}>
+        <option value="place">${_t("Placement")}</option>
+        <option value="player">${_t("Player (A→Z)")}</option>
+        <option value="group">${hasArch ? _t("Archetype") : _t("Ink pair")}</option>
+      </select>
+      <div class="deck-ink-filter" role="group" aria-label=${_t("Filter by ink")}>
+        ${INKS.map(ink => html`<button key=${ink} type="button"
+          class=${"chip ink ink-icon-chip "+(inks.has(ink)?"active":"")}
+          style=${{background:INK_COLORS[ink]?.bg,borderColor:INK_COLORS[ink]?.border}}
+          title=${_term("ink", ink)} aria-label=${_term("ink", ink)} aria-pressed=${inks.has(ink)}
+          onClick=${() => toggleInk(ink)}>
+          <img src=${INK_ICONS[ink]} alt=${ink}/>
+        </button>`)}
+      </div>
+    </div>`}
+    ${tab === "decks" && filtersOn && html`<div class="tdetail-filter">
+      <span class="muted">${_t("{n} of {total} decks", {n: visible.length, total: sorted.length})}</span>
+      ${(pairFilter != null || cardFilter) && html`<button type="button" class="deck-filter-clear" title=${_t("Show every deck")}
+        onClick=${() => { setPairFilter(null); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); }}>
+        ${cardFilter ? _t("Playing {card}", {card: cardFilter.name}) : tourneyGroupLabel(pairFilter.key)} ✕</button>`}
+      ${wantCards && !deckCards && (deckCardsErr
+        ? html`<span class="muted">${_t("Couldn't load the decklists.")} <button type="button" class="settings-action link"
+            onClick=${() => setDeckCardsErr(false)}>${_t("Try again")}</button></span>`
+        : html`<span class="muted">${_t("Searching decklists…")}</span>`)}
+      <button type="button" class="deck-filter-clear" onClick=${clearFilters}>${_t("✕ Clear filters")}</button>
     </div>`}
     ${tab !== "decks" ? null : sorted.length === 0
       ? html`<div class="muted" style=${{fontSize:13,padding:"24px 0",textAlign:"center"}}>${_t("No decks linked to this tournament.")}${isAdmin ? " " + _t("Click + Add deck above.") : ""}</div>`
@@ -58772,8 +58876,10 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
             onCopyDeckLink=${onCopyDeckLink} onCopyDecklist=${onCopyDecklist} onCopyDeckImage=${onCopyDeckImage}
             onViewDeckImage=${onViewDeckImage}
             onEditDeck=${onEditDeck} onDeleteDeck=${onDeleteDeck}
-            onInkClick=${onInkClick}/>`)}
+            onInkClick=${toggleInk}/>`)}
         </div>`}
+    ${tab === "decks" && sorted.length > 0 && visible.length === 0 && !(wantCards && !deckCards && !deckCardsErr) && html`<div class="muted" style=${{fontSize:13,padding:"24px 0",textAlign:"center"}}>
+      ${_t("No decks match the current filters.")} <button class="settings-action link" onClick=${clearFilters}>${_t("Clear filters")}</button></div>`}
     ${tab === "decks" && visible.length > shown && html`<div style=${{textAlign:"center",margin:"14px 0"}}>
       <button onClick=${()=>setShown(n => n + TOURNEY_TILE_PAGE)} style=${{fontSize:13,padding:"7px 14px"}}>
         ${_t("Show {n} more", {n: Math.min(TOURNEY_TILE_PAGE, visible.length - shown)})}</button>
@@ -59565,6 +59671,12 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   const [tourneyDeckView, setTourneyDeckView] = useState("events");
   const [tourneyFormat, setTourneyFormat] = useState("all"); // all | core | infinity
   const [tourneyEvent, setTourneyEvent] = useState("all");   // "all" | tournament id
+  // Events list: name search, set era (tourneySetEra), sort. tourneyFormat is
+  // shared with View all decks. allDecksQ searches the all-decks grid.
+  const [tourneyQ, setTourneyQ] = useState("");
+  const [tourneySet, setTourneySet] = useState("all");
+  const [tourneySort, setTourneySort] = useState("newest");   // newest | oldest | players | decks
+  const [allDecksQ, setAllDecksQ] = useState("");
   // All-decks grid density. "cards" is the full tile; "compact" is a one-line
   // row (place · name · inks · event) so a few hundred decks stay scannable.
   const [tourneyDensity, setTourneyDensity] = useState(() => {
@@ -59932,7 +60044,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   });
   useEffect(()=>{ try { localStorage.setItem("packsink:decks:sort", yourDeckSort); } catch {} }, [yourDeckSort]);
   const [inkFilter, setInkFilter] = useState(new Set());
-  useEffect(() => { setAllDecksShown(TOURNEY_TILE_PAGE); }, [tourneyFormat, tourneyEvent, inkFilter]);
+  useEffect(() => { setAllDecksShown(TOURNEY_TILE_PAGE); }, [tourneyFormat, tourneyEvent, inkFilter, allDecksQ]);
   const [err, setErr] = useState(null);
   // In-flight Supabase write counter — drives the "Saved / Saving…" badge.
   // Incremented when a mutation fires, decremented in its finally. Local
@@ -61242,25 +61354,33 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
     return out;
   }, [tournaments, tournamentResults]);
   const visibleAllDecks = useMemo(() => {
+    const nq = tourneyNorm(allDecksQ);
     return allTournamentDecks.filter(r => {
       if(tourneyFormat !== "all" && (r._event?.format || "") !== tourneyFormat) return false;
       if(tourneyEvent !== "all" && r._event?.id !== tourneyEvent) return false;
+      if(nq && ![r.player_name, r.deck_name, r.archetype, r._event?.name].some(v => tourneyNorm(v).includes(nq))) return false;
       const inks = (r.deck_inks || []).map(normInkName).filter(Boolean);
       return matchesInks(inks);
     });
-  }, [allTournamentDecks, tourneyFormat, tourneyEvent, inkFilter]);
-  // Jump into the all-decks grid filtered by an ink — used by the ink shields
-  // inside a tournament detail and by the top ink chips while on Tournaments.
-  const goAllDecksWithInk = useCallback((ink) => {
-    closeTournament(false);
-    setTourneyDeckView("alldecks");
-    if(ink) setInkFilter(prev => {
-      if(prev.has(ink)) return prev;
-      const next = new Set(prev);
-      next.add(ink);
-      return next;
-    });
-  }, []);
+  }, [allTournamentDecks, tourneyFormat, tourneyEvent, inkFilter, allDecksQ]);
+  // Set eras the events span, newest first, for the Set dropdown.
+  const tourneySetEras = useMemo(() => {
+    const have = new Set(tournaments.map(tourneySetEra).filter(Boolean));
+    return _SET_RELEASE_ASC.map(e => e.name).filter(n => have.has(n)).reverse();
+  }, [tournaments]);
+  const visibleTournaments = useMemo(() => {
+    const nq = tourneyNorm(tourneyQ);
+    const list = tournaments.filter(t => (tourneyFormat === "all" || (t.format || "") === tourneyFormat)
+      && (tourneySet === "all" || tourneySetEra(t) === tourneySet)
+      && (!nq || tourneyNorm(t.name).includes(nq)));
+    const date = t => t.event_date || "";
+    const decks = t => tournamentDeckCounts[t.id] ?? (tournamentResults[t.id] || []).length;
+    const cmp = tourneySort === "oldest" ? (a, b) => date(a).localeCompare(date(b))
+      : tourneySort === "players" ? (a, b) => (b.num_players || 0) - (a.num_players || 0)
+      : tourneySort === "decks" ? (a, b) => decks(b) - decks(a)
+      : (a, b) => date(b).localeCompare(date(a));
+    return list.sort((a, b) => cmp(a, b) || date(b).localeCompare(date(a)));
+  }, [tournaments, tournamentDeckCounts, tournamentResults, tourneyFormat, tourneySet, tourneyQ, tourneySort]);
 
   // A ref, not just state: two taps inside one frame both see the state as
   // false, and each made its own "New Deck".
@@ -61948,15 +62068,15 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
       ${err && html`<span style=${{color:"var(--red)",fontSize:12,marginLeft:"auto"}}>${err}</span>`}
     </div>
 
-    <div class="deck-filter-row">
+    ${/* Not on Tournaments: an event page and View all decks carry their own
+          ink chips, and the events list has no inks to filter. */""}
+    ${deckSection !== "tournaments" && html`<div class="deck-filter-row">
       <div class="deck-ink-filter">
         ${INKS.map(ink => html`<button key=${ink}
           class=${"chip ink ink-icon-chip "+(inkFilter.has(ink)?"active":"")}
           style=${{background:INK_COLORS[ink]?.bg,borderColor:INK_COLORS[ink]?.border}}
           title=${_term("ink", ink)} aria-label=${_term("ink", ink)}
-          onClick=${()=> deckSection === "tournaments"
-            ? goAllDecksWithInk(ink)   // on Tournaments, ink → all-decks grid filtered
-            : toggleInkFilter(ink)}>
+          onClick=${()=>toggleInkFilter(ink)}>
           <img src=${INK_ICONS[ink]} alt=${ink}/>
         </button>`)}
         ${inkFilter.size > 0 && html`<button class="deck-filter-clear"
@@ -61974,7 +62094,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
           <option value="name_asc">${_t("Name (A→Z)")}</option>
         </select>
       </div>`}
-    </div>
+    </div>`}
 
     ${deckSection === "yours" && (
       !user
@@ -62163,7 +62283,6 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
             onCopyDeckImage=${copyDeckImageFromResult}
             onCopyDeckLink=${copyDeckLinkFromResult}
             onViewDeckImage=${viewDeckImageFromResult}
-            onInkClick=${goAllDecksWithInk}
             density=${tourneyDensity} onDensity=${setTourneyDensity}/>`
         : tourneyDeckView === "alldecks"
           ? html`<div>
@@ -62171,6 +62290,9 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                 <button onClick=${()=>setTourneyDeckView("events")}
                   style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to events")}</button>
                 <div class="tournament-alldecks-filters">
+                  <input type="search" class="deck-search-input" value=${allDecksQ}
+                    placeholder=${_t("Search player, deck or event…")} aria-label=${_t("Search tournament decks")}
+                    onInput=${e=>setAllDecksQ(e.target.value)}/>
                   <div class="seg-toggle tourney-format-seg" role="group" aria-label=${_t("Format")}>
                     ${[["all","All"],["core","Core"],["infinity","Infinity"],["sealed","Super Sealed"]].map(([k,l]) => html`<button key=${k}
                       class=${tourneyFormat===k?"active":""}
@@ -62186,8 +62308,8 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                       class=${tourneyDensity===k?"active":""}
                       onClick=${()=>setTourneyDensity(k)}>${_t(l)}</button>`)}
                   </div>
-                  ${(inkFilter.size > 0 || tourneyFormat !== "all" || tourneyEvent !== "all") && html`<button class="deck-filter-clear"
-                    onClick=${()=>{ setInkFilter(new Set()); setTourneyFormat("all"); setTourneyEvent("all"); }}>${_t("✕ Clear filters")}</button>`}
+                  ${(inkFilter.size > 0 || tourneyFormat !== "all" || tourneyEvent !== "all" || allDecksQ) && html`<button class="deck-filter-clear"
+                    onClick=${()=>{ setInkFilter(new Set()); setTourneyFormat("all"); setTourneyEvent("all"); setAllDecksQ(""); }}>${_t("✕ Clear filters")}</button>`}
                 </div>
               </div>
               <div class="tournament-alldecks-inks deck-ink-filter" role="group" aria-label=${_t("Filter by ink")}>
@@ -62246,8 +62368,37 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                 style=${{fontSize:13,padding:"7px 14px"}}>${_t("▦ View all decks")}</button>
               <span class="muted" style=${{fontSize:12}}>${_t("Browse every tournament deck in one grid — filter by ink, format, or event.")}</span>
             </div>
+            <div class="tournament-list-tools">
+              <input type="search" class="deck-search-input" value=${tourneyQ}
+                placeholder=${_t("Search events…")} aria-label=${_t("Search events")}
+                onInput=${e=>setTourneyQ(e.target.value)}/>
+              <div class="seg-toggle tourney-format-seg" role="group" aria-label=${_t("Format")}>
+                ${["all","core","infinity","sealed"].map(k => html`<button key=${k}
+                  class=${tourneyFormat===k?"active":""} aria-pressed=${tourneyFormat===k}
+                  onClick=${()=>setTourneyFormat(k)}>${k === "all" ? _t("All") : tourneyFormatLabel(k)}</button>`)}
+              </div>
+              <select class="deck-sort-select" value=${tourneySet} aria-label=${_t("Filter by set")}
+                onChange=${e=>setTourneySet(e.target.value)}>
+                <option value="all">${_t("All sets")}</option>
+                ${tourneySetEras.map(n => html`<option key=${n} value=${n}>${_term("set", n)}</option>`)}
+              </select>
+              <select class="deck-sort-select" value=${tourneySort} aria-label=${_t("Sort by")}
+                onChange=${e=>setTourneySort(e.target.value)}>
+                <option value="newest">${_t("Newest first")}</option>
+                <option value="oldest">${_t("Oldest first")}</option>
+                <option value="players">${_t("Most players")}</option>
+                <option value="decks">${_t("Most decks")}</option>
+              </select>
+              ${(tourneyQ || tourneyFormat !== "all" || tourneySet !== "all") && html`<${React.Fragment}>
+                <span class="muted" style=${{fontSize:12}}>${_t("{n} of {total} events", {n: visibleTournaments.length, total: tournaments.length})}</span>
+                <button class="deck-filter-clear"
+                  onClick=${()=>{ setTourneyQ(""); setTourneyFormat("all"); setTourneySet("all"); }}>${_t("✕ Clear filters")}</button>
+              </>`}
+            </div>
+            ${visibleTournaments.length === 0 && html`<div class="muted" style=${{fontSize:13,padding:"24px 0",textAlign:"center"}}>
+              ${_t("No events match the current filters.")}</div>`}
             <div class="tournament-grid">
-              ${tournaments.map(t => {
+              ${visibleTournaments.map(t => {
                 const rs = tournamentResults[t.id] || [];
                 const deckCount = tournamentDeckCounts[t.id] ?? rs.length;
                 // Sort by place_rank (1, 2, 3...) and take top 8. Nulls
@@ -62266,6 +62417,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                     ${deckCount === 1 ? _t("1 deck") : _t("{n} decks", {n: deckCount})}
                     ${t.num_players ? " · " + _t("{n} players", {n: t.num_players}) : ""}
                     ${t.format ? " · " + tourneyFormatLabel(t.format) : ""}
+                    ${tourneySetEra(t) ? " · " + _term("set", tourneySetEra(t)) : ""}
                   </div>
                   ${top8.length > 0 && html`<ul class="tournament-card-top8">
                     ${top8.map(r => {
