@@ -58328,7 +58328,8 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact, arche
     ${inks.map(ink => INK_ICONS[ink]
       ? (onInkClick
           ? html`<button key=${ink} type="button" class="deck-card-ink-btn"
-              title=${_t("Show all tournament decks in {ink}", {ink: _term("ink", ink)})}
+              title=${showEvent ? _t("Show all tournament decks in {ink}", {ink: _term("ink", ink)})
+                : _t("Filter by ink") + ": " + _term("ink", ink)}
               onClick=${e=>{e.stopPropagation(); e.preventDefault(); onInkClick(ink);}}>
               <img src=${INK_ICONS[ink]} alt=${ink}/>
             </button>`
@@ -58804,7 +58805,7 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
   const pickGroup = (arch) => k => { setPairFilter({key: k, arch}); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); };
   return html`<div>
     <div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-      <button onClick=${onBack} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
+      <button onClick=${() => { _tourneyViewMemo.delete(tid); onBack(); }} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
       ${isAdmin ? html`<div style=${{display:"flex",gap:6}}>
         <button onClick=${onAddDeck} style=${{fontSize:12,padding:"5px 10px"}}>${_t("+ Add deck")}</button>
         <button onClick=${onEdit} disabled=${!complete} style=${{fontSize:12,padding:"5px 10px"}}>${uiIcon("edit")} ${_t("Edit all")}</button>
