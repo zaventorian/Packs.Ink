@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="24", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="25", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -49132,6 +49132,18 @@ const HomeQuickSearch = ({raw, sealedPrices, openCardsWithSearch, onOpenSealed})
 // e.g. a prizing/announcement tile); `note` is an optional one-line blurb,
 // rendered below the date link and above any artist list.
 const EVENT_TILES = [
+  {
+    id: "dlc-tampa",
+    title: "DLC Tampa Artist Alley",
+    dateLabel: "Dec 18–20, 2026",
+    eventUrl: "https://pastimesevents.com/disneys-lorcana-challenge-series-tampa-2026",
+    // Tampa Convention Center. Last day is Dec 20; EST = UTC-5 in December,
+    // so we hide the tile at 2026-12-21 00:00 EST = 2026-12-21 05:00 UTC.
+    expiresAtMs: Date.UTC(2026, 11, 21, 5, 0, 0),
+    // Pastimes lists "Aris Zentelis"; the catalog credits 6 of his 7 cards to
+    // "Aristeidis Zentelis", and Artist Alley matches the name exactly.
+    artists: ["Aristeidis Zentelis", "Marcin Karolewski", "Mariana Moreno"],
+  },
   {
     id: "na-champs",
     title: "North American Championship Artist Alley",
