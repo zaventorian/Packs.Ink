@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-04
 slug: hyperia-city-gallery-216
+kicker: Hyperia City
+tags: products
 ---
 
 # Hyperia City: the official gallery now shows 216 cards, including the first Epics and Enchanteds

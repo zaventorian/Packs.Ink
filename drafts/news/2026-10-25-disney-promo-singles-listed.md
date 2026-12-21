@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-25
 slug: disney-promo-singles-listed
+kicker: Promos
+tags: promos
 ---
 
 # TCGplayer lists 13 new Disney Lorcana promo singles

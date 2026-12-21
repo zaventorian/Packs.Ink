@@ -2,6 +2,8 @@
 status: draft
 date: 2026-12-04
 slug: tcgplayer-lists-three-dis-promos
+kicker: Promos
+tags: promos
 ---
 
 # TCG Player lists three more DIS promos: Tamatoa 9/DIS, Maui 11/DIS, Stitch 13/DIS

@@ -2,6 +2,8 @@
 status: draft
 date: 2026-12-01
 slug: tcgplayer-lists-donald-taxi-driver-promo
+kicker: Promos
+tags: promos
 ---
 
 # TCG Player lists the Donald Duck - Taxi Driver promo (1/P4)

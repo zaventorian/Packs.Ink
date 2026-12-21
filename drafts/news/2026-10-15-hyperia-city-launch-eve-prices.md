@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-15
 slug: hyperia-city-launch-eve-prices
+kicker: Prices
+tags: prices
 ---
 
 # Hyperia City, the day before it reaches game stores: box Low is $164.41, first single-card prices appear

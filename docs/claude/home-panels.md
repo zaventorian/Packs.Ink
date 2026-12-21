@@ -19,8 +19,9 @@ decides.**
 - **At or below 1100px the title still POPS THE PANEL OUT** at `/?panel=<key>`, over the dimmed
   page, where the Copy-link button lives. Down there the rails stack under the movers or ride a
   banner in a 32% column, and a box that cramped genuinely earns a whole screen.
-- **News pops out at every width** — it is the one panel with no section of its own
-  (`panelDest.news` is null), so there is nothing else for its title to do.
+- **News and the calendar go to their page at every width** (`HOME_ALWAYS_SECTION`). News got
+  its own page on 2026-12-21 (Zaven: "if you click the News link, it should have a news page, not
+  just a pop out"), so its title opens `/news` like Calendar's opens `/calendar`.
 - An existing `/?panel=<key>` link **still opens the modal at any width**; only the title's own
   behaviour is width-dependent. The pop-out is simply not reachable from a wide home page's title
   any more, which is fine — right-click there copies the section link, which is the more useful

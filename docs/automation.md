@@ -21,7 +21,7 @@ the browser, the residential IP and the database); "CI" means GitHub Actions.
 | PSA population | Routine, weekly (new 2026-09-30) | Routine | sign in to collectors.com when the session lapses |
 | Elo ratings, store status | CI, weekly and hourly | CI | merges and one-off events |
 | Tournament decklists (inkDecks) | nobody | chat | still a chat: needs Zaven's browser profile |
-| News and articles | **Intake routine** drafts from the day's changes | Routine writes a draft | read, edit, publish |
+| News and articles | **Intake routine** drafts from the day's changes | Routine stages a draft and translates it | Approve / Request edits / Deny in the review queue on `/news` |
 | Discord daily and weekly report | CI | CI | nothing |
 | Feedback inbox | site badge | chat | reply |
 | Amazon stock and price check | nobody | a person, by hand | see below |
@@ -50,16 +50,28 @@ the report says what is waiting. Nothing is pushed or deployed until Zaven says
 
 ## News
 
-There is no article page on the site yet. Drafts are plain Markdown in
-`drafts/news/<date>-<slug>.md`: a headline, a two-sentence summary (what a home
-tile or a Discord post would carry), the body, and a "Sources and what is not
-confirmed" footer. A draft only states what a source says; anything heard
-second-hand is marked.
+Stories live in `public.news_articles` (migration 217) and show on `/news`
+(list, search, tag chips, one address per story at `/news?na=<slug>`) and as
+tiles in the home News box for 21 days. Since 2026-12-21.
 
-Where a published article would go is undecided. The three candidates, cheapest
-first: the home News box (a tile that opens the article), the Discord bot
-(`/news`, and a line in the daily report), a `/news` page with one address per
-article (the only one search engines can find).
+The intake writes each story as Markdown in `drafts/news/<date>-<slug>.md` (the
+format is in the header of `scripts/news_draft.py`) and stages it with
+`python scripts/news_draft.py <file>`: a DRAFT, which nobody but an admin can
+see. Zaven reviews it in the queue at the top of `/news` (an admin also gets a
+"N news stories to review" tile in the home News box) and presses Approve,
+Request edits (with a note) or Deny. Nothing goes live without that click.
+
+- A credit to a photo source in the public text is FLAGGED by the loader and
+  the server will not approve it (`test_no_photo_credits.mjs`).
+- `python scripts/news_draft.py --pending` lists stories sent back for edits
+  (revise the Markdown and re-run the script: it goes back to "draft" with the
+  note kept) and every draft or published story missing a translation.
+- Every story is translated into ja/de/fr/it: `drafts/news/i18n/<slug>.json`,
+  attached with `--i18n`. A translation is shown only while it matches the
+  current English (`en_hash`), so an edit falls back to English until it is
+  translated again.
+- The script needs the service key: `scripts/.env` in the main checkout, or
+  `PACKSINK_ENV=<path to that .env>` from a worktree.
 
 ## Amazon
 

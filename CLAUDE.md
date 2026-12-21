@@ -127,7 +127,7 @@ Full write-up: **`docs/i18n.md`** (source survey, matching rules, roadmap). Inva
   SHRINKS (`node scripts/i18n_audit.mjs --update`; `--accept` to grow it is a deliberate act).
   English on purpose (brands, Elo / scouting, admin screens, the FAQ template) is listed with a
   reason in `i18n/src/english_on_purpose.json`. **⚠ The scanner cannot see text in DATA consts**
-  (`EVENT_TILES`, `NEWS_ARTICLES`, chip label arrays): translate those at the render site with
+  (`EVENT_TILES`, chip label arrays): translate those at the render site with
   `_t(label)` so the key lands in ui.json, or carry per-language copies in the data.
 - **Wrapping a string changes the source text a guard test may anchor on** (`test_calendar`,
   `test_event_search`, `test_sealed_search` were taught both forms). Run the guard suite after a wrap.
@@ -1033,6 +1033,7 @@ Covers: Recent set EV — one card per set; Configurable layout; Your Graded Mov
 - ⚠ The set logo sits in a FIXED slot
 - ⚠️ Changing a panel's default `col` does NOT reach existing users.
 - ⚠️ The marquee renders `cards` TWICE
+- News stories are rows in `news_articles` (mig 217), not code: the intake stages drafts with `scripts/news_draft.py`, an admin approves them in the queue on `/news`. See the News section of `docs/automation.md`.
 - ⚠ The Rare–Legendary key carries the news feed
 
 ## Mobile top-nav

@@ -2,6 +2,8 @@
 status: draft
 date: 2026-11-04
 slug: serialized-hades-dark-usurper-listed
+kicker: Promos
+tags: promos, events
 ---
 
 # TCGplayer lists the serial-numbered Hades - Dark Usurper Challenge prizes

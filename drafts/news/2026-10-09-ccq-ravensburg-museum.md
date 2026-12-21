@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-09
 slug: ccq-ravensburg-museum
+kicker: Events
+tags: events
 ---
 
 # Challenge Championship Qualifier announced at the Ravensburger Museum on November 21

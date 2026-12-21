@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-24
 slug: curators-collection-beauty-and-the-beast-on-tcgplayer
+kicker: Curator's Collection
+tags: products
 ---
 
 # Curator's Collection: Beauty and the Beast singles now have TCGplayer listings

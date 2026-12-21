@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-30
 slug: manga-barcelona-ccq
+kicker: Events
+tags: events
 ---
 
 # A Challenge Championship Qualifier at Manga Barcelona on December 5

@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-20
 slug: curators-collection-beauty-and-the-beast-tcgplayer
+kicker: Curator's Collection
+tags: products
 ---
 
 # Curator's Collection: Beauty and the Beast cards are now listed on TCGplayer, from $35 to $75

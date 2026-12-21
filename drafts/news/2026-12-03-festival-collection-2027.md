@@ -2,6 +2,8 @@
 status: draft
 date: 2026-12-03
 slug: festival-collection-2027
+kicker: Curator's Collection
+tags: products
 ---
 
 # Curator's Collection: Festival Collection 2027 is listed for EPCOT, January 15

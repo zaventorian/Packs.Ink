@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-27
 slug: hyperia-city-chase-prices-week-one
+kicker: Prices
+tags: prices
 ---
 
 # Hyperia City Enchanteds slip around the retail release; the Cinderella Iconic climbs

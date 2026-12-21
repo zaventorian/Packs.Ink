@@ -1,0 +1,134 @@
+{
+ "ja": {
+  "kicker": "フォーマット・ココナッツ",
+  "title": "新たなデュアルインクのココナッツリーダー6体、すべて判明",
+  "dek": null,
+  "body": [
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-woody-madrigal.jpg",
+    "alt": "ベータ版カード「ウッディ＆バズ・ライトイヤー - Best Buddies」と「マドリガル家 - Every Generation」"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-peterpan-aladdin.jpg",
+    "alt": "ベータ版カード「ピーター・パン＆ティンカー・ベル - Fast Friends」と「アラジン＆ジーニー - Mischievous Pals」"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-belle-darkwing.jpg",
+    "alt": "ベータ版カード「ベル＆ビースト - Certain as the Sun」と「ダークウィング・ダック＆ランチパッド - St. Canard's Finest」"
+   },
+   {
+    "type": "cards",
+    "slugs": [
+     "woody-buzz-lightyear-best-buddies",
+     "the-madrigal-family-every-generation",
+     "peter-pan-tinker-bell-fast-friends",
+     "aladdin-genie-mischievous-pals",
+     "belle-beast-certain-as-the-sun",
+     "darkwing-duck-launchpad-st-canards-finest"
+    ]
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Format Coconut",
+  "title": "6 neue zweifarbige Coconut-Anführer – alle bekannt",
+  "dek": null,
+  "body": [
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-woody-madrigal.jpg",
+    "alt": "Beta-Karten Woody & Buzz Lightyear - Best Buddies und Die Familie Madrigal - Every Generation"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-peterpan-aladdin.jpg",
+    "alt": "Beta-Karten Peter Pan & Tinker Bell - Fast Friends und Aladdin & Dschinni - Mischievous Pals"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-belle-darkwing.jpg",
+    "alt": "Beta-Karten Belle & Biest - Certain as the Sun und Darkwing Duck & Quack - St. Canard's Finest"
+   },
+   {
+    "type": "cards",
+    "slugs": [
+     "woody-buzz-lightyear-best-buddies",
+     "the-madrigal-family-every-generation",
+     "peter-pan-tinker-bell-fast-friends",
+     "aladdin-genie-mischievous-pals",
+     "belle-beast-certain-as-the-sun",
+     "darkwing-duck-launchpad-st-canards-finest"
+    ]
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Format Coconut",
+  "title": "6 nouveaux leaders Coconut bicolores, tous connus",
+  "dek": null,
+  "body": [
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-woody-madrigal.jpg",
+    "alt": "Cartes bêta Woody & Buzz l'Éclair - Best Buddies et La famille Madrigal - Every Generation"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-peterpan-aladdin.jpg",
+    "alt": "Cartes bêta Peter Pan & Fée Clochette - Fast Friends et Aladdin & Génie - Mischievous Pals"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-belle-darkwing.jpg",
+    "alt": "Cartes bêta Belle & la Bête - Certain as the Sun et Myster Mask & Flagada Jones - St. Canard's Finest"
+   },
+   {
+    "type": "cards",
+    "slugs": [
+     "woody-buzz-lightyear-best-buddies",
+     "the-madrigal-family-every-generation",
+     "peter-pan-tinker-bell-fast-friends",
+     "aladdin-genie-mischievous-pals",
+     "belle-beast-certain-as-the-sun",
+     "darkwing-duck-launchpad-st-canards-finest"
+    ]
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Formato Coconut",
+  "title": "6 nuovi leader Coconut bicolore, tutti svelati",
+  "dek": null,
+  "body": [
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-woody-madrigal.jpg",
+    "alt": "Carte beta Woody & Buzz Lightyear - Best Buddies e La famiglia Madrigal - Every Generation"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-peterpan-aladdin.jpg",
+    "alt": "Carte beta Peter Pan & Trilli - Fast Friends e Aladdin & Genio - Mischievous Pals"
+   },
+   {
+    "type": "img",
+    "src": "Logos/news/coconut-wave2-belle-darkwing.jpg",
+    "alt": "Carte beta Belle & la Bestia - Certain as the Sun e Darkwing Duck & Jet McQuack - St. Canard's Finest"
+   },
+   {
+    "type": "cards",
+    "slugs": [
+     "woody-buzz-lightyear-best-buddies",
+     "the-madrigal-family-every-generation",
+     "peter-pan-tinker-bell-fast-friends",
+     "aladdin-genie-mischievous-pals",
+     "belle-beast-certain-as-the-sun",
+     "darkwing-duck-launchpad-st-canards-finest"
+    ]
+   }
+  ]
+ }
+}
