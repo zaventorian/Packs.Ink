@@ -64,6 +64,8 @@ const mark = out.prepare("insert or replace into crawled values (?,?,?,?)");
 async function crawl(e) {
   const ev = await loadEvent(fetchJson, e.id);
   if (ev.error) return { id: e.id, error: ev.error };
+  // Only finished events are marked done: one caught mid-weekend is retried next run.
+  if (ev.event.display_status !== "complete") return { id: e.id, error: `not finished (${ev.event.display_status}); retried next run` };
   const rounds = [];
   let g = 0;
   for (const ph of ev.event.phases || []) for (const r of ph.rounds || []) rounds.push({ id: r.id, g: ++g });

@@ -55,27 +55,35 @@ def tier_of(name, players, eid=None):
     return RULES["fallback_tier"] if (players or 0) >= RULES["min_players"] else None
 
 
-# A few RPH events carry impossible dates (year 2569): keep them off profiles' last_seen.
-FUTURE_CUTOFF = (date.today() + timedelta(days=366)).isoformat()
+# Only events that have started (by today): an upcoming registration is not a result, and
+# publishing it would say where someone will be. Also drops RPH's impossible dates (year 2569).
+FUTURE_CUTOFF = (date.today() + timedelta(days=1)).isoformat()
 
 
 PAIR_RE = re.compile(r"^[a-z]+-[a-z]+$")
 
 
-def load_pairs(circuit_path):
-    """(event_id, uid) -> ink pair, from live/tools/crawl_circuit.mjs's rph_circuit.sqlite (optional)."""
+def load_pairs(circuit_path, deck_pairs=False):
+    """(event_id, uid) -> ink pair, from live/tools/crawl_circuit.mjs's rph_circuit.sqlite (optional).
+
+    By default only pairs the player's opponents saw (src 'match': the event showed pairs).
+    deck_pairs adds the inks of submitted decks at events that HID pairs (src 'deck'): accurate
+    (200/200 against shown pairs at Tampa ME1) but it publishes what those events chose to hide.
+    """
     if not circuit_path or not Path(circuit_path).exists():
         return {}
     con = sqlite3.connect(f"file:{circuit_path}?mode=ro", uri=True)
     try:
-        return {(e, u): p for e, u, p in con.execute("select event_id, user_id, pair from pairs where pair <> ''") if PAIR_RE.match(p or "")}
+        srcs = ("match", "deck") if deck_pairs else ("match",)
+        q = f"select event_id, user_id, pair from pairs where pair <> '' and src in ({','.join('?' * len(srcs))})"
+        return {(e, u): p for e, u, p in con.execute(q, srcs) if PAIR_RE.match(p or "")}
     finally:
         con.close()
 
 
-def collect(db_path, circuit_path=None):
+def collect(db_path, circuit_path=None, deck_pairs=False):
     """-> (events, results): lists of dicts ready for upsert."""
-    pairs = load_pairs(circuit_path if circuit_path is not None else str(Path(db_path).with_name("rph_circuit.sqlite")))
+    pairs = load_pairs(circuit_path if circuit_path is not None else str(Path(db_path).with_name("rph_circuit.sqlite")), deck_pairs)
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
     events, results = [], []
@@ -92,7 +100,8 @@ def collect(db_path, circuit_path=None):
             continue
         regs = con.execute(
             "select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null", (id_,)).fetchall()
-        if not regs:
+        # Nobody played (a deck-submission shell, a not-yet-run event): not a result.
+        if not any((w or 0) + (l or 0) + (d or 0) > 0 or place for _, _, w, l, d, place in regs):
             continue
         events.append({"id": id_, "name": name or "(unnamed event)", "start_date": start[:10], "store_name": store, "city": city,
                        "state": state, "country": country, "players": players, "tier": tier})
@@ -145,10 +154,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", default=os.environ.get("RPH_DB") or DEFAULT_DB)
     ap.add_argument("--commit", action="store_true", help="upsert into Supabase (default is a dry run)")
+    ap.add_argument("--deck-pairs", action="store_true",
+                    help="also publish pairs read from submitted decks at events that hid pairs (Zaven's call; off by default)")
     args = ap.parse_args()
     if not Path(args.db).exists():
         raise SystemExit(f"RPH database not found: {args.db}")
-    events, results = collect(args.db)
+    events, results = collect(args.db, deck_pairs=args.deck_pairs)
     players = len({r["uid"] for r in results})
     by_tier = {}
     for e in events:

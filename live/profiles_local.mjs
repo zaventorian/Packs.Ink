@@ -46,7 +46,7 @@ function load() {
     const evRows = db.prepare(
       "select id,name,start,starting,n_regs,store,city,state,country from events " +
       `where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in (${ids}) and start is not null and start < ? order by id`)
-      .all(new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10)); // some RPH dates are year 2569
+      .all(new Date(Date.now() + 864e5).toISOString().slice(0, 10)); // started by today: no upcoming registrations (and RPH has a 2569)
     const regs = db.prepare("select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null");
     const events = new Map(), byUid = new Map(), seen = new Set(), handles = [];
     for (const e of evRows) {
@@ -55,7 +55,8 @@ function load() {
       const tier = tierOf(e.name, players, e.id);
       if (!tier) continue;
       const rs = regs.all(e.id);
-      if (!rs.length) continue;
+      // Nobody played (a deck-submission shell, a not-yet-run event): not a result.
+      if (!rs.some(r => (r.w || 0) + (r.l || 0) + (r.d || 0) > 0 || r.place)) continue;
       const ev = { id: e.id, date: String(e.start).slice(0, 10), name: e.name || "(unnamed event)", store: e.store, city: e.city,
                    state: e.state, country: e.country, players, tier };
       events.set(e.id, ev);

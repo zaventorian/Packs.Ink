@@ -110,11 +110,15 @@ if (!dbAvailable()) {
   const t0 = Date.now();
   const top = await (async () => {
     const counts = new Map();
-    const cutoff = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10); // same bound as profiles_local
+    const cutoff = new Date(Date.now() + 864e5).toISOString().slice(0, 10); // same bound as profiles_local
     const evs = db.prepare("select id,name,starting,n_regs from events where fetch_status='ok' and coalesce(is_test,0)=0 and store_id is not 2 and start is not null and start < ?").all(cutoff)
       .filter((e) => !RULES.test_names.includes(e.name) && tierOf(e.name, e.starting || e.n_regs || 0, e.id));
-    const q = db.prepare("select user_id from registrations where event_id=? and user_id is not null");
-    for (const e of evs) for (const r of q.all(e.id)) counts.set(r.user_id, (counts.get(r.user_id) || 0) + 1);
+    const q = db.prepare("select user_id,w,l,d,place from registrations where event_id=? and user_id is not null");
+    for (const e of evs) {
+      const rs = q.all(e.id);
+      if (!rs.some((r) => (r.w || 0) + (r.l || 0) + (r.d || 0) > 0 || r.place)) continue; // nobody played: not on profiles
+      for (const r of rs) counts.set(r.user_id, (counts.get(r.user_id) || 0) + 1);
+    }
     return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
   })();
   const [uid, n] = top;
@@ -132,6 +136,10 @@ if (!dbAvailable()) {
   ok(p.events.every((e, i) => i === 0 || p.events[i - 1].date >= e.date), "events not newest first");
   ok(p.events.every((e) => ["worlds", "championship", "dlc", "ccq", "setchamp", "major"].includes(e.tier)), "bad tier");
   ok(!p.events.some((e) => e.id === bad.id), "non-competitive event leaked into a profile");
+  // Shells nobody played (Worlds' deck-submission event) and upcoming events stay off profiles.
+  const shell = await profile(6809);
+  ok(shell && !shell.events.some((e) => e.id === 1294133) && shell.events.some((e) => e.id === 1294131), "Worlds deck-submission shell on a profile");
+  ok(shell.events.every((e) => e.date <= new Date().toISOString().slice(0, 10)), "an upcoming event on a profile");
   // a registrant of the non-competitive event (likely with a profile of their own) must not see that event
   for (const r of db.prepare("select user_id from registrations where event_id=? and user_id is not null limit 5").all(bad.id)) {
     const q = await profile(r.user_id);
