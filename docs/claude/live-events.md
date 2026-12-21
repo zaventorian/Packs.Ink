@@ -188,6 +188,18 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   case, months (gaps filled), travel; `?vs=<uid>` compares two players and who finished ahead
   at shared events (final places only: the archive has no round-by-round matches). The event
   player card shows a Career box (both sections, before this event) from the same profile.
+- **Decks played (12/21)**: `node live/tools/crawl_circuit.mjs` crawls every circuit event's
+  rounds (same loaders as /live) into `Duels/meta/rph_db/rph_circuit.sqlite` (person-level,
+  local, never committed; resumable, skips events not started yet). A player's pair = the one
+  their opponents saw most; where the event hid pairs, the two inks of their submitted deck
+  (inks only). First run 12/21: 113 events in 8 min, pairs known at 32 of them (13.5k of 36.8k
+  entries: 4.2k seen, 9.3k from decks); most CCQs neither show pairs nor collect lists. Profiles
+  read it beside the archive (`RPH_CIRCUIT_DB` overrides); the loader sends `pair` in
+  `rph_results` (213). Re-run the crawl, then the loader, after each big weekend. The crawl
+  also keeps every match locally (`matches`), unused so far: head-to-head and an own rating
+  would come from it, **but publishing match rows is a bigger privacy step (Zaven's call)**.
+- **CCQ before DLC**: "Disney Lorcana Challenge Championship Qualifier" matched the DLC
+  pattern; the ccq rule now runs first (JSON, Python, SQL).
 - **Tier rule changes (12/21)**: a DLC is "Disney Lorcana (TCG) Challenge" or "DLC <city> ...
   Main Event / <year>". Before, any "DLC" in a name counted, so 80 of 104 "DLCs" were weekend
   side events (Ink Sprint, Promo Quest, Sealed, 2v2); they now fall to `major` at 64+. "TCG

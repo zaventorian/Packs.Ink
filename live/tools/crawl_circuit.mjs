@@ -39,7 +39,8 @@ async function fetchJson(url) {
 }
 
 const src = new DatabaseSync(DB, { readOnly: true });
-const cutoff = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10);
+// Only events that have started: a future one has no rounds yet and must not be marked done.
+const cutoff = new Date().toISOString().slice(0, 10);
 const events = src.prepare("select id,name,start,starting,n_regs from events where fetch_status='ok' and coalesce(is_test,0)=0 and start is not null and start < ? order by start")
   .all(cutoff).filter(e => CIRCUIT.has(tierOf(e.name, e.starting || e.n_regs || 0, e.id)) && (!ONLY || ONLY.has(e.id)));
 src.close();
@@ -94,6 +95,7 @@ async function crawl(e) {
       else if (inks.size === 1) fromDeck.set(reg[0], `${[...inks][0]}-${[...inks][0]}`);
     }));
   }
+  if (!rows.length) return { id: e.id, error: "no matches yet (not marked done; retried next run)" };
   out.exec("begin");
   try {
     delMatches.run(e.id);
