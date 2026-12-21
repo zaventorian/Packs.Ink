@@ -19,7 +19,8 @@ await db.exec(`create role anon; create role authenticated; create role service_
 await db.exec(readFileSync(WT + "/supabase/213_rph_profiles.sql", "utf8"));
 await db.exec(readFileSync(WT + "/supabase/215_rph_season.sql", "utf8"));
 await db.exec(readFileSync(WT + "/supabase/215_rph_season.sql", "utf8"));
-console.log("213 + 215 applied (215 twice)");
+await db.exec(readFileSync(WT + "/supabase/216_rph_season_fast.sql", "utf8"));  // replaces circuit_season (faster, same output)
+console.log("213 + 215 (twice) + 216 applied");
 
 const CIRCUIT = new Set(["worlds", "championship", "dlc", "ccq"]);
 const rph = new DatabaseSync(L.dbPath(), { readOnly: true });

@@ -64,3 +64,8 @@ not_found_handling = "none"
 # request through the worker, which is a cost and latency change for every
 # image, script and font on the site to fix one URL.
 run_worker_first = ["/ticker"]
+
+# Player profiles + Season leaderboard (/live-api/player, /live-api/season): Zaven's OK 12/21.
+# Off = those routes answer 501. The data itself is gated by migration 213 (RPC-only).
+[vars]
+LIVE_PROFILES = "1"

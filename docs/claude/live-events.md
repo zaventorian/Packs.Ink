@@ -134,6 +134,15 @@ until `CACHE_VERSION` changes: every /live change ships with the usual cache bum
 Index.html on the dev server's port registers the SW there too and pins old /live files: unregister
 it in devtools when testing.)
 
+## Profiles published 12/21
+
+213, 215 and 216 applied to production; `load_rph_profiles.py --commit` loaded 17,784 events, 320,768
+results (56,902 players) and 664,774 matches (Set Championship matches included, Zaven's call).
+`LIVE_PROFILES = "1"` in `wrangler.toml`. Lessons: the loader must not send one match key twice in a
+batch (the Play Hub lists some pairings twice; conflicting copies are dropped), and `circuit_season`
+has to stay under anon's 3 s `statement_timeout` (216 picks the top 200 first: ~0.2 s). Timed as anon
+on prod: profile of the busiest player 0.18 s, head-to-head 0.02 s, search "ma" 1.2 s.
+
 ## Known and left alone (12/20 audit)
 
 - **Event-id enumeration:** each distinct `/live-api/event/<id>` costs ~17 Play Hub fetches
