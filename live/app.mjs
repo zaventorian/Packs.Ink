@@ -94,6 +94,16 @@ const ICON = {
   top: `<path d="M6.5 3.5h11v4.5a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H3.5v1.5a3 3 0 0 0 3.2 3M17.5 5.5h3v1.5a3 3 0 0 1-3.2 3M12 13.5v4M8.5 20.5h7M9.5 17.5h5"/>`,
 };
 const svgIcon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+// Inline glyphs beside text: the site's own line icons (Index.html UI_ICON_PATHS), never emoji
+// (scripts/test_no_emoji.mjs covers this file). Sized in em so they take the text's size.
+const GLYPH = {
+  trophy: `<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`,
+  link: `<path d="M10 13.5a4 4 0 0 0 5.7.3l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.5-1.5"/>`,
+  ext: `<path d="M5.5 18.5l13-13"/><path d="M8.5 5.5h10v10"/>`,
+  check: `<path d="M4 12.5l5.5 5.5L20 7"/>`,
+  pairings: ICON.pairings,
+};
+const glyph = (k, size = "1em", title = "") => `<svg class="lv-g" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${k === "ext" ? 2.2 : 1.9}" stroke-linecap="round" stroke-linejoin="round" ${title ? `role="img" aria-label="${title}"` : `aria-hidden="true"`} focusable="false">${title ? `<title>${title}</title>` : ""}${GLYPH[k]}</svg>`;
 // What kind of event this is, for the hero's pill, and a title without the repeated prefix.
 function eventTag(ev) {
   const n = ev.name || "";
@@ -261,7 +271,7 @@ document.addEventListener("click", e => {
     const uids = follows.filter(x => (x.g || "watch") === g).map(x => x.uid).slice(0, 50);
     const eid = Q().get("e");
     const url = `${location.origin}/live?${eid ? `e=${eid}&` : ""}follow=${uids.join(",")}&g=${g}`;
-    navigator.clipboard.writeText(url).then(() => toast(`🔗 Link copied. Opening it follows your ${esc(GROUPS[g])} (${uids.length}) on another phone.`))
+    navigator.clipboard.writeText(url).then(() => toast(`${glyph("link")} Link copied. Opening it follows your ${esc(GROUPS[g])} (${uids.length}) on another phone.`))
       .catch(() => prompt("Copy this link", url));
     return;
   }
@@ -388,7 +398,7 @@ function watchFollowed(before, model) {
     seen[key] = now;
     const rl = roundLabel(model, h.g);
     let msg;
-    if (h.res === "P") msg = `🆕 ${rl}: <b>${esc(p.name)}</b> vs ${esc(h.oppName || "?")}${h.table != null ? ` · table ${h.table}` : ""}`;
+    if (h.res === "P") msg = `${glyph("pairings")} ${rl}: <b>${esc(p.name)}</b> vs ${esc(h.oppName || "?")}${h.table != null ? ` · table ${h.table}` : ""}`;
     else if (prev && prev.startsWith(`${h.g}:`) || prev) msg = `${h.res === "W" || h.res === "B" ? "✓" : h.res === "L" ? "✗" : "•"} <b>${esc(p.name)}</b> ${esc(resText(h).toLowerCase())} ${esc(rl)}${h.oppName ? ` vs ${esc(h.oppName)}` : ""}`;
     if (!msg) continue;
     toast(msg, { onClick: () => openPlayer(p.uid) });
@@ -404,7 +414,7 @@ function watchFollowed(before, model) {
     seen[rk] = ld.g;
     const parts = groupLine(model, ld.g);
     if (had && parts.length) {
-      const msg = `🏁 ${esc(roundLabel(model, ld.g))} done · ${parts.map(esc).join(" · ")}`;
+      const msg = `${glyph("check")} ${esc(roundLabel(model, ld.g))} done · ${parts.map(esc).join(" · ")}`;
       toast(msg, { onClick: () => go({ e: model.event.id, t: "follow" }) });
       if (notifyOn() && document.visibilityState !== "visible") {
         try { new Notification("Packs.Ink live", { body: `${roundLabel(model, ld.g)} done · ${parts.join(" · ")}`, icon: "/icon-192.png", tag: rk }); } catch {}
@@ -655,7 +665,7 @@ document.addEventListener("click", async e => {
   const url = `${location.origin}/live?${eid ? `e=${eid}&` : ""}follow=${uid}${name ? `&n=${encodeURIComponent(name)}` : ""}`;
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: `Follow ${name} live`, url });
-    else { await navigator.clipboard.writeText(url); toast(`🔗 Link copied. Opening it follows ${esc(name)}.`); }
+    else { await navigator.clipboard.writeText(url); toast(`${glyph("link")} Link copied. Opening it follows ${esc(name)}.`); }
   } catch {}
 });
 async function hubSubmit(v) {
@@ -754,7 +764,7 @@ function renderEvent(app, q) {
     </div>
     ${st.idle ? `<div class="lv-ev-s lv-muted" style="margin-top:8px">No round clock or Play Hub update since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</div>` : ""}
     ${weekendChips(m, tab)}
-    <div class="lv-hero-links"><a href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ↗</a>
+    <div class="lv-hero-links"><a href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ${glyph("ext", "0.85em")}</a>
       <a href="#" id="btnCsv">Standings CSV</a><a href="#" id="btnLink">Copy link</a></div>
     ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}
     ${prog != null && st.live ? `<div class="lv-prog" title="${r.reported} of ${r.total} tables reported"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>` : ""}
@@ -855,7 +865,7 @@ function weekendChips(m, tab) {
 
 function wireEvent(app, m, tab) {
   $("#btnCsv").addEventListener("click", e => { e.preventDefault(); downloadCsv(m); });
-  $("#btnLink").addEventListener("click", async e => { e.preventDefault(); try { await navigator.clipboard.writeText(location.href); toast("🔗 Link copied."); } catch {} });
+  $("#btnLink").addEventListener("click", async e => { e.preventDefault(); try { await navigator.clipboard.writeText(location.href); toast(`${glyph("link")} Link copied.`); } catch {} });
   for (const b of app.querySelectorAll("[data-cut]")) b.addEventListener("click", () => {
     const qq = cur(); qq.cut = b.getAttribute("data-cut"); go(qq, { replace: true, keepScroll: true }); scheduleOdds();
   });
@@ -1001,7 +1011,7 @@ function overview(m, q) {
   const champ = E.champion(m);
   const cp = champ != null ? m.players.get(champ) : null;
   return `
-  ${cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">🏆</span>${av(cp.name, cp.pair, "lg")}<div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div><div class="lv-ev-s">${inks(cp.pair)} ${esc(deckOf(cp))}</div></div></div>` : ""}
+  ${cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em")}</span>${av(cp.name, cp.pair, "lg")}<div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div><div class="lv-ev-s">${inks(cp.pair)} ${esc(deckOf(cp))}</div></div></div>` : ""}
   ${mine.length ? `<div class="lv-card"><h2>Your players<span class="lv-hs">${mine.length} followed · <a href="${href({ e: m.event.id, t: "follow" })}">manage</a></span></h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></div>` : ""}
   <div class="lv-kpis" style="margin-bottom:13px">
     <div class="lv-kpi"><div class="lv-kpi-l">Played</div><div class="lv-kpi-v">${fmtN(field)}</div><div class="lv-kpi-n">${[st.length - field ? `${st.length - field} no-shows` : "", drops ? `${drops} dropped` : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div></div>
@@ -1297,7 +1307,7 @@ function followTab(m) {
         ${isFollowed(p.uid) ? `<button class="lv-b" data-follow="${p.uid}" title="Stop following">✕</button>` : ""}</li>`;
     }).join("")}</ul>${found.length > 15 ? `<div class="lv-note">Showing 15 of ${found.length}. Type more of the name to narrow it.</div>` : ""}` : `<div class="lv-empty">Nobody in this event by that name.</div>`) : ""}
     <div class="lv-note">Pick a group for anyone in this event: Team, Friends, or just Watching. Followed players get a live tile, a ★ in pairings and standings, a round recap here, and alerts when they're paired or report, plus a group summary when a round ends (switch Alerts on at the top).</div>
-    ${Object.keys(GROUPS).some(k => counts[k]) ? `<div class="lv-row" style="margin-top:10px;flex-wrap:wrap"><span class="lv-sub">Share a group to another phone:</span>${Object.entries(GROUPS).filter(([k]) => counts[k]).map(([k, l]) => `<button class="lv-b" data-share-group="${k}">🔗 ${l}</button>`).join("")}</div>` : ""}</div>
+    ${Object.keys(GROUPS).some(k => counts[k]) ? `<div class="lv-row" style="margin-top:10px;flex-wrap:wrap"><span class="lv-sub">Share a group to another phone:</span>${Object.entries(GROUPS).filter(([k]) => counts[k]).map(([k, l]) => `<button class="lv-b" data-share-group="${k}">${glyph("link")} ${l}</button>`).join("")}</div>` : ""}</div>
   ${mine.length ? roundRecap(m, mine) : ""}
   ${mine.length ? `<div class="lv-card"><h2>${fg === "all" ? "Your players here" : GROUPS[fg] + " here"}<span class="lv-hs">${fg === "all" ? Object.entries(GROUPS).filter(([k]) => here[k]).map(([k, l]) => `${l} ${here[k]}`).join(" · ") : mine.length}</span></h2>
       <div class="lv-tiles">${mine.map(p => `<div>${tile(m, p, od)}<div style="margin-top:6px">${groupPicker(p.uid, p.name)}</div></div>`).join("")}</div></div>`
@@ -1469,7 +1479,7 @@ function top(m) {
   const keyOf = p => byArch ? (p.archetype ? `${p.pair}|${p.archetype}` : p.pair ? `${p.pair}|` : "") : p.pair || "";
   // champion banner
   const cp = champ != null ? m.players.get(champ) : null;
-  const banner = cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">🏆</span>${av(cp.name, cp.pair, "xl")}
+  const banner = cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em")}</span>${av(cp.name, cp.pair, "xl")}
     <div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div>
     <div class="lv-ev-s">${inks(cp.pair, true)} ${esc(deckOf(cp))} · ${esc(E.recordStr(playerStats(m, champ) || { w: 0, l: 0, d: 0 }))} in the Swiss, ${runs.get(champ)?.wins || 0}-0 in the cut</div></div></div>` : "";
   // title odds, decks left, matchups left
@@ -1745,7 +1755,7 @@ function sectionKpis(s, label) {
   return `<div class="lv-kpis">
     <div class="lv-kpi"><div class="lv-kpi-l">Events</div><div class="lv-kpi-v">${fmtN(s.events)}</div><div class="lv-kpi-n">${esc(fmtDate(s.first))} – ${esc(fmtDate(s.last))}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Record</div><div class="lv-kpi-v">${recW(s)}</div><div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) : "–"} match wins</div></div>
-    <div class="lv-kpi"><div class="lv-kpi-l">Top 8s</div><div class="lv-kpi-v">${fmtN(s.top8)}${s.wins ? ` <span class="lv-sub">· ${s.wins} 🏆</span>` : ""}</div><div class="lv-kpi-n">${s.top8Rate != null ? pct(s.top8Rate) + " of events" : "&nbsp;"} · Top 32: ${fmtN(s.top32)}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Top 8s</div><div class="lv-kpi-v">${fmtN(s.top8)}${s.wins ? ` <span class="lv-sub">· ${s.wins} ${s.wins === 1 ? "title" : "titles"}</span>` : ""}</div><div class="lv-kpi-n">${s.top8Rate != null ? pct(s.top8Rate) + " of events" : "&nbsp;"} · Top 32: ${fmtN(s.top32)}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Average finish</div><div class="lv-kpi-v">${esc(topPct(s.avgFinish))}</div><div class="lv-kpi-n">${s.best ? `best #${s.best.place} of ${fmtN(s.best.players)}` : "&nbsp;"}</div></div>
   </div>`;
 }
@@ -1802,7 +1812,7 @@ function decksCard(s) {
   if (!s.decks.length) return "";
   return `<section class="lv-card"><h2>Decks played<span class="lv-hs">${s.decksKnown} of ${s.events} events known</span></h2><div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th class="n">Events</th><th class="n">Record</th><th class="n">Win %</th><th class="n">Top 8s</th><th class="lv-hide-s">Best</th><th class="n lv-hide-s">Last</th></tr></thead><tbody>
     ${s.decks.map(k => { const g = k.w + k.l + k.d; return `<tr><td><span class="lv-pair">${inks(k.pair)} ${esc(E.pairLabel(k.pair))}</span></td><td class="n">${k.events}</td><td class="n">${recW(k)}</td>
-      <td class="n ${g >= 10 ? (k.w / g >= 0.55 ? "lv-w" : k.w / g < 0.45 ? "lv-l" : "") : "lv-muted"}">${g ? pct(k.w / g, 1) : "–"}</td><td class="n">${k.top8 || ""}${k.wins ? " 🏆" : ""}</td>
+      <td class="n ${g >= 10 ? (k.w / g >= 0.55 ? "lv-w" : k.w / g < 0.45 ? "lv-l" : "") : "lv-muted"}">${g ? pct(k.w / g, 1) : "–"}</td><td class="n">${k.top8 || ""}${k.wins ? ` ${glyph("trophy", "0.95em", k.wins === 1 ? "1 event won" : k.wins + " events won")}` : ""}</td>
       <td class="lv-hide-s lv-sub">${k.best ? `#${k.best.place} of ${fmtN(k.best.players)} · ${esc(shortTitle(k.best))}` : ""}</td><td class="n lv-hide-s lv-sub">${esc(k.last)}</td></tr>`; }).join("")}</tbody></table></div>
     <div class="lv-note">The ink pair the player's opponents saw, or the two inks of their submitted deck where the event hid pairs. Only the inks are kept, never the list.</div></section>`;
 }
@@ -1873,7 +1883,7 @@ function careerStrip(uid) {
   const day = EV.model && EV.model.event.start ? String(EV.model.event.start).slice(0, 10) : null;
   const S = PS.profileStats(got.events.filter(e => !EV.model || (e.id !== EV.model.event.id && (!day || e.date < day))));
   const line = (label, s) => s.events ? `<div class="lv-kpi"><div class="lv-kpi-l">${label}</div><div class="lv-kpi-v" style="font-size:1.05rem">${s.events} events · ${recW(s)}</div>
-    <div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) + " wins · " : ""}${s.top8} Top 8${s.top8 === 1 ? "" : "s"}${s.wins ? ` · ${s.wins} 🏆` : ""}${s.best ? ` · best #${s.best.place} of ${fmtN(s.best.players)}` : ""}</div></div>` : "";
+    <div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) + " wins · " : ""}${s.top8} Top 8${s.top8 === 1 ? "" : "s"}${s.wins ? ` · ${s.wins} ${s.wins === 1 ? "title" : "titles"}` : ""}${s.best ? ` · best #${s.best.place} of ${fmtN(s.best.players)}` : ""}</div></div>` : "";
   const c = line("Circuit before this", S.circuit), o = line("Other events", S.other);
   if (!c && !o) return "";
   return `<div class="lv-card" style="margin-top:12px"><h2>Career<a class="lv-hs" href="${href({ player: uid })}">full history ›</a></h2><div class="lv-kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${c}${o}</div>
@@ -1919,7 +1929,7 @@ function renderProfile(app, uid) {
   ${pv === "circuit" && S.form.length > 1 ? `<section class="lv-card"><h2>Form<span class="lv-hs">last ${S.form.length} circuit events</span></h2>${formChart(S.form)}
     ${S.topQuarterRun > 1 ? `<div class="lv-sub">Longest run in the top quarter of the field: <b>${S.topQuarterRun}</b> events in a row.</div>` : ""}</section>` : ""}
   ${S.trophies.length ? `<section class="lv-card"><h2>Trophy case<span class="lv-hs">wins anywhere · circuit Top 8s</span></h2><div class="lv-t8">${S.trophies.slice(0, 16).map(e => `<a class="lv-t8c ${e.place === 1 ? "champ" : ""}" href="${href({ e: e.id, p: uid })}" style="text-decoration:none;color:inherit">
-      <div class="lv-ev-t" style="font-size:1.6rem">${e.place === 1 ? "🏆" : "#" + e.place}</div><div><b>${esc(shortTitle(e))}</b></div><div class="lv-sub">${esc(e.date)} · ${fmtN(e.players)} players</div><div>${TIER_PILL(e.tier)}</div></a>`).join("")}</div></section>` : ""}
+      <div class="lv-ev-t" style="font-size:1.6rem">${e.place === 1 ? glyph("trophy", "1em", "Won") : "#" + e.place}</div><div><b>${esc(shortTitle(e))}</b></div><div class="lv-sub">${esc(e.date)} · ${fmtN(e.players)} players</div><div>${TIER_PILL(e.tier)}</div></a>`).join("")}</div></section>` : ""}
   <div class="lv-grid">
     <section class="lv-card"><h2>Activity<span class="lv-hs">events a month · faded = no circuit event</span></h2>${monthsChart(S.months) || `<div class="lv-empty">One month of events so far.</div>`}</section>
     <section class="lv-card"><h2>Compare<span class="lv-hs">two players side by side</span></h2>
