@@ -825,8 +825,8 @@ needs 212) and a re-register of the commands (`discord/tools/register_commands.m
 - **Bulk follow**: `/live follow event:<id> players:<text>`. A select menu cannot search and holds
   25 options, so the search is the `players:` text: names or a team tag separated by commas, matched
   against the event roster (per term an exact handle wins, else every handle containing it).
-  The reply is PRIVATE and carries one multi-select (custom_id `lv|f|<event>`, all matches ticked,
-  at most 25, "N more matched" asks to narrow); submitting it follows the ticked players
+  The reply is PRIVATE and carries one multi-select (custom_id `lv|f|<event>`, NONE pre-ticked: Discord sends a multi-select only when the
+  selection changed, so a pre-ticked list could not be confirmed; at most 25, "N more matched" asks to narrow); submitting it follows the ticked players
   (`liveComponent`, routed from `interactions.js` by `parseLiveId`). It re-reads the event, so only
   registered uids are followed, and keeps the 25-per-channel-per-event cap (`MAX_FOLLOWS_PER_EVENT`,
   now defined in `live.js`; the left-out names are listed). `player:` (autocomplete, one player)

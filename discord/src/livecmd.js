@@ -278,10 +278,10 @@ function pickerPayload({ kind, ev, regs, text, team = null }) {
     unmatched.length ? `No match for: ${unmatched.slice(0, 8).map((t) => escMd(t.slice(0, 30))).join(", ")}.` : "",
   ].filter(Boolean);
   const options = rows.map((r) => ({
-    label: String(r[1]).slice(0, 100), value: String(r[0]), default: true,
+    label: String(r[1]).slice(0, 100), value: String(r[0]),
     description: `${r[3] || 0}-${r[4] || 0}${r[5] ? `-${r[5]}` : ""} · ${r[6] || 0} pts${r[2] && r[2] !== "COMPLETE" ? ` · ${String(r[2]).toLowerCase()}` : ""}`.slice(0, 100),
   }));
-  const what = kind === "f" ? "Untick anyone you don't want, then confirm: the channel follows the rest." : `Untick anyone who isn't on **${escMd(team)}**, then confirm: the team is saved with the rest.`;
+  const what = kind === "f" ? "Tick who to follow (the menu sends your choice when you close it)." : `Tick who is on **${escMd(team)}** (the menu sends your choice when you close it).`;
   return {
     content: `Found ${rows.length} player${rows.length === 1 ? "" : "s"} in **${escMd(ev.name)}**. ${what}${notes.length ? "\n" + notes.join(" ") : ""}`,
     embeds: [],

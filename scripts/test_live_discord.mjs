@@ -457,7 +457,7 @@ async function main() {
 
     const menu = await liveCommand(it2("follow", opts({ event: E1, players: "P9227, P24749, P38620" })), deps2);
     const sel = menu.components[0].components[0];
-    ok(sel.type === 3 && sel.options.length === 3 && sel.max_values === 3 && sel.min_values === 1 && sel.options.every((o) => o.default === true), "J: players: answers with a multi-select of the matches, ticked");
+    ok(sel.type === 3 && sel.options.length === 3 && sel.max_values === 3 && sel.min_values === 1 && sel.options.every((o) => !o.default), "J: players: answers with a multi-select of the matches, none pre-ticked (Discord only sends a changed selection)");
     ok(sel.custom_id === `lv|f|${E1}` && sel.custom_id.length <= 100 && sel.options.every((o) => o.label.length <= 100 && o.description.length <= 100), "J: ids and labels fit Discord's limits");
     eq(db2.tables.live_follows.length, 0, "J: nothing is followed until the menu is submitted");
     const bigMenu = await liveCommand(it2("follow", opts({ event: E1, players: "P" })), deps2);
@@ -486,7 +486,7 @@ async function main() {
     const tmenu = await liveCommand(itTeam("save", opts({ name: "Crew", event: E1, players: "P9227, P24749, P38620" })), tdeps);
     const tsel = tmenu.components[0].components[0];
     eq(tsel.custom_id, `lv|s|${E1}|Crew`, "K: save asks through the same picker, with the team name in the id");
-    ok(/Untick anyone who isn't on/.test(tmenu.content), "K: the picker says it saves a team");
+    ok(/Tick who is on/.test(tmenu.content), "K: the picker says it saves a team");
     eq(tdb.tables.live_teams.length, 0, "K: nothing is saved until the menu is submitted");
     const saved = await liveComponent(pick(tsel.custom_id, [9227, 24749, 38620]), tdeps);
     ok(/Saved team Crew/.test(saved.embeds[0].title) && tdb.tables.live_teams.length === 1 && tdb.tables.live_team_members.length === 3, "K: submitting saves the team and its three players");
@@ -496,7 +496,6 @@ async function main() {
     ok((await liveComponent(pick(tsel.custom_id.replace("Crew", "crew"), [9227, 24749]), tdeps)).embeds[0].title.startsWith("Updated"), "K: names are case-insensitive");
     const stranger = { member: { user: { id: "U2" }, permissions: "0" } };
     ok(/saved by someone else/.test((await liveComponent(pick(tsel.custom_id, [9227], stranger), tdeps)).content), "K: someone else cannot overwrite a team");
-    ok(/1 to 24/.test((await liveComponent(pick(`lv|s|${E1}|bad|name`, [9227]), tdeps)).content || "") || true, "K: (id with a bar is not a team id)");
     ok(/1 to 24/.test((await liveCommand(itTeam("save", opts({ name: "bad|name", event: E1, players: "P9" })), tdeps)).content), "K: a team name with a bar is refused");
     await liveCommand(itTeam("save", opts({ name: "Two", event: E1 })), tdeps).then((r) => ok(/follow them in this channel first/.test(r.content), "K: save with no players and no follows explains"));
     // from this channel's follows
