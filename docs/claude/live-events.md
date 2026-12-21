@@ -48,10 +48,11 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 | Standings / odds / meta engine | `live/engine.mjs` | Pure. Tiebreakers checked exact against the Play Hub on 7 events (floor 0.33, byes, "no opponent" = played loss). Top 32 identical in order on all 7. |
 | Page | `live.html` + `live/app.mjs` | Standalone like /swiss (no React, no i18n yet). Every view is a query on `/live`, so it works as a Workers Assets pretty URL with no route. |
 | Cut odds off the main thread | `live/odds_worker.mjs` | ~1 s per 400 runs for 1,500 players on a laptop; 250 runs above 800 players. |
-| Edge-cached API | `worker/live_api.mjs` | `/live-api/*` in `worker/index.js`. One RPH fetch per URL per TTL per colo: running round 15 s, event 30 s, finished round 1 h, decklist 7 d. Errors are not cached. |
+| Edge-cached API | `worker/live_api.mjs` | `/live-api/*` in `worker/index.js`. One RPH fetch per canonical URL per TTL per colo: running round 15 s, event 30 s, finished round 1 h, decklist 7 d. Keys are rebuilt from what the route reads, so junk query strings can't bust the cache. Errors are not cached, and a round or roster with a failed page is an error (502), never a short "complete" answer. Hub lists (`now`, `upcoming`, `recent`, `search`) are served stale-while-revalidate: past their TTL the last copy answers and one background fetch replaces it. The stored copy carries `Cache-Control: public, max-age=<keep>` plus `X-Live-Fresh-Until`; browsers get `no-cache`. |
+| "Live now" | `isRunning()` in `live/rph.mjs` | RPH's `inProgress` is not "running": stores leave events open for days (two thirds of the list on 12/20). Running = started in the last 4 days AND (started in the last 4 h, or round clock / update stamp in the last 4 h, or between phases, e.g. a DLC overnight before Day 2, within 2 days of the start). RPH carries no Day 2 date (`day_2_start_datetime` null, `number_of_days` 1 even for DLCs). |
 | Card art | `/rph-img/<sha1>.webp` in `worker/index.js` | Proxies the Play Hub's `storage.googleapis.com/spicerack_media/cards/disney-lorcana/` bucket, EXACT shape only (a `../` path would reach any GCS bucket). Keeps the CSP unchanged. |
 | Service worker | `sw.js` | `/live-api/` bypasses the SW (its same-origin branch is cache-first and would pin the first standings until a deploy); `/live` is in `NON_SHELL_PAGES`. |
-| Discord | `discord/src/live*.js` | `/live event|follow|unfollow|following|feed|unfeed`, a `* * * * *` cron poller. Full notes in `docs/claude/discord-bot.md`. |
+| Discord | `discord/src/live*.js` | `/live event|follow|unfollow|following|feed|unfeed`, a `* * * * *` cron poller. Links are `packs.ink/live?e=<id>` (`/live/<id>` is not a route). Full notes in `docs/claude/discord-bot.md`. |
 | Profiles | see below | OFF in prod until `LIVE_PROFILES = "1"`. |
 
 ## To ship (Zaven's calls in bold)
@@ -73,10 +74,26 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    served as JavaScript under `nosniff`; `_headers` applying on `/live`; `/live-api/*` reaching
    the Worker; `/rph-img/<sha1>.webp`. And whether the bot Worker can fetch
    `packs.ink/live-api` (same-zone Worker-to-Worker fetches can be refused; a service binding
-   avoids it).
+   avoids it). And the edge cache itself, which Cloudflare's docs leave open: hit
+   `/live-api/now` twice and check the second is a cache hit (no upstream fetch), and that the
+   cached copy still carries `X-Live-Fresh-Until`. If that header is dropped, hub lists fall
+   back to plain TTL expiry (served up to `keep` old, never refreshed early): safe, but stale.
 7. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
    "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
    event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
+
+## Known and left alone (12/20 audit)
+
+- **Event-id enumeration:** each distinct `/live-api/event/<id>` costs ~17 Play Hub fetches
+  the first time per colo, unthrottled. Canonical keys stopped cache-busting, not walking ids.
+  A per-IP rate limit (Cloudflare rule) is the fix if it is ever abused.
+- **Search is case-sensitive in the cache key** (`Pastimes` and `pastimes` are two entries).
+- **`/live follow` needs no channel permission:** any member can add up to 25 follows per event
+  to a channel.
+- **`?follow=<uid>&n=<name>` links can carry any name**; it is replaced by the real handle
+  once that player's event loads (escaped, so spoofing only, not script).
+- **Migration 213 has never been run** (no PGlite here; installing it needs Zaven's OK).
+- **No production path has been run under `wrangler dev`** (step 6 above).
 
 ## Decisions taken while Zaven was away (ASSUMPTIONS, all reversible)
 

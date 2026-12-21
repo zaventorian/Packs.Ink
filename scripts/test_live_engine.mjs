@@ -15,7 +15,7 @@ import {
   recordBuckets, ARCHETYPES, classifyDeck,
   champion, cardStats,
 } from "../live/engine.mjs";
-import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent } from "../live/rph.mjs";
+import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent, betweenPhases } from "../live/rph.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let fails = 0;
@@ -160,7 +160,15 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(!isRunning(ev("2026-12-17T15:00:00Z", "2026-12-17T20:00:00Z", "2026-12-17T21:00:00Z"), now), "idle: last clock 3 days ago");
   ok(isRunning(ev("2026-12-20T18:30:00Z", null, "2026-12-01T00:00:00Z"), now), "running: started 90 min ago, no clock yet");
   ok(!isRunning(ev("2029-01-01T00:00:00Z", null, "2026-12-20T19:59:00Z"), now), "not running: dated years ahead");
-  ok(!isRunning(ev("2026-12-19T15:00:00Z", "2026-12-19T23:00:00Z", "2026-12-19T23:30:00Z"), now), "idle overnight between days");
+  ok(!isRunning(ev("2026-12-19T15:00:00Z", "2026-12-19T23:00:00Z", "2026-12-19T23:30:00Z"), now), "idle overnight, one-phase event");
+  ok(!isRunning(ev("2026-12-06T15:00:00Z", "2026-12-20T19:30:00Z", "2026-12-20T19:30:00Z"), now), "weekly league's 2-week-old event touched today: not live");
+  // A DLC main event overnight: Day 1 phase complete, Day 2 phase not started, clock 9 h old.
+  const dlc = slimListedEvent({ id: 2, name: "DLC Tampa Main Event 1", start_datetime: "2026-12-19T15:00:00Z", timer_end_datetime: "2026-12-20T03:00:00Z",
+    updated_at: "2026-12-20T03:10:00Z", tournament_phases: [{ order_in_phases: 1, status: "COMPLETE" }, { order_in_phases: 2, status: "UPCOMING" }, { order_in_phases: 3, status: "UPCOMING" }] });
+  ok(dlc.between && isRunning(dlc, Date.parse("2026-12-20T12:00:00Z")), "DLC between Day 1 and Day 2 stays in Live now");
+  ok(!isRunning(dlc, Date.parse("2026-12-22T12:00:00Z")), "...but not for days");
+  ok(!betweenPhases([{ status: "COMPLETE" }, { status: "IN_PROGRESS" }]), "cut running: not between");
+  ok(!betweenPhases([{ status: "COMPLETE" }]), "single phase done: not between");
 }
 
 // Card art goes through /rph-img/ in exactly one shape; anything else is dropped.

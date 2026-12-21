@@ -12,6 +12,7 @@
 //   /live?player=<uid>            a player profile (when /live-api/player is switched on)
 //   ...&follow=<uid>              share link: follows that player on open
 import * as E from "./engine.mjs";
+import { betweenPhases } from "./rph.mjs";
 
 // ---------------------------------------------------------------------------------------
 // small helpers
@@ -561,9 +562,13 @@ function roundLabel(m, g) {
   return `Round ${m.swissRounds.indexOf(r) + 1}`;
 }
 const IDLE_MS = 4 * 36e5;
+// The last sign of life is the later of the round clock and the event's own update stamp: a
+// store can run the clock in round 1 and report five more rounds without it. Between phases
+// (overnight before Day 2, the break before a cut) nothing is idle.
 function idleSince(ev) {
-  const end = ev.timer && Date.parse(ev.timer.end);
-  return end && Date.now() - end > IDLE_MS ? ev.timer.end : null;
+  if (betweenPhases(ev.phases || [])) return null;
+  const last = [ev.timer && ev.timer.end, ev.updated].filter(Boolean).sort().pop();
+  return last && Date.now() - Date.parse(last) > IDLE_MS ? last : null;
 }
 function statusLine(m) {
   const ev = m.event;
@@ -580,6 +585,11 @@ function statusLine(m) {
   // it live (the green dot over a dead event was the silent failure here).
   const idle = idleSince(ev);
   if (idle) return { live: false, text: `${label}${of}${day}`, r, idle };
+  const nextPh = betweenPhases(ev.phases || []) && (ev.phases || []).find(p => !/IN_PROGRESS|COMPLETE/.test(p.status || ""));
+  if (nextPh) {
+    const d2 = E.day2Rule(m) && nextPh.type === "swiss";
+    return { live: false, text: d2 ? "Day 1 complete · Day 2 next" : nextPh.type === "cut" ? "Swiss complete · top cut next" : `${label}${of}${day} · next phase soon`, r };
+  }
   return { live: true, text: `${label}${of}${day}`, r };
 }
 function clockHtml(ev) {
@@ -617,7 +627,7 @@ function renderEvent(app, q) {
         <div class="lv-ev-s"><a href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ↗</a>
           · updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span>${EV.loading ? " · refreshing…" : ""}
           · <a href="#" id="btnCsv">Standings CSV</a> · <a href="#" id="btnLink">Copy link</a>${EV.data.replay ? ` · <span class="lv-pill gold">replay</span>` : ""}</div>
-        ${st.idle ? `<div class="lv-ev-s lv-muted">No results since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event on the Play Hub.</div>` : ""}
+        ${st.idle ? `<div class="lv-ev-s lv-muted">No round clock or Play Hub update since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</div>` : ""}
         ${prog != null && st.live ? `<div class="lv-prog" title="${r.reported} of ${r.total} tables reported"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>` : ""}
       </div>
       ${st.idle ? "" : clockHtml(ev)}

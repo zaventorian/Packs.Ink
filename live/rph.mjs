@@ -194,6 +194,7 @@ export function slimListedEvent(e) {
     status: e.display_status || "",
     // Last sign of life: the round clock (set each round) or the event's own update stamp.
     active: [e.timer_end_datetime, e.updated_at].map(iso).filter(Boolean).sort().pop() || "",
+    between: betweenPhases([...(e.tournament_phases || [])].sort((a, b) => a.order_in_phases - b.order_in_phases)),
     players: num(e.starting_player_count) || num(e.registered_user_count) || 0,
     format: (gf && typeof gf === "object" ? gf.name : gf) || "",
     store: (typeof st === "object" && st && st.name) || "",
@@ -310,8 +311,24 @@ export async function loadSearch(fetchJson, { q, from, to, now = Date.now() }) {
 export const LIVE_IDLE_MS = 4 * 36e5;
 export function isRunning(e, now = Date.now()) {
   const start = Date.parse(e.start), act = Date.parse(e.active);
-  if (!(start <= now + 2 * 36e5)) return false;
-  return now - start <= LIVE_IDLE_MS || (act >= now - LIVE_IDLE_MS);
+  // Started at most 4 days ago: a weekly league touches its one never-closed event every week.
+  if (!(start <= now + 2 * 36e5) || now - start > 4 * 864e5) return false;
+  if (now - start <= LIVE_IDLE_MS || act >= now - LIVE_IDLE_MS) return true;
+  // Overnight between Day 1 and Day 2 (one phase done, the next not started): the clock is
+  // hours old but the event is not over. RPH carries no Day 2 date (day_2_start_datetime is
+  // null and number_of_days 1 even for DLC main events), so this is read from the phases.
+  return !!e.between && now - start <= 2 * 864e5;
+}
+
+/**
+ * True when a phase has finished and the next one has not started: a DLC between its days, or
+ * the break before a top cut. Works on RPH's raw phases and on slimEvent's (both carry status),
+ * in phase order.
+ */
+export function betweenPhases(phases) {
+  let last = -1;
+  phases.forEach((p, i) => { if (p.status === "COMPLETE") last = i; });
+  return last >= 0 && last < phases.length - 1 && !/IN_PROGRESS|COMPLETE/.test(phases[last + 1].status || "");
 }
 
 export async function loadLiveNow(fetchJson, { now = Date.now(), minPlayers = 8 } = {}) {
