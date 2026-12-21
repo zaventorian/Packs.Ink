@@ -91,5 +91,19 @@ ok("--prune-force overrides", (code, state["deleted"]), (0, [list(range(3, 11))]
 
 ok("plan_prune: equal sets", M.plan_prune(pub(1, 2), {1, 2}), ([], None))
 
+# collect_matches: a pairing listed twice in one round is published once when the copies agree,
+# and not at all when they disagree (an upsert batch can't hold one key twice).
+cdb = os.path.join(tmp, "rph_circuit.sqlite")
+c2 = sqlite3.connect(cdb)
+c2.execute("create table matches(event_id integer, g integer, tbl integer, a integer, b integer, a_pair text, b_pair text, res text)")
+c2.executemany("insert into matches values (?,?,?,?,?,?,?,?)", [
+    (1, 1, 7, 10, 20, "", "", "d"), (1, 1, 8, 10, 20, "", "", "d"),        # same result twice
+    (1, 2, 3, 10, 30, "", "", "a"), (1, 2, None, 10, 30, "", "", "b"),     # contradicting copies
+    (1, 3, 1, 10, 40, "", "", "a"), (9, 1, 1, 10, 50, "", "", "a"),        # normal; unselected event
+])
+c2.commit(); c2.close()
+got = sorted((m["round"], m["a"], m["b"], m["res"]) for m in M.collect_matches(cdb, {1}))
+ok("collect_matches: agreeing duplicates once, conflicting dropped, unselected skipped", got, [(1, 10, 20, "d"), (3, 10, 40, "a")])
+
 print("FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

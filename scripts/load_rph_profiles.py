@@ -145,7 +145,15 @@ def collect_matches(circuit_path, event_ids):
                            "and a <> b and res in ('a','b','d','i','x')").fetchall()
     finally:
         con.close()
-    return [{"event_id": e, "round": g, "a": a, "b": b, "res": r} for e, g, a, b, r in rows if e in event_ids]
+    # The Play Hub sometimes lists one pairing twice in a round (two tables, or a row without one).
+    # One upsert batch cannot hold a key twice, so keep one copy when the copies agree and drop the
+    # match when they disagree (no way to tell which result is real): 12 keys / 3 dropped on 12/21.
+    by_key = {}
+    for e, g, a, b, r in rows:
+        if e in event_ids:
+            by_key.setdefault((e, g, a, b), set()).add(r)
+    return [{"event_id": e, "round": g, "a": a, "b": b, "res": next(iter(rs))}
+            for (e, g, a, b), rs in by_key.items() if len(rs) == 1]
 
 
 def mask(h):
