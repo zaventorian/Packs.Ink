@@ -31,8 +31,10 @@ create table if not exists public.rph_results (
   l        int not null default 0,
   d        int not null default 0,
   place    int,                              -- null = no final place (dropped etc.)
+  pair     text check (pair is null or pair ~ '^[a-z]+-[a-z]+$'),  -- ink pair brought (circuit events; live/tools/crawl_circuit.mjs)
   primary key (event_id, uid)
 );
+alter table public.rph_results add column if not exists pair text;
 
 create index if not exists rph_results_uid on public.rph_results (uid);
 create index if not exists rph_results_handle_lower on public.rph_results (lower(handle) text_pattern_ops);
@@ -65,8 +67,8 @@ as $$
       when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist|mini dlc|youth' or coalesce(p_players, 0) < 32 then null
       when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then 'worlds'
       when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then 'championship'
-      when p_name ~* 'disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])' then 'dlc'
       when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier' then 'ccq'
+      when p_name ~* 'disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])' then 'dlc'
       when p_name ~* 'set championship' then 'setchamp'
     end,
     case when coalesce(p_players, 0) >= 64 then 'major' end);
@@ -82,7 +84,7 @@ set search_path = public
 as $$
   with r as (
     select e.id, e.start_date, e.name, e.store_name, e.city, e.state, e.country,
-           e.players, e.tier, x.w, x.l, x.d, x.place, x.handle
+           e.players, e.tier, x.w, x.l, x.d, x.place, x.handle, x.pair
       from public.rph_results x
       join public.rph_events e on e.id = x.event_id
      where x.uid = p_uid
@@ -127,7 +129,7 @@ as $$
     'events', (select jsonb_agg(jsonb_build_object(
                  'id', id, 'date', start_date, 'name', name, 'store', store_name, 'city', city,
                  'state', state, 'country', country, 'players', players, 'tier', tier,
-                 'w', w, 'l', l, 'd', d, 'place', place)
+                 'w', w, 'l', l, 'd', d, 'place', place, 'pair', pair)
                order by start_date desc, id desc) from r)
   ) end;
 $$;

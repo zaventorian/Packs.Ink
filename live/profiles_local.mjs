@@ -21,6 +21,17 @@ export function tierOf(name, players, id = null) {
 }
 
 export const dbPath = () => process.env.RPH_DB || DEFAULT_DB;
+// Ink pairs per (event, player) from live/tools/crawl_circuit.mjs, beside the archive. Optional.
+export const circuitPath = () => process.env.RPH_CIRCUIT_DB || dbPath().replace(/[^/\\]+$/, "rph_circuit.sqlite");
+const PAIR_RE = /^[a-z]+-[a-z]+$/;
+function loadPairs() {
+  const m = new Map();
+  if (!existsSync(circuitPath())) return m;
+  const db = new DatabaseSync(circuitPath(), { readOnly: true });
+  try { for (const r of db.prepare("select event_id, user_id, pair from pairs where pair <> ''").all()) if (PAIR_RE.test(r.pair)) m.set(r.event_id + ":" + r.user_id, r.pair); }
+  finally { db.close(); }
+  return m;
+}
 export const dbAvailable = () => existsSync(dbPath());
 
 let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), handles: [[lower, uid]] }
@@ -28,6 +39,7 @@ let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), h
 function load() {
   const path = dbPath();
   if (cache && cache.path === path) return cache;
+  const pairs = loadPairs();
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const ids = RULES.test_store_ids.map(Number).join(",");
@@ -48,7 +60,7 @@ function load() {
                    state: e.state, country: e.country, players, tier };
       events.set(e.id, ev);
       for (const r of rs) {
-        const row = { ev, handle: r.handle || null, w: r.w || 0, l: r.l || 0, d: r.d || 0, place: r.place || null };
+        const row = { ev, handle: r.handle || null, w: r.w || 0, l: r.l || 0, d: r.d || 0, place: r.place || null, pair: pairs.get(e.id + ":" + r.user_id) || null };
         let list = byUid.get(r.user_id);
         if (!list) byUid.set(r.user_id, (list = []));
         list.push(row);
@@ -117,7 +129,7 @@ export async function profile(uid) {
     },
     events: sorted.map((r) => ({
       id: r.ev.id, date: r.ev.date, name: r.ev.name, store: r.ev.store, city: r.ev.city, state: r.ev.state,
-      country: r.ev.country, players: r.ev.players, tier: r.ev.tier, w: r.w, l: r.l, d: r.d, place: r.place,
+      country: r.ev.country, players: r.ev.players, tier: r.ev.tier, w: r.w, l: r.l, d: r.d, place: r.place, pair: r.pair,
     })),
   };
 }

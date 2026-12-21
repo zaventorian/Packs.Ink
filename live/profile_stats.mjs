@@ -20,8 +20,14 @@ const better = (a, b) => {
 
 export function sectionStats(events) {
   let w = 0, l = 0, d = 0, top8 = 0, top32 = 0, wins = 0, shareSum = 0, placed = 0, best = null;
-  const tiers = new Map();
+  const tiers = new Map(), decks = new Map();
   for (const e of events) {
+    if (e.pair) {
+      const k = decks.get(e.pair) || { pair: e.pair, events: 0, w: 0, l: 0, d: 0, top8: 0, wins: 0, best: null, last: e.date };
+      k.events++; k.w += e.w || 0; k.l += e.l || 0; k.d += e.d || 0;
+      if (e.place > 0) { if (e.place <= 8) k.top8++; if (e.place === 1) k.wins++; if (!k.best || better(e, k.best)) k.best = e; }
+      decks.set(e.pair, k);
+    }
     w += e.w || 0; l += e.l || 0; d += e.d || 0;
     const t = tiers.get(e.tier) || { tier: e.tier, events: 0, w: 0, l: 0, d: 0, top8: 0, wins: 0, best: null };
     t.events++; t.w += e.w || 0; t.l += e.l || 0; t.d += e.d || 0;
@@ -43,6 +49,9 @@ export function sectionStats(events) {
     avgFinish: placed ? shareSum / placed : null, // mean share of the field at or above them
     best,
     tiers: [...tiers.values()].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier)),
+    // Ink pairs brought (known for circuit events the crawl covered), most played first.
+    decks: [...decks.values()].sort((a, b) => b.events - a.events || (b.w - b.l) - (a.w - a.l) || (a.pair < b.pair ? -1 : 1)),
+    decksKnown: events.filter(e => e.pair).length,
     first: events.length ? events[events.length - 1].date : null,
     last: events.length ? events[0].date : null,
   };

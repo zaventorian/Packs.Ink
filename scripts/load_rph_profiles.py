@@ -59,8 +59,23 @@ def tier_of(name, players, eid=None):
 FUTURE_CUTOFF = (date.today() + timedelta(days=366)).isoformat()
 
 
-def collect(db_path):
+PAIR_RE = re.compile(r"^[a-z]+-[a-z]+$")
+
+
+def load_pairs(circuit_path):
+    """(event_id, uid) -> ink pair, from live/tools/crawl_circuit.mjs's rph_circuit.sqlite (optional)."""
+    if not circuit_path or not Path(circuit_path).exists():
+        return {}
+    con = sqlite3.connect(f"file:{circuit_path}?mode=ro", uri=True)
+    try:
+        return {(e, u): p for e, u, p in con.execute("select event_id, user_id, pair from pairs where pair <> ''") if PAIR_RE.match(p or "")}
+    finally:
+        con.close()
+
+
+def collect(db_path, circuit_path=None):
     """-> (events, results): lists of dicts ready for upsert."""
+    pairs = load_pairs(circuit_path if circuit_path is not None else str(Path(db_path).with_name("rph_circuit.sqlite")))
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
     events, results = [], []
@@ -82,8 +97,9 @@ def collect(db_path):
         events.append({"id": id_, "name": name or "(unnamed event)", "start_date": start[:10], "store_name": store, "city": city,
                        "state": state, "country": country, "players": players, "tier": tier})
         for uid, handle, w, l, d, place in regs:
+            # every row carries the same keys (PostgREST bulk upsert, PGRST102)
             results.append({"event_id": id_, "uid": uid, "handle": handle, "w": w or 0, "l": l or 0, "d": d or 0,
-                            "place": place if place else None})
+                            "place": place if place else None, "pair": pairs.get((id_, uid))})
     con.close()
     return events, results
 
@@ -137,7 +153,8 @@ def main():
     by_tier = {}
     for e in events:
         by_tier[e["tier"]] = by_tier.get(e["tier"], 0) + 1
-    print(f"events={len(events)} results={len(results)} players={players} tiers={by_tier}")
+    print(f"events={len(events)} results={len(results)} players={players} tiers={by_tier} "
+          f"with_pair={sum(1 for r in results if r['pair'])}")
     for r in results[:: max(1, len(results) // 3)][:3]:
         print("  sample:", {**r, "handle": mask(r["handle"])})
     if not args.commit:

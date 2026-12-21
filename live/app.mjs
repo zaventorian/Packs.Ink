@@ -1776,9 +1776,17 @@ function monthsChart(months) {
   const max = Math.max(...months.map(m => m.events));
   return `<div class="lv-hist" style="height:90px">${months.slice(-18).map((m, i) => { const g = m.w + m.l + m.d; return `<div title="${esc(`${m.ym}: ${m.events} events, ${m.w}-${m.l}-${m.d}${g ? ", " + pct(m.w / g) + " wins" : ""}`)}"><em>${m.events}</em><i style="height:${(m.events / max * 100).toFixed(0)}%;${m.circuit ? "" : "opacity:.55"}"></i><span>${esc(new Date(m.ym + "-15T12:00:00Z").toLocaleDateString(undefined, { month: "short" }))}${i === 0 || m.ym.endsWith("-01") ? ` ’${m.ym.slice(2, 4)}` : ""}</span></div>`; }).join("")}</div>`;
 }
+function decksCard(s) {
+  if (!s.decks.length) return "";
+  return `<section class="lv-card"><h2>Decks played<span class="lv-hs">${s.decksKnown} of ${s.events} events known</span></h2><div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th class="n">Events</th><th class="n">Record</th><th class="n">Win %</th><th class="n">Top 8s</th><th class="lv-hide-s">Best</th><th class="n lv-hide-s">Last</th></tr></thead><tbody>
+    ${s.decks.map(k => { const g = k.w + k.l + k.d; return `<tr><td><span class="lv-pair">${inks(k.pair)} ${esc(E.pairLabel(k.pair))}</span></td><td class="n">${k.events}</td><td class="n">${recW(k)}</td>
+      <td class="n ${g >= 10 ? (k.w / g >= 0.55 ? "lv-w" : k.w / g < 0.45 ? "lv-l" : "") : "lv-muted"}">${g ? pct(k.w / g, 1) : "–"}</td><td class="n">${k.top8 || ""}${k.wins ? " 🏆" : ""}</td>
+      <td class="lv-hide-s lv-sub">${k.best ? `#${k.best.place} of ${fmtN(k.best.players)} · ${esc(shortTitle(k.best))}` : ""}</td><td class="n lv-hide-s lv-sub">${esc(k.last)}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="lv-note">The ink pair the player's opponents saw, or the two inks of their submitted deck where the event hid pairs. Only the inks are kept, never the list.</div></section>`;
+}
 function eventsTable(events, uid) {
   return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="lv-hide-s">Where</th><th class="n">Players</th><th class="n">Record</th><th class="n">Finish</th></tr></thead>
-    <tbody>${events.map(e => `<tr><td class="lv-sub" style="white-space:nowrap">${esc(e.date)}</td><td><a href="${href({ e: e.id, p: uid })}">${esc(e.name)}</a> ${TIER_PILL(e.tier)}</td>
+    <tbody>${events.map(e => `<tr><td class="lv-sub" style="white-space:nowrap">${esc(e.date)}</td><td>${e.pair ? `<span title="${esc(E.pairLabel(e.pair))}">${inks(e.pair)}</span> ` : ""}<a href="${href({ e: e.id, p: uid })}">${esc(e.name)}</a> ${TIER_PILL(e.tier)}</td>
       <td class="lv-hide-s lv-sub">${esc([e.city, e.state, e.country].filter(Boolean).join(", "))}</td><td class="n">${fmtN(e.players)}</td><td class="n">${recW(e)}</td>
       <td class="n" style="white-space:nowrap">${placeCell(e)}</td></tr>`).join("")}</tbody></table></div>`;
 }
@@ -1848,6 +1856,7 @@ function renderProfile(app, uid) {
   ${vs && vs !== "loading" && !vs.error ? compareCard(got, vs, q) : vs === "loading" ? `<div class="lv-card"><div class="lv-load">Loading the other player…</div></div>` : ""}
   <section class="lv-card"><h2>${pv === "circuit" ? "Circuit" : "Other events"}<span class="lv-hs">${pv === "circuit" ? "Worlds · championships · DLCs · CCQs" : "Set Championships · other big events"}</span></h2>
     ${sectionKpis(sec, pv === "circuit" ? "circuit" : "other")}${tierTable(sec)}</section>
+  ${decksCard(sec)}
   ${pv === "circuit" && S.form.length > 1 ? `<section class="lv-card"><h2>Form<span class="lv-hs">last ${S.form.length} circuit events</span></h2>${formChart(S.form)}
     ${S.topQuarterRun > 1 ? `<div class="lv-sub">Longest run in the top quarter of the field: <b>${S.topQuarterRun}</b> events in a row.</div>` : ""}</section>` : ""}
   ${S.trophies.length ? `<section class="lv-card"><h2>Trophy case<span class="lv-hs">wins anywhere · circuit Top 8s</span></h2><div class="lv-t8">${S.trophies.slice(0, 16).map(e => `<a class="lv-t8c ${e.place === 1 ? "champ" : ""}" href="${href({ e: e.id, p: uid })}" style="text-decoration:none;color:inherit">

@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) { fails++; console.error("FAIL " + m); } };
 // ---- (a) filter agreement -------------------------------------------------------------------
 const CASES = [
   ["Disney Lorcana Challenge - Chicago", 40, "dlc"], ["DLC Tampa Saturday", 200, "major"], ["DLC Tampa 2026 - Main Event 1", 1516, "dlc"],
-  ["兔妞DLC挑戰賽", 40, null], ["DLC Singapore 2025", 409, "dlc"], ["DLC London: Main Event 2", 345, "dlc"], ["DLC London: Challenge Championship Qualifier", 170, "ccq"],
+  ["兔妞DLC挑戰賽", 40, null], ["DLC Singapore 2025", 409, "dlc"], ["DLC London: Main Event 2", 345, "dlc"], ["DLC London: Challenge Championship Qualifier", 170, "ccq"], ["Disney Lorcana Challenge Championship Qualifier (CCQ) - Infinity Constructed", 216, "ccq"],
   ["DLC Indy - Sun 10am - Promo Quest - Core Constructed", 707, "major"], ["DLC - FRI 7PM - Ink Sprint - Core Constructed", 237, "major"], ["DLC London: Youth Division (Ages 8-12)", 52, null], ["Castle Black TCG x COSWARP - Mini DLC Main Event", 57, null], ["兔妞DLC挑戰賽", 20, null], ["Pre-DLC Qualifier", 31, null], ["Handlcraft Night", 10, null],
   ["CCQ Chicago", 32, "ccq"], ["CCQ Chicago", 31, null], ["Championship Qualifier #3", 50, "ccq"], ["Accqua Cup", 20, null],
   ["Set Championship - Fabled", 30, null], ["Set Championship - Fabled", 64, "setchamp"], ["Disney Lorcana Set Championship", 32, "setchamp"],
@@ -73,8 +73,12 @@ console.log("filter agreement: " + CASES.length + " cases, JS" + (pyRun.status =
     E(2, "2026-06-01", "dlc", 1000, null, 1, 3),
     E(1, "2026-05-01", "major", 64, 64, 0, 5),
   ];
+  evs[1].pair = "amber-emerald"; evs[2].pair = "amber-emerald"; evs[3].pair = "ruby-sapphire";
   const S = PS.profileStats(evs);
   ok(S.circuit.events === 4 && S.other.events === 2, "circuit/other split");
+  const ae = S.circuit.decks[0];
+  ok(S.circuit.decksKnown === 3 && S.circuit.decks.length === 2 && ae.pair === "amber-emerald" && ae.events === 2 && ae.w === 15 && ae.l === 4 && ae.d === 1 && ae.top8 === 1 && ae.best.id === 5 && ae.last === "2026-11-01",
+    "decks played: " + JSON.stringify(S.circuit.decks.map(k => [k.pair, k.events, k.w, k.l, k.d, k.top8])));
   ok(S.circuit.w === 19 && S.circuit.l === 10 && S.circuit.d === 1 && Math.abs(S.circuit.winPct - 19 / 30) < 1e-9, "circuit record");
   ok(S.circuit.top8 === 1 && S.circuit.top8Rate === 1 / 3 && S.circuit.wins === 0, "top 8s count placed events only");
   ok(Math.abs(S.circuit.avgFinish - (0.008 + 0.2 + 0.5) / 3) < 1e-9, "average finish share: " + S.circuit.avgFinish);
@@ -120,7 +124,8 @@ if (!dbAvailable()) {
   ok(keys(p) === "player,summary,events", "top-level keys: " + keys(p));
   ok(keys(p.player) === "uid,handle,handles", "player keys: " + keys(p.player));
   ok(keys(p.summary) === "events,w,l,d,win_pct,top8,top32,best,first_seen,last_seen,countries", "summary keys: " + keys(p.summary));
-  ok(keys(p.events[0]) === "id,date,name,store,city,state,country,players,tier,w,l,d,place", "event keys: " + keys(p.events[0]));
+  ok(keys(p.events[0]) === "id,date,name,store,city,state,country,players,tier,w,l,d,place,pair", "event keys: " + keys(p.events[0]));
+  ok(p.events.every((e) => e.pair === null || /^[a-z]+-[a-z]+$/.test(e.pair)), "pair shape");
   ok(p.summary.events === n && p.events.length === n, `events count ${p.summary.events}/${p.events.length} != ${n}`);
   const sum = (k) => p.events.reduce((a, e) => a + e[k], 0);
   ok(sum("w") === p.summary.w && sum("l") === p.summary.l && sum("d") === p.summary.d, "w/l/d sums do not match events");

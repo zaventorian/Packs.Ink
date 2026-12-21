@@ -7,8 +7,8 @@
   "tiers": [
     { "tier": "worlds", "pattern": "world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)" },
     { "tier": "championship", "pattern": "regional|continental|national championship|(north american|european|asia|brazil|latin american) championship" },
-    { "tier": "dlc", "pattern": "disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])" },
     { "tier": "ccq", "pattern": "(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier" },
+    { "tier": "dlc", "pattern": "disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])" },
     { "tier": "setchamp", "pattern": "set championship" }
   ],
   "ids": {"169420": "ccq", "198044": "ccq", "225430": "ccq", "239359": "ccq", "319723": "ccq"},
