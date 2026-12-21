@@ -256,3 +256,13 @@ Things that survived the cull and must NOT be "cleaned up" later:
 **One-shot IDB eviction shipped.** The old code mirrored legacy prices to `offlineMirrorWrite("gradedprices")` and read them back whenever the fetch came up empty — after the drop that would have served frozen June prices from IndexedDB forever. The fetch, the write and the read are gone, plus a guarded `idbDel("mirror:gradedprices")` behind `packsink:evictedGradedPricesMirror`. `graded:` / `gradedgoals:` / `gradedown:` are separate buckets — don't wipe those.
 
 Verified in-browser: app boots clean, no console errors; Screener graded shows the rollup columns (Last Sold / Avg Last 5 / Sold / Raw Low / Raw Mkt) with ToS accepted and `<GradedTosGate/>` without; card-detail graded renders the per-sale scatter; Price Graphing graded plots identical coordinates to its pre-rip baseline. `node scripts/test_graded_slot_series.mjs` passes.
+
+## Windowed % changes are gated on TODAY (2026-12-21)
+
+`graded_sales_rollup` (migration 85) computes `pct_W` as last sale vs. a sale in the [W, 2W] band before the LAST SALE, not before today. That is honest about sparse references but never ages: a tier that last sold in August kept its "1M" move until its next sale, and a tier that last sold 19 days ago showed as a 1D mover. Zaven, 2026-12-21: "last sale was Aug, so 1 month is flat".
+
+- `freshGradedRollup(rows)` (Index.html, beside `fetchScreenerGradedRollup`) nulls every `pct_W` whose `last_sold_date` is older than W days (viewer-local date). Every rollup read that shows a pct runs through it: the Screener, the Graded collection banner + tile pills, the home market movers and "Your Graded Movers". A new reader must select `last_sold_date` and do the same, or it shows fossils.
+- `computeGradedSaleWindows` (card modal tile, poster export) applies the same gate AND migration 85's lower bound on the reference sale; before, it took any sale however old.
+- `ticker.html` filters `last_sold_date=gte.<window start>` server-side, so its limit still returns N real movers.
+- Measured on the live rollup the day it shipped: 9,708 tiers; the gate removed 770 1M, 446 1W and 201 1D percents, and a replay found 0 shown pcts whose last sale is outside its window.
+- Not fixed here: Chicha P2 #5's PSA 10 tier is NOT foil-split, so its untagged $15.90 sale sits beside $50-$80 Cold Foil sales. That is an attribution question, not a window one.

@@ -541,6 +541,7 @@ Covers: Portfolio chart: printing is part of the key (do NOT regress); Bad-sale 
 - ⚠ Nothing in the ETL set that printing, so every such sale landed as `Normal` or NULL.
 - ⚠ The TITLE is only ~93% reliable here, and the SLAB LABEL is the truth.
 - ⚠ The Genie half is NOT detectable and must not be assumed to be.
+- ⚠ `graded_sales_rollup.pct_*` is measured back from the tier's OWN last sale, so it never goes stale (Chicha P2 #5 PSA 10 read "+403% 1M" four months after its last sale). Every read that SHOWS a pct goes through `freshGradedRollup` (selects `last_sold_date`); `computeGradedSaleWindows` and the ticker apply the same gate (2026-12-21).
 
 ## Graded view UX patterns
 

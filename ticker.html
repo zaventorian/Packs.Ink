@@ -745,6 +745,11 @@ function buildTickerPlan(cfg, now){
           q.set("grade", tickerInFilter(cfg.grades));
           q.set("printing", "neq." + TK_GRADED_UNKNOWN_PRINTING);
           q.set("sale_count", "gte." + TK_GRADED_MIN_SALES);
+          /* ⚠ The rollup measures a window back from the tier's own last sale,
+             so a tier that last sold in August still carries a "1M" percent in
+             December. A window only means something if a sale landed in it
+             (same gate as freshGradedRollup in Index.html). */
+          q.set("last_sold_date", "gte." + tickerYmdDaysAgo(tickerWindowDays(win), now));
           q.set(pctCol, dir === "up" ? "gt.0" : "lt.0");
           if(cfg.gmin > 0) q.set("last_sold_price", "gte." + cfg.gmin);
           q.set("order", pctCol + (dir === "up" ? ".desc" : ".asc"));

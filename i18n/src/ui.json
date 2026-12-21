@@ -3399,5 +3399,6 @@
  "Most players": ["参加者が多い順", "Meiste Spieler", "Le plus de joueurs", "Più giocatori"],
  "Most decks": ["デッキが多い順", "Meiste Decks", "Le plus de decks", "Più mazzi"],
  "{n} of {total} events": ["{total}イベント中{n}", "{n} von {total} Events", "{n} événements sur {total}", "{n} di {total} eventi"],
- "No events match the current filters.": ["現在の絞り込みに一致するイベントはありません。", "Keine Events passen zu den aktuellen Filtern.", "Aucun événement ne correspond aux filtres actuels.", "Nessun evento corrisponde ai filtri attuali."]
+ "No events match the current filters.": ["現在の絞り込みに一致するイベントはありません。", "Keine Events passen zu den aktuellen Filtern.", "Aucun événement ne correspond aux filtres actuels.", "Nessun evento corrisponde ai filtri attuali."],
+ "Show every card in {set}": ["{set}のカードをすべて表示", "Alle Karten aus {set} anzeigen", "Voir toutes les cartes de {set}", "Mostra tutte le carte di {set}"]
 }
