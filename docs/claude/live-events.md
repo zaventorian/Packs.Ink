@@ -66,8 +66,8 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 4. **Discord:** apply migration 212, `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`
    (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
    Until then the cron runs and does nothing.
-5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied, and its new SQL has
-   only been checked by text: run it once on PGlite against the local implementation first):
+5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied; run
+   `node live/tools/check_213_pglite.mjs <folder with PGlite installed>` again right before):
    `setchamp` tier and floor, `rph_event_tier(text, int, bigint)`, `rph_matches`, `player_h2h`,
    rivals, `pair` and `elo_before/elo_after` on `rph_results`. Then, **in this order** (the
    loader treats rph_circuit.sqlite as optional, so a run without it quietly publishes no pairs,
@@ -237,8 +237,13 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   `rph_results`. Profiles show latest, peak, a line over rated events, an Elo column and a
   compare row. Re-run after each big weekend (eLorcana imports within about a day), then the
   loader. `--cached` re-links without fetching.
-- **213's new SQL is checked by text only** (no PGlite here; installing it needs Zaven's OK).
-  The local implementation of the same shapes is what the tests exercise.
+- **213 runs on real Postgres (PGlite) and matches the local implementation (12/21)**:
+  `live/tools/check_213_pglite.mjs` applies 213 twice (re-runnable, keeps data), loads a real
+  slice (4 players + their most-played opponents: 409 events, 593 results, 1,628 matches),
+  and diffs `player_profile` (player, summary, events, rivals) and `player_h2h` against
+  live/profiles_local.mjs, runs `rph_event_tier` over ~38k real event names against the JS
+  rule, and checks anon can read but not write. All equal. Not covered: `player_search`.
+  PGlite is not a repo dependency: `npm install @electric-sql/pglite` in a scratch folder.
 - **CCQ before DLC**: "Disney Lorcana Challenge Championship Qualifier" matched the DLC
   pattern; the ccq rule now runs first (JSON, Python, SQL).
 - **Tier rule changes (12/21)**: a DLC is "Disney Lorcana (TCG) Challenge" or "DLC <city> ...
