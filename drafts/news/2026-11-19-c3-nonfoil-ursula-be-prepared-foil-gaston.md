@@ -2,6 +2,8 @@
 status: draft
 date: 2026-11-19
 slug: c3-nonfoil-ursula-be-prepared-foil-gaston
+kicker: Promos
+tags: promos, events
 ---
 
 # Non-foil Ursula and Be Prepared, and a foil Gaston, join the Challenge promos on TCGplayer

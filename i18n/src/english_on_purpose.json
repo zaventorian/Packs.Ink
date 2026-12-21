@@ -9,7 +9,8 @@
     "Patterns": "${l.label} is a language's own name in the language picker (日本語, Deutsch) and must never be translated; ${mapFocus.label} is a place name typed by the reader.",
     "Data": "SITE_LANGS = each language's own name; ELO_/RPH_ consts feed the English-only Elo pages; buildSearchSuggestions labels are search SYNTAX the reader types; deckToText writes an exported decklist other tools read; parseGradedTier/CUSTOM_CARDS are card and grade data.",
     "Maps": "SUGGEST_KIND_LABEL names search-syntax dimensions (color:, rarity:) the reader types; SET_DISPLAY_NAMES are set names, translated through _term('set'); CAL_KIND_PLURAL only builds whole keys like '{n} releases'. DLC / CCQ are the names people say.",
-    "Long tail": "Admin-only lines (calendar migration hints, Gear stock flags, tournament bulk upload, the private-sale admin tag), the X handles, a sample decklist written in card names, and the Gear page's note, which embeds the Amazon Associate sentence that must stay verbatim English."
+    "Long tail": "Admin-only lines (calendar migration hints, Gear stock flags, tournament bulk upload, the private-sale admin tag), the X handles, a sample decklist written in card names, and the Gear page's note, which embeds the Amazon Associate sentence that must stay verbatim English.",
+    "NewsReview.* / NEWS_REVIEW_.*": "The /news review queue and its home tile are admin-only work tools (Zaven approves the intake's stories), like the Amazon stock check. ${a|r|st .kicker/.title} are a news story's own text: the story is translated whole into news_articles.i18n and newsLocalized() picks the reader's language, so it never goes through _t()."
   },
   "components": [
     "Elo.*",
@@ -18,6 +19,8 @@
     "FAQView",
     "FeedbackAdminModal",
     "AmazonStockCheck",
+    "NewsReview.*",
+    "NEWS_REVIEW_.*",
     "CalendarAdminModal",
     "GradedSaleEditModal",
     "GradedReviewModal",
@@ -71,6 +74,7 @@
     "4 Cinderella - Stouthearted 4 Genie - On the Job ..."
   ],
   "patterns": [
+    "^\\$\\{(a|r|st)\\.(kicker|title)\\}$",
     "^\\$\\{l\\.label\\}$",
     "^\\$\\{mapFocus\\.label\\}$",
     "^Couldn't read the curated calendar",

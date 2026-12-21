@@ -2,6 +2,8 @@
 status: draft
 date: 2026-12-11
 slug: tokyo-ccq-lottery-closes-dec-13
+kicker: Events
+tags: events
 ---
 
 # Tokyo CCQ entry lottery closes December 13; calendar updates for Chiba, Melbourne, Beijing and InkFest

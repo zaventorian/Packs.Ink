@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-26
 slug: into-the-inkdark-listed
+kicker: Into the Inkdark
+tags: products
 ---
 
 # Into the Inkdark products appear on LorcanaPlayer's store

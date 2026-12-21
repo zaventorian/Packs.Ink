@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="28", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="29", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=583">
+<link rel="stylesheet" href="styles.css?v=584">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -47586,8 +47586,11 @@ const HOME_PANEL_LABELS = Object.fromEntries(HOME_PANELS.map(p => [p.key, p.labe
 // single-line grab, and splitting it truncated the const to a syntax error.
 const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
 // Panels whose title goes to their own section at EVERY width, because the
-// pop-out would show the same thing the panel already shows.
-const HOME_ALWAYS_SECTION = new Set(["calendar"]);
+// pop-out would show the same thing the panel already shows. News joined it
+// 2026-12-21 (Zaven: "if you click the News link, it should have a news page,
+// not just a pop out"): /news has every story, search and tags; the pop-out
+// only re-showed the few tiles. /?panel=news links still open the pop-out.
+const HOME_ALWAYS_SECTION = new Set(["calendar", "news"]);
 // A panel's TITLE is a link, and `panelNav` (see HomeView) decides where to.
 // Where the box summarises a section of the site, that is where it goes —
 // Tournament Results to Decks · Tournaments — because on a wide home page the
@@ -55386,300 +55389,425 @@ function amazonDirectory(){
   }
   return out;
 }
-// ── /news: real articles, not just the home rail's terse tiles ─────────────
-// The home news rail (EVENT_TILES + the Coconut reveal tile) is a small,
-// deliberately text-only widget — a fine home for "here's what happened" but
-// not for "here's what it MEANS", and the announcement slides it's built from
-// are too dense to read at rail width anyway. This is that fuller read: real
-// paragraphs, the actual slides, and the implications for deckbuilding /
-// tournament attendance, not just the bullet points off the stream.
+// ── /news: the stories, from public.news_articles ──────────────────────────
+// Stories live in the database (migration 217), not in this file. The daily
+// intake writes a markdown draft, scripts/news_draft.py stages it as a DRAFT,
+// and an admin approves, denies or asks for edits from the review queue at the
+// top of /news (Zaven, 2026-12-21: "an admin thing in app I can see and click
+// buttons on"). Visitors read published rows only, and only the columns in
+// NEWS_PUBLIC_COLS: anon has no grant on sources / flags / review_note, so
+// naming one of those here would fail the whole request.
 //
-// Deliberately NOT a CMS — two articles, hand-written, `body` is a small
-// block list (`p` / `h2` / `img`) rendered in order. Add a third the same way
-// rather than building general infrastructure for a two-item list.
-// The six wave-2 slugs, in reveal order — the "cards" block below renders
-// each through coconutArtUrl/coconutDisplayName so it's always the CURRENT
-// art (once uploaded) and never a second, static copy of it.
-const COCONUT_WAVE2_SLUGS = [
-  "woody-buzz-lightyear-best-buddies", "the-madrigal-family-every-generation",
-  "peter-pan-tinker-bell-fast-friends", "aladdin-genie-mischievous-pals",
-  "belle-beast-certain-as-the-sun", "darkwing-duck-launchpad-st-canards-finest",
-];
-const NEWS_ARTICLES = [
-  {
-    slug: "lorecast-oct-15-2026",
-    kicker: "Lorecast",
-    title: "London’s Villain Challenges, Ink Pair Prizing, the Premium and VIP packages, and a Melbourne move",
-    dateLabel: "October 15, 2026",
-    dek: "Today’s Lorecast detailed DLC London’s Villain Challenges and side events, announced Ink Pair Prizing for London and Tampa, priced a $350 Premium and $800 VIP package, moved DLC Melbourne to March 5–7, and set the World Championship’s format.",
-    body: [
-      {type:"h2", text:"DLC London: two Villain Challenges"},
-      {type:"p", text:"London runs November 13–15. On top of the Main Events it now has two one-day Villain Challenges, each Core Constructed with 2,400 players and 6 rounds of Swiss."},
-      {type:"img", src:"Logos/news/lorecast-1015-london-gaston.jpg", alt:"Organized Play Challenge update slide: London, Villain Challenge Gaston, Saturday November 14, 2,400 players, Core Constructed, 6 rounds of Swiss, prizing", caption:"The Gaston Villain Challenge slide."},
-      {type:"img", src:"Logos/news/lorecast-1015-london-ursula.jpg", alt:"Organized Play Challenge update slide: London, Villain Challenge Ursula, Sunday November 15, 2,400 players, Core Constructed, 6 rounds of Swiss, prizing", caption:"The Ursula Villain Challenge slide."},
-      {type:"ul", items: [
-        "Villain Challenge: Gaston, Saturday, November 14.",
-        "Villain Challenge: Ursula, Sunday, November 15.",
-        "Both: 2,400 players, Core Constructed, 6 rounds of Swiss.",
-        "Every player receives a Seasonal Promo Card in Round 2.",
-        "Each match win is 3,000 prize tickets, each match loss 1,000.",
-        "5 or more match wins: a non-foil Gaston - Superior Archer, or a non-foil Ursula - Deceiver.",
-        "6 match wins: the Gaston - Superior Archer playmat, or the Ursula - Deceiver playmat.",
-      ]},
-      {type:"p", text:"Both prize cards are names that already exist as booster cards: Gaston - Superior Archer is #15 in Attack of the Vine!, and Ursula - Deceiver is in Into the Inklands and Fabled. The prizes here are the promo versions."},
-      {type:"h2", text:"London side events"},
-      {type:"img", src:"Logos/news/lorecast-1015-london-side-events.jpg", alt:"Organized Play Challenge update slide: London side events, on-demand and scheduled", caption:"London's side events, as listed on the slide."},
-      {type:"ul", items: [
-        "On demand: Format Coconut, Pack Rush, Booster Draft (4 Hyperia City booster packs).",
-        "Scheduled: Core Constructed, Infinity Constructed, Super Sealed, Full Box Sealed, Team Up Trios, and a Madam Mim - Resourceful Trickster Pin Event.",
-      ]},
-      {type:"h2", text:"Ink Pair Prizing at London and Tampa"},
-      {type:"img", src:"Logos/news/lorecast-1015-ink-pair-prizing.jpg", alt:"Organized Play Challenge update slide: Ink Pair Prizing at Challenge London and Challenge Tampa, with the Mickey Mouse - Brave Little Prince promo card", caption:"The Ink Pair Prizing slide, with the Mickey Mouse - Brave Little Prince promo."},
-      {type:"ul", items: [
-        "Challenge London and Challenge Tampa will test Ink Pair Prizing at each Main Event: the Friday Main Event and the Saturday Main Event.",
-        "The highest final placement for each ink pairing wins.",
-        "That is 30 potential winners: 15 ink pairs for each of the two Main Events.",
-        "Single-ink decks are not eligible for this prize.",
-        "The prize is a non-foil Mickey Mouse - Brave Little Prince promo card.",
-      ]},
-      {type:"h2", text:"Challenge Premium and VIP packages"},
-      {type:"p", text:"Two paid packages for the Challenge weekends were priced on the stream. The slides don't say which Challenges they are sold for or when they go on sale."},
-      {type:"img", src:"Logos/news/lorecast-1015-premium-package.jpg", alt:"Challenge Premium Package slide, $350 USD, 249 GBP, 299 EUR, listing tote bag, premium badge, promo cards, Hades - Dark Usurper playmat and VaultX binder", caption:"The Premium Package: $350 / £249 / 299 EUR."},
-      {type:"ul", items: [
-        "Premium Package, $350 USD / £249 / 299 EUR: tote bag, Premium badge, 1x each non-foil Challenge promo card from Challenge '26-'27, 1x Collection Quest, 1x premium line per artist for the event, 1x premium line for the Ravensburger sales booth, a Hades - Dark Usurper Challenge playmat and a VaultX VIP Challenge binder.",
-      ]},
-      {type:"img", src:"Logos/news/lorecast-1015-vip-package.jpg", alt:"Challenge VIP Package slide, $800 USD, 599 GBP, 699 EUR, listing tote bag, VIP badge, 2x promo cards, Be Prepared pin, backpack, VIP lounge, Hades - Dark Usurper playmat and VaultX binder", caption:"The VIP Package: $800 / £599 / 699 EUR."},
-      {type:"ul", items: [
-        "VIP Package, $800 USD / £599 / 699 EUR: tote bag, VIP badge, 2x each non-foil Challenge promo card from Challenge '26-'27, a Be Prepared Challenge pin, a Challenge backpack, 1x Collection Quest, 1x premium line per artist for the event, VIP lounge access (light snacks and refreshments, VIP-only sales booth), a Hades - Dark Usurper Challenge playmat and a VaultX VIP Challenge binder.",
-        "Both packages exclude Youth Division, CCQ and local qualifier promo cards.",
-      ]},
-      {type:"h2", text:"DLC Melbourne moves to March 5–7, 2027"},
-      {type:"img", src:"Logos/news/lorecast-1015-melbourne.jpg", alt:"Organized Play Challenge update slide: Melbourne date and venue change to March 5-7, 2027 at Pullman Melbourne Albert Park, with Steve Warner as special guest", caption:"The Melbourne announcement."},
-      {type:"p", text:"After consulting Modern Brands and TAK Games, Ravensburger changed both the date and the venue of the Melbourne Challenge. It now takes place March 5–7, 2027 at Pullman Melbourne Albert Park. The earlier schedule had February 26–28."},
-      {type:"ul", items: [
-        "Special guest: Steve Warner, co-creator of Disney Lorcana TCG, in his first appearance in the Oceania region.",
-        "Youth Division events will be held at DLC Melbourne 2027.",
-      ]},
-      {type:"h2", text:"World Championship: three formats, three days"},
-      {type:"img", src:"Logos/news/lorecast-1015-worlds-format.jpg", alt:"World Championship update slide: Super Sealed, Core Constructed and Infinity Constructed over Friday, Saturday and Sunday, with the Minnie Mouse - Amethyst Champion promo card", caption:"The World Championship's three-day format."},
-      {type:"p", text:"Infinity Constructed, Core Constructed and Super Sealed are all used at the World Championship, December 4–6 at Aulani in Hawaii."},
-      {type:"ul", items: [
-        "Friday: 3 rounds of Swiss in Super Sealed, then 4 rounds of Swiss in Core Constructed.",
-        "Saturday: 4 rounds of Swiss in Infinity Constructed, then a Top 8 single elimination in Core Constructed.",
-        "Sunday (Grand Finals): best-of-three matches. Match 1 is Super Sealed (Bo3), Match 2 Core Constructed (Bo3), and Match 3, if necessary, Infinity Constructed (Bo3).",
-      ]},
-      {type:"h2", text:"How Super Sealed works"},
-      {type:"img", src:"Logos/news/lorecast-1015-super-sealed.jpg", alt:"World Championship update slide: Super Sealed rules, 6 packs each of sets 12, 13 and 14, 60 minutes, three-color restricted 50-card deck", caption:"The Super Sealed rules slide."},
-      {type:"ul", items: [
-        "Players are given 6 packs each of Set 12 (Wilds Unknown), Set 13 (Attack of the Vine!) and Set 14 (Hyperia City) on site.",
-        "They have 60 minutes to build a 50-card deck restricted to three ink colors.",
-        "Dual-ink cards are allowed only within the three chosen colors. With Amber, Emerald and Steel, an Amber/Emerald dual-ink card is legal and an Amber/Ruby one is not.",
-        "Players may sideboard between games in a match, including changing the ink colors, with no limit on how many colors they change, as long as the deck still follows the original deck-building restrictions.",
-        "After each round, and before the next match starts, players must go back to the deck they originally submitted.",
-      ]},
-      {type:"p", text:"The Minnie Mouse - Amethyst Champion promo (LCP C2 #20) shown on the slide is already on the site. The World Championship and the other changes above are on the Lorcana Calendar."},
-    ],
-  },
-  {
-    slug: "lorecast-oct-8-2026",
-    kicker: "Lorecast",
-    title: "Tampa badges go on sale Oct 19, Las Vegas moves to April, and two new playmats",
-    dateLabel: "October 8, 2026",
-    dek: "Today's Lorecast set the on-sale moment for DLC Tampa, pulled DLC Las Vegas three weeks earlier, and showed two new playmats.",
-    body: [
-      {type:"h2", text:"DLC Tampa: badges go on sale Monday, October 19"},
-      {type:"img", src:"Logos/news/lorecast-1008-tampa-badges.jpg", alt:"Organized Play Challenge ticket update slide: Tampa, FL, December 18-20, 2026, Core Constructed, tickets on sale October 19 at 12:00pm ET", caption:"The Lorecast's Challenge ticket update for North America."},
-      {type:"p", text:"The Tampa Challenge runs December 18–20, 2026 at the Tampa Convention Center, in Core Constructed. Badges go on sale Monday, October 19 at 12:00 pm ET."},
-      {type:"ul", items: [
-        "Main Events: $85.",
-        "Attendee: $35.",
-        "Youth Division: $50.",
-      ]},
-      {type:"p", text:"That first sale is only the Main Event and Youth Division competitor badges plus Attendee badges. Premium and VIP add-ons and the side events, including the CCQ, will be announced later, so don't expect a CCQ ticket in the 12:00 pm sale. If you want to play the Main Event, the badge is the thing to be ready for on the 19th."},
-      {type:"p", text:"By Tampa, Hyperia City will have been out for eight weeks (it releases October 23), so Core Constructed there is a Set 14 metagame, not a Set 13 one. The organiser's Tampa page has the Main Event and Youth Division structure: pastimesevents.com/disneys-lorcana-challenge-series-tampa-2026."},
-      {type:"h2", text:"DLC Las Vegas moves to April 9–11, 2027"},
-      {type:"img", src:"Logos/news/lorecast-1008-vegas-moved.jpg", alt:"Organized Play Challenge update slide: Las Vegas, NV, Las Vegas Convention Center South Hall S3 and S4, Core Constructed, new event date April 9-11, 2027", caption:"The Lorecast's Challenge update for Las Vegas."},
-      {type:"p", text:"DLC Las Vegas was announced for April 30 – May 2, 2027. The organiser had to move it because of a conflict with the venue, and the new dates are April 9–11, 2027, three weeks earlier. It stays at the Las Vegas Convention Center, South Hall (Halls S3 and S4), in Core Constructed."},
-      {type:"p", text:"If you had booked travel for the old dates, change it. The new weekend is also the weekend of DLC Hong Kong, which hasn't moved."},
-      {type:"h2", text:"Two new playmats: Jack-Jack and Snow White"},
-      {type:"img", src:"Logos/news/lorecast-1008-playmat-jackjack.jpg", alt:"New Disney Lorcana playmat showing Jack-Jack with laser eyes and a lollipop", caption:"Jack-Jack, laser eyes and lollipop."},
-      {type:"img", src:"Logos/news/lorecast-1008-playmat-snowwhite.jpg", alt:"New Disney Lorcana playmat showing Snow White holding a horn, with birds", caption:"Snow White with a horn and her birds."},
-      {type:"p", text:"Both mats release February 5, 2027. The slides misprint the year as 2026. Both are on the Lorcana Calendar."},
-    ],
-  },
-  {
-    slug: "great-hunny-rescue-playmat",
-    kicker: "New product",
-    title: "A Great Hunny Rescue playmat is on the way",
-    dateLabel: "October 5, 2026",
-    body: [
-      {type:"p", text:"The art from Illumineer's Quest: The Great Hunny Rescue is getting its own playmat. It is planned for release on select Ravensburger sites on November 13, 2026."},
-      {type:"img", src:"Logos/news/great-hunny-rescue-playmat.jpg", alt:"Ravensburger announcement graphic for the Great Hunny Rescue playmat, showing the mat and its tube",
-       caption:"Announcement graphic. The mat shown is a sample."},
-      {type:"ul", items: [
-        "Release: Nov 13, 2026, on select Ravensburger sites.",
-        "Art: Winnie the Pooh, in his wizard's robes, with his friends from the Great Hunny Rescue.",
-        "No price or TCGplayer listing yet. It will appear under Collection » Playmats once TCGplayer lists it.",
-      ]},
-    ],
-  },
-  {
-    slug: "coconut-beta2-wave2",
-    kicker: "Format Coconut",
-    title: "6 new dual-ink Coconut leaders, all accounted for",
-    dateLabel: "September 17, 2026",
-    body: [
-      // Reveal-slide screenshots, standing in until the real card art lands
-      // in the bucket tonight — the "cards" grid below will start rendering
-      // individual card tiles the moment it does (same onError-hide contract
-      // as everywhere else), so these three become redundant and should come
-      // out then.
-      {type:"img", src:"Logos/news/coconut-wave2-woody-madrigal.jpg", alt:"Woody & Buzz Lightyear - Best Buddies and The Madrigal Family - Every Generation beta cards"},
-      {type:"img", src:"Logos/news/coconut-wave2-peterpan-aladdin.jpg", alt:"Peter Pan & Tinker Bell - Fast Friends and Aladdin & Genie - Mischievous Pals beta cards"},
-      {type:"img", src:"Logos/news/coconut-wave2-belle-darkwing.jpg", alt:"Belle & Beast - Certain as the Sun and Darkwing Duck & Launchpad - St. Canard's Finest beta cards"},
-      {type:"cards", slugs: COCONUT_WAVE2_SLUGS},
-    ],
-  },
-  {
-    slug: "challenge-season-update-2026",
-    kicker: "Disney Lorcana Challenge",
-    title: "Challenge season update: two Main Events, and what changed",
-    dateLabel: "September 17, 2026",
-    body: [
-      {type:"h2", text:"World Championship 2026 update"},
-      {type:"ul", items: [
-        "Dec 4–6, 2026, at Aulani, A Disney Resort & Spa in Ko Olina, Hawaii.",
-        "Promo: Minnie Mouse - Amethyst Champion (LCP C2 #20). Foil for competitors, non-foil at LGS.",
-      ]},
-      {type:"img", src:"Logos/news/worlds-2026-minnie-promo.jpg", alt:"Minnie Mouse - Amethyst Champion promo card, LCP C2 #20", caption:"Minnie Mouse - Amethyst Champion, LCP C2 #20, art by Max Ulichney."},
-      {type:"h2", text:"Main Event 1: predominantly unchanged, 4,096 players"},
-      {type:"img", src:"Logos/news/op-main-event-1.jpg", alt:"Main Event 1 organized-play rules slide"},
-      {type:"ul", items: [
-        "Core Constructed, Bo3, Fri–Sun.",
-        "Fri: 8 rounds Swiss, cut at 18 points.",
-        "Sat: 7 rounds Swiss, cut to Top 8.",
-        "Sun: Top 8 single-elim, Bo5.",
-        "Top 32 + tied players qualify for their region's Championship.",
-        "Awards the serialized Golden Hades - Dark Usurper promo.",
-      ]},
-      {type:"h2", text:"Main Event 2: new, 1,280 players"},
-      {type:"img", src:"Logos/news/op-main-event-2.jpg", alt:"Main Event 2 organized-play rules slide"},
-      {type:"ul", items: [
-        "Core Constructed, Bo3, Sat–Sun only, no Friday.",
-        "Sat: 8 rounds Swiss, cut at 18 points.",
-        "Sun: 3 more rounds of Swiss, no Top Cut. Final standings decide it.",
-        "Only the outright Top 8 qualifies, no equal-point ties (Main Event 1 has ties, this doesn't).",
-        "No Golden Hades - Dark Usurper promo. Same promos/playmats to Top 16 as Main Event 1.",
-        "Can't enter both Main Events.",
-      ]},
-      {type:"h2", text:"Open Ink Pairings"},
-      {type:"ul", items: [
-        "Day 1 (both Main Events): pairings show each player's ink colors.",
-        "Days 2–3 (Day 2 for Main Event 2): open deck lists.",
-      ]},
-      {type:"h2", text:"On-site CCQ at DLC weekends (Revival Events)"},
-      {type:"img", src:"Logos/news/op-ccq.jpg", alt:"CCQ organized-play rules slide"},
-      {type:"p", text:"This is the qualifier Revival Events runs on-site at the Challenge itself, not the independently-run regional CCQs already on the calendar (Essen, Raleigh, Sevilla, etc.), which each set their own player count and structure."},
-      {type:"ul", items: [
-        "216 players, Infinity Constructed, Bo3, Sat–Sun.",
-        "Sat: 8 rounds Swiss, cut to Top 8.",
-        "Sun: Top 8 single-elim.",
-        "Only 1st place qualifies for the Challenge invite.",
-        "“Mother Knows Best” prizing. Tickets go on sale with the weekend's other side events.",
-      ]},
-      {type:"h2", text:"2027 calendar"},
-      {type:"img", src:"Logos/news/season-2027-timeline-jan-may.jpg", alt:"2027 season timeline, January through May"},
-      {type:"img", src:"Logos/news/season-2027-timeline-jun-oct.jpg", alt:"2027 season timeline, June through October"},
-      {type:"ul", items: [
-        "Jan 9-11: Tokyo CCQ",
-        "Feb 19-21: DLC Milwaukee",
-        "Feb 26-28: DLC Singapore",
-        "Feb 26-28: DLC Melbourne (moved to Mar 5-7 on Oct 15, see the Oct 15 Lorecast story)",
-        "Mar 5-7: DLC Turin",
-        "Mar 27-28: DLC Tokyo",
-        "Apr 3-4: Sydney CCQ",
-        "Apr 9-11: DLC Hong Kong",
-        "Apr 9-11: DLC Las Vegas (moved from Apr 30-May 2 on Oct 8, see the Oct 8 Lorecast story)",
-        "May 7-9: DLC Lyon",
-        "May 28-30: DLC Utrecht",
-        "Jun 11-13: DLC Taipei",
-        "Jun 18-20: DLC Portland",
-        "Jul 16-18: DLC Toronto",
-        "Jul 23-25: DLC Düsseldorf",
-        "Jul 31-Aug 1: Auckland CCQ",
-        "Sep/Oct: Oceania Championship 2027, Melbourne (exact date not yet announced)",
-      ]},
-    ],
-  },
-];
+// `body` is a block list: {type:"h2"|"p", text}, {type:"ul", items},
+// {type:"img", src, alt, caption?}, {type:"cards", slugs} (Coconut leaders,
+// drawn from the live art so a re-upload shows up with no edit). Text is the
+// row's own, never _t(): a story is translated as a whole into `i18n`, and a
+// translation is shown only while its en_hash matches the English (an edit to
+// the English falls back to English until the intake re-translates it).
+const NEWS_TAGS = ["products", "promos", "events", "lorecast", "prices", "coconut"];
+const NEWS_TAG_LABELS = {products: "New products", promos: "Promos", events: "Events",
+  lorecast: "Lorecast", prices: "Prices", coconut: "Coconut"};
+const NEWS_PUBLIC_COLS = "slug,news_date,published_at,kicker,tags,title,dek,body,en_hash,i18n";
+const NEWS_TTL_MS = 10 * 60 * 1000;
+// The home box shows stories this recent, newest first, at most this many; the
+// rest are a click away on /news.
+const NEWS_HOME_DAYS = 21;
+const NEWS_HOME_MAX = 3;
+const NEWS_PAGE_SIZE = 20;
+let _newsCache = null;
+let _newsInflight = null;
+const _newsSubs = new Set();
+// A failed fetch keeps whatever was already showing: a hiccup must not blank a
+// page somebody is reading.
+function fetchNewsArticles(force){
+  if(!force && _newsCache && Date.now() - _newsCache.at < NEWS_TTL_MS) return Promise.resolve(_newsCache);
+  if(_newsInflight && !force) return _newsInflight;
+  const run = (async () => {
+    let out;
+    try {
+      const {data, error} = await sbClient.from("news_articles").select(NEWS_PUBLIC_COLS)
+        .eq("status", "published")
+        .order("news_date", {ascending: false}).order("published_at", {ascending: false})
+        .limit(500);
+      out = error
+        ? {rows: (_newsCache && _newsCache.rows) || [], at: Date.now(), failed: true}
+        : {rows: data || [], at: Date.now(), failed: false};
+    } catch {
+      out = {rows: (_newsCache && _newsCache.rows) || [], at: Date.now(), failed: true};
+    }
+    _newsCache = out;
+    if(_newsInflight === run) _newsInflight = null;
+    for(const fn of _newsSubs) fn(out);
+    return out;
+  })();
+  _newsInflight = run;
+  return run;
+}
+function useNewsArticles(){
+  const [state, setState] = useState(() => _newsCache || {rows: [], at: 0, failed: false});
+  useEffect(() => {
+    _newsSubs.add(setState);
+    fetchNewsArticles(false).then(setState);
+    return () => { _newsSubs.delete(setState); };
+  }, []);
+  return state;
+}
+const newsLocalized = (row) => {
+  const tr = SITE_LANG !== "en" && row && row.i18n ? row.i18n[SITE_LANG] : null;
+  if(!tr || tr.en_hash !== row.en_hash) return row;
+  const body = Array.isArray(tr.body) && tr.body.length === (row.body || []).length ? tr.body : row.body;
+  return {...row, kicker: tr.kicker || row.kicker, title: tr.title || row.title,
+    dek: tr.dek || row.dek, body};
+};
+const newsDateLabel = (ymd) => {
+  try {
+    return new Date(ymd + "T12:00:00").toLocaleDateString(SITE_LANG || undefined,
+      {year: "numeric", month: "short", day: "numeric"});
+  } catch { return ymd; }
+};
+// Story images are ours (Logos/…) or https; anything else is dropped.
+const newsImgSrc = (src) => !src ? null
+  : /^Logos\/[A-Za-z0-9_./-]+$/.test(src) && !src.includes("..") ? "/" + src : safeHttpUrl(src);
+// **bold**, [text](url) and bare URLs. Every href goes through safeHttpUrl, so
+// a javascript: link in a draft renders as its plain label.
+const NEWS_INLINE_RE = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/g;
+function newsInline(text){
+  const s = String(text || "");
+  const out = [];
+  let last = 0, k = 0, m;
+  const re = new RegExp(NEWS_INLINE_RE.source, "g");
+  while((m = re.exec(s))){
+    if(m.index > last) out.push(s.slice(last, m.index));
+    if(m[1] != null) out.push(html`<strong key=${k++}>${m[1]}</strong>`);
+    else {
+      const label = m[2] != null ? m[2] : m[4];
+      const href = safeHttpUrl(m[2] != null ? m[3] : m[4]);
+      out.push(href ? html`<a key=${k++} href=${href} target="_blank" rel="noopener noreferrer">${label}</a>` : label);
+    }
+    last = re.lastIndex;
+  }
+  if(last < s.length) out.push(s.slice(last));
+  return out;
+}
+const newsSearchText = (row) => {
+  const parts = [row.kicker, row.title, row.dek];
+  for(const b of (row.body || [])){
+    if(b.text) parts.push(b.text);
+    if(b.items) parts.push(...b.items);
+    if(b.alt) parts.push(b.alt);
+    if(b.caption) parts.push(b.caption);
+  }
+  return parts.filter(Boolean).join(" ").toLowerCase();
+};
 function NewsArticleBlock({b}){
-  if(b.type === "h2") return html`<h2 class="news-art-h2">${_t(b.text)}</h2>`;
+  if(b.type === "h2") return html`<h2 class="news-art-h2">${newsInline(b.text)}</h2>`;
   if(b.type === "ul") return html`<ul class="news-art-ul">
-    ${b.items.map((t, i) => html`<li key=${i}>${_t(t)}</li>`)}
+    ${(b.items || []).map((t, i) => html`<li key=${i}>${newsInline(t)}</li>`)}
   </ul>`;
-  if(b.type === "img") return html`<figure class="news-art-fig">
-    <img src=${b.src} alt=${_t(b.alt)} loading="lazy"/>
-    ${b.caption && html`<figcaption>${_t(b.caption)}</figcaption>`}
-  </figure>`;
+  if(b.type === "img"){
+    const src = newsImgSrc(b.src);
+    return src && html`<figure class="news-art-fig">
+      <img src=${src} alt=${b.alt || ""} loading="lazy"/>
+      ${b.caption && html`<figcaption>${newsInline(b.caption)}</figcaption>`}
+    </figure>`;
+  }
   // A grid of the real card renders (coconutArtUrl), not a static copy of the
   // reveal-slide screenshot — so it's automatically correct once art lands in
   // the bucket, and a still-missing render hides its own tile rather than
   // showing a broken image, same contract as the home reveal tile.
   if(b.type === "cards") return html`<div class="news-art-cards">
-    ${b.slugs.map(slug => { const c = getCoconutCard(slug); return c && html`<figure key=${slug} class="news-art-card">
+    ${(b.slugs || []).map(slug => { const c = getCoconutCard(slug); return c && html`<figure key=${slug} class="news-art-card">
       <img src=${coconutArtUrl(c.cn)} crossOrigin="anonymous" alt=${coconutDisplayName(c)} loading="lazy"
         onError=${(e)=>{ const f = e.target.closest("figure"); if(f) f.hidden = true; }}/>
       <figcaption>${coconutDisplayName(c)}<span class="news-art-card-ink">${coconutInkLabel(c)}</span></figcaption>
     </figure>`; })}
   </div>`;
-  return html`<p class="news-art-p">${_t(b.text)}</p>`;
+  return html`<p class="news-art-p">${newsInline(b.text)}</p>`;
 }
+const NewsTagList = ({tags}) => (tags && tags.length) ? html`<span class="news-tags">
+  ${tags.filter(t => NEWS_TAG_LABELS[t]).map(t => html`<span key=${t} class="news-tag">${_t(NEWS_TAG_LABELS[t])}</span>`)}
+</span>` : null;
 function NewsArticle({a}){
   return html`<article id=${a.slug} class="news-article">
-    <div class="news-art-kicker">${_t(a.kicker)}</div>
-    <h1 class="news-art-h1">${_t(a.title)}</h1>
-    <div class="news-art-meta">${_t(a.dateLabel)}</div>
-    ${a.dek && html`<p class="news-art-dek">${_t(a.dek)}</p>`}
-    ${a.body.map((b, i) => html`<${NewsArticleBlock} key=${i} b=${b}/>`)}
+    ${a.kicker && html`<div class="news-art-kicker">${a.kicker}</div>`}
+    <h1 class="news-art-h1">${a.title}</h1>
+    <div class="news-art-meta">${newsDateLabel(a.news_date)} <${NewsTagList} tags=${a.tags}/></div>
+    ${a.dek && html`<p class="news-art-dek">${newsInline(a.dek)}</p>`}
+    ${(a.body || []).map((b, i) => html`<${NewsArticleBlock} key=${i} b=${b}/>`)}
   </article>`;
 }
-// /news — jumps to a single article via #<slug> if one is named (the home
-// tiles link here), otherwise lists both, newest first. No routing state of
-// its own: the browser's native #hash scroll does the "open this one" job,
-// so a shared /news#coconut-beta2-wave2 link works with no JS on arrival.
-// An in-app "Read the full story" link cannot hand its #anchor over through
-// the URL: the view-sync effect builds /news from the CURRENT address, which
-// is still the home page's, so the anchor was lost and the page opened at the
-// top of every article. The link parks the slug here instead.
-let _newsAnchor = null;
+// An in-app link to one story ("/news?na=<slug>") cannot hand ?na= over through
+// the URL: the view-sync effect builds /news from the CURRENT address, which is
+// still the home page's, and strips the query. The link parks the slug here and
+// NewsView puts it in the address bar once App has written /news.
+let _newsHandoff = null;
+const openNewsStory = (openView, slug) => { _newsHandoff = slug || null; openView && openView("news"); };
+const newsUrlState = () => {
+  const q = new URLSearchParams(window.location.search);
+  const tag = q.get("nt");
+  return {na: q.get("na") || "", nq: q.get("nq") || "", nt: NEWS_TAGS.includes(tag) ? tag : ""};
+};
+// /news — every published story, newest first, with search (?nq=) and a tag
+// chip (?nt=); ?na=<slug> opens one story. A filter is replaceState (Back must
+// not walk through every chip); opening a story is pushState, so Back returns
+// to the list it was opened from. An old /news#<slug> link still opens its story.
 function NewsView(){
+  const isAdmin = useContext(GradedAdminContext);
+  const {rows, at, failed} = useNewsArticles();
+  const [slug, setSlug] = useState(() => newsUrlState().na || _newsHandoff
+    || decodeURIComponent((window.location.hash || "").slice(1)) || "");
+  const [query, setQuery] = useState(() => newsUrlState().nq);
+  const [tag, setTag] = useState(() => newsUrlState().nt);
+  const [limit, setLimit] = useState(NEWS_PAGE_SIZE);
+  const pushedStory = useRef(false);
+  useEffect(() => { _newsHandoff = null; }, []);
+  // After App's own view-sync (a timeout, so it runs after the effect that
+  // writes /news and strips everything it does not own).
   useEffect(() => {
-    const slug = (window.location.hash || "").slice(1) || _newsAnchor;
-    const handedOver = !window.location.hash && _newsAnchor;
-    _newsAnchor = null;
-    if(!slug) return;
-    const el = document.getElementById(slug);
-    if(el) el.scrollIntoView({behavior:"instant", block:"start"});
-    // Put the anchor in the address bar once App has written /news, so the
-    // page you are reading is the page a copied link opens.
-    if(handedOver){
-      const t = setTimeout(() => {
-        try {
-          if(window.location.pathname.replace(/\/$/, "") === "/news" && !window.location.hash)
-            window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#" + slug);
-        } catch {}
-      }, 0);
-      return () => clearTimeout(t);
-    }
+    const t = setTimeout(() => {
+      try {
+        const url = new URL(window.location.href);
+        if(url.pathname.replace(/\/$/, "") !== "/news") return;
+        slug ? url.searchParams.set("na", slug) : url.searchParams.delete("na");
+        query.trim() ? url.searchParams.set("nq", query.trim()) : url.searchParams.delete("nq");
+        tag ? url.searchParams.set("nt", tag) : url.searchParams.delete("nt");
+        url.hash = "";
+        const next = url.pathname + url.search;
+        if(next !== window.location.pathname + window.location.search + window.location.hash)
+          window.history.replaceState(window.history.state, "", next);
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, [slug, query, tag]);
+  useEffect(() => {
+    const onPop = () => { pushedStory.current = false; setSlug(newsUrlState().na); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
+  const openStory = (s) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("na", s);
+      window.history.pushState(window.history.state, "", url.pathname + url.search);
+      pushedStory.current = true;
+    } catch {}
+    setSlug(s);
+    window.scrollTo(0, 0);
+  };
+  const closeStory = () => {
+    if(pushedStory.current){ window.history.back(); return; }
+    setSlug("");
+    window.scrollTo(0, 0);
+  };
+  const stories = useMemo(() => rows.map(newsLocalized), [rows]);
+  const tagCounts = useMemo(() => {
+    const n = {};
+    for(const r of stories) for(const t of (r.tags || [])) n[t] = (n[t] || 0) + 1;
+    return n;
+  }, [stories]);
+  const shown = useMemo(() => {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return stories.filter(r => (!tag || (r.tags || []).includes(tag))
+      && (!words.length || (() => {
+        // English too: a reader on the German site who pastes an English
+        // product name still finds the story.
+        const en = rows.find(x => x.slug === r.slug);
+        const hay = newsSearchText(r) + " " + (en && en !== r ? newsSearchText(en) : "");
+        return words.every(w => hay.includes(w));
+      })()));
+  }, [stories, rows, query, tag]);
+  useEffect(() => { setLimit(NEWS_PAGE_SIZE); }, [query, tag]);
+  const loading = at === 0;
+  const story = slug ? stories.find(r => r.slug === slug) : null;
+  const queue = isAdmin ? html`<${NewsReviewQueue}/>` : null;
+  if(slug) return html`<div class="faq-section news-page">
+    ${queue}
+    <a class="news-back" href="/news" onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); closeStory(); }}>${_t("← All news")}</a>
+    ${story ? html`<${NewsArticle} a=${story}/>`
+      : loading ? html`<p class="news-empty">${_t("Loading…")}</p>`
+      : html`<p class="news-empty">${_t("That story isn't available.")}</p>`}
+  </div>`;
   return html`<div class="faq-section news-page">
+    ${queue}
     <header class="news-hero">
       <h1 class="news-page-h1">${_t("News")}</h1>
-      <p class="news-page-lede">${_t("What's new for Lorcana players — Format Coconut reveals, Challenge season changes, and anything else worth a real explanation rather than a one-line tile.")}</p>
+      <p class="news-page-lede">${_t("New products, promos, events and Lorecast recaps for Lorcana players.")}</p>
     </header>
-    ${NEWS_ARTICLES.map(a => html`<${NewsArticle} key=${a.slug} a=${a}/>`)}
+    <div class="news-tools">
+      <input type="search" class="news-search" placeholder=${_t("Search news…")} aria-label=${_t("Search news…")}
+        value=${query} onInput=${e => setQuery(e.target.value)}/>
+      <div class="news-chips" role="group" aria-label=${_t("Filter by tag")}>
+        <button type="button" class=${"chip" + (tag ? "" : " active")} aria-pressed=${!tag} onClick=${() => setTag("")}>${_t("All")}</button>
+        ${NEWS_TAGS.filter(t => tagCounts[t] || t === tag).map(t => html`<button key=${t} type="button"
+          class=${"chip" + (tag === t ? " active" : "")} aria-pressed=${tag === t}
+          onClick=${() => setTag(tag === t ? "" : t)}>${_t(NEWS_TAG_LABELS[t])}</button>`)}
+      </div>
+    </div>
+    ${loading ? html`<p class="news-empty">${_t("Loading…")}</p>`
+      : failed && !rows.length ? html`<p class="news-empty">${_t("News couldn't load. Try again in a minute.")}</p>`
+      : !shown.length ? html`<p class="news-empty">${_t("No matches.")}</p>`
+      : html`<ol class="news-list">
+        ${shown.slice(0, limit).map(r => html`<li key=${r.slug} class="news-item">
+          <a class="news-item-link" href=${"/news?na=" + encodeURIComponent(r.slug)}
+            onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); openStory(r.slug); }}>
+            ${r.kicker && html`<span class="news-art-kicker">${r.kicker}</span>`}
+            <span class="news-item-title">${r.title}</span>
+          </a>
+          <div class="news-art-meta">${newsDateLabel(r.news_date)} <${NewsTagList} tags=${r.tags}/></div>
+          ${r.dek && html`<p class="news-item-dek">${newsInline(r.dek)}</p>`}
+        </li>`)}
+      </ol>`}
+    ${shown.length > limit && html`<button type="button" class="news-more" onClick=${() => setLimit(n => n + NEWS_PAGE_SIZE)}>
+      ${_t("Show older stories")}</button>`}
   </div>`;
 }
+
+// ── Admin review queue (graded admins only; English on purpose) ───────────
+// Everything the intake staged: drafts first, then stories sent back for
+// edits (the intake revises those and they come back as drafts), then the
+// published and denied ones, folded. Each action is one news_review() call;
+// the server refuses to approve a flagged story (a photo/data credit in the
+// public text), so the button says why instead of failing.
+let _newsAdminRows = null;
+const _newsAdminSubs = new Set();
+async function fetchNewsAdmin(){
+  const {data, error} = await sbClient.rpc("news_admin_list");
+  _newsAdminRows = error ? (_newsAdminRows || []) : (data || []);
+  for(const fn of _newsAdminSubs) fn(_newsAdminRows);
+  return {rows: _newsAdminRows, error};
+}
+// Stories waiting on a decision; the home box shows the count to an admin.
+function useNewsAdminPending(isAdmin){
+  const [rows, setRows] = useState(() => _newsAdminRows);
+  useEffect(() => {
+    if(!isAdmin) return;
+    _newsAdminSubs.add(setRows);
+    if(!_newsAdminRows) fetchNewsAdmin();
+    return () => { _newsAdminSubs.delete(setRows); };
+  }, [isAdmin]);
+  return isAdmin && rows ? rows.filter(r => r.status === "draft").length : 0;
+}
+const NEWS_REVIEW_GROUPS = [
+  {status: "draft", label: "Waiting for review", open: true},
+  {status: "changes_requested", label: "Edits requested (the intake revises these)", open: true},
+  {status: "published", label: "Published", open: false},
+  {status: "denied", label: "Denied", open: false},
+];
+const newsI18nState = (r) => {
+  const langs = ["ja", "de", "fr", "it"];
+  const ok = langs.filter(l => r.i18n && r.i18n[l] && r.i18n[l].en_hash === r.en_hash);
+  return ok.length === langs.length ? "translated" : ok.length ? "translated: " + ok.join(", ") : "not translated yet";
+};
+function NewsReviewItem({r, onDone, defaultOpen}){
+  const [open, setOpen] = useState(!!defaultOpen);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [confirmDeny, setConfirmDeny] = useState(false);
+  const flagged = (r.flags || []).length > 0;
+  const act = async (action) => {
+    if(action === "request_changes" && !note.trim()){ setErr("Say what to change first."); return; }
+    setBusy(true); setErr(null);
+    const {error} = await sbClient.rpc("news_review", {p_slug: r.slug, p_action: action, p_note: note.trim() || null});
+    setBusy(false);
+    if(error){ setErr(error.message || "That didn't go through."); return; }
+    setNote(""); setConfirmDeny(false);
+    onDone();
+  };
+  return html`<li class=${"news-review-item news-review-item--" + r.status}>
+    <button type="button" class="news-review-head" aria-expanded=${open} onClick=${() => setOpen(o => !o)}>
+      <span class="news-review-date">${r.news_date}</span>
+      <span class="news-review-title">${r.title}</span>
+      ${flagged && html`<span class="news-review-flag">flagged</span>`}
+      <span class="news-review-chev" aria-hidden="true">${open ? "▾" : "▸"}</span>
+    </button>
+    ${open && html`<div class="news-review-body">
+      <div class="news-review-meta">
+        <span>${r.slug}</span> · <span>${r.origin || "manual"}</span> · <span>${newsI18nState(r)}</span>
+        ${r.reviewed_at && html` · <span>last reviewed ${new Date(r.reviewed_at).toLocaleDateString()}</span>`}
+      </div>
+      ${flagged && html`<div class="news-review-flags">
+        <strong>Can't approve as written:</strong>
+        <ul>${r.flags.map((f, i) => html`<li key=${i}>${f}</li>`)}</ul>
+      </div>`}
+      ${r.review_note && html`<div class="news-review-note"><strong>Your last note:</strong> ${r.review_note}</div>`}
+      <div class="news-review-preview"><${NewsArticle} a=${r}/></div>
+      ${(r.sources || []).length > 0 && html`<div class="news-review-sources">
+        <strong>Sources (reviewers only, never shown on the site)</strong>
+        <ul>${r.sources.map((s, i) => html`<li key=${i}>${newsInline(s.text)}</li>`)}</ul>
+      </div>`}
+      <textarea class="news-review-input" rows="2" value=${note} onInput=${e => setNote(e.target.value)}
+        placeholder="Note for the intake: what to change (needed for Request edits)"></textarea>
+      <div class="news-review-actions">
+        ${r.status !== "published" && html`<button type="button" class="news-review-btn news-review-btn--ok"
+          disabled=${busy || flagged} title=${flagged ? "Flagged: request edits or deny" : "Publish it now"}
+          onClick=${() => act("approve")}>Approve</button>`}
+        ${r.status !== "published" && html`<button type="button" class="news-review-btn"
+          disabled=${busy} onClick=${() => act("request_changes")}>Request edits</button>`}
+        ${r.status !== "denied" && r.status !== "published" && (confirmDeny
+          ? html`<span class="news-review-confirm">Deny this story?
+              <button type="button" class="news-review-btn news-review-btn--bad" disabled=${busy} onClick=${() => act("deny")}>Yes, deny</button>
+              <button type="button" class="news-review-btn" onClick=${() => setConfirmDeny(false)}>Cancel</button></span>`
+          : html`<button type="button" class="news-review-btn news-review-btn--bad" disabled=${busy}
+              onClick=${() => setConfirmDeny(true)}>Deny</button>`)}
+        ${r.status === "published" && html`<button type="button" class="news-review-btn"
+          disabled=${busy} title="Take it off the site and back to drafts" onClick=${() => act("unpublish")}>Unpublish</button>`}
+      </div>
+      ${err && html`<div class="news-review-err">${err}</div>`}
+    </div>`}
+  </li>`;
+}
+function NewsReviewQueue(){
+  const [rows, setRows] = useState(() => _newsAdminRows);
+  const [error, setError] = useState(null);
+  const [open, setOpen] = useState(true);
+  const [openGroups, setOpenGroups] = useState(() => Object.fromEntries(NEWS_REVIEW_GROUPS.map(g => [g.status, g.open])));
+  const load = useCallback(async () => {
+    const res = await fetchNewsAdmin();
+    setError(res.error ? (res.error.message || "Couldn't load the queue.") : null);
+  }, []);
+  useEffect(() => {
+    _newsAdminSubs.add(setRows);
+    load();
+    return () => { _newsAdminSubs.delete(setRows); };
+  }, [load]);
+  // A decision changes what visitors see, so the public list refetches too.
+  const onDone = useCallback(() => { load(); fetchNewsArticles(true); }, [load]);
+  const waiting = rows ? rows.filter(r => r.status === "draft").length : 0;
+  return html`<section class="news-review" aria-label="News review queue">
+    <button type="button" class="news-review-top" aria-expanded=${open} onClick=${() => setOpen(o => !o)}>
+      <span>Review queue</span>
+      <span class="news-review-count">${rows ? (waiting ? waiting + " waiting" : "nothing waiting") : "loading"}</span>
+      <span class="news-review-chev" aria-hidden="true">${open ? "▾" : "▸"}</span>
+    </button>
+    ${open && html`<div class="news-review-groups">
+      ${error && html`<div class="news-review-err">${error}</div>`}
+      ${(rows ? NEWS_REVIEW_GROUPS : []).map(g => {
+        const list = rows.filter(r => r.status === g.status);
+        if(!list.length) return null;
+        return html`<div key=${g.status} class="news-review-group">
+          <button type="button" class="news-review-group-head" aria-expanded=${!!openGroups[g.status]}
+            onClick=${() => setOpenGroups(s => ({...s, [g.status]: !s[g.status]}))}>
+            ${g.label} (${list.length}) <span aria-hidden="true">${openGroups[g.status] ? "▾" : "▸"}</span>
+          </button>
+          ${openGroups[g.status] && html`<ul class="news-review-list">
+            ${list.map((r, i) => html`<${NewsReviewItem} key=${r.slug + ":" + r.status} r=${r} onDone=${onDone}
+              defaultOpen=${g.status === "draft" && i === 0}/>`)}
+          </ul>`}
+        </div>`;
+      })}
+    </div>`}
+  </section>`;
+}
+// The admin's tile in the home news box: the queue is a page they would
+// otherwise have to remember to open.
+const NewsReviewHomeTile = ({n, openView}) => html`<a class="home-news-tile home-news-clickable news-review-home"
+  href="/news" onClick=${navHandler(() => openView && openView("news"))}
+  style=${{display:"block", textDecoration:"none", color:"inherit", cursor:"pointer"}}>
+  <div class="home-news-kicker">${uiIcon("news", 13)} Admin</div>
+  <div class="home-news-title">${n === 1 ? "1 news story to review" : n + " news stories to review"}</div>
+  <div class="home-news-sub">Approve, deny or request edits →</div>
+</a>`;
 
 // The /gear page: product cards. Every photo and price on it is TCGplayer's
 // (see amazonSealedMatches for why that is the compliant source), and the page
@@ -56628,7 +56756,17 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
   // at the bottom, under the reveal that is actually news). Rendered as a single pinned `.home-news-feed` column
   // beside the Rare–Legendary movers banner — NOT as full-width announce
   // tiles, which ate half a phone screen when two conventions ran at once.
+  // Published stories from the last NEWS_HOME_DAYS (public.news_articles), and
+  // for an admin, a tile counting the drafts waiting in the /news review queue.
+  const isNewsAdmin = useContext(GradedAdminContext);
+  const newsReviewN = useNewsAdminPending(isNewsAdmin);
+  const {rows: newsRows} = useNewsArticles();
+  const homeStories = useMemo(() => {
+    const cutoff = localYmdDaysAgo(NEWS_HOME_DAYS);
+    return newsRows.filter(r => r.news_date >= cutoff).slice(0, NEWS_HOME_MAX).map(newsLocalized);
+  }, [newsRows]);
   const newsTiles = [];
+  if(newsReviewN > 0) newsTiles.push(html`<${NewsReviewHomeTile} key="news-review" n=${newsReviewN} openView=${openView}/>`);
   if(showNews) newsTiles.push(html`<a key="news" class="home-news-tile home-news-clickable"
           href=${"/cards?set=" + encodeURIComponent(newsSet)}
           onClick=${navHandler(() => openCardsFilteredBySet && openCardsFilteredBySet(newsSet))}
@@ -56636,6 +56774,14 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
           <div class="home-news-kicker">${uiIcon("news", 13)} ${_t("News")}</div>
           <div class="home-news-title">${newsCount===1 ? _t("{set}! {n} card revealed!", {set: _term("set", newsSet), n: newsCount}) : _t("{set}! {n} cards revealed!", {set: _term("set", newsSet), n: newsCount})}</div>
           <div class="home-news-sub">${_t("Click here to see them →")}</div>
+        </a>`);
+  for(const st of homeStories) newsTiles.push(html`<a key=${"story-"+st.slug} class="home-news-tile home-news-clickable"
+          href=${"/news?na=" + encodeURIComponent(st.slug)}
+          onClick=${navHandler(() => openNewsStory(openView, st.slug))}
+          style=${{display:"block", textDecoration:"none", color:"inherit", cursor:"pointer"}}>
+          <div class="home-news-kicker">${uiIcon("news", 13)} ${st.kicker || _t("News")}</div>
+          <div class="home-news-title">${st.title}</div>
+          <div class="home-news-sub">${newsDateLabel(st.news_date)} · ${_t("Read the full story →")}</div>
         </a>`);
   for(const ev of activeEvents) newsTiles.push(html`<div key=${"ev-"+ev.id} class="home-news-tile">
           <div class="home-news-title">${_t(ev.title)}</div>
@@ -56650,8 +56796,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
             <span>${_t(ev.dateLabel)}</span>
           </span>` : null}
           ${ev.note && html`<div class="home-news-sub">${_t(ev.note)}</div>`}
-          ${ev.articleSlug && html`<a class="home-news-readmore" href=${"/news#"+ev.articleSlug}
-            onClick=${navHandler(()=>{ _newsAnchor = ev.articleSlug; openView && openView("news"); })}>${_t("Read the full story →")}</a>`}
+          ${ev.articleSlug && html`<a class="home-news-readmore" href=${"/news?na="+encodeURIComponent(ev.articleSlug)}
+            onClick=${navHandler(()=>openNewsStory(openView, ev.articleSlug))}>${_t("Read the full story →")}</a>`}
           ${ev.artists && ev.artists.length > 0 && html`<ul class="home-news-list">
             ${ev.artists.map(name => html`<li key=${name}>
               <button class="home-news-link" onClick=${()=>onEventClick(name)}
@@ -56839,7 +56985,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
                                  cta: "Open your graded collection"},
     calendar:    goCalendar && {href: "/calendar", go: goCalendar,
                                  cta: "Open the calendar"},
-    news:        null,
+    news:        openView && {href: "/news", go: () => openView("news"),
+                                 cta: "See all news"},
   };
   const panelCta = Object.fromEntries(Object.entries(panelDest)
     .map(([k, d]) => [k, d ? {label: d.cta, go: d.go} : null]));
@@ -56848,7 +56995,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
   // only re-show what is already on screen. Below that the rails stack under
   // the movers or ride a banner in a 32% column, and a box down there is
   // genuinely cramped: that is where the pop-out earns its place, so narrow
-  // widths keep it. News has no section of its own and pops out at every width.
+  // widths keep it. News and the calendar go to their page at every width
+  // (HOME_ALWAYS_SECTION).
   const wideHome = !useMaxWidth(1100);
   // The right rail is sticky, and it is now taller than a laptop screen
   // (calendar + finder + collection). Pinned at top:8px, its lower half was
@@ -66403,7 +66551,7 @@ function App(){
       const normalizedTarget = target.replace(/\/$/, "") || "/";
       const url = new URL(window.location.href);
       const dirtyParams = ["deck","token","user","collection","set","tourney","trade","t","a",
-                           "s","f","m","c","card","panel","v",
+                           "s","f","m","c","card","panel","v","na","nq","nt",
                            "g","hm","hr","hs",
                            // Every Cards filter param, from the one list that defines
                            // them — dual / pmin / pmax / pbasis / unpriced were missing
@@ -66435,6 +66583,9 @@ function App(){
         history:    new Set(["g","hm","hr","hs"]),
         cards:      new Set([...CARD_URL_KEYS, "card"]),
         home:       new Set(["panel"]),
+        // ?na= the open story, ?nq= the search box, ?nt= the tag chip. Not ?a=:
+        // Analytics reads that one as its tool.
+        news:       new Set(["na","nq","nt"]),
         // ?ck= the type chips, ?cv= list/month/timeline/map, ?cm= the window anchor,
         // ?cr= which regions (a csv), ?cq= the search box, ?cspan= how many
         // months the timeline draws, ?cn= pull in the Set Championships inside

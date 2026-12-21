@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-07
 slug: japan-hyperia-city-card-list
+kicker: Hyperia City
+tags: products
 ---
 
 # Japan's Hyperia City card list is up, with more Curator's Library cards

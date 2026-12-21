@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-08
 slug: hyperia-city-sealed-preorder-prices
+kicker: Prices
+tags: prices
 ---
 
 # Hyperia City sealed pre-order prices: booster box Low is $205, pack $14.95

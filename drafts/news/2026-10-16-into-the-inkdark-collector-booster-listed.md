@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-16
 slug: into-the-inkdark-collector-booster-listed
+kicker: Into the Inkdark
+tags: products
 ---
 
 # Into the Inkdark is up for preorder on TCGplayer, and its lineup includes a Collector Booster

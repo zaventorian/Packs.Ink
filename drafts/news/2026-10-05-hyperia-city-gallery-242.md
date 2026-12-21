@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-05
 slug: hyperia-city-gallery-242
+kicker: Hyperia City
+tags: products
 replaces: 2026-10-04-hyperia-city-gallery-216
 ---
 

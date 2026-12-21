@@ -2,6 +2,8 @@
 status: draft
 date: 2026-12-09
 slug: tcgplayer-lists-moana-lilo-dis-promos
+kicker: Promos
+tags: promos
 ---
 
 # TCG Player lists Moana 10/DIS and Lilo 12/DIS, completing the 9–13/DIS run

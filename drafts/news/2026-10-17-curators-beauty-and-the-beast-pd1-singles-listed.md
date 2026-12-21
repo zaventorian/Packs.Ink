@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-17
 slug: curators-beauty-and-the-beast-pd1-singles-listed
+kicker: Curator's Collection
+tags: products, promos
 ---
 
 # TCGplayer now sells the Beauty and the Beast Curator's Collection cards one at a time, plus six new PD1 promos

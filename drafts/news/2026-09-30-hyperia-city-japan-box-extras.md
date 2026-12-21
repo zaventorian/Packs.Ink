@@ -2,6 +2,8 @@
 status: draft
 date: 2026-09-30
 slug: hyperia-city-japan-box-extras
+kicker: Hyperia City
+tags: products
 ---
 
 # Hyperia City in Japan: a box promo and two ink drop counters you won't find in English boxes

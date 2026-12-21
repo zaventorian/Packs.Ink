@@ -2,6 +2,8 @@
 status: draft
 date: 2026-11-14
 slug: c3-villain-promos-listed
+kicker: Promos
+tags: promos, events
 ---
 
 # The four Season of Villainy Challenge promos are now listed on TCGplayer

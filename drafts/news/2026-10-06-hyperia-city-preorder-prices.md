@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-06
 slug: hyperia-city-preorder-prices
+kicker: Prices
+tags: prices
 ---
 
 # Hyperia City singles are listed on TCGplayer, and the first prices are in

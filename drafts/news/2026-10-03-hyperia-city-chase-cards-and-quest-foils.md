@@ -2,6 +2,8 @@
 status: draft
 date: 2026-10-03
 slug: hyperia-city-chase-cards-and-quest-foils
+kicker: Hyperia City
+tags: products, prices
 ---
 
 # Hyperia City's Epics and Enchanteds are in, and the Great Hunny Rescue foils have prices coming
