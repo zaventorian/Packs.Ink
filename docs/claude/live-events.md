@@ -66,7 +66,8 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 4. **Discord:** apply migration 212, `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`
    (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
    Until then the cron runs and does nothing.
-5. **Profiles (privacy call):** apply 213, `python scripts/load_rph_profiles.py --commit`, set
+5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied): `setchamp` tier
+   and CHECK, `rph_event_tier(text, int, bigint)`. Apply 213, `python scripts/load_rph_profiles.py --commit`, set
    `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`. Read "Decisions" first: **applying 213
    and loading is what publishes the data**, not the flag (see there).
 6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
@@ -154,9 +155,48 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 - Initials avatars tinted by the player's two inks. No photos or flags (person-level data stays out).
 - Engine additions, tested in `scripts/test_live_engine.mjs`: `finalOrder` (the computed Top 8 equals the Play Hub's places on the Tampa CCQ), `titleOdds` (coin flips per remaining cut round; 1/2, 1/4, 1/4 mid-semis), `deckSummary`.
 
+## Going in (paper meta), 12/21
+
+`/live-api/paper?f=core|infinity&before=YYYY-MM-DD` (`live/paper.mjs`, Worker + dev server) reads
+`tournament_results_v` (anon-readable, the Tournaments page's data) for the 6 weeks before an
+event and returns aggregates only: each ink pair's share of Top 8 finishes, trend (last 3 weeks
+minus the 3 before, in points), wins, and Top 8 conversion (Top 8 share / field share) from the
+events that list at least half their field (shown at 20+ players on the pair). Edge-cached 6 h,
+stale-while-revalidate for a day. Meta → Field shows it as "Going in" beside this event's own
+field share ("Here"), also before round 1. Most results there are top cuts only, which is why
+share is "of Top 8s", not of fields. Archetypes are left out (the view's archetype column is
+sparse manual overrides).
+
+## Groups (Following tab), 12/21
+
+A follow carries a group: Team, Friends or Watching (default; old follows read as Watching).
+The Following tab filters by group, sets a group per player, bulk-adds every search match to a
+group (search a team tag), shares a group as one link (`?follow=a,b,c&g=team`, up to 50 ids,
+junk ignored), and shows a recap of the latest round with results (result, opponent, record,
+rank after the round and the move). When a round completes, a toast (and a notification when
+Alerts are on) gives each group's results: "Round 7 done · Team 3-1-1 · Friends 1-1".
+
 ## Player profiles
 
 One page per RPH (Ravensburger Play) user id: every competitive event the player took part in.
+
+- **Circuit vs Other (12/21)**: Circuit = Worlds, championships, DLC main events, CCQs (the
+  events eLorcana tracks); Other = Set Championships (32+ players) and other events of 64+.
+  `live/profile_stats.mjs` derives everything from the event list the RPC already returns, so
+  the RPC shape did not change: per section record, Top 8 rate, wins, average finish (share of
+  the field at or above them), best, by-type table; form (last 12 circuit finishes), trophy
+  case, months (gaps filled), travel; `?vs=<uid>` compares two players and who finished ahead
+  at shared events (final places only: the archive has no round-by-round matches). The event
+  player card shows a Career box (both sections, before this event) from the same profile.
+- **Tier rule changes (12/21)**: a DLC is "Disney Lorcana (TCG) Challenge" or "DLC <city> ...
+  Main Event / <year>". Before, any "DLC" in a name counted, so 80 of 104 "DLCs" were weekend
+  side events (Ink Sprint, Promo Quest, Sealed, 2v2); they now fall to `major` at 64+. "TCG
+  Challenge" (Manila, Bangkok) was missed before. "challenge qualifier" is a CCQ. `ids` in the
+  JSON lists eLorcana CCQs whose names miss every pattern (opens), checked against
+  `Duels/meta/rph_db/elorcana/elo_event_map.json`. New `setchamp` tier (same 32-player floor).
+  Events dated more than a year ahead are dropped (RPH has one in 2569). Dry run 12/21: 768
+  events, 91,399 results, 25,053 players (19 DLC, 83 CCQ, 10 championship, 2 Worlds, 371 Set
+  Championships, 283 major).
 
 - **Data source**: `Duels/meta/rph_db/rph.sqlite` (local, person-level, never committed; `RPH_DB` overrides the path). `user_id` there is the live layer's `uid`. `account_name` (often a real name) is never read, loaded or returned; only the event display `handle`.
 - **Privacy filter** (one definition, `live/profile_tier.json`): only competitive events are ever uploaded, so a profile cannot reveal someone's home store. Tier = first match in priority order worlds, championship, dlc, ccq; otherwise `major` at >= 64 players. Names matching `exclude` (weekly, practice, watch party, locals, road to, prepara, trial, side event, celebration, decklist) never get a name tier, but still count as `major` at >= 64 players. Named events also need >= 32 players: store-run events borrow DLC/CCQ/Worlds words (about 1,500 such events of <32 players, from ~1,100 stores, would otherwise have been included). Players = RPH `starting`, falling back to the registration count. Test events (store 2, `is_test`, the two HQ test names) are dropped.

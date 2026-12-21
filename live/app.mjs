@@ -148,9 +148,17 @@ function spark(points, { w = 120, h = 30, band = null } = {}) {
 // follows (by RPH user id, so a renamed handle or two players with the same name never mix up)
 let follows = store.get("follows", []);
 const isFollowed = uid => follows.some(f => f.uid === uid);
-function follow(uid, name) {
+// Groups: your team, your friends, or anyone you just want to watch (the default).
+const GROUPS = { team: "Team", friends: "Friends", watch: "Watching" };
+const groupOf = uid => (follows.find(f => f.uid === uid) || {}).g || "watch";
+function follow(uid, name, g = "watch") {
   if (uid == null || isFollowed(uid)) return;
-  follows = [...follows, { uid, name: name || `Player ${uid}`, added: Date.now() }];
+  follows = [...follows, { uid, name: name || `Player ${uid}`, added: Date.now(), g: GROUPS[g] ? g : "watch" }];
+  store.set("follows", follows);
+}
+function setGroup(uid, g) {
+  if (!GROUPS[g]) return;
+  follows = follows.map(f => (f.uid === uid ? { ...f, g } : f));
   store.set("follows", follows);
 }
 function unfollow(uid) { follows = follows.filter(f => f.uid !== uid); store.set("follows", follows); }
@@ -229,6 +237,34 @@ document.addEventListener("click", e => {
   if (p && EV.model) { e.preventDefault(); openPlayer(Number(p.getAttribute("data-player"))); return; }
   const dk = e.target.closest("[data-deck]");
   if (dk && EV.model) { e.preventDefault(); openDeck(dk.getAttribute("data-deck"), dk.getAttribute("data-by") || "pair"); return; }
+  const gp = e.target.closest("[data-group]");
+  if (gp) {
+    const uid = Number(gp.getAttribute("data-uid"));
+    if (!isFollowed(uid)) follow(uid, gp.getAttribute("data-name"), gp.getAttribute("data-group"));
+    else setGroup(uid, gp.getAttribute("data-group"));
+    rerender();
+    return;
+  }
+  const fa = e.target.closest("[data-follow-all]");
+  if (fa) {
+    const g = fa.getAttribute("data-follow-all");
+    const list = JSON.parse(fa.getAttribute("data-list") || "[]");
+    let n = 0;
+    for (const [uid, name] of list) { if (!isFollowed(uid)) { follow(uid, name, g); n++; } else setGroup(uid, g); }
+    toast(`Added ${list.length} player${list.length === 1 ? "" : "s"} to ${esc(GROUPS[g] || g)}${n < list.length ? ` (${list.length - n} already followed, moved)` : ""}.`);
+    rerender();
+    return;
+  }
+  const sg = e.target.closest("[data-share-group]");
+  if (sg) {
+    const g = sg.getAttribute("data-share-group");
+    const uids = follows.filter(x => (x.g || "watch") === g).map(x => x.uid).slice(0, 50);
+    const eid = Q().get("e");
+    const url = `${location.origin}/live?${eid ? `e=${eid}&` : ""}follow=${uids.join(",")}&g=${g}`;
+    navigator.clipboard.writeText(url).then(() => toast(`🔗 Link copied. Opening it follows your ${esc(GROUPS[g])} (${uids.length}) on another phone.`))
+      .catch(() => prompt("Copy this link", url));
+    return;
+  }
   const f = e.target.closest("[data-follow]");
   if (f) {
     const uid = Number(f.getAttribute("data-follow"));
@@ -319,7 +355,24 @@ function primeSeen(model) {
     const h = p.hist[p.hist.length - 1];
     if (h) seen[`${model.event.id}:${f.uid}`] = `${h.g}:${h.res}`;
   }
+  const ld = lastDoneRound(model);
+  if (ld) seen[`${model.event.id}:round`] = ld.g;
   store.set("seen", seen);
+}
+const lastDoneRound = m => [...m.rounds].reverse().find(r => r.matches && r.total > 0 && r.reported === r.total) || null;
+// "Team 3-1-1 · Friends 1-1" for one round: each group's results, followed players only.
+function groupLine(m, g) {
+  const by = new Map();
+  for (const f of follows) {
+    const p = m.players.get(f.uid);
+    const h = p && p.hist.find(x => x.g === g);
+    if (!h || h.res === "P") continue;
+    const k = f.g || "watch";
+    const t = by.get(k) || { w: 0, l: 0, d: 0 };
+    if (h.res === "W" || h.res === "B") t.w++; else if (h.res === "L") t.l++; else t.d++;
+    by.set(k, t);
+  }
+  return Object.keys(GROUPS).filter(k => by.has(k)).map(k => { const t = by.get(k); return `${GROUPS[k]} ${t.w}-${t.l}${t.d ? "-" + t.d : ""}`; });
 }
 function watchFollowed(before, model) {
   const seen = store.get("seen", {});
@@ -342,6 +395,20 @@ function watchFollowed(before, model) {
     if (notifyOn() && document.visibilityState !== "visible") {
       // Plain text: stripping tags alone left "&amp;" in names like "Tom & Jerry".
       try { new Notification("Packs.Ink live", { body: new DOMParser().parseFromString(msg, "text/html").body.textContent, icon: "/icon-192.png", tag: key }); } catch {}
+    }
+  }
+  // A round just finished: one line per group ("Round 7 done · Team 3-1-1 · Friends 1-1").
+  const ld = lastDoneRound(model), rk = `${model.event.id}:round`;
+  if (ld && seen[rk] !== ld.g) {
+    const had = seen[rk] != null;
+    seen[rk] = ld.g;
+    const parts = groupLine(model, ld.g);
+    if (had && parts.length) {
+      const msg = `🏁 ${esc(roundLabel(model, ld.g))} done · ${parts.map(esc).join(" · ")}`;
+      toast(msg, { onClick: () => go({ e: model.event.id, t: "follow" }) });
+      if (notifyOn() && document.visibilityState !== "visible") {
+        try { new Notification("Packs.Ink live", { body: `${roundLabel(model, ld.g)} done · ${parts.join(" · ")}`, icon: "/icon-192.png", tag: rk }); } catch {}
+      }
     }
   }
   store.set("seen", seen);
@@ -483,14 +550,18 @@ function eventError() {
   return `<div class="lv-card"><div class="lv-err">${esc(EV.error)}</div><a class="lv-b" href="/live">← All events</a></div>`;
 }
 function handleFollowLink(q) {
-  const uid = Number(q.get("follow"));
-  q.delete("follow");
+  const uids = [...new Set(String(q.get("follow")).split(",").map(Number).filter(n => Number.isSafeInteger(n) && n > 0))].slice(0, 50);
+  const g = GROUPS[q.get("g")] ? q.get("g") : "watch";
+  const n1 = q.get("n");
+  for (const k of ["follow", "g", "n"]) q.delete(k);
   history.replaceState(null, "", "/live" + (q.toString() ? "?" + q : ""));
-  if (!uid || isFollowed(uid)) return;
-  const name = (EV.model && EV.model.players.get(uid) || {}).name || q.get("n") || null;
-  follow(uid, name);
-  toast(`Following <b>${esc(name || "this player")}</b>. They get a tile on every event page they play.`,
-    { action: { label: "Undo", run: () => { unfollow(uid); rerender(); } } });
+  const fresh = uids.filter(u => !isFollowed(u));
+  if (!fresh.length) return;
+  const nameOf = u => (EV.model && EV.model.players.get(u) || {}).name || (uids.length === 1 ? n1 : null) || null;
+  for (const u of fresh) follow(u, nameOf(u), g);
+  toast(fresh.length === 1 ? `Following <b>${esc(nameOf(fresh[0]) || "this player")}</b>${g !== "watch" ? ` in ${esc(GROUPS[g])}` : ""}. They get a tile on every event page they play.`
+    : `Following ${fresh.length} players in ${esc(GROUPS[g])}. Names fill in as they show up in events.`,
+    { action: { label: "Undo", run: () => { for (const u of fresh) unfollow(u); rerender(); } } });
 }
 
 // ---------- hub ----------
@@ -805,7 +876,7 @@ function wireEvent(app, m, tab) {
 }
 let fastQueued = false;
 function rerenderSoonFast() { if (!fastQueued) { fastQueued = true; requestAnimationFrame(() => { fastQueued = false; rerender(); }); } }
-const STATE = { aliveShow: 8, fwQ: "", stQ: "", stShow: 100, prQ: "", prShow: 120, metaBy: "pair", mxBy: "pair", mxMin: 12, cdQ: "", cdSort: "decks", cdShow: 60 };
+const STATE = { aliveShow: 8, fwQ: "", fwG: "all", stQ: "", stShow: 100, prQ: "", prShow: 120, metaBy: "pair", mxBy: "pair", mxMin: 12, cdQ: "", cdSort: "decks", cdShow: 60 };
 
 function downloadCsv(m) {
   const rows = [["rank", "player", "ink_pair", "archetype", "w", "l", "d", "points", "omw", "gw", "ogw", "dropped"]];
@@ -1171,25 +1242,68 @@ function standingsTab(m, q) {
 }
 
 // ---------- following ----------
+// Standings ranks after round g (for "moved up 12"), cached per data version.
+const RANKS = new Map();
+function ranksAfter(m, g) {
+  const k = `${progressKey(m)}#${g}`;
+  if (!RANKS.has(k)) {
+    RANKS.set(k, new Map(E.standings(m, { through: g }).map(s => [s.uid, s.rank])));
+    if (RANKS.size > 6) RANKS.delete(RANKS.keys().next().value);
+  }
+  return RANKS.get(k);
+}
+// The latest round any of these players has a result in, and how each of them did.
+function roundRecap(m, ps) {
+  let g = 0;
+  for (const p of ps) for (const h of p.hist) if (h.res !== "P" && h.g > g) g = h.g;
+  if (!g) return "";
+  const r = m.rounds.find(x => x.g === g);
+  const swiss = r && r.type === "swiss";
+  const after = swiss ? ranksAfter(m, g) : null, before = swiss && g > 1 ? ranksAfter(m, g - 1) : null;
+  const parts = groupLine(m, g);
+  const rows = ps.map(p => ({ p, h: p.hist.find(x => x.g === g) })).sort((a, b) => (after ? (after.get(a.p.uid) || 1e9) - (after.get(b.p.uid) || 1e9) : 0));
+  return `<div class="lv-card"><h2>${esc(roundLabel(m, g))} recap<span class="lv-hs">${r && r.reported < r.total ? `${r.reported}/${r.total} reported · ` : ""}${parts.map(esc).join(" · ")}</span></h2><ul class="lv-list">
+    ${rows.map(({ p, h }) => {
+      const s = playerStats(m, p.uid);
+      const a = after && after.get(p.uid), b = before && before.get(p.uid);
+      const mv = a && b ? b - a : 0;
+      return `<li class="tap" data-player="${p.uid}">${who(p.uid, p.name, p.pair, esc(`${GROUPS[groupOf(p.uid)]}${s ? ` · ${E.recordStr(s)}` : ""}`))}<span class="grow"></span>
+        <span class="lv-sub lv-hide-s" style="max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h && h.oppName ? "vs " + esc(h.oppName) : ""}</span>
+        <b class="${h ? resClass(h.res) : "lv-muted"}" style="min-width:70px;text-align:right">${h ? esc(resText(h)) : "–"}</b>
+        <span class="lv-sub" style="min-width:64px;text-align:right">${a ? `#${a}` : ""}${mv ? ` <span class="${mv > 0 ? "lv-w" : "lv-l"}">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</span>` : ""}</span></li>`;
+    }).join("")}</ul></div>`;
+}
+function groupPicker(uid, name) {
+  return `<div class="lv-seg lv-gp" role="group" aria-label="Group">${Object.entries(GROUPS).map(([k, l]) => `<button class="${isFollowed(uid) && groupOf(uid) === k ? "on" : ""}" data-group="${k}" data-uid="${uid}" data-name="${esc(name)}">${l}</button>`).join("")}</div>`;
+}
 function followTab(m) {
   const od = oddsNow();
-  const mine = follows.map(f => m.players.get(f.uid)).filter(Boolean);
+  const fg = GROUPS[STATE.fwG] ? STATE.fwG : "all";
+  const inGroup = f => fg === "all" || (f.g || "watch") === fg;
+  const mine = follows.filter(inGroup).map(f => m.players.get(f.uid)).filter(Boolean);
   const qq = STATE.fwQ.trim().toLowerCase();
   const found = qq.length >= 2 ? [...m.players.values()].filter(p => (p.name || "").toLowerCase().includes(qq))
-    .sort((a, b) => (playerStats(m, a.uid)?.rank || 1e9) - (playerStats(m, b.uid)?.rank || 1e9)).slice(0, 12) : [];
-  const elsewhere = follows.filter(f => !m.players.has(f.uid));
-  return `<div class="lv-card"><h2>Follow players<span class="lv-hs">saved on this device</span></h2>
-    <input class="lv-input" id="fwQ" placeholder="Find a player in this event" value="${esc(STATE.fwQ)}" aria-label="Find a player in this event">
-    ${qq.length >= 2 ? (found.length ? `<ul class="lv-list" style="margin-top:6px">${found.map(p => {
+    .sort((a, b) => (playerStats(m, a.uid)?.rank || 1e9) - (playerStats(m, b.uid)?.rank || 1e9)) : [];
+  const elsewhere = follows.filter(f => inGroup(f) && !m.players.has(f.uid));
+  const counts = Object.fromEntries(Object.keys(GROUPS).map(k => [k, follows.filter(f => (f.g || "watch") === k).length]));
+  const here = Object.fromEntries(Object.keys(GROUPS).map(k => [k, follows.filter(f => (f.g || "watch") === k && m.players.has(f.uid)).length]));
+  return `<div class="lv-card"><h2>Your players<span class="lv-hs">saved on this device</span></h2>
+    <div class="lv-seg" style="margin-bottom:12px"><button class="${fg === "all" ? "on" : ""}" data-set="fwG=all">All · ${follows.length}</button>${Object.entries(GROUPS).map(([k, l]) => `<button class="${fg === k ? "on" : ""}" data-set="fwG=${k}">${l} · ${counts[k]}</button>`).join("")}</div>
+    <input class="lv-input" id="fwQ" placeholder="Find players in this event (a team tag finds the whole team)" value="${esc(STATE.fwQ)}" aria-label="Find players in this event">
+    ${qq.length >= 2 ? (found.length ? `${found.length > 1 && found.length <= 40 ? `<div class="lv-row" style="margin:8px 0;flex-wrap:wrap"><span class="lv-sub">${found.length} match${found.length === 1 ? "" : "es"}: add all to</span>${Object.entries(GROUPS).map(([k, l]) => `<button class="lv-b" data-follow-all="${k}" data-list="${esc(JSON.stringify(found.map(p => [p.uid, p.name])))}">${l}</button>`).join("")}</div>` : ""}
+      <ul class="lv-list" style="margin-top:6px">${found.slice(0, 15).map(p => {
       const s = playerStats(m, p.uid);
-      return `<li>${who(p.uid, p.name, p.pair, esc(s ? `#${s.rank} · ${E.recordStr(s)} · ${s.pts} pts` : "Registered"))}<span class="grow"></span>
-        <button class="lv-b ${isFollowed(p.uid) ? "on" : ""}" data-follow="${p.uid}" data-name="${esc(p.name)}">${isFollowed(p.uid) ? "★ Following" : "☆ Follow"}</button></li>`;
-    }).join("")}</ul>` : `<div class="lv-empty">Nobody in this event by that name.</div>`) : ""}
-    <div class="lv-note">A followed player gets a live tile here and on the Event page, a ★ in pairings and standings, and an alert when they're paired or report (switch Alerts on at the top). Share links follow a player on a friend's phone in one tap.</div></div>
-  ${mine.length ? `<div class="lv-card"><h2>Your players here<span class="lv-hs">${mine.length}</span></h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></div>`
-    : `<div class="lv-card"><div class="lv-empty">No one you follow is in this event. Search above, or open any player and tap ☆ Follow.</div></div>`}
-  ${elsewhere.length ? `<div class="lv-card"><h2>Following elsewhere<span class="lv-hs">${elsewhere.length}</span></h2><ul class="lv-list">${elsewhere.map(f => `<li>${av(f.name, "", "sm")}<span class="grow"><b>${esc(f.name)}</b></span>
-      <button class="lv-b" data-share="${f.uid}" data-name="${esc(f.name)}">Share</button><button class="lv-b" data-follow="${f.uid}" title="Stop following">✕</button></li>`).join("")}</ul></div>` : ""}`;
+      return `<li>${who(p.uid, p.name, p.pair, esc(s ? `#${s.rank} · ${E.recordStr(s)} · ${s.pts} pts` : "Registered"))}<span class="grow"></span>${groupPicker(p.uid, p.name)}
+        ${isFollowed(p.uid) ? `<button class="lv-b" data-follow="${p.uid}" title="Stop following">✕</button>` : ""}</li>`;
+    }).join("")}</ul>${found.length > 15 ? `<div class="lv-note">Showing 15 of ${found.length}. Type more of the name to narrow it.</div>` : ""}` : `<div class="lv-empty">Nobody in this event by that name.</div>`) : ""}
+    <div class="lv-note">Pick a group for anyone in this event: Team, Friends, or just Watching. Followed players get a live tile, a ★ in pairings and standings, a round recap here, and alerts when they're paired or report, plus a group summary when a round ends (switch Alerts on at the top).</div>
+    ${Object.keys(GROUPS).some(k => counts[k]) ? `<div class="lv-row" style="margin-top:10px;flex-wrap:wrap"><span class="lv-sub">Share a group to another phone:</span>${Object.entries(GROUPS).filter(([k]) => counts[k]).map(([k, l]) => `<button class="lv-b" data-share-group="${k}">🔗 ${l}</button>`).join("")}</div>` : ""}</div>
+  ${mine.length ? roundRecap(m, mine) : ""}
+  ${mine.length ? `<div class="lv-card"><h2>${fg === "all" ? "Your players here" : GROUPS[fg] + " here"}<span class="lv-hs">${fg === "all" ? Object.entries(GROUPS).filter(([k]) => here[k]).map(([k, l]) => `${l} ${here[k]}`).join(" · ") : mine.length}</span></h2>
+      <div class="lv-tiles">${mine.map(p => `<div>${tile(m, p, od)}<div style="margin-top:6px">${groupPicker(p.uid, p.name)}</div></div>`).join("")}</div></div>`
+    : `<div class="lv-card"><div class="lv-empty">${fg === "all" ? "No one you follow is in this event." : `No one in ${GROUPS[fg]} is in this event.`} Search above, or open any player and tap ☆ Follow.</div></div>`}
+  ${elsewhere.length ? `<div class="lv-card"><h2>Not in this event<span class="lv-hs">${elsewhere.length}</span></h2><ul class="lv-list">${elsewhere.map(f => `<li>${av(f.name, "", "sm")}<span class="grow"><b>${esc(f.name)}</b> <span class="lv-sub">${GROUPS[f.g || "watch"]}</span></span>
+      <a class="lv-b" href="${href({ player: f.uid })}">Profile</a><button class="lv-b" data-follow="${f.uid}" title="Stop following">✕</button></li>`).join("")}</ul></div>` : ""}`;
 }
 
 // ---------- meta ----------
