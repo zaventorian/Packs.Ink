@@ -21,6 +21,9 @@ export function paperRoute(pathname, params) {
   const f = PAPER_FORMATS[String(params.get("f") || "").toLowerCase()];
   const before = String(params.get("before") || "");
   if (!f || !/^20\d\d-\d\d-\d\d$/.test(before) || isNaN(Date.parse(before + "T00:00:00Z"))) return null;
+  // Each distinct date is its own cache key and a Supabase read: only dates that can matter.
+  const t = Date.parse(before + "T00:00:00Z");
+  if (t < Date.parse("2024-06-01T00:00:00Z") || t > Date.now() + 366 * 864e5) return null;
   return { f, before };
 }
 

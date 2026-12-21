@@ -1797,14 +1797,16 @@ function compareCard(a, b, q) {
       ${sh.rows.map(r => `<tr><td class="lv-sub">${esc(r.date)}</td><td><a href="${href({ e: r.id })}">${esc(shortTitle(r))}</a> ${TIER_PILL(r.tier)}</td>
         <td class="n ${r.a.place && r.b.place && r.a.place < r.b.place ? "lv-w" : ""}">${r.a.place ? "#" + r.a.place : "–"} <span class="lv-sub">${recW(r.a)}</span></td>
         <td class="n ${r.a.place && r.b.place && r.b.place < r.a.place ? "lv-w" : ""}">${r.b.place ? "#" + r.b.place : "–"} <span class="lv-sub">${recW(r.b)}</span></td></tr>`).join("")}</tbody></table></div>
-      <div class="lv-note">Final places at events both played. The Play Hub keeps no round-by-round history here, so this is who finished higher, not whether they met.</div>` : ""}</div>`;
+      <div class="lv-note">Final places at events both played. The profile archive holds each player's final record and place, not who they played, so this is who finished higher, not whether they met.</div>` : ""}</div>`;
 }
 // The player card's career line: Circuit and Other before this event, from the profile.
 function careerStrip(uid) {
   const got = profileOf(uid, () => { if (Number(Q().get("p")) === uid) rerender(); });
   if (got === "loading") return `<div class="lv-sub" style="margin-top:12px">Loading their history…</div>`;
   if (!got || got.error) return got && got.error === "notfound" ? `<div class="lv-sub" style="margin-top:12px">No earlier circuit or big events on record.</div>` : "";
-  const S = PS.profileStats(got.events.filter(e => !EV.model || e.id !== EV.model.event.id));
+  // Only what came before this event (opening an older event must not count later ones).
+  const day = EV.model && EV.model.event.start ? String(EV.model.event.start).slice(0, 10) : null;
+  const S = PS.profileStats(got.events.filter(e => !EV.model || (e.id !== EV.model.event.id && (!day || e.date < day))));
   const line = (label, s) => s.events ? `<div class="lv-kpi"><div class="lv-kpi-l">${label}</div><div class="lv-kpi-v" style="font-size:1.05rem">${s.events} events · ${recW(s)}</div>
     <div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) + " wins · " : ""}${s.top8} Top 8${s.top8 === 1 ? "" : "s"}${s.wins ? ` · ${s.wins} 🏆` : ""}${s.best ? ` · best #${s.best.place} of ${fmtN(s.best.players)}` : ""}</div></div>` : "";
   const c = line("Circuit before this", S.circuit), o = line("Other events", S.other);

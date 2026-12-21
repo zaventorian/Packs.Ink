@@ -34,6 +34,27 @@ for (const p of ["/live-api/", "/live-api/event/abc", "/live-api/rph/events", "/
 }
 ok(calls.length === 0, "refusals made no fetch");
 
+// Paper meta reads Supabase through sbGet (not the Play Hub), one canonical cache key per
+// format + date, and refuses dates outside the window that can matter.
+{
+  const seen = [];
+  const sbGet = async path => { seen.push(path); return [
+    { tournament_id: "t", event_date: "2026-12-01", num_players: 100, place_rank: 1, deck_inks: ["Amber", "Emerald"] },
+    { tournament_id: "t", event_date: "2026-12-01", num_players: 100, place_rank: 2, deck_inks: ["Ruby", "Steel"] }]; };
+  stub(() => { throw new Error("network touched"); });
+  const ask = q => liveApi(new Request("https://packs.ink/live-api/paper" + q), {}, ctx, { sbRpc: async () => { throw new Error("no rpc"); }, sbGet });
+  const r1 = await ask("?f=core&before=2026-12-18&junk=1"); await Promise.all(pending.splice(0));
+  const b1 = await r1.json();
+  ok(r1.status === 200 && b1.top8 === 2 && b1.pairs[0].key === "amber-emerald", "paper route answers from sbGet");
+  ok(seen.length === 1 && /tournament_format=eq\.core/.test(seen[0]) && /event_date=lt\.2026-12-18/.test(seen[0]), "paper query shape: " + seen[0]);
+  const r2 = await ask("?before=2026-12-18&f=CORE&other=2"); await Promise.all(pending.splice(0));
+  ok(r2.status === 200 && seen.length === 1, "paper: a junk query param or case is the same cache entry");
+  for (const q of ["?f=core&before=2019-01-01", "?f=core&before=2099-01-01", "?f=sealed&before=2026-12-18"]) {
+    const r = await ask(q); ok(r.status === 404, `paper refuses ${q}: ${r.status}`);
+  }
+  ok(calls.length === 0, "paper never touched the Play Hub");
+}
+
 // Profiles are off unless LIVE_PROFILES=1.
 ok((await get("/live-api/player/123")).status === 501, "profiles off by default");
 ok((await get("/live-api/players?q=ab")).status === 501, "player search off by default");
