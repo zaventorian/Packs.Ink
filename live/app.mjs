@@ -41,8 +41,15 @@ const ago = iso => {
 };
 const fmtDate = (iso, tz) => {
   if (!iso) return "";
-  try { return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz || undefined }); }
-  catch { return iso.slice(0, 10); }
+  // A bare date ("2025-10-04") is a calendar day, not midnight UTC: format it in UTC or it
+  // shows as the day before anywhere west of Greenwich.
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+  const d = new Date(iso);
+  const otherYear = d.getUTCFullYear() !== new Date().getUTCFullYear();
+  try {
+    return d.toLocaleDateString("en-US", { weekday: dateOnly ? undefined : "short", month: "short", day: "numeric",
+      year: otherYear ? "numeric" : undefined, timeZone: dateOnly ? "UTC" : tz || undefined });
+  } catch { return iso.slice(0, 10); }
 };
 const fmtTime = (iso, tz) => {
   if (!iso) return "";

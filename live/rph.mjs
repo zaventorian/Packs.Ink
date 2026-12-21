@@ -148,6 +148,16 @@ export function slimStanding(s) {
   ];
 }
 
+/**
+ * The Play Hub's card art lives at storage.googleapis.com/spicerack_media/cards/disney-lorcana/
+ * <sha1>.webp. packs.ink serves it through /rph-img/<sha1>.webp (worker/index.js, exact shape
+ * only), so the site's CSP never has to allow a whole cloud storage host. Anything else: none.
+ */
+export function rphImage(u) {
+  const m = typeof u === "string" && u.match(/^https:\/\/storage\.googleapis\.com\/spicerack_media\/cards\/disney-lorcana\/([0-9a-f]{40}\.(?:webp|png|jpg))$/);
+  return m ? `/rph-img/${m[1]}` : "";
+}
+
 /** /deckbuilder/decks/<uuid>/ -> {id, name, format, cards:[[name, version, qty, inks, cost, type, set, num, img]]}. */
 export function slimDeck(d) {
   const cards = [];
@@ -167,7 +177,7 @@ export function slimDeck(d) {
         c.type || (opt(av.Type)[0] || ""),
         sets[sets.length - 1] || "",
         av["Collector Number"] != null ? String(av["Collector Number"]) : "",
-        typeof av["Card Image"] === "string" && !/X-Goog-Signature/.test(av["Card Image"]) ? av["Card Image"] : "",
+        rphImage(av["Card Image"]),
       ]);
     }
   }

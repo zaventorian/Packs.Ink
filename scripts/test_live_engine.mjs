@@ -14,7 +14,7 @@ import {
   buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
   recordBuckets, ARCHETYPES, classifyDeck,
 } from "../live/engine.mjs";
-import { route, slimMatch, inkPairKey } from "../live/rph.mjs";
+import { route, slimMatch, inkPairKey, rphImage } from "../live/rph.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let fails = 0;
@@ -104,6 +104,18 @@ for (const bad of ["/live-api/event/../users", "/live-api/event/1?x", "/live-api
   cut.rounds = [first]; // only the quarterfinals listed so far
   const m = buildModel({ event: ev, regs: fx.regs, rounds: { [first.id]: fx.rounds[first.id] } });
   ok(bracket(m)[0].label === "Quarterfinals", `lazily listed first cut round reads Quarterfinals, got ${bracket(m)[0].label}`);
+}
+
+// Card art goes through /rph-img/ in exactly one shape; anything else is dropped.
+{
+  const h = "7a794400c5430b77a9bd93dc9c73e7ae38d73f5e";
+  ok(rphImage(`https://storage.googleapis.com/spicerack_media/cards/disney-lorcana/${h}.webp`) === `/rph-img/${h}.webp`, "rphImage maps the bucket");
+  for (const bad of [`https://storage.googleapis.com/spicerack_media/cards/disney-lorcana/../x/${h}.webp`, `https://storage.googleapis.com/other/${h}.webp`,
+    `https://storage.googleapis.com/spicerack_media/cards/disney-lorcana/${h}.webp?X-Goog-Signature=1`, `https://evil.example/${h}.webp`, null, 5])
+    ok(rphImage(bad) === "", `rphImage refuses ${bad}`);
+  const idx = readFileSync(join(root, "worker/index.js"), "utf8");
+  const re = new RegExp(idx.match(/const RPH_IMG_RE = \/(.+)\/;/)[1]);
+  ok(re.test(`/rph-img/${h}.webp`) && !re.test(`/rph-img/../${h}.webp`) && !re.test(`/rph-img/${h}.webp/x`), "worker RPH_IMG_RE is exact");
 }
 
 // Match mapping.

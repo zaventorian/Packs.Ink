@@ -28,6 +28,12 @@
 import { tierPreview } from "./tierlist.mjs";
 import { langAliasTarget } from "./lang_alias.mjs";
 import { deckPreview, tournamentPreview, calendarPreview, isUnknownSpaPath } from "./previews.mjs";
+import { liveApi } from "./live_api.mjs";
+
+// Content-addressed (the file name is the hash), so the 30-day immutable policy fits.
+const RPH_IMG_PREFIX = "/rph-img/";
+const RPH_IMG_ORIGIN = "https://storage.googleapis.com/spicerack_media/cards/disney-lorcana/";
+const RPH_IMG_RE = /^\/rph-img\/[0-9a-f]{40}\.(?:webp|png|jpg)$/;
 
 const PROXIES = [
   ["/img-proxy/", "https://cards.lorcast.io/"],
@@ -261,7 +267,7 @@ function frameableBar(res) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // www → apex. The www record still points at Netlify's load balancer,
@@ -285,9 +291,20 @@ export default {
       });
     }
 
+    // Decklist card art on /live comes from the Play Hub's image bucket. Proxied (CSP stays
+    // as it is, and the edge caches it) but ONLY the exact shape of a card file: a bucket path
+    // with ../ would otherwise reach any Google Cloud Storage bucket through us.
+    if (url.pathname.startsWith(RPH_IMG_PREFIX)) {
+      if (!RPH_IMG_RE.test(url.pathname) || url.search) return new Response("Bad request", { status: 400 });
+      return proxyImage(request, RPH_IMG_PREFIX, RPH_IMG_ORIGIN);
+    }
     for (const [prefix, origin] of PROXIES) {
       if (url.pathname.startsWith(prefix)) return proxyImage(request, prefix, origin);
     }
+
+    // Live event data for /live and the Discord bot: the Play Hub, slimmed and
+    // edge-cached (worker/live_api.mjs, routes and shapes in live/rph.mjs).
+    if (url.pathname.startsWith("/live-api/")) return liveApi(request, env, ctx, { sbRpc });
 
     // packs.ink/ja/decks?deck=... -> /decks?deck=...&hl=ja (and /de/ /fr/ /it/ /en/,
     // /jp/ for Japanese). Only reached on an asset miss, and nothing the site

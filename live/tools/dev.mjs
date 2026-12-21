@@ -3,7 +3,7 @@
 // page and the Discord poller can be tested without waiting for a real event).
 //
 //   node live/tools/dev.mjs                          # http://localhost:8790/live  (deep links: /live?e=<eventId>)
-//   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2]
+//   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2] [--no-profiles]
 //
 // Replay: the fixture's event is served under its real id. It starts at round 1 with nothing
 // reported and reports one table every --speed seconds (default 0.5), in the order RPH really
@@ -121,6 +121,15 @@ function serveStatic(pathname, res) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  // Card art, as the site Worker proxies it (exact shape only).
+  const img = url.pathname.match(/^\/rph-img\/([0-9a-f]{40}\.(?:webp|png|jpg))$/);
+  if (img) {
+    try {
+      const r = await fetch("https://storage.googleapis.com/spicerack_media/cards/disney-lorcana/" + img[1]);
+      res.writeHead(r.status, { "Content-Type": r.headers.get("content-type") || "image/webp", "Cache-Control": "public, max-age=86400" });
+      return res.end(Buffer.from(await r.arrayBuffer()));
+    } catch { res.writeHead(502); return res.end(); }
+  }
   if (url.pathname === "/live-api/_replay") {
     const s = replays.get(url.searchParams.get("event") || [...replays.keys()][0]);
     if (!s) { res.writeHead(404); return res.end("no replay"); }
@@ -131,6 +140,19 @@ createServer(async (req, res) => {
     if (url.searchParams.has("pause")) s.paused = url.searchParams.get("pause") === "1";
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ event: s.data.event.id, g: s.g, reported: s.reported, paused: s.paused }));
+  }
+  // Player profiles from the local RPH SQLite (live/profiles_local.mjs). --no-profiles answers
+  // 501 the way production does while the LIVE_PROFILES switch is off.
+  const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
+  if (pm || url.pathname === "/live-api/players") {
+    const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
+    if (args.includes("--no-profiles")) return send(501, { error: 501 });
+    const P = await import("../profiles_local.mjs");
+    if (!P.dbAvailable()) return send(501, { error: 501, why: "no local RPH database" });
+    if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
+    const q = (url.searchParams.get("q") || "").trim();
+    if (q.length < 2 || q.length > 40) return send(400, { error: 400 });
+    return send(200, { v: 1, q, players: await P.search(q, 20) });
   }
   const r = route(url.pathname, url.searchParams);
   if (r) {
