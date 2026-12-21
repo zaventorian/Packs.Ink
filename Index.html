@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="27", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="28", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=582">
+<link rel="stylesheet" href="styles.css?v=583">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -1002,13 +1002,32 @@ const gradedTierOptions = (rollup, current) => {
       tiers: tiers.sort((a, b) => (parseFloat(b.grade) || 0) - (parseFloat(a.grade) || 0))
         .map(t => ({value: t.grader + "|" + t.grade, label: t.label}))}));
 };
+// ⚠ graded_sales_rollup's pct_W is measured back from the tier's OWN last sale,
+// never from today (migration 85), so it never goes stale: Chicha - Dedicated
+// Mother P2 #5 PSA 10 last sold 2026-08-24 and still read "+403% 1M" in
+// December, and a tier that last sold 19 days ago read as a "1D" mover. A
+// window says nothing unless a sale landed INSIDE it, so every read that shows
+// a pct runs through this first (Zaven, 2026-12-21: "last sale was Aug, so 1
+// month is flat"). `last_sold_date` must be in the select, or nothing is gated.
+const GRADED_PCT_WINDOW_DAYS = {pct_1d: 1, pct_7d: 7, pct_30d: 30, pct_90d: 90,
+  pct_180d: 180, pct_365d: 365, pct_1095d: 1095};
+const freshGradedRollup = (rows) => (rows || []).map(r => {
+  if(!r || !r.last_sold_date) return r;
+  let out = r;
+  for(const k in GRADED_PCT_WINDOW_DAYS){
+    if(r[k] == null || r.last_sold_date >= localYmdDaysAgo(GRADED_PCT_WINDOW_DAYS[k])) continue;
+    if(out === r) out = {...r};
+    out[k] = null;
+  }
+  return out;
+});
 // The Screener's one read of the per-sale rollup, shared by Graded mode and
 // Raw mode's graded price columns (both fill the same state, so whichever asks
 // first loads it for the other).
 const fetchScreenerGradedRollup = () => sbFetchAll("graded_sales_rollup", {
   select: "card_id,grader,grade,printing,sale_count,last_sold_date,last_sold_price,avg_last_5,pct_1d,pct_7d,pct_30d,pct_90d,pct_180d,pct_365d,pct_1095d,pct_rel",
   order: "card_id.asc,grader.asc,grade.asc,printing.asc",
-});
+}).then(freshGradedRollup);
 // Is this column switched on in a mode's saved prefs? Mirrors the Screener's
 // colHidden rule (below): a column the prefs have never KNOWN takes its default,
 // which for every raw pop column is hidden. Used to decide whether Raw mode
@@ -2661,9 +2680,11 @@ const YEAR3_PRINTING_BY_NUMBER = {
   1:"foil", 2:"foil", 3:"foil", 4:"foil",
   5:"normal", 6:"normal", 7:"normal", 8:"normal", 9:"normal", 10:"normal",
   // 11, 12 and 14 are the FOIL printings of 15, 16 and 18 (printed 11/C2, 12/C2,
-  // 14/C2 - read off TCGplayer's photos 2026-09-30). 13/C2 is not known yet:
-  // the "Mother Knows Best (Foil) #13" TCGplayer lists beside them is 13/C3.
-  11:"foil", 12:"foil", 14:"foil",
+  // 14/C2 - read off TCGplayer's photos 2026-09-30). 13/C2 is the foil Headless
+  // Horseman (Top 32), its number inferred from that run (migration 216); the
+  // "Mother Knows Best (Foil) #13" TCGplayer lists beside them is 13/C3.
+  // 19/C2 is the Worlds 2026 foil Minnie (migration 216).
+  11:"foil", 12:"foil", 13:"foil", 14:"foil", 19:"foil",
   15:"normal", 16:"normal", 17:"normal", 18:"normal",
 };
 // C3 (the 2026-27 season) follows the same shape: 1 is the non-foil Mother Knows
@@ -2672,6 +2693,25 @@ const YEAR3_PRINTING_BY_NUMBER = {
 const CHALLENGE_PRINTING_BY_NUMBER = {
   "Lorcana Challenge Promo (C2)": YEAR3_PRINTING_BY_NUMBER,
   "Lorcana Challenge Promo (C3)": { 1:"normal", 13:"foil" },
+};
+// Which FINISH a Challenge promo number is, for LABELS only (the card modal's
+// title and its Printings list). On C2/C3 the foil and non-foil are separate
+// cards at separate numbers, both rarity "Promo", so #11 and #15 Stand Out read
+// identically and a user on the non-foil thought the graded tab had dropped the
+// foil (Zaven, 2026-12-21). Kept apart from CHALLENGE_PRINTING_BY_NUMBER on
+// purpose: that map DROPS price rows, and a C3 foil TCGCSV prices only as
+// "Normal" would vanish if it were listed there unchecked.
+//   C2: 11-14 foil of 15-18 (2026 Championships); 19 foil / 20 non-foil Minnie
+//       (Worlds 2026). C3: foil = non-foil + 12 (1-5 → 13-17).
+const CHALLENGE_FINISH_BY_NUMBER = {
+  "Lorcana Challenge Promo (C2)": {...YEAR3_PRINTING_BY_NUMBER, 20:"normal"},
+  "Lorcana Challenge Promo (C3)": {1:"normal", 2:"normal", 3:"normal", 4:"normal", 5:"normal",
+    13:"foil", 14:"foil", 15:"foil", 16:"foil", 17:"foil"},
+};
+const challengeFinishOf = (setName, number) => {
+  const m = CHALLENGE_FINISH_BY_NUMBER[setName];
+  if(!m || number == null) return null;
+  return m[parseInt(String(number).split("/")[0], 10)] || null;
 };
 // ⚠ QUEUED, not yet in Lorcast — cn 20, "Minnie Mouse - Amethyst Champion"
 // (Dreamborn Hero, cost 4, 2{S}/3{W}, artist Max Ulichney), announced
@@ -9865,9 +9905,12 @@ const buildGradedCombos = (sales) => {
 };
 
 // Windowed price changes for one (grader, grade) combo from its per-sale list.
-// Anchored on the LATEST sale date (not today) so sparse histories still yield a
-// reference: pct_W = change from the most recent sale on/before (latest − W) to
-// the latest sale. Returns lastSold/avg5 + pct over 1W/1M/3M/6M/1Y, or null.
+// pct_W = change from the most recent sale in the [latest − 2W, latest − W] band
+// to the latest sale — the same band as graded_sales_rollup (migration 85), so
+// this tile and the movers can't disagree. And, like freshGradedRollup, a
+// window is null unless the latest sale falls INSIDE it, counted back from
+// today: a card that last sold in August has no 1M change in December.
+// Returns lastSold/avg5 + pct over 1W/1M/3M/6M/1Y, or null.
 const GRADED_SALE_WINDOWS = [["1w",7,"1W"],["1m",30,"1M"],["3m",91,"3M"],["6m",182,"6M"],["1y",365,"1Y"]];
 const computeGradedSaleWindows = (comboSales) => {
   const sales = (comboSales||[]).filter(s => s.sale_price != null && s.sold_date);
@@ -9884,10 +9927,14 @@ const computeGradedSaleWindows = (comboSales) => {
     count: sales.length,
   };
   for(const [k, days] of GRADED_SALE_WINDOWS){
+    if(latest.sold_date < localYmdDaysAgo(days)){ out["pct_"+k] = null; continue; }
     const targetMs = latestMs - days*86400000;
+    const floorMs = latestMs - 2*days*86400000;
     let past = null;
     for(let i=asc.length-1; i>=0; i--){
-      if(Date.parse(asc[i].sold_date + "T00:00:00Z") <= targetMs){ past = asc[i]; break; }
+      const ms = Date.parse(asc[i].sold_date + "T00:00:00Z");
+      if(ms < floorMs) break;
+      if(ms <= targetMs){ past = asc[i]; break; }
     }
     const pv = past ? Number(past.sale_price) : null;
     out["pct_"+k] = (pv != null && pv > 0) ? (latestPrice - pv)/pv*100 : null;
@@ -10910,6 +10957,10 @@ const useModalFocus = (overlayRef) => {
   }, []);
 };
 
+// The Raw/Graded tab the Printings list hands to the printing it opens (see
+// openPrinting): {card_id, tab}, read once by that card's modal on mount.
+let _cardDetailCarry = null;
+
 const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, updateQty, onSignIn, initialTab, initialPrinting, gradedOwned, onGradedAdjust, onGradedMetaUpdate, onAddGraded, priceFirst, onGradeThis, gradedSummary, gradedCopies}) => {
   // When the modal is launched from the Graded collection view, the raw
   // +/- block is hidden (the user came here to manage graded slots, not
@@ -11050,7 +11101,14 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   // price-changes + history together; it also replaces the in-history tabs and
   // forces the natural top-down order (card → toggle → changes → history).
   const detailTabInit = initialTab === "graded" ? "graded" : "history";
-  const [detailTab, setDetailTab] = useState(detailTabInit);
+  const [detailTab, setDetailTab] = useState(() => {
+    // One-shot hand-off from the Printings list (openPrinting): only the card
+    // it named takes it, so an unrelated modal opened later can't inherit it.
+    const carry = _cardDetailCarry;
+    _cardDetailCarry = null;
+    if(carry && carry.card_id === group.card_id && carry.tab === "graded") return "graded";
+    return detailTabInit;
+  });
   useEffect(() => { if(detailTab === "graded") signalGradedSurface(); }, [detailTab]);
   const isGradedMode = gradedPremium && detailTab === "graded";
   const effPriceFirst = priceFirst && !gradedPremium;
@@ -11367,12 +11425,15 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   // the row works from the Collection / Screener / home mounts too.
   const openPrinting = useCallback((e) => {
     if(!e || e.card_id === group.card_id) return;
+    // Switching printing remounts the modal, which used to drop you back on Raw:
+    // compare-the-graded-foil meant tapping Graded again on every hop.
+    _cardDetailCarry = {card_id: e.card_id, tab: detailTab};
     const rows = (catalog || []).filter(r => r.card_id === e.card_id);
     const g = rows.length ? groupCards(rows)[0] : null;
     if(g && onNavigate){ onNavigate(g); return; }
     window.dispatchEvent(new CustomEvent("packsink:open-card", {detail: e.card_id}));
     onClose && onClose();
-  }, [catalog, group.card_id, onNavigate, onClose]);
+  }, [catalog, group.card_id, onNavigate, onClose, detailTab]);
 
   const toggleVariants = useCallback(() => {
     if(variants.open){ setVariants(v => ({...v, open:false})); return; }
@@ -11552,6 +11613,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
               border:    group.foil ? "1px solid #7e54c4"     : "1px solid #1d8d4a",
             }}>${group.foil ? _t("PRIZE FOIL") : _t("PRIZE WALL")}</span>`}
           ${detailTab === "graded" && isSplitCard && splitBadge(gradedPrintingFilter) && html`<span class="variant-badge">${splitBadge(gradedPrintingFilter)}</span>`}
+          ${!group.isSplitPrinting && challengeFinishOf(group.Set, group.Number) && html`<span class="variant-badge">${_t(challengeFinishOf(group.Set, group.Number) === "foil" ? "Foil" : "Non-Foil")}</span>`}
         </h2>
         ${/* A localized title keeps the English name one line under it: the
               price, the TCGplayer listing and every deck site still use it. */""}
@@ -11560,7 +11622,18 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
         <div class="card-detail-meta">
           ${group.ink && html`<${Badge} rarity=${group.ink} foil=${false} theme=${theme}/>`}
           <${Badge} rarity=${group.Rarity} foil=${false} theme=${theme}/>
-          <span class="card-detail-set">${_term("set", group.Set)}${group.Number?" #"+group.Number.split("/")[0]:""}</span>
+          ${/* The set name opens the Cards tab filtered to that set (Zaven,
+                2026-12-21). It carries the RAW group.Set, never the _term()
+                text: ?set= matches catalog names. A real <a href> so a
+                modifier-click still opens a new tab (navHandler's rule). */""}
+          <a class="card-detail-set card-detail-set--link" href=${(VIEW_PATHS.cards || "/cards") + "?set=" + encodeURIComponent(group.Set || "")}
+            title=${_t("Show every card in {set}", {set: _term("set", group.Set)})}
+            onClick=${(e) => {
+              if(!group.Set || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              window.dispatchEvent(new CustomEvent("packsink:open-set", {detail: group.Set}));
+              onClose && onClose();
+            }}>${_term("set", group.Set)}${group.Number?" #"+group.Number.split("/")[0]:""}</a>
           ${group.variant_label && html`<span class="card-detail-variant-tag"
             title=${group.localized_exclusive ? _t("Region-locked printing — no U.S. TCGplayer market") : ""}>${_t(group.variant_label)}</span>`}
         </div>
@@ -11580,7 +11653,9 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                 disabled=${here} onClick=${()=>openPrinting(e)}
                 title=${here ? _t("You're looking at this printing") : _t("Open the {set} printing", {set: _term("set", e.set)})}>
                 <span class="cd-print-set">${_term("set", e.set)}${e.number ? " #" + String(e.number).split("/")[0] : ""}</span>
-                <span class="cd-print-rar">${e.variant || _term("rarity", e.rarity)}</span>
+                <span class="cd-print-rar">${e.variant || (challengeFinishOf(e.set, e.number)
+                  ? _term("rarity", e.rarity) + " · " + _t(challengeFinishOf(e.set, e.number) === "foil" ? "Foil" : "Non-Foil")
+                  : _term("rarity", e.rarity))}</span>
                 <span class="cd-print-rel">${releaseLabel(e.released)}</span>
                 <span class="cd-print-px">${e.price != null ? fmtUSD(e.price) : "—"}</span>
               </button>`;
@@ -31102,7 +31177,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
     sbFetchAll("graded_sales_rollup", {
       select: "card_id,grader,grade,printing,sale_count,last_sold_date,last_sold_price,avg_last_5,pct_1d,pct_7d,pct_30d",
       order: "card_id.asc,grader.asc,grade.asc,printing.asc",
-    }).then(rows => { if(!cancelled) setRollup(rows || []); }).catch(()=>{ if(!cancelled) setRollup([]); });
+    }).then(rows => { if(!cancelled) setRollup(freshGradedRollup(rows)); }).catch(()=>{ if(!cancelled) setRollup([]); });
     return () => { cancelled = true; };
   }, [gradedPremium]);
 
@@ -54832,8 +54907,8 @@ const GradedMoversHomeBanner = ({raw, onCard, onTitleClick}) => {
     rollupRequested.current = true;
     let cancelled = false;
     sbFetchAll("graded_sales_rollup", {
-      select: "card_id,grader,grade,printing,last_sold_price,pct_1d,pct_7d,pct_30d,pct_90d", order: "card_id.asc,grader.asc,grade.asc,printing.asc",
-    }).then(rows => { if(!cancelled) setRollup(rows || []); }).catch(() => { if(!cancelled) setRollup([]); });
+      select: "card_id,grader,grade,printing,last_sold_date,last_sold_price,pct_1d,pct_7d,pct_30d,pct_90d", order: "card_id.asc,grader.asc,grade.asc,printing.asc",
+    }).then(rows => { if(!cancelled) setRollup(freshGradedRollup(rows)); }).catch(() => { if(!cancelled) setRollup([]); });
     return () => { cancelled = true; };
   }, [tab]);
 
@@ -55801,10 +55876,10 @@ const GradedOwnedMoversHomePanel = ({raw, user, onCard, onTitleClick}) => {
     const BATCH = 50, batches = [];
     for(let i = 0; i < ids.length; i += BATCH) batches.push(ids.slice(i, i + BATCH));
     Promise.all(batches.map(b => sbFetchAll("graded_sales_rollup", {
-      select: "card_id,grader,grade,printing,last_sold_price,pct_1d,pct_7d,pct_30d",
+      select: "card_id,grader,grade,printing,last_sold_date,last_sold_price,pct_1d,pct_7d,pct_30d",
       card_id: "in.(" + b.join(",") + ")",
       order: "card_id.asc,grader.asc,grade.asc,printing.asc",
-    }))).then(rs => { if(!cancelled) setRollup(rs.flat()); })
+    }))).then(rs => { if(!cancelled) setRollup(freshGradedRollup(rs.flat())); })
       .catch(() => { if(!cancelled) setRollup([]); });
     return () => { cancelled = true; };
   }, [ownedIdsKey, gradedPremium]);
@@ -66039,6 +66114,13 @@ function App(){
     setView("cards");
     setTabClickNonce(n => n + 1);
   }, []);
+  // The card modal's set name ("LORCANA CHALLENGE PROMO (C2)") → Cards filtered
+  // to that set. An event for the same reason as packsink:open-card above.
+  useEffect(() => {
+    const onOpenSet = (e) => { if(e && e.detail) openCardsFilteredBySet(e.detail); };
+    window.addEventListener("packsink:open-set", onOpenSet);
+    return () => window.removeEventListener("packsink:open-set", onOpenSet);
+  }, [openCardsFilteredBySet]);
   const openView = useCallback((v) => {
     setView(v);
     setTabClickNonce(n => n + 1);
