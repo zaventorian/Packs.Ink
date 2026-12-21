@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import {
   buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
   recordBuckets, ARCHETYPES, classifyDeck,
-  champion, cardStats,
+  champion, cardStats, finalOrder, titleOdds, deckSummary,
 } from "../live/engine.mjs";
 import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent, betweenPhases } from "../live/rph.mjs";
 
@@ -169,6 +169,48 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(!isRunning(dlc, Date.parse("2026-12-22T12:00:00Z")), "...but not for days");
   ok(!betweenPhases([{ status: "COMPLETE" }, { status: "IN_PROGRESS" }]), "cut running: not between");
   ok(!betweenPhases([{ status: "COMPLETE" }]), "single phase done: not between");
+}
+
+// Final placings, title odds and the deck card (the /live Top cut and Meta views).
+{
+  const fx = JSON.parse(readFileSync(join(root, "live/test/fixtures", "ccq_1325866.json"), "utf8"));
+  const full = buildModel(fx);
+  const champ = champion(full);
+  // Computed order (as mid-event, without the Play Hub's own places) vs the Play Hub's places.
+  const noPlaces = buildModel({ ...fx, event: { ...fx.event, lifecycle: "" } });
+  const fo = finalOrder(noPlaces);
+  ok(fo[0].uid === champ, "final order: champion first");
+  const br = bracket(full), fin = br[br.length - 1].matches.find(m => m.a != null && m.b != null);
+  ok(fo[1].uid === (fin.res === "a" ? fin.b : fin.a), "final order: runner-up second");
+  const rph = [...full.players.values()].filter(p => p.place && p.place <= 8).sort((a, b) => a.place - b.place).map(p => p.uid);
+  if (rph.length === 8) ok(JSON.stringify(fo.slice(0, 8).map(o => o.uid)) === JSON.stringify(rph), `final order top 8 = the Play Hub's places (${fo.slice(0, 8).map(o => o.uid)} vs ${rph})`);
+  const cutSet = new Set(fo.slice(0, full.cutSize).map(o => o.uid));
+  ok(fo.slice(full.cutSize).every((o, i, a) => !cutSet.has(o.uid) && (i === 0 || (o.seed || 0) > (a[i - 1].seed || 0))), "final order: the rest in Swiss order");
+  // Title odds: a champion takes it all; mid-semis, a semi winner has 1/2 and two players still
+  // playing their semi have 1/4 each (coin flips, one win vs two still needed).
+  const to = titleOdds(full);
+  ok(to.size === 1 && to.get(champ) === 1, "title odds: champion = 100%");
+  const cutIds = fx.event.phases.filter(ph => ph.type === "cut").flatMap(ph => ph.rounds.map(r => r.id));
+  if (cutIds.length === 3) {
+    const rounds = { ...fx.rounds, [cutIds[2]]: null, [cutIds[1]]: { ...fx.rounds[cutIds[1]], matches: fx.rounds[cutIds[1]].matches.map((m, i) => (i === 1 ? Object.assign([...m], { 7: "p" }) : m)) } };
+    const ev = { ...fx.event, lifecycle: "", phases: fx.event.phases.map(ph => ({ ...ph, rounds: ph.rounds.map(r => (r.id === cutIds[2] ? { ...r, status: "UPCOMING" } : r)) })) };
+    const mid = buildModel({ ...fx, event: ev, rounds });
+    const t = titleOdds(mid);
+    const vals = [...t.values()].sort((a, b) => b - a);
+    ok(t.size === 3 && Math.abs(vals[0] - 0.5) < 1e-9 && Math.abs(vals[1] - 0.25) < 1e-9 && Math.abs(vals[2] - 0.25) < 1e-9, `title odds mid-semis: ${vals}`);
+    ok(champion(mid) === null, "no champion mid-semis");
+  }
+}
+{
+  const fx = JSON.parse(readFileSync(join(root, "live/test/fixtures", "me2_1254365.json"), "utf8"));
+  const m = buildModel(fx);
+  const row = metaTable(m, "pair").rows[0];
+  const d = deckSummary(m, row.key, "pair");
+  ok(d.row && d.row.players === row.players, "deck card: meta row");
+  ok(d.players.length === [...m.players.values()].filter(p => p.pair === row.key && m.standings.some(s => s.uid === p.uid)).length, "deck card: every player on the pair, from standings");
+  ok(d.beats.every(x => x.wr > 0.5 && x.n >= d.minN) && d.losesTo.every(x => x.wr < 0.5 && x.n >= d.minN), "deck card: beats / struggles honour the sample floor");
+  ok(d.players.every((s, i, a) => i === 0 || a[i - 1].rank < s.rank), "deck card: players best first");
+  ok(titleOdds(m) === null, "no cut: no title odds");
 }
 
 // Card art goes through /rph-img/ in exactly one shape; anything else is dropped.

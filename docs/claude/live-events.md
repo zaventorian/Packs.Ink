@@ -78,6 +78,14 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    `/live-api/now` twice and check the second is a cache hit (no upstream fetch), and that the
    cached copy still carries `X-Live-Fresh-Until`. If that header is dropped, hub lists fall
    back to plain TTL expiry (served up to `keep` old, never refreshed early): safe, but stale.
+   **Checked 12/20 under wrangler 4.153 (local):** every path above behaved (`/live` 200,
+   `/live.html` 307 to `/live`, `.mjs` as text/javascript, CSP/nosniff/DENY on `/live`,
+   `/rph-img` 200 and refusals 400/404, `/live-api` cache hits ~10 ms, a junk query still a hit).
+   Stale-while-revalidate fired: past the `now` TTL the request came back in 19 ms (stale copy)
+   and the Worker's spans showed one cache match, two puts (the one-minute bump, then the
+   refreshed copy) and the upstream fetches; the next request was a plain hit. So the header
+   survives `caches.default` locally. Still unchecked: the real edge, and the bot fetching
+   `packs.ink/live-api` from its own Worker.
 7. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
    "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
    event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
@@ -93,7 +101,7 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 - **`?follow=<uid>&n=<name>` links can carry any name**; it is replaced by the real handle
   once that player's event loads (escaped, so spoofing only, not script).
 - **Migration 213 has never been run** (no PGlite here; installing it needs Zaven's OK).
-- **No production path has been run under `wrangler dev`** (step 6 above).
+- **The production paths ran only under local `wrangler dev`** (step 6), not the real edge.
 
 ## Decisions taken while Zaven was away (ASSUMPTIONS, all reversible)
 
@@ -127,12 +135,24 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 | Meta by pair / archetype, win % with ≥20 games | Same plus 95% ranges, Day 2 and top-cut conversion per deck, ink share, best finish per pair; bracket matches never leak into Swiss stats (round type comes from the phase, not a label regex) |
 | Matchup matrix (pairs/archetypes), faded under 12 | Same with a 6/12/25 sample switch and tap-for-record |
 | Decklists per player, inkdecks archetype map by name | Every list from the Play Hub, classified by Packs.Ink's own archetype rules; card table: play rate, average copies, win % with vs without; top cut lists; cost curve + card grid in the player card |
-| Top 8 page with seeds, bracket, champion | Same for any cut size; cut rounds named by players seated |
+| Top 8 page with seeds, bracket, champion | Same for any cut size; cut rounds named by players seated. Top cut tab: champion banner, title odds while the cut runs, decks left, the matchups on the table with this event's win rate, Top N cards with live status (In the Semis / Out · Quarters), "X is on N of the M decks" and who missed in 9th. Before the cut it says "if the Swiss ended now" |
 | Track by name (collides), tiles for 3 pinned, toasts | Follow by Play Hub id (no collisions, survives renames), a tile for every followed player, toasts, **browser notifications**, share links, Discord follow/feed posts |
 | Player card per event | Same plus OMW/GW/OGW, points-by-round vs cut pace, record vs pairs, and a link to a cross-event **profile** |
 | Meta tab: Worlds / duels.ink / paper weekend / forecast / brief | Not rebuilt here: Packs.Ink already has the Tournaments and Analytics meta pages. A link from /live to them is the cheap win. |
+| Tap a deck row (theirs does nothing) | Deck card (`k=`): players and share, match win %, Day 2 and top-cut conversion, best against / struggles against, decks on that pair, best finishes, who is still X-3 or better |
+| Best finish per pair with Open / Locked / Top cut decides | Same states; once a cut starts the order is the final placing (cut wins first), not Swiss seed |
+| Side-event list per weekend | "Side events · N" chip → the whole weekend by day, with live / final state and players by format |
 | Beacons with player names, no consent | None |
 | Known bugs there (dead deck card, Top 8 games in Swiss stats, three loss rules, name collisions, `players: 1`) | Not present; each has a guard in the code or a test |
+
+## Layout (12/20 restyle)
+
+- Open sections instead of boxed cards: gold small-caps headings on a hairline, subtitle on the right (`.lv-hs`). A gradient hero holds status, the event-type pill, the short title, date/store/format, the round clock, weekend chips (Main 1 / Main 2 / CCQ / Side events) and a progress bar.
+- Navigation: a bottom bar on phones (Event, Pairings, a raised Following orb with a count badge, Standings, Meta, Top cut), a left rail from 900px. Hidden on the hub, profiles and while loading. Top cut appears once there are cut rounds or the Swiss is over with a known cut size.
+- Pairings and Standings share a round stepper (Swiss rounds, a "Day 2" marker, QF/SF/F). Standings after a past round: `r=`. Once a cut starts, Standings and the Event mini table use the final order (`finalOrder`): cut wins, then still alive, then Swiss seed; the Play Hub's own places when the event is finished.
+- Meta is one tab with Field / Matchups / Cards. Old links still work: `t=matchups` → Meta · Matchups, `t=decks` → Meta · Cards.
+- Initials avatars tinted by the player's two inks. No photos or flags (person-level data stays out).
+- Engine additions, tested in `scripts/test_live_engine.mjs`: `finalOrder` (the computed Top 8 equals the Play Hub's places on the Tampa CCQ), `titleOdds` (coin flips per remaining cut round; 1/2, 1/4, 1/4 mid-semis), `deckSummary`.
 
 ## Player profiles
 

@@ -487,6 +487,85 @@ export function champion(model) {
   return mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
 }
 
+/** How far each player got in the top cut: wins, and whether (and in which listed round) they lost. */
+function cutRuns(model) {
+  const runs = new Map();
+  bracket(model).forEach((r, i) => {
+    for (const m of r.matches) for (const [u, me, them] of [[m.a, "a", "b"], [m.b, "b", "a"]]) {
+      if (u == null) continue;
+      const d = runs.get(u) || { wins: 0, lostAt: null, playing: false };
+      if (m.res === me || (me === "a" && m.res === "y")) d.wins++;
+      else if (m.res === them) d.lostAt = i;
+      else if (m.res === "p") d.playing = true;
+      runs.set(u, d);
+    }
+  });
+  return runs;
+}
+
+/**
+ * Final placings. With a top cut under way: everyone in the cut by how far they got (more cut
+ * wins first, still-alive before knocked-out, then Swiss seed), then the rest in Swiss order.
+ * A finished event whose roster carries the Play Hub's own places uses those.
+ */
+export function finalOrder(model) {
+  const st = model.standings;
+  const seed = new Map(st.map(s => [s.uid, s.rank]));
+  const withPlace = st.filter(s => model.players.get(s.uid).place);
+  if (st.length && withPlace.length >= st.length * 0.9 && model.event.lifecycle === "EVENT_FINISHED") {
+    return st.slice().sort((a, b) => (model.players.get(a.uid).place || 1e9) - (model.players.get(b.uid).place || 1e9) || a.rank - b.rank)
+      .map((s, i) => ({ uid: s.uid, place: i + 1, seed: s.rank }));
+  }
+  const runs = cutRuns(model);
+  if (!runs.size) return st.map((s, i) => ({ uid: s.uid, place: i + 1, seed: s.rank }));
+  const inCut = [...runs.keys()].sort((a, b) => {
+    const x = runs.get(a), y = runs.get(b);
+    return (y.wins - x.wins) || ((x.lostAt != null) - (y.lostAt != null)) || ((seed.get(a) || 1e9) - (seed.get(b) || 1e9));
+  });
+  const rest = st.filter(s => !runs.has(s.uid)).map(s => s.uid);
+  return [...inCut, ...rest].map((uid, i) => ({ uid, place: i + 1, seed: seed.get(uid) || null }));
+}
+
+/**
+ * Chance to win the event for everyone still in the bracket, every match a coin flip. Under
+ * coin flips that is 1/2 for each win still needed, so the shape of the bracket never matters.
+ * Before the cut is paired, the top `cutSize` after the Swiss share it evenly.
+ */
+export function titleOdds(model) {
+  if (!model.cutSize) return null;
+  const champ = champion(model);
+  if (champ != null) return new Map([[champ, 1]]);
+  const runs = cutRuns(model);
+  const roundsTotal = Math.max(1, Math.ceil(Math.log2(model.cutSize)));
+  const alive = runs.size ? [...runs].filter(([, d]) => d.lostAt == null) : model.standings.slice(0, model.cutSize).map(s => [s.uid, { wins: 0 }]);
+  const raw = alive.map(([uid, d]) => [uid, 0.5 ** Math.max(0, roundsTotal - d.wins)]);
+  const tot = raw.reduce((a, [, p]) => a + p, 0) || 1;
+  return new Map(raw.map(([u, p]) => [u, p / tot]));
+}
+
+/**
+ * One deck (an ink pair, or "pair|archetype") at this event: its meta row, who it beats and
+ * who beats it (12+ matches, 6+ when nothing has 12), its players best first, and what is
+ * inside it (archetypes of a pair, or the pairs an archetype was played in).
+ */
+export function deckSummary(model, key, by = "pair") {
+  const keyOf = p => (by === "arch" ? (p.archetype ? `${p.pair}|${p.archetype}` : p.pair ? `${p.pair}|` : "") : p.pair);
+  const row = metaTable(model, by).rows.find(r => r.key === key) || null;
+  const vs = Object.entries(matchupMatrix(model, by)[key] || {}).filter(([k]) => k !== key).map(([k, c]) => ({ key: k, ...c }));
+  const minN = vs.some(x => x.n >= 12) ? 12 : 6;
+  const enough = vs.filter(x => x.n >= minN);
+  const beats = enough.filter(x => x.wr > 0.5).sort((a, b) => b.wr - a.wr).slice(0, 4);
+  const losesTo = enough.filter(x => x.wr < 0.5).sort((a, b) => a.wr - b.wr).slice(0, 4);
+  const players = model.standings.filter(s => keyOf(model.players.get(s.uid)) === key);
+  const inside = new Map();
+  for (const s of players) {
+    const p = model.players.get(s.uid);
+    const k = by === "arch" ? p.pair : p.archetype ? `${p.pair}|${p.archetype}` : null;
+    if (k) inside.set(k, (inside.get(k) || 0) + 1);
+  }
+  return { row, beats, losesTo, minN, players, inside: [...inside].sort((a, b) => b[1] - a[1]) };
+}
+
 // RPH lists a cut round only once it is paired, so its position in the list says nothing about
 // how deep it is. Name it by the players seated in it; fall back to the planned round count.
 function cutRoundLabel(r, planned, i) {
