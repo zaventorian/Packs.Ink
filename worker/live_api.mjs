@@ -42,13 +42,19 @@ function reply(body, status, ttl) {
 export async function liveApi(request, env, ctx, { sbRpc }) {
   const url = new URL(request.url);
   const cache = caches.default;
-  // The cache key is the URL alone (no cookies, no headers), normalised to GET.
-  const key = new Request(url.toString(), { method: "GET" });
+  const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
+  const r = pm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
+  // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
+  // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
+  const canon = new URL(url.pathname, url.origin);
+  if (r && r.kind === "search") { canon.searchParams.set("q", r.q); if (r.from) canon.searchParams.set("from", r.from); if (r.to) canon.searchParams.set("to", r.to); }
+  if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
+  const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
   if (hit) return hit;
 
   let res;
-  const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   if (pm || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
@@ -56,7 +62,7 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
         const p = await profile(Number(pm[1]), sbRpc);
         res = p ? reply(p, 200, 3600) : reply({ error: 404 }, 404, 600);
       } else {
-        const q = (url.searchParams.get("q") || "").trim();
+        const q = canon.searchParams.get("q");
         if (q.length < 2 || q.length > 40) return reply({ error: 400 }, 400, 300);
         res = reply({ v: 1, q, players: await search(q, 20, sbRpc) }, 200, 600);
       }
@@ -64,7 +70,6 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
       return reply({ error: 502 }, 502, 0);
     }
   } else {
-    const r = route(url.pathname, url.searchParams);
     if (!r || r.kind === "standings") return reply({ error: 404 }, 404, 3600);
     let out;
     try {

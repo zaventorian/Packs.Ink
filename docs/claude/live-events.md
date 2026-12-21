@@ -66,8 +66,15 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
    Until then the cron runs and does nothing.
 5. **Profiles (privacy call):** apply 213, `python scripts/load_rph_profiles.py --commit`, set
-   `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`. Read "Decisions" first.
-6. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
+   `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`. Read "Decisions" first: **applying 213
+   and loading is what publishes the data**, not the flag (see there).
+6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
+   over all of them): `/live` pretty URL with a `live/` folder beside `live.html`; `.mjs`
+   served as JavaScript under `nosniff`; `_headers` applying on `/live`; `/live-api/*` reaching
+   the Worker; `/rph-img/<sha1>.webp`. And whether the bot Worker can fetch
+   `packs.ink/live-api` (same-zone Worker-to-Worker fetches can be refused; a service binding
+   avoids it).
+7. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
    "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
    event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
 
@@ -77,8 +84,13 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
   lockstep needed to test, and it loads fast. Can be embedded or linked later.
 - Follows are per device (localStorage), keyed by Play Hub user id, not by name.
 - Profiles list competitive events only (tier rules in `live/profile_tier.json`), so they never
-  show someone's home store; the tables are publicly readable. The Play Hub shows a player's
-  history only to logged-in users, so **turning profiles on publicly is Zaven's call**.
+  show someone's home store. The Play Hub shows a player's history only to logged-in users, so
+  **turning profiles on publicly is Zaven's call**. ⚠ `LIVE_PROFILES` gates only the Worker
+  route: migration 213 as written grants anon SELECT on `rph_events` / `rph_results`, so the
+  moment 213 is applied AND the loader runs, every uid↔handle↔result row is readable straight
+  from PostgREST with the publishable key, flag or no flag. The tighter option: no table grants
+  to anon, and `player_profile` / `player_search` as SECURITY DEFINER RPCs as the only way in
+  (one edit to 213 before applying it).
 - The "Championship invites" card applies the usual DLC main-event rule (Top 32 + ties with a
   top cut of 8, Top 8 without) and says so; Bangkok-style events may differ.
 - No analytics beacons, no name tracking ("most tracked"), no third-party pixels.

@@ -62,6 +62,21 @@ const n = calls.length;
 const b = await get("/live-api/event/4242");
 ok(b.status === 200 && calls.length === n, "second request is an edge-cache hit");
 
+// Junk query strings share the canonical entry: no way to bust the cache from outside.
+for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
+  const before = calls.length;
+  const r = await get("/live-api/event/4242" + junk);
+  ok(r.status === 200 && calls.length === before, `cache-busting query ${junk} is still a hit`);
+}
+{
+  stub(u => json({ count: 0, results: [] }));
+  const c0 = calls.length;
+  await get("/live-api/search?q=Pastimes&junk=1");
+  const c1 = calls.length;
+  await get("/live-api/search?junk=2&q=Pastimes");
+  ok(c1 > c0 && calls.length === c1, "search: same q, different junk -> one upstream fetch");
+}
+
 // RPH down: 502, not cached.
 stub(() => json({}, 500));
 const c = await get("/live-api/round/999");

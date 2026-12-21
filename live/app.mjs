@@ -256,7 +256,9 @@ function finished(ev) { return !!ev && (ev.lifecycle ? ev.lifecycle === "EVENT_F
 function startPolling() {
   clearInterval(pollTimer);
   pollTimer = setInterval(() => {
-    if (document.visibilityState !== "visible" || !EV.id || !EV.data || finished(EV.data.event)) return;
+    // A hidden tab keeps polling only when alerts are on: that is what the notifications are
+    // for (browsers slow hidden timers to about once a minute, which is fine for this).
+    if ((document.visibilityState !== "visible" && !notifyOn()) || !EV.id || !EV.data || finished(EV.data.event)) return;
     refreshEvent();
   }, 30_000);
 }
@@ -412,6 +414,8 @@ function render(soft = false) {
   if (EV.id !== id) { app.innerHTML = `<div class="lv-load">Loading event ${id}…</div>`; openEvent(id).then(() => startPolling()); return; }
   if (!EV.data) { app.innerHTML = EV.error ? eventError() : `<div class="lv-load">Loading event ${id}…</div>`; return; }
   renderEvent(app, q);
+  // Back from a profile (which stops polling) lands here with the event already loaded.
+  if (!pollTimer && !finished(EV.data.event)) startPolling();
   const p = Number(q.get("p"));
   const pop = $(".lv-pop");
   if (p && EV.model && EV.model.players.has(p)) showPlayer(p, pop);
@@ -585,7 +589,7 @@ function renderEvent(app, q) {
       <div style="flex:1;min-width:0">
         <div class="lv-live"><span class="lv-dot ${st.live ? "on" : ""}"></span>${esc(st.text)}${r && r.total ? ` <span class="lv-muted" style="font-weight:600;text-transform:none;letter-spacing:0">· ${r.reported}/${r.total} reported</span>` : ""}</div>
         <h2 class="lv-ev-t" style="margin-top:6px">${esc(ev.name)}</h2>
-        <div class="lv-ev-s">${esc([fmtDate(ev.start, ev.tz), where, ev.format, players ? `${fmtN(players)} players` : ""].filter(Boolean).join(" · "))}</div>
+        <div class="lv-ev-s">${esc([fmtDate(ev.start, ev.tz), where, ev.format, players ? `${fmtN(players)} registered` : ""].filter(Boolean).join(" · "))}</div>
         <div class="lv-ev-s"><a href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ↗</a>
           · updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span>${EV.loading ? " · refreshing…" : ""}
           · <a href="#" id="btnCsv">Standings CSV</a> · <a href="#" id="btnLink">Copy link</a>${EV.data.replay ? ` · <span class="lv-pill gold">replay</span>` : ""}</div>
@@ -745,7 +749,7 @@ function overview(m, q) {
   return `
   ${mine.length ? `<div class="lv-card"><h2>Players you follow · ${mine.length}</h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></div>` : ""}
   <div class="lv-kpis" style="margin-bottom:13px">
-    <div class="lv-kpi"><div class="lv-kpi-l">Players</div><div class="lv-kpi-v">${fmtN(field)}</div><div class="lv-kpi-n">${drops ? `${drops} dropped` : "&nbsp;"}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Played</div><div class="lv-kpi-v">${fmtN(field)}</div><div class="lv-kpi-n">${[st.length - field ? `${st.length - field} no-shows` : "", drops ? `${drops} dropped` : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Round</div><div class="lv-kpi-v">${cur ? esc(roundLabel(m, cur.g).replace("Round ", "")) : "–"}</div><div class="lv-kpi-n">${m.swissPlanned ? `${m.swissPlanned} Swiss${m.cutSize ? ` + Top ${m.cutSize}` : ""}` : "&nbsp;"}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Undefeated</div><div class="lv-kpi-v">${fmtN(und.length)}</div><div class="lv-kpi-n">draws allowed</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Leader</div><div class="lv-kpi-v" style="font-size:1rem">${st[0] ? esc(m.players.get(st[0].uid).name) : "–"}</div><div class="lv-kpi-n">${st[0] ? `${E.recordStr(st[0])} · ${st[0].pts} pts` : "&nbsp;"}</div></div>
@@ -1079,7 +1083,7 @@ function showPlayer(uid, existing) {
       <a class="lv-b" href="${href({ player: uid })}" id="lnkProfile">All events ›</a>
     </div>
     <div class="lv-kpis">
-      <div class="lv-kpi"><div class="lv-kpi-l">${swissOver(m) ? "Place" : "Standing"}</div><div class="lv-kpi-v">${p.place ? "#" + p.place : s ? "#" + s.rank : "–"}</div><div class="lv-kpi-n">of ${fmtN(m.standings.length)}</div></div>
+      <div class="lv-kpi"><div class="lv-kpi-l">${swissOver(m) ? "Place" : "Standing"}</div><div class="lv-kpi-v">${p.place ? "#" + p.place : s ? "#" + s.rank : "–"}</div><div class="lv-kpi-n">of ${fmtN(m.standings.length)} in standings</div></div>
       <div class="lv-kpi"><div class="lv-kpi-l">Record</div><div class="lv-kpi-v">${s ? esc(E.recordStr(s)) : "–"}</div><div class="lv-kpi-n">${s ? `${s.pts} pts` : "&nbsp;"}</div></div>
       <div class="lv-kpi"><div class="lv-kpi-l">OMW · GW</div><div class="lv-kpi-v" style="font-size:1rem">${s ? `${pct(s.omw, 1)} · ${pct(s.gwp, 1)}` : "–"}</div><div class="lv-kpi-n">${s ? `OGW ${pct(s.ogw, 1)}` : "&nbsp;"}</div></div>
       ${od && !swissOver(m) ? `<div class="lv-kpi"><div class="lv-kpi-l">Top ${od.cut} chance</div><div class="lv-kpi-v">${pctOdds(od.odds.get(uid) ?? 0)}</div><div class="lv-kpi-n">${od.day2 && od.day2.has(uid) ? `Day 2: ${pctOdds(od.day2.get(uid))}` : "&nbsp;"}</div></div>` : ""}

@@ -79,7 +79,7 @@ for (const f of ["ccq_1325866.json", "me2_1254365.json"]) {
 ok(route("/live-api/event/1323660")?.kind === "event", "route event");
 ok(route("/live-api/round/1643098")?.kind === "round", "route round");
 ok(route("/live-api/deck/7aaca258-7aa3-4b10-bfb5-3d6dd1d52907")?.kind === "deck", "route deck");
-for (const bad of ["/live-api/event/../users", "/live-api/event/1?x", "/live-api/rph/anything", "/live-api/deck/not-a-uuid",
+for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-api/deck/not-a-uuid",
   "/live-api/event/12345678901", "/live-api/", "/live-api/events/1"]) ok(route(bad) === null, `route should refuse ${bad}`);
 
 // Search / batch decks: strict input, nothing else gets through to RPH's query string.
