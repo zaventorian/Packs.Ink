@@ -77,10 +77,16 @@ export function makeDb(env = {}, fetchImpl = (...a) => fetch(...a)) {
     key: needService(), method: "POST", body: rows,
     headers: { Prefer: "resolution=merge-duplicates,return=representation" },
   });
+  // Insert rows that are not there yet and answer with only the ones inserted:
+  // the "did I win the claim?" check (live_posts).
+  const insertIgnore = (table, rows, onConflict) => call(`/rest/v1/${table}?${qs({ on_conflict: onConflict })}`, {
+    key: needService(), method: "POST", body: rows,
+    headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+  });
   const del = (table, params) => call(`/rest/v1/${table}?${qs(params)}`, {
     key: needService(), method: "DELETE", headers: { Prefer: "return=representation" },
   });
   const getService = (table, params) => call(`/rest/v1/${table}?${qs(params)}`, { key: needService() });
 
-  return { get, all, rpc, upsert, del, getService, hasService: !!service };
+  return { get, all, rpc, upsert, insertIgnore, del, getService, hasService: !!service };
 }

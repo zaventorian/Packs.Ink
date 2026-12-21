@@ -89,6 +89,26 @@ export const COMMANDS = [
     ],
   },
   {
+    name: "live", type: 1, ...EVERYWHERE,
+    description: "Follow a tournament live: standings, cut line, and your friends' tables and results",
+    options: [
+      { type: 1, name: "event", description: "An event right now: round, top of the standings, the cut line", options: [liveEventOpt(), privOpt] },
+      { type: 1, name: "follow", description: "Post a player's table and result here every round", options: [
+        liveEventOpt(),
+        { type: 3, name: "player", required: true, autocomplete: true, max_length: 100, description: "The handle they show at the event" }] },
+      { type: 1, name: "unfollow", description: "Stop following a player in this channel", options: [
+        { type: 3, name: "player", required: true, autocomplete: true, max_length: 100, description: "Who to stop following" }] },
+      { type: 1, name: "following", description: "Who this channel follows, with their record and table right now", options: [privOpt] },
+      { type: 1, name: "feed", description: "Post round summaries and the final of an event in this channel (managers)", options: [
+        liveEventOpt(),
+        { type: 5, name: "round_summary", description: "A summary when each round completes (default on)" },
+        { type: 5, name: "top_tables", description: "Include the top tables (default on)" },
+        { type: 5, name: "cut_line", description: "Include the cut line (default on)" },
+        { type: 5, name: "final", description: "Post the winner and final standings (default on)" }] },
+      { type: 1, name: "unfeed", description: "Stop an event's feed in this channel (managers)", options: [liveEventOpt()] },
+    ],
+  },
+  {
     name: "reports", type: 1, integration_types: [0], contexts: [0],
     description: "A daily or weekly price movers report in a channel",
     // Manage Server. Discord hides the command from everyone else; the handler
@@ -106,6 +126,9 @@ export const COMMANDS = [
   },
 ];
 
+function liveEventOpt() {
+  return { type: 3, name: "event", required: true, max_length: 200, description: "The Ravensburger Play event link, or its number" };
+}
 function channelOpt() {
   return { type: 7, name: "channel", description: "Channel (default: this one)", channel_types: [0, 5] };
 }

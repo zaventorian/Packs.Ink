@@ -22,6 +22,10 @@ on workers.dev), so deploying it can never touch packs.ink.
 | `/help` | What it does, with clickable commands and "Try it" buttons. |
 | `/reports daily` | (Server managers) the daily movers report, posted into a channel: price moves that held (two of the last three days, Market agreeing) and new cards, nothing on a quiet day; `weekly` on Mondays. |
 | `/reports send` | (Server managers) post the latest daily or weekly report here, now. |
+| `/live event <link or id>` | A tournament as it's played: current round and how many tables have reported, the top 8 of our own standings (with records), the cut line (points at the cut, how many are above and on it), how many are undefeated, and a link to `packs.ink/live/<id>`. |
+| `/live follow <event> <player>` | Post a player's table, opponent (ink pair, record) and own record here when each round is paired, then their result (W/L/D, games, new record). The player box completes from the event's roster (handles as shown at the event). Up to 25 players per channel per event. |
+| `/live unfollow`, `/live following` | Stop following someone (the person who followed them, or a channel manager); list who the channel follows with their record and this round's table. |
+| `/live feed <event>` | (Manage Channels) a feed for the event in this channel: a summary when each round completes (top 8, top tables, cut line, undefeated, the followed players) and the final top cut and winner. Options `round_summary`, `top_tables`, `cut_line`, `final`. `/live unfeed` stops it. |
 
 **Names are forgiving by design.** `mowgli`, `mogli`, `moglie`, `how much is
 mowgli` all find Mowgli; with no subtitle you get **the version people actually
@@ -62,6 +66,24 @@ same ground.
    proves the endpoint refuses an unsigned request.
 5. **Add it**: open `https://packs-ink-discord.<subdomain>.workers.dev/invite`,
    or share the Installation tab's install link.
+
+### Switching on `/live follow` and `/live feed` (extra, nothing posts until all of it is done)
+
+The posting is a Worker **cron** (`[triggers] crons = ["* * * * *"]` in `wrangler.toml`):
+every minute it reads the follows and feeds, asks the site's `/live-api` how the
+events are going, and posts to the channels with the bot token. Until every item
+below exists the cron runs and does nothing.
+
+1. Apply `supabase/212_live_tracking.sql` (tables `live_follows`, `live_feeds`, `live_posts`, service role only).
+2. The site must serve `/live-api/*` at `LIVE_API_BASE` (default `https://packs.ink`).
+3. Give the **Worker** the bot token: `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`.
+   The deploy workflow's secret sync does **not** copy it (it only holds the token for
+   registering commands), and `wrangler secret bulk` leaves a secret set by hand alone.
+   `SUPABASE_SERVICE_KEY` is already synced for `/reports`.
+4. Re-register the commands (the next deploy does; `/live` is new).
+5. The bot has to be IN the server (Guild Install), with View Channel, Send Messages and
+   Embed Links in the channel. A user-installed `/live follow` is refused; `/live event`
+   works anywhere.
 
 After that it redeploys itself every day after the price ETL (the card index
 has to follow the catalog), and `Discord reports` posts the subscribed reports.
@@ -190,6 +212,9 @@ discord/
   interactions endpoint is set after the deploy (Discord pings it first).
 
 ## Working on it
+
+`node scripts/test_live_discord.mjs` guards `/live`: it replays two finished events
+through `live/tools/dev.mjs` and runs the real poller against an in-memory store.
 
 ```bash
 cd discord && npm ci

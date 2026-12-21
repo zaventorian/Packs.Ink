@@ -1222,7 +1222,7 @@ Guards: `scripts/test_discord_digest.py`.
 
 Full notes: `docs/claude/discord-bot.md` (28 KB). **Read it before changing this area.**
 Zaven's ask: call a card in Discord and get its picture and price history, plus trend reports, with **plain-English, typo-tolerant lookup as the main requirement** — "people will say mowgli and not know the subtitle, but there is one main one that is played, or spell mowgli slightly wrong".
-Guards: `scripts/test_discord_bot.mjs`, `scripts/test_discord_reports.py`.
+Guards: `scripts/test_discord_bot.mjs`, `scripts/test_discord_reports.py`, `scripts/test_live_discord.mjs` (`/live follow` + `/live feed`, the bot's cron poller: posts are claimed in `live_posts` BEFORE they are sent).
 Covers: v2: /trade, /set, /open, /meta, boards you browse; 2026-09-29: four commands retired, /meta by ink pair, send now, card text; 2026-09-30: what a reply LEADS with; The channel report's layout.
 
 - ⚠ `discord/src/site.generated.js` is Index.html code copied VERBATIM

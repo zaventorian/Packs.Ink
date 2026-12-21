@@ -861,6 +861,7 @@ export function helpMessage(ids) {
         { name: "Play", value: [
           `${c("events")} — DLCs, CCQs and set releases coming up, by region`,
           `${c("events")} \`near: 60614\` — Set Championships, prereleases and weekly play near you`,
+          `${c("live event")} \`<event link>\` — a tournament as it's played: standings, the cut line · ${c("live follow")} — post a friend's table and result here each round`,
           `${c("meta")} — which ink pairs win, the most-played cards, the latest big events`,
           `${c("decks tournament")} \`core red green\` — tournament decks as packs.ink deck pictures: pick up to 4 to post`,
         ].join("\n") },
