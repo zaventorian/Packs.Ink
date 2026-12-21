@@ -1987,7 +1987,8 @@ function renderProfile(app, uid) {
 // championships, DLCs, CCQs); /live-api/season for the window, /live-api/paper for the meta.
 const modeSwitch = on => `<nav class="lv-seg" aria-label="Live or season"><a href="${href({})}" class="${on === "live" ? "on" : ""}">Live</a><a href="${href({ v: "season" })}" class="${on === "season" ? "on" : ""}">Season</a></nav>`;
 const SEASON = { data: new Map(), paper: null, sort: "rank", dir: 1, q: "", show: 50, evShow: 20 };
-const SEASON_COLS = [["rank", "#", 1], ["handle", "Player", 1], ["events", "Events", -1], ["w", "Record", -1], ["win_pct", "Win %", -1], ["top8", "Top 8s", -1], ["wins", "Titles", -1], ["best", "Best", 1], ["elo", "Elo", -1]];
+// Top 8s and titles (what the board ranks by) sit beside the name, so a phone sees them unscrolled.
+const SEASON_COLS = [["rank", "#", 1], ["handle", "Player", 1], ["top8", "Top 8s", -1], ["wins", "Titles", -1], ["events", "Events", -1], ["w", "Record", -1], ["win_pct", "Win %", -1], ["best", "Best", 1], ["elo", "Elo", -1]];
 const seasonVal = (r, k) => k === "best" ? (r.best ? r.best.place / Math.max(r.best.players, 1) : null) : k === "handle" ? String(r.handle || "").toLowerCase() : r[k];
 function seasonLoad(win) {
   const key = win.from + "|" + win.to, got = SEASON.data.get(key);
@@ -2020,8 +2021,8 @@ function seasonTable(d) {
     <tbody>${vis.map(r => {
       const g = r.w + r.l + r.d;
       return `<tr><td class="n rk">${r.rank}</td><td class="lv-pl"><a href="${href({ player: r.uid })}"><b>${esc(r.handle || "Player " + r.uid)}</b></a></td>
-        <td class="n">${r.events}</td><td class="n">${r.w}-${r.l}${r.d ? "-" + r.d : ""}</td><td class="n">${r.win_pct == null ? "–" : r.win_pct.toFixed(1) + "%"}</td>
         <td class="n"><b class="${r.top8 ? "lv-star" : ""}">${r.top8 || "–"}</b></td><td class="n">${r.wins ? `${glyph("trophy")} ${r.wins}` : "–"}</td>
+        <td class="n">${r.events}</td><td class="n">${r.w}-${r.l}${r.d ? "-" + r.d : ""}</td><td class="n">${r.win_pct == null ? "–" : r.win_pct.toFixed(1) + "%"}</td>
         <td class="n">${r.best ? `<a href="${href({ e: r.best.event_id, p: r.uid })}">#${r.best.place}</a> <span class="lv-sub">of ${fmtN(r.best.players)}</span>` : "–"}</td>
         <td class="n">${r.elo == null ? "–" : Math.round(r.elo)}</td></tr>`;
     }).join("") || `<tr><td colspan="${SEASON_COLS.length}" class="lv-empty">Nobody by that name in this table.</td></tr>`}</tbody></table></div>
@@ -2029,7 +2030,7 @@ function seasonTable(d) {
 }
 function seasonMeta(today) {
   const d = seasonPaper(today);
-  const links = `<div class="lv-chips" style="margin-top:12px"><a class="lv-b" href="/decks?s=tournaments">Tournament results ${glyph("ext")}</a><a class="lv-b" href="/analytics">Analytics ${glyph("ext")}</a></div>`;
+  const links = `<div class="lv-chips" style="margin-top:12px"><a class="lv-b" href="/decks?s=tournaments">Tournament results ›</a><a class="lv-b" href="/analytics">Analytics ›</a></div>`;
   if (d === "loading") return `<div class="lv-load">Loading paper results…</div>${links}`;
   if (d === "none") return `<div class="lv-empty">No paper results to show for core right now.</div>${links}`;
   const rows = d.pairs.slice(0, 10), max = Math.max(...rows.map(r => r.share));
