@@ -829,7 +829,11 @@ needs 212) and a re-register of the commands (`discord/tools/register_commands.m
   selection changed, so a pre-ticked list could not be confirmed; at most 25, "N more matched" asks to narrow); submitting it follows the ticked players
   (`liveComponent`, routed from `interactions.js` by `parseLiveId`). It re-reads the event, so only
   registered uids are followed, and keeps the 25-per-channel-per-event cap (`MAX_FOLLOWS_PER_EVENT`,
-  now defined in `live.js`; the left-out names are listed). `player:` (autocomplete, one player)
+  now defined in `live.js`; the left-out names are listed). The CONFIRMATION is public (Zaven, 12/21): the component payload
+  carries `_announce`, which `patchOriginal` POSTs to the interaction webhook with no ephemeral flag, then edits the private picker
+  to "Done. Posted in the channel." If that POST is refused the picker shows the confirmation instead. Nothing added = no public post.
+  ⚠ Unverified against live Discord: whether a follow-up to an ephemeral picker comes out public. If it does not, post it as the bot
+  (`discordSender`, needs `DISCORD_BOT_TOKEN` in the interaction deps). `player:` (autocomplete, one player)
   is unchanged and now optional.
 - **Teams** (`/live team save | watch | unwatch | list | delete`, a subcommand GROUP; `liveSub()`
   is the one place that resolves `{name: "team save", options}`). Teams are per SERVER
