@@ -2,12 +2,17 @@
 
     python scripts/load_rph_profiles.py             # dry run: counts + 3 masked sample rows, writes nothing
     python scripts/load_rph_profiles.py --commit    # upsert into Supabase (service key from scripts/.env)
+    python scripts/load_rph_profiles.py --commit --prune   # ...and delete published events that no longer qualify
 
 Source: the local RPH database (Duels/meta/rph_db/rph.sqlite, override with --db or $RPH_DB).
 It is person-level data: this script only ever sends rows that pass the privacy filter in
 live/profile_tier.json (Challenges/DLC, CCQ, championships, Worlds, or >= 64 players) and never
 reads or sends account_name. Re-running is safe (merge-duplicates upsert). The upsert never
-deletes: if the filter is ever tightened, truncate rph_results / rph_events first.
+deletes. An event that later falls out of the rules stays published, so every run (with the key in
+scripts/.env) LISTS the published events outside the current selection, and `--commit --prune`
+deletes them (rph_results / rph_matches go with them, ON DELETE CASCADE) after the upsert succeeds.
+A selection under half the size of what is published is refused (a truncated source database
+would otherwise wipe the table); `--prune-force` overrides.
 """
 from __future__ import annotations
 
@@ -180,11 +185,54 @@ def post(table, rows, on_conflict, chunk):
     print()
 
 
-def main():
+def _rest(method, path, headers=None):
+    h = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}", **(headers or {})}
+    req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/{path}", headers=h, method=method)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read() or b"null")
+
+
+def published_events():
+    """{id: row} of the events in the database, or None when they cannot be read (no key, 213 not applied)."""
+    if not (SUPABASE_URL and SERVICE_KEY):
+        return None
+    out, offset = {}, 0
+    try:
+        while True:
+            rows = _rest("GET", f"rph_events?select=id,name,start_date,tier&order=id&limit=1000&offset={offset}")
+            out.update({r["id"]: r for r in rows})
+            if len(rows) < 1000:
+                return out
+            offset += 1000
+    except urllib.error.HTTPError as e:
+        if e.code == 404:  # PGRST205: the table is not there (213 not applied)
+            return None
+        raise SystemExit(f"reading rph_events failed [{e.code}]: {e.read().decode('utf-8', 'ignore')[:300]}")
+
+
+def delete_events(ids):
+    for i in range(0, len(ids), 200):
+        _rest("DELETE", "rph_events?id=in.(" + ",".join(str(int(x)) for x in ids[i:i + 200]) + ")", {"Prefer": "return=minimal"})
+
+
+def plan_prune(published, selected_ids, force=False):
+    """-> (stale ids, refusal or None). Stale = published but no longer selected."""
+    stale = sorted(set(published) - set(selected_ids))
+    if stale and not force and len(selected_ids) * 2 < len(published):
+        return stale, (f"refusing to prune: the selection ({len(selected_ids)} events) is under half of what is "
+                       f"published ({len(published)}); is the source database truncated? --prune-force overrides")
+    return stale, None
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", default=os.environ.get("RPH_DB") or DEFAULT_DB)
     ap.add_argument("--commit", action="store_true", help="upsert into Supabase (default is a dry run)")
-    args = ap.parse_args()
+    ap.add_argument("--prune", action="store_true", help="with --commit: delete published events outside the current selection")
+    ap.add_argument("--prune-force", action="store_true", help="prune even when the selection is under half of what is published")
+    args = ap.parse_args(argv)
+    if args.prune and not args.commit:
+        raise SystemExit("--prune only acts together with --commit (a dry run lists what would go)")
     if not Path(args.db).exists():
         raise SystemExit(f"RPH database not found: {args.db}")
     events, results = collect(args.db)
@@ -198,12 +246,33 @@ def main():
           f"matches={len(matches)}")
     for r in results[:: max(1, len(results) // 3)][:3]:
         print("  sample:", {**r, "handle": mask(r["handle"])})
+    published = published_events()
+    stale, refusal = [], None
+    if published is None:
+        print("prune check: skipped (no service key, or the tables are not applied yet)")
+    else:
+        stale, refusal = plan_prune(published, {e["id"] for e in events}, args.prune_force)
+        print(f"prune check: {len(published)} published, {len(stale)} outside the current selection" + (" [REFUSED]" if refusal else ""))
+        for i in stale[:15]:
+            r = published[i]
+            print(f"  would delete: {i} {r.get('start_date')} {r.get('tier')} {r.get('name')!r}")
+        if len(stale) > 15:
+            print(f"  ... and {len(stale) - 15} more")
+        if refusal:
+            print("  " + refusal)
     if not args.commit:
-        print("dry run: nothing written (pass --commit to upsert)")
+        print("dry run: nothing written (pass --commit to upsert" + ("; --prune to delete the events listed" if stale else "") + ")")
         return
+    if args.prune and refusal:
+        raise SystemExit(refusal)
     post("rph_events", events, "id", 500)
     post("rph_results", results, "event_id,uid", 1000)
     post("rph_matches", matches, "event_id,round,a,b", 2000)
+    if args.prune and stale:
+        delete_events(stale)
+        print(f"pruned {len(stale)} event(s)")
+    elif stale:
+        print(f"{len(stale)} stale event(s) left published (pass --prune to delete)")
     print("committed")
 
 
