@@ -31,13 +31,21 @@ async function rphFetchJson(url) {
   return { _error: 502 };
 }
 
-function reply(body, status, ttl) {
-  // Browsers always revalidate (the page polls on its own clock); the edge keeps it for ttl.
+function reply(body, status, ttl, keep = ttl) {
+  // Browsers always revalidate (the page polls on its own clock); the edge keeps it for `keep`
+  // and calls it fresh for `ttl` (see STALE_OK).
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=0, s-maxage=${ttl}` },
+    headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=0, s-maxage=${keep}`,
+      "X-Live-Fresh-Until": String(Date.now() + ttl * 1000) },
   });
 }
+
+// The hub's lists walk many Play Hub pages (6-10 s cold on 12/20). Past their TTL the edge
+// keeps answering with the last copy, for up to `keep`, while one background fetch replaces it,
+// so nobody waits on the walk once a colo has a copy. Event and round data are not in here: a
+// page polls those every 30 s and must not be handed a stale round twice.
+const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600 };
 
 export async function liveApi(request, env, ctx, { sbRpc }) {
   const url = new URL(request.url);
@@ -52,8 +60,24 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
   if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
-  if (hit) return hit;
+  if (hit) {
+    const fresh = Number(hit.headers.get("X-Live-Fresh-Until")) || 0;
+    if (!(r && STALE_OK[r.kind]) || Date.now() < fresh) return hit;
+    // Stale but allowed: answer now, refresh behind it. The stale copy is re-stamped fresh for
+    // a minute first, so a burst of visitors starts one refresh, not one each.
+    const bump = new Response(hit.clone().body, hit);
+    bump.headers.set("X-Live-Fresh-Until", String(Date.now() + 60_000));
+    ctx.waitUntil(cache.put(key, bump).then(() => produce(r, env, sbRpc, pm, canon, url)).then(res =>
+      res.status === 200 ? cache.put(key, res) : undefined).catch(() => {}));
+    return hit;
+  }
 
+  const res = await produce(r, env, sbRpc, pm, canon, url);
+  if (res.status === 200 || res.status === 404) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+async function produce(r, env, sbRpc, pm, canon, url) {
   let res;
   if (pm || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
@@ -78,8 +102,7 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
       return reply({ error: 502 }, 502, 0);
     }
     const status = out.body && out.body.error ? (out.body.error === 404 ? 404 : 502) : 200;
-    res = reply(out.body, status, out.ttl);
+    res = reply(out.body, status, out.ttl, status === 200 && STALE_OK[r.kind] ? STALE_OK[r.kind] : out.ttl);
   }
-  if (res.status === 200 || res.status === 404) ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }

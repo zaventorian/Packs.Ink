@@ -77,6 +77,35 @@ for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
   ok(c1 > c0 && calls.length === c1, "search: same q, different junk -> one upstream fetch");
 }
 
+// Hub lists: past their TTL the stale copy answers at once and ONE background fetch replaces it.
+{
+  let gen = 0;
+  const nowIso = new Date().toISOString();
+  stub(u => u.includes("/events/?") ? json({ count: 1, next: null, results: [{ id: 77, name: "Gen " + (++gen), start_datetime: nowIso,
+    timer_end_datetime: nowIso, updated_at: nowIso, display_status: "inProgress", starting_player_count: 40, store: { id: 1, name: "S" } }] }) : json({}, 404));
+  const first = await (await get("/live-api/now")).json();
+  ok(first.events[0].name === "Gen 1", "now: first fetch");
+  const k = "https://packs.ink/live-api/now";
+  // age it past its TTL
+  const old = store.get(k); const aged = new Response(old.clone().body, old); aged.headers.set("X-Live-Fresh-Until", "1"); store.set(k, aged);
+  const c0 = calls.length;
+  const res = await liveApi(new Request("https://packs.ink/live-api/now"), {}, ctx, { sbRpc: null });
+  ok((await res.json()).events[0].name === "Gen 1", "stale list answered from the edge");
+  const burst = await liveApi(new Request("https://packs.ink/live-api/now"), {}, ctx, { sbRpc: null });
+  ok((await burst.json()).events[0].name === "Gen 1", "a second visitor during the refresh gets the copy too");
+  await Promise.all(pending.splice(0));
+  ok(calls.length - c0 === 1, `one background refresh for the burst, got ${calls.length - c0} fetches`);
+  ok((await (await get("/live-api/now")).json()).events[0].name === "Gen 2", "the refresh replaced the copy");
+  ok(/s-maxage=3600/.test(store.get(k).headers.get("Cache-Control")), "list kept an hour for stale serving");
+  // event data never served stale
+  stub(u => u.endsWith("/events/4243/") ? json({ id: 4243, name: "E" + (++gen), tournament_phases: [], settings: {} }) : json({ count: 0, results: [] }));
+  await get("/live-api/event/4243");
+  const ek = "https://packs.ink/live-api/event/4243";
+  const eo = store.get(ek); const ea = new Response(eo.clone().body, eo); ea.headers.set("X-Live-Fresh-Until", "1"); store.set(ek, ea);
+  // (a real expired entry is gone from caches.default; the fresh stamp is not what expires it)
+  ok(!/s-maxage=3600/.test(eo.headers.get("Cache-Control")), "event data is not kept for stale serving");
+}
+
 // RPH down: 502, not cached.
 stub(() => json({}, 500));
 const c = await get("/live-api/round/999");

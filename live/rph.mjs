@@ -191,7 +191,10 @@ export function slimListedEvent(e) {
   const gf = e.gameplay_format;
   return {
     id: e.id, name: e.name || "", start: iso(e.start_datetime), end: iso(e.end_datetime),
-    status: e.display_status || "", players: num(e.starting_player_count) || num(e.registered_user_count) || 0,
+    status: e.display_status || "",
+    // Last sign of life: the round clock (set each round) or the event's own update stamp.
+    active: [e.timer_end_datetime, e.updated_at].map(iso).filter(Boolean).sort().pop() || "",
+    players: num(e.starting_player_count) || num(e.registered_user_count) || 0,
     format: (gf && typeof gf === "object" ? gf.name : gf) || "",
     store: (typeof st === "object" && st && st.name) || "",
     store_id: (typeof st === "object" && st && st.id) || e.game_store_id || null,
@@ -297,12 +300,22 @@ export async function loadSearch(fetchJson, { q, from, to, now = Date.now() }) {
   return { v: 1, q, from: a, to: b, events: out, total: rows.length };
 }
 
+/**
+ * "inProgress" is not "running": stores leave events open for days (on 12/20 two thirds of the
+ * in-progress list had not touched its round clock in 30-90 hours). Running = started (or about
+ * to) and some activity in the last 4 hours, or started within the last 4 hours.
+ */
+export const LIVE_IDLE_MS = 4 * 36e5;
+export function isRunning(e, now = Date.now()) {
+  const start = Date.parse(e.start), act = Date.parse(e.active);
+  if (!(start <= now + 2 * 36e5)) return false;
+  return now - start <= LIVE_IDLE_MS || (act >= now - LIVE_IDLE_MS);
+}
+
 export async function loadLiveNow(fetchJson, { now = Date.now(), minPlayers = 8 } = {}) {
   const { rows } = await pagesOf(fetchJson, "events/?game_slug=disney-lorcana&display_statuses=inProgress",
     { pageSize: 250, maxPages: 8 });
-  const since = now - 4 * 864e5;
-  const out = rows.map(slimListedEvent)
-    .filter(e => bigEnough(e, minPlayers) && e.start && Date.parse(e.start) >= since && Date.parse(e.start) <= now + 864e5)
+  const out = rows.map(slimListedEvent).filter(e => bigEnough(e, minPlayers) && isRunning(e, now))
     .sort((a, b) => b.players - a.players);
   return { v: 1, events: out, fetched: new Date(now).toISOString() };
 }

@@ -13,8 +13,9 @@ import { dirname, join } from "node:path";
 import {
   buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
   recordBuckets, ARCHETYPES, classifyDeck,
+  champion,
 } from "../live/engine.mjs";
-import { route, slimMatch, inkPairKey, rphImage } from "../live/rph.mjs";
+import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent } from "../live/rph.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let fails = 0;
@@ -104,6 +105,22 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   cut.rounds = [first]; // only the quarterfinals listed so far
   const m = buildModel({ event: ev, regs: fx.regs, rounds: { [first.id]: fx.rounds[first.id] } });
   ok(bracket(m)[0].label === "Quarterfinals", `lazily listed first cut round reads Quarterfinals, got ${bracket(m)[0].label}`);
+  ok(champion(m) === null, "no champion while only the quarterfinals are listed");
+  const full = buildModel(fx);
+  const fin = bracket(full).at(-1).matches[0];
+  ok(champion(full) != null && champion(full) === (fin.res === "a" ? fin.a : fin.b), "champion = winner of the final");
+}
+
+// "Live now" means running, not RPH's inProgress flag (stores leave events open for days, and
+// the hub silently filled with them: 65 "live" on 12/20, most idle 30-90 h).
+{
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  const ev = (start, timer, upd) => slimListedEvent({ id: 1, name: "x", start_datetime: start, timer_end_datetime: timer, updated_at: upd });
+  ok(isRunning(ev("2026-12-20T15:00:00Z", "2026-12-20T19:10:00Z", "2026-12-20T18:00:00Z"), now), "running: round clock 50 min ago");
+  ok(!isRunning(ev("2026-12-17T15:00:00Z", "2026-12-17T20:00:00Z", "2026-12-17T21:00:00Z"), now), "idle: last clock 3 days ago");
+  ok(isRunning(ev("2026-12-20T18:30:00Z", null, "2026-12-01T00:00:00Z"), now), "running: started 90 min ago, no clock yet");
+  ok(!isRunning(ev("2029-01-01T00:00:00Z", null, "2026-12-20T19:59:00Z"), now), "not running: dated years ahead");
+  ok(!isRunning(ev("2026-12-19T15:00:00Z", "2026-12-19T23:00:00Z", "2026-12-19T23:30:00Z"), now), "idle overnight between days");
 }
 
 // Card art goes through /rph-img/ in exactly one shape; anything else is dropped.

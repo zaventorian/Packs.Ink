@@ -546,9 +546,15 @@ function roundLabel(m, g) {
   if (r.type === "cut") return E.bracket(m).find(b => b.g === g)?.label || `Top cut ${r.n}`;
   return `Round ${m.swissRounds.indexOf(r) + 1}`;
 }
+const IDLE_MS = 4 * 36e5;
+function idleSince(ev) {
+  const end = ev.timer && Date.parse(ev.timer.end);
+  return end && Date.now() - end > IDLE_MS ? ev.timer.end : null;
+}
 function statusLine(m) {
   const ev = m.event;
-  if (finished(ev)) return { live: false, text: "Final" };
+  // "Finished", not "Final": a running bracket's last round is labelled "Final" too.
+  if (finished(ev)) return { live: false, text: "Finished" };
   const r = m.current;
   if (!r) return { live: false, text: ev.start && Date.parse(ev.start) > Date.now() ? `Starts ${fmtDate(ev.start, ev.tz)} ${fmtTime(ev.start, ev.tz)}` : "Registration open" };
   const label = roundLabel(m, r.g);
@@ -556,6 +562,10 @@ function statusLine(m) {
   const of = r.type === "swiss" ? ` of ${m.swissPlanned}` : "";
   const d2 = E.day2Rule(m);
   const day = d2 && r.type === "swiss" ? (swissN <= d2.afterRound ? " · Day 1" : " · Day 2") : "";
+  // Stores often never close an event: past 4 h since the round clock last ran, stop calling
+  // it live (the green dot over a dead event was the silent failure here).
+  const idle = idleSince(ev);
+  if (idle) return { live: false, text: `${label}${of}${day} · no activity since ${fmtDate(idle, ev.tz)} ${fmtTime(idle, ev.tz)}`, r, idle };
   return { live: true, text: `${label}${of}${day}`, r };
 }
 function clockHtml(ev) {
@@ -746,13 +756,15 @@ function overview(m, q) {
       <div class="lv-note">The usual Disney Lorcana Challenge rule for this kind of main event. Check the official event page for the final word.</div></div>`;
   }
   const sib = siblingsCard(m);
+  const champ = E.champion(m);
   return `
   ${mine.length ? `<div class="lv-card"><h2>Players you follow · ${mine.length}</h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></div>` : ""}
   <div class="lv-kpis" style="margin-bottom:13px">
     <div class="lv-kpi"><div class="lv-kpi-l">Played</div><div class="lv-kpi-v">${fmtN(field)}</div><div class="lv-kpi-n">${[st.length - field ? `${st.length - field} no-shows` : "", drops ? `${drops} dropped` : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Round</div><div class="lv-kpi-v">${cur ? esc(roundLabel(m, cur.g).replace("Round ", "")) : "–"}</div><div class="lv-kpi-n">${m.swissPlanned ? `${m.swissPlanned} Swiss${m.cutSize ? ` + Top ${m.cutSize}` : ""}` : "&nbsp;"}</div></div>
     <div class="lv-kpi"><div class="lv-kpi-l">Undefeated</div><div class="lv-kpi-v">${fmtN(und.length)}</div><div class="lv-kpi-n">draws allowed</div></div>
-    <div class="lv-kpi"><div class="lv-kpi-l">Leader</div><div class="lv-kpi-v" style="font-size:1rem">${st[0] ? esc(m.players.get(st[0].uid).name) : "–"}</div><div class="lv-kpi-n">${st[0] ? `${E.recordStr(st[0])} · ${st[0].pts} pts` : "&nbsp;"}</div></div>
+    ${champ != null ? `<div class="lv-kpi tap" data-player="${champ}"><div class="lv-kpi-l">Winner</div><div class="lv-kpi-v" style="font-size:1rem">🏆 ${esc(m.players.get(champ).name)}</div><div class="lv-kpi-n">${esc(E.pairLabel(m.players.get(champ).pair))}</div></div>`
+      : `<div class="lv-kpi"><div class="lv-kpi-l">${swissDone ? "Top seed" : "Leader"}</div><div class="lv-kpi-v" style="font-size:1rem">${st[0] ? esc(m.players.get(st[0].uid).name) : "–"}</div><div class="lv-kpi-n">${st[0] ? `${E.recordStr(st[0])} · ${st[0].pts} pts` : "&nbsp;"}</div></div>`}
   </div>
   <div class="lv-grid">
     <div class="lv-stack">
@@ -1006,7 +1018,7 @@ function top(m) {
   if (!br.length) return `<div class="lv-card"><div class="lv-empty">This event has no top cut.</div></div>`;
   const st = m.standings;
   const seed = new Map(st.map(s => [s.uid, s.rank]));
-  const champ = (() => { const f = br[br.length - 1]; const mm = f && f.matches[0]; if (!mm || (mm.res !== "a" && mm.res !== "b")) return null; return mm.res === "a" ? mm.a : mm.b; })();
+  const champ = E.champion(m);
   const cutN = m.cutSize || 8;
   const seeds = st.slice(0, cutN);
   const order = [];

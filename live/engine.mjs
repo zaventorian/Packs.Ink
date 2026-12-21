@@ -464,6 +464,20 @@ export function bracket(model) {
     matches: (r.matches || []).map(m => ({ table: m[0], a: m[1], aName: m[2], b: m[4], bName: m[5], res: m[7], gw: m[8], gl: m[9] })),
   }));
 }
+/**
+ * The event's winner, or null. Only a cut round with ONE seated match is the final: RPH lists
+ * cut rounds as they are paired, so the last round listed can be a quarterfinal, and taking its
+ * table 1 crowned a quarterfinal winner (caught on 12/20).
+ */
+export function champion(model) {
+  const br = bracket(model);
+  const f = br[br.length - 1];
+  const seated = f ? f.matches.filter(m => m.a != null && m.b != null) : [];
+  if (seated.length !== 1) return null;
+  const mm = seated[0];
+  return mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
+}
+
 // RPH lists a cut round only once it is paired, so its position in the list says nothing about
 // how deep it is. Name it by the players seated in it; fall back to the planned round count.
 function cutRoundLabel(r, planned, i) {
