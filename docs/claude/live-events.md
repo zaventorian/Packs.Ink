@@ -124,6 +124,10 @@ Work split three ways, all local, nothing pushed or applied:
   opt-in `--setchamps` crawl (`docs/claude/live-data-pipeline.md`). Merging it needs a CLAUDE.md
   link to that doc or `test_claude_docs.mjs` fails, and step 5 above gains `--prune`.
 - A trial merge of all three passed every live/discord/guard test plus both PGlite checks.
+- **Merged into `live/events` 12/21** (Zaven's OK): discord-teams through 271af1c (bulk-follow
+  confirmation now posted in the channel) and data-pipeline 0d673db. All tests green; 213 PGlite
+  check passes on the merge. Re-run `check_215_pglite.mjs` after the Set Championship crawl
+  (started 12/21 13:13 in the data session) releases `rph_circuit.sqlite`.
 
 **Service worker:** `/live/*.mjs` is a same-origin static file, so `sw.js` serves it cache-first
 until `CACHE_VERSION` changes: every /live change ships with the usual cache bump. (Opening
