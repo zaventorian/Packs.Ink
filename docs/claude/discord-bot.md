@@ -769,6 +769,52 @@ through the simulator). Each is guarded: section 14 of `test_discord_bot.mjs`, a
 - Not done: a cheap gate before `pip install` — it would copy `due`/`fresh_enough`/
   `weekly_open`/the alarm into shell, and drift there would hide a post (~25 s/run).
 
+### 2026-12-20: /live follow, /live feed and the cron (branch live/discord, NOT deployed)
+
+Zaven's ask: a live event tracker for packs.ink, with a Discord side: follow a player and
+have a channel told their table and result every round, and a feed of round summaries.
+The site side (`live/*.mjs`, `/live-api`) is on branch `live/events`; this is the bot.
+
+- **Files**: `src/live.js` (read `/live-api`, build the model with `live/engine.mjs`, build
+  every message), `src/livepoll.js` (the cron poller; pure core), `src/livestore.js`
+  (Supabase + Discord adapters, `liveTick`), `src/livecmd.js` (the `/live` subcommands and
+  the player autocomplete). `index.js` gained `scheduled()`; `db.js` gained `insertIgnore`.
+  Migration `supabase/212_live_tracking.sql`. Guard: `scripts/test_live_discord.mjs`.
+- **Imports `../../live/engine.mjs`** (standings with RPH's tiebreakers, cut line): the
+  bot's standings are the site's, not a copy. A change to `live/*.mjs` rides the next bot
+  deploy; the deploy workflow's trigger list is untouched.
+- **Posts are claimed, then sent.** Every message has keys in `live_posts`
+  (`live:<event>:<kind>:<channel>:<roundId>[:<uid>]`, kinds pair, res, sum, final). The poller
+  INSERTs them `on conflict do nothing` and posts only for the rows it really inserted, so a
+  retry or two overlapping ticks never double-post. A retryable failure (network, 429, 5xx)
+  deletes the claim again; a refusal (403/404: the bot can't see the channel) keeps it, so
+  it isn't retried every minute. A crash between claim and send loses that one post
+  (at-most-once, on purpose). `live:<event>:done` marks an event finished or abandoned.
+- **Results are batched.** A channel's followed players' results go out together once all of
+  them in that round have reported, or the round is complete, or the oldest waiting result
+  is 3 minutes old (`BATCH_MS`). The rest follow in a later message. A bye is announced in
+  the pairing post and never gets a result post. Results only post for players whose pairing
+  was announced, so following mid-event doesn't replay old rounds.
+- **Cost per tick**: the follows, feeds, done-markers, then per active event (max 4): the event,
+  its posted keys, and the CURRENT and PREVIOUS round only. Only when something is due does it
+  read every started round (standings need them; finished rounds are cached 10 minutes per
+  isolate) and build the model. At most 8 messages per tick, at most 4 events (rotated by the
+  minute). `liveTick` counts every subrequest and the poller holds work it can't afford
+  (`LIVE_SUBREQUESTS`, default 45 of the free plan's 50). Measured on the replay: ~7
+  subrequests when idle, ~14 the first time an 11-round event has something due. CPU of a due
+  tick (parse 11 rounds + model + message), 345 players: ~6-14 ms; the free plan's cron limit
+  is about 10 ms, so a big event (1,500 players) wants **Workers Paid**. Idle ticks are cheap.
+- **Real RPH (checked 12/20 on live events)**: round statuses are `IN_PROGRESS`/`COMPLETE`/
+  `UPCOMING`; a cut round can be listed only once paired, so cut rounds are named by how many
+  players are seated (`seated()`: 1 = Final, 2 = Semifinals, 4 = Quarterfinals), never by
+  position. `posted()` reads only the current + previous round's keys and the finals (a big
+  event's keys pass PostgREST's 1,000-row page).
+- **Names are RPH event handles** only (live/rph.mjs drops the account name).
+- **Refusals are known up front** (ephemeral): follow/feed outside a server, a user-installed
+  bot (no guild install, so no REST posting), no Manage Channels for `feed`, no service key.
+- Cron + this feature switch on harmlessly: with no `DISCORD_BOT_TOKEN`/`SUPABASE_SERVICE_KEY`
+  or without migration 212, `scheduled()` returns quietly. Setup steps: `discord/README.md`.
+
 ### 2026-12-07: /events near a place pages through everything
 
 Zaven: "it says and X more but you can't click and see more" (Set Championships near him stopped at ~10). The RPC was asked for 15 SCs / 15 prereleases / 40 weekly series, and a list stopped at 12 lines or 1,000 characters with a dead-end "…and N more". Now `EVENT_MAX_SERIES` is 400 per kind (Chicago at 100 mi: 39 SC, 56 prerelease, 117 weekly, ~200 KB in all), one query per kind at the chosen radius (the nearer-radius rings existed only because of the 40 cap), and one kind alone is paged `EVENT_PAGE` (10) at a time with Previous/Next: custom_id `e|p|…|<kind>|<page>|<label>` (page before the free-text label; `k`/`r` ids are unchanged). Everything stays a summary whose "…and N more" names the button with the rest. A page that runs past 1,024 characters continues in a field with an invisible name. Guard: walking Next reaches every event once. The calendar (DLCs/CCQs, no place) was already paged; with `near:` it narrows to that place's region, and (Zaven 12/10: "Region, labeled") a region that hides some now says so: "Showing North America: 5 of 14 DLCs — pick Everywhere in Region for all" (`calendarMessage`'s `everywhere` count).

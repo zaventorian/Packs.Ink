@@ -13,6 +13,7 @@ import { setNumber, setQuery, setScore } from "./resolver.js";
 import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
 import * as DK from "./decks.js";
+import { liveCommand, liveRefusal, liveAutocomplete } from "./livecmd.js";
 import { sender, DISCORD_API, EPHEMERAL, QUIET } from "./send.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
@@ -47,6 +48,11 @@ function autocomplete(it, deps) {
   const focused = (it.data.options || []).find((o) => o.focused)
     || (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.focused);
   const q = focused ? String(focused.value || "") : "";
+  // /live follow player: — the event's roster; /live unfollow player: — who this channel follows.
+  if (it.data.name === "live") {
+    return liveAutocomplete(it, deps).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
+      .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
+  }
   // /decks tournament event: — the events on record, newest first.
   if (focused && focused.name === "event") {
     return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
@@ -92,6 +98,15 @@ function command(it, deps) {
       const f = deckFilter(sub, deps);
       if (typeof f === "string") return instant({ content: f }, true);
       return deferred(it, deps, true, () => DK.decksList(deps, f, 0));
+    }
+    // event/following answer the asker (or the channel, without private); follow, unfollow and
+    // feed change what the bot posts here, so they answer in the channel. A refusal is known
+    // before any read, so it goes to the asker alone.
+    case "live": {
+      const no = liveRefusal(it, deps);
+      if (no) return instant(no, true);
+      const sub = (o[0] && o[0].name) || "";
+      return deferred(it, deps, ["event", "following"].includes(sub) && !!optVal((o[0] && o[0].options) || [], "private", false), () => liveCommand(it, deps));
     }
     case "kaylee": return instant(kayleeStats(), priv);
     case "help": return { type: R_.MESSAGE, data: { ...E.helpMessage(deps.commandIds), flags: EPHEMERAL, allowed_mentions: QUIET } };

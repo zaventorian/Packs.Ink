@@ -19,6 +19,7 @@ import { handleInteraction } from "./interactions.js";
 import { verifyDiscordRequest } from "./verify.js";
 import { makeDb, DEFAULT_SUPABASE_URL, DEFAULT_ANON_KEY } from "./db.js";
 import { chartResponse } from "./charts.js";
+import { liveTick } from "./livestore.js";
 
 const INDEX = typeof indexText === "string" ? JSON.parse(indexText) : indexText;
 const R = createResolver(INDEX);
@@ -38,6 +39,11 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 });
 
 export default {
+  // The cron (wrangler.toml [triggers]): /live follow and feed posts. A no-op until the bot
+  // token, the service key and migration 212 exist; see src/livepoll.js.
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(liveTick(env).catch((e) => console.log("live tick failed", e && e.stack || e)));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
@@ -56,6 +62,7 @@ export default {
             url: env.DECK_POSTER_URL || `${String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "")}/functions/v1/deck-poster`,
             key: env.SUPABASE_ANON_KEY || DEFAULT_ANON_KEY, secret: env.DECK_POSTER_SECRET || null,
           },
+          liveApiBase: env.LIVE_API_BASE,
           fetch: (...a) => fetch(...a),
           waitUntil: (p) => ctx.waitUntil(p),
           log: (...a) => console.log(...a),

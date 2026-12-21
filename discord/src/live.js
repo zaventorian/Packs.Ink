@@ -1,0 +1,300 @@
+// live.js — what the /live commands and the cron poller both read: the site's
+// /live-api (live/rph.mjs), the standings engine (live/engine.mjs) and the
+// Discord messages built from them. No database and no Discord calls in here:
+// livecmd.js (commands) and livepoll.js (the poller) wrap it.
+//
+// Names shown are the RPH event handles only (what a player shows at the
+// event), never an account name — live/rph.mjs already drops those.
+import { buildModel, standings, cutLine, recordStr, pairLabel, bracket } from "../../live/engine.mjs";
+import { escMd } from "./text.js";
+import { BRAND_COLOR, SITE, fitLines } from "./embeds.js";
+
+export const DEFAULT_LIVE_BASE = "https://packs.ink";
+export const liveUrl = (eventId) => `${SITE}/live/${eventId}`;
+export const FINISHED = "EVENT_FINISHED";
+
+// "1254365", "https://packs.ink/live/1254365", an RPH link ".../events/1254365/"
+export function parseEventRef(s) {
+  const t = String(s == null ? "" : s).trim();
+  if (/^\d{1,9}$/.test(t)) return t;
+  const m = t.match(/\/(?:events?|live)\/(\d{1,9})(?:[/?#]|$)/i);
+  return m ? m[1] : null;
+}
+
+// ── the site's /live-api ─────────────────────────────────────────────────
+// A round everyone has reported is cached for a few minutes (a judge can still
+// correct one for a short while): the poller and /live event re-read the whole
+// event every minute, and the rounds before the current one never change, so
+// without this a 15-round event would cost 17 subrequests every tick.
+const ROUND_CACHE_MS = 10 * 60 * 1000;
+const DEFAULT_CACHE = new Map();
+
+export function makeLiveApi({ base = DEFAULT_LIVE_BASE, fetch: f, cache = DEFAULT_CACHE, now = Date.now, timeout = 6000 } = {}) {
+  const root = String(base || DEFAULT_LIVE_BASE).replace(/\/+$/, "");
+  const get = async (path) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await f(root + path, { headers: { Accept: "application/json" }, signal: ctl.signal });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && !j.error ? j : null;
+    } catch { return null; } finally { clearTimeout(t); }
+  };
+  return {
+    event: (id) => get(`/live-api/event/${id}`),
+    // `round` is the {id,status} entry of the event's phases: only a COMPLETE round with every table reported is cached.
+    async round(round) {
+      const hit = cache.get(String(round.id));
+      if (hit && now() - hit.t < ROUND_CACHE_MS) return hit.body;
+      const body = await get(`/live-api/round/${round.id}`);
+      if (body && round.status === "COMPLETE" && body.total > 0 && body.reported === body.total) cache.set(String(round.id), { t: now(), body });
+      return body;
+    },
+  };
+}
+
+// The event's rounds in play order, with a global number g (the engine's).
+export function flatRounds(ev) {
+  const out = [];
+  let g = 0;
+  for (const ph of ev.phases || []) {
+    for (const r of ph.rounds || []) out.push({ g: ++g, id: r.id, n: r.n, type: ph.type, status: r.status, phase: ph.order });
+  }
+  return out;
+}
+// The round being played (else the last finished one) and the one before it.
+export function focusRounds(rs) {
+  const cur = rs.find((r) => r.status === "IN_PROGRESS") || [...rs].reverse().find((r) => r.status === "COMPLETE") || null;
+  const prev = cur && rs[cur.g - 2] && rs[cur.g - 2].status === "COMPLETE" ? rs[cur.g - 2] : null;
+  return { cur, prev };
+}
+export const started = (rs) => rs.some((r) => r.status === "IN_PROGRESS" || r.status === "COMPLETE");
+
+/** Every started round's tables + the roster, as the standings engine wants them. null when RPH is unreachable. */
+export async function loadModel(api, ev, regs, have = {}) {
+  const rounds = { ...have };
+  const need = flatRounds(ev).filter((r) => (r.status === "COMPLETE" || r.status === "IN_PROGRESS") && !rounds[r.id]);
+  const got = await Promise.all(need.map((r) => api.round(r)));
+  for (let i = 0; i < need.length; i++) {
+    if (!got[i]) return null;
+    rounds[need[i].id] = got[i];
+  }
+  return buildModel({ event: ev, regs: regs || [], rounds });
+}
+
+// ── small formatting helpers ─────────────────────────────────────────────
+const esc = (s) => escMd(String(s || "").slice(0, 40));
+const bold = (s) => `**${esc(s)}**`;
+const shownName = (s) => (s && String(s).trim()) || "?";
+const dash = "–";
+const gameScore = (g) => (g ? `${g[0]}${dash}${g[1]}${g[2] ? dash + g[2] : ""}` : "");
+const footer = (id, note) => ({ text: `${note ? note + " · " : ""}packs.ink/live/${id} · Ravensburger Play data` });
+
+// A cut round is named by how many players are seated in it, not by its place in the phase:
+// RPH only lists a cut round once it is paired, so the last one listed can be a quarterfinal.
+export const seated = (r) => ((r && r.matches) || []).filter((m) => m[4] != null).length;
+export function roundLabel(model, r) {
+  if (r.type !== "cut") return `Round ${r.g}`;
+  const n = seated(model.rounds.find((x) => x.g === r.g) || r);
+  return n === 1 ? "Final" : n === 2 ? "Semifinals" : n === 4 ? "Quarterfinals" : n ? `Top ${2 * n}` : `Top cut round ${r.n}`;
+}
+function roundState(model) {
+  const c = model.current;
+  if (!c) return "Not started yet";
+  const lbl = roundLabel(model, c);
+  const of = c.type === "swiss" && model.swissPlanned ? ` of ${model.swissPlanned}` : "";
+  return c.status === "COMPLETE" ? `${lbl}${of} complete` : `${lbl}${of} — ${c.reported}/${c.total} tables reported`;
+}
+// Standings through global round g (memoised on the model: the poller asks a few times).
+function standAt(model, g) {
+  const memo = model._standAt || (model._standAt = new Map());
+  if (!memo.has(g)) {
+    const rows = standings(model, { through: g, provisional: true });
+    memo.set(g, { rows, by: new Map(rows.map((s) => [s.uid, s])) });
+  }
+  return memo.get(g);
+}
+const nameOf = (model, uid) => { const p = model.players.get(uid); return shownName(p && p.name); };
+const recAt = (model, g, uid) => { const s = standAt(model, g).by.get(uid); return s ? recordStr(s) : "0-0"; };
+
+// One player's line for /live following: record now + this round's table and opponent.
+export function playerStatus(model, uid) {
+  const p = model.players.get(uid);
+  if (!p) return "not on the roster";
+  const fin = model.event.lifecycle === FINISHED;
+  const swissThrough = model.swissRounds.length ? model.swissRounds[model.swissRounds.length - 1].g : 0;
+  const s = standAt(model, swissThrough).by.get(uid);
+  const rec = s ? recordStr(s) : "0-0";
+  const place = fin && p.place ? ` · finished #${p.place}` : "";
+  const c = model.current;
+  const h = c && p.hist.find((x) => x.g === c.g);
+  let now = "";
+  if (!fin && h) {
+    if (h.res === "B") now = " · bye this round";
+    else if (h.res === "P") now = ` · ${roundLabel(model, c)}: table ${h.table} vs ${esc(h.oppName)}${h.oppPair ? ` (${pairLabel(h.oppPair)})` : ""}`;
+    else now = ` · ${roundLabel(model, c)}: ${h.res === "W" ? "won" : h.res === "D" ? "drew" : "lost"} ${gameScore(h.games)} vs ${esc(h.oppName)}`;
+  }
+  if (!fin && p.dropped) now = " · dropped";
+  return `${rec}${place}${now}`;
+}
+
+// ── /live event ──────────────────────────────────────────────────────────
+export function eventMessage(model) {
+  const ev = model.event;
+  const fields = [];
+  const st = model.standings;
+  fields.push({ name: "Round", value: roundState(model), inline: false });
+  if (st.length) {
+    const lines = st.slice(0, 8).map((s) => `${s.rank}. ${bold(nameOf(model, s.uid))} — ${recordStr(s)} · ${s.pts} pts`);
+    fields.push({ name: "Standings", value: fitLines(lines, 1000), inline: false });
+    const cl = model.cutSize ? cutLine(st, model.cutSize) : null;
+    if (cl) fields.push({ name: `Top ${cl.cut} cut line`, value: cutLineText(cl), inline: false });
+    fields.push({ name: "Undefeated", value: String(undefeatedCount(model, st)), inline: true });
+  }
+  fields.push({ name: "Players", value: `${model.players.size}`, inline: true });
+  return {
+    embeds: [{
+      title: String(ev.name || "Event").slice(0, 250), url: liveUrl(ev.id), color: BRAND_COLOR,
+      description: [ev.format, ev.store && ev.store.name ? [ev.store.name, ev.store.city].filter(Boolean).join(", ") : ""].filter(Boolean).join(" · ") || undefined,
+      fields,
+      footer: footer(ev.id, ev.lifecycle === FINISHED ? "Event finished" : ""),
+    }], components: [],
+  };
+}
+const cutLineText = (cl) => `${cl.line} points at place ${cl.cut} — ${cl.above} players above it, ${cl.on} on it (${cl.spotsOnLine} of them make the cut)`;
+function undefeatedCount(model, st) {
+  return st.filter((s) => s.l === 0 && s.played > 0 && !(model.players.get(s.uid) || {}).dropped).length;
+}
+
+// ── poller messages ──────────────────────────────────────────────────────
+/** Pairings of round r for followed players `uids` (those paired this round). */
+export function pairingMessage(model, r, uids) {
+  const lines = [];
+  for (const uid of uids) {
+    const p = model.players.get(uid);
+    const h = p && p.hist.find((x) => x.g === r.g);
+    if (!h) continue;
+    const rec = r.type === "swiss" ? ` (${recAt(model, r.g - 1, uid)})` : "";
+    if (h.res === "B" || h.opp == null) { lines.push(`${bold(p.name)}${rec} — **bye**`); continue; }
+    const oppRec = r.type === "swiss" ? `, ${recAt(model, r.g - 1, h.opp)}` : "";
+    const pair = h.oppPair ? `${pairLabel(h.oppPair)}${oppRec}` : oppRec.slice(2);
+    lines.push(`${bold(p.name)}${rec} — table **${h.table}** vs ${bold(h.oppName || nameOf(model, h.opp))}${pair ? ` (${pair})` : ""}`);
+  }
+  if (!lines.length) return null;
+  const ev = model.event;
+  return { embeds: [{
+    title: `${roundLabel(model, r)} pairings`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: fitLines(lines, 3800),
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
+/** Results of round r for the followed players `uids` that have reported. */
+export function resultsMessage(model, r, uids) {
+  const lines = [];
+  const isFinal = r.type === "cut" && seated(model.rounds.find((x) => x.g === r.g) || r) === 1;
+  for (const uid of uids) {
+    const p = model.players.get(uid);
+    const h = p && p.hist.find((x) => x.g === r.g);
+    if (!h || h.res === "P") continue;
+    const opp = h.opp != null ? `vs ${bold(h.oppName || nameOf(model, h.opp))}` : "";
+    const sc = gameScore(h.games);
+    let icon, verb, tail = "";
+    if (h.res === "W") { icon = "✅"; verb = "won"; } else if (h.res === "D") { icon = "🤝"; verb = h.id ? "drew (intentional draw)" : "drew"; } else { icon = "❌"; verb = "lost"; }
+    if (r.type === "swiss") tail = ` — now **${recAt(model, r.g, uid)}**`;
+    else if (h.res === "W") tail = isFinal ? " — **wins the event** 🏆" : " — advances";
+    else if (h.res === "L") tail = isFinal ? " — finalist" : " — out";
+    lines.push(`${icon} ${bold(p.name)} ${verb}${sc ? ` ${sc}` : ""} ${opp}${tail}`.replace(/\s+/g, " "));
+  }
+  if (!lines.length) return null;
+  const ev = model.event;
+  return { embeds: [{
+    title: `${roundLabel(model, r)} results`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: fitLines(lines, 3800),
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
+const tableLine = (m) => {
+  const [table, , aName, , , bName, , res, gw, gl, gd] = m;
+  if (res === "a") return `T${table} ${bold(aName)} def. ${esc(bName)} ${gw}${dash}${gl}`;
+  if (res === "b") return `T${table} ${bold(bName)} def. ${esc(aName)} ${gw}${dash}${gl}`;
+  if (res === "d" || res === "i") return `T${table} ${esc(aName)} and ${esc(bName)} drew${res === "i" ? " (ID)" : ""}`;
+  return `T${table} ${esc(aName)} vs ${esc(bName)}`;
+};
+
+/**
+ * Round-complete summary for a feed channel. `o` is the feed's options
+ * (round_summary / top_tables / cut_line / final; a missing key means on),
+ * `followed` the uids that channel follows in this event.
+ */
+export function summaryMessage(model, r, o = {}, followed = []) {
+  const ev = model.event;
+  const fields = [];
+  const round = model.rounds.find((x) => x.g === r.g) || r;
+  const description = `${round.total} tables, all reported.`;
+  if (r.type === "swiss") {
+    const { rows: st, by } = standAt(model, r.g);
+    fields.push({ name: "Standings", value: fitLines(st.slice(0, 8).map((s) => `${s.rank}. ${bold(nameOf(model, s.uid))} — ${recordStr(s)} · ${s.pts} pts`), 1000), inline: false });
+    if (o.top_tables !== false) {
+      const tables = (round.matches || []).filter((m) => m[0] != null && m[0] > 0 && m[4] != null).sort((a, b) => a[0] - b[0]).slice(0, 4);
+      if (tables.length) fields.push({ name: "Top tables", value: fitLines(tables.map(tableLine), 1000), inline: false });
+    }
+    if (o.cut_line !== false && model.cutSize) {
+      const cl = cutLine(st, model.cutSize);
+      if (cl) fields.push({ name: `Top ${cl.cut} cut line`, value: cutLineText(cl), inline: false });
+    }
+    fields.push({ name: "Undefeated", value: String(undefeatedCount(model, st)), inline: true });
+    const mine = followed.map((u) => by.get(u)).filter(Boolean).sort((a, b) => a.rank - b.rank).slice(0, 10);
+    if (mine.length) fields.push({ name: "Followed here", value: fitLines(mine.map((s) => `${bold(nameOf(model, s.uid))} — #${s.rank} · ${recordStr(s)}`), 1000), inline: false });
+  } else {
+    const ms = (round.matches || []).filter((m) => m[4] != null).sort((a, b) => a[0] - b[0]);
+    fields.push({ name: roundLabel(model, r), value: fitLines(ms.map(tableLine), 1000), inline: false });
+  }
+  return { embeds: [{
+    title: `${roundLabel(model, r)} complete`, url: liveUrl(ev.id), color: BRAND_COLOR, description, fields,
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
+/** The winner and the top of the finish, from the top cut, else the final places, else the Swiss standings. */
+export function finalists(model) {
+  const cut = bracket(model).filter((b) => b.matches.length);
+  const lastRound = cut[cut.length - 1];
+  // Only a round with ONE seated match is the final (a quarterfinal can be the last round RPH has listed so far).
+  const seatedLast = lastRound ? lastRound.matches.filter((m) => m.b != null) : [];
+  const fm = seatedLast.length === 1 ? seatedLast[0] : null;
+  if (fm && (fm.res === "a" || fm.res === "b")) {
+    const win = fm.res === "a" ? { uid: fm.a, name: fm.aName } : { uid: fm.b, name: fm.bName };
+    const lose = fm.res === "a" ? { uid: fm.b, name: fm.bName } : { uid: fm.a, name: fm.aName };
+    const semi = cut.length > 1 ? cut[cut.length - 2].matches.filter((m) => m.b != null && (m.res === "a" || m.res === "b"))
+      .map((m) => (m.res === "a" ? { uid: m.b, name: m.bName } : { uid: m.a, name: m.aName })) : [];
+    return { winner: win, rest: [{ ...lose, place: "Finalist" }, ...semi.map((s) => ({ ...s, place: "Semifinalist" }))], source: "cut" };
+  }
+  const placed = [...model.players.values()].filter((p) => p.place && p.place <= 4).sort((a, b) => a.place - b.place);
+  if (placed.length && placed[0].place === 1) {
+    return { winner: { uid: placed[0].uid, name: placed[0].name }, rest: placed.slice(1).map((p) => ({ uid: p.uid, name: p.name, place: `#${p.place}` })), source: "place" };
+  }
+  const top = model.standings.slice(0, 4);
+  if (!top.length) return null;
+  return { winner: { uid: top[0].uid, name: nameOf(model, top[0].uid) }, rest: top.slice(1).map((s) => ({ uid: s.uid, name: nameOf(model, s.uid), place: `#${s.rank}` })), source: "swiss" };
+}
+
+export function finalMessage(model, followed = []) {
+  const ev = model.event;
+  const f = finalists(model);
+  if (!f) return null;
+  const lines = [`🏆 ${bold(f.winner.name)}`, ...f.rest.map((x) => `${x.place}: ${bold(x.name)}`)];
+  const fields = [];
+  const mine = followed.map((u) => model.players.get(u)).filter(Boolean).slice(0, 10).map((p) => {
+    const s = standAt(model, model.swissRounds.length ? model.swissRounds[model.swissRounds.length - 1].g : 0).by.get(p.uid);
+    return `${bold(p.name)} — ${p.place ? `finished #${p.place}` : s ? `Swiss #${s.rank}` : "played"}${s ? ` · ${recordStr(s)} in Swiss` : ""}`;
+  });
+  if (mine.length) fields.push({ name: "Followed here", value: fitLines(mine, 1000), inline: false });
+  return { embeds: [{
+    title: `${String(ev.name || "Event").slice(0, 200)} — final`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: lines.join("\n"), fields,
+    footer: footer(ev.id, f.source === "swiss" ? "Winner by Swiss standings" : ""),
+  }] };
+}
