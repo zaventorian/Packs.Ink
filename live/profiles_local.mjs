@@ -14,9 +14,8 @@ const DEFAULT_DB = "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph.sqlite";
 /** Tier string, or null when the event is not competitive. */
 export function tierOf(name, players) {
   name = name || "";
-  if (EXCLUDE.test(name)) return null;
-  if ((players || 0) < RULES.min_players_named) return null;
-  for (const t of TIERS) if (t.re.test(name)) return t.tier;
+  if (!EXCLUDE.test(name) && (players || 0) >= RULES.min_players_named)
+    for (const t of TIERS) if (t.re.test(name)) return t.tier;
   return (players || 0) >= RULES.min_players ? RULES.fallback_tier : null;
 }
 
@@ -43,7 +42,7 @@ function load() {
       if (!tier) continue;
       const rs = regs.all(e.id);
       if (!rs.length) continue;
-      const ev = { id: e.id, date: String(e.start).slice(0, 10), name: e.name, store: e.store, city: e.city,
+      const ev = { id: e.id, date: String(e.start).slice(0, 10), name: e.name || "(unnamed event)", store: e.store, city: e.city,
                    state: e.state, country: e.country, players, tier };
       events.set(e.id, ev);
       for (const r of rs) {

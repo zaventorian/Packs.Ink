@@ -45,13 +45,10 @@ def tier_of(name, players):
     """Tier string, or None when the event is not competitive. Same rule as live/profiles_local.mjs
     tierOf() and the SQL rph_event_tier()."""
     name = name or ""
-    if _EXCLUDE.search(name):
-        return None
-    if (players or 0) < RULES["min_players_named"]:
-        return None
-    for tier, rx in _TIERS:
-        if rx.search(name):
-            return tier
+    if not _EXCLUDE.search(name) and (players or 0) >= RULES["min_players_named"]:
+        for tier, rx in _TIERS:
+            if rx.search(name):
+                return tier
     return RULES["fallback_tier"] if (players or 0) >= RULES["min_players"] else None
 
 
@@ -75,7 +72,7 @@ def collect(db_path):
             "select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null", (id_,)).fetchall()
         if not regs:
             continue
-        events.append({"id": id_, "name": name, "start_date": start[:10], "store_name": store, "city": city,
+        events.append({"id": id_, "name": name or "(unnamed event)", "start_date": start[:10], "store_name": store, "city": city,
                        "state": state, "country": country, "players": players, "tier": tier})
         for uid, handle, w, l, d, place in regs:
             results.append({"event_id": id_, "uid": uid, "handle": handle, "w": w or 0, "l": l or 0, "d": d or 0,

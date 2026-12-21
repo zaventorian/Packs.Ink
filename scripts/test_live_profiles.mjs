@@ -20,14 +20,14 @@ const CASES = [
   ["Regional Championship Milan", 40, "championship"], ["European Championship", 90, "championship"],
   ["North American Championship", 300, "championship"], ["National Championship", 100, "championship"],
   ["Continental Series", 50, "championship"], ["Latin American Championship", 50, "championship"],
-  ["World Championship Celebration: Infinity", 20, null], ["World Championship Celebration: Infinity", 40, "worlds"],
-  ["Worlds Side Event", 80, null], ["Road to DLC Bangkok", 90, null], ["DLC Locals Season 3", 70, null],
+  ["World Championship Celebration: Infinity", 40, null], ["World Championship Celebration: Infinity", 70, "major"], ["Disney Lorcana World Championship", 40, "worlds"],
+  ["Worlds Side Event", 80, "major"], ["Worlds Side Event", 40, null], ["Road to DLC Bangkok", 90, "major"], ["DLC Locals Season 3", 70, "major"],
   ["Infinity Worlds Clash", 50, "worlds"], ["Disney Lorcana World Championship Qualifier", 50, "worlds"],
-  ["Networlds Meetup", 8, null], ["Friday Locals", 20, null], ["Friday Locals", 80, null], ["Friday Lorcana Night", 80, "major"],
-  ["Weekly Play Night", 100, null], ["DLC - Weekly Play Di/Do", 30, null],
-  ["CCQ Practice Session!", 30, null], ["Worlds Watch Party", 70, null],
+  ["Networlds Meetup", 8, null], ["Friday Locals", 20, null], ["Friday Locals", 80, "major"], ["Friday Lorcana Night", 80, "major"],
+  ["Weekly Play Night", 100, "major"], ["Weekly Play Night", 63, null], ["DLC - Weekly Play Di/Do", 30, null],
+  ["CCQ Practice Session!", 30, null], ["Worlds Watch Party", 70, "major"],
   ["Super Sealed Open", 63, null], ["Super Sealed Open", 64, "major"], ["", 0, null], [null, 70, "major"],
-  ["WORLD CHAMPIONSHIP CELEBRATION: INFINITY", 50, "worlds"],
+  ["WORLD CHAMPIONSHIP FINALS", 50, "worlds"],
 ];
 for (const [name, n, want] of CASES) ok(tierOf(name, n) === want, `JS tierOf(${JSON.stringify(name)}, ${n}) = ${tierOf(name, n)}, want ${want}`);
 
@@ -47,7 +47,7 @@ else {
 // SQL: the rph_event_tier() body must carry the JSON's patterns, threshold and order verbatim.
 const sql = readFileSync(root + "supabase/213_rph_profiles.sql", "utf8");
 const body = sql.slice(sql.indexOf("function public.rph_event_tier"), sql.indexOf("function public.player_profile"));
-const lit = [...body.matchAll(/p_name ~\* '([^']*)' then (null|'(\w+)')/g)].map((m) => [m[1], m[3] ?? null]);
+const lit = [...body.matchAll(/p_name ~\* '([^']*)'( or [^\n]*)? then (null|'(\w+)')/g)].map((m) => [m[1], m[4] ?? null]);
 const wantLit = [[RULES.exclude, null], ...RULES.tiers.map((t) => [t.pattern, t.tier])];
 ok(JSON.stringify(lit) === JSON.stringify(wantLit), "SQL rph_event_tier() patterns/order differ from live/profile_tier.json:\n" + JSON.stringify(lit));
 ok(body.includes(`< ${RULES.min_players_named} then null`), "SQL min_players_named differs from JSON");
@@ -89,6 +89,11 @@ if (!dbAvailable()) {
   ok(p.events.every((e, i) => i === 0 || p.events[i - 1].date >= e.date), "events not newest first");
   ok(p.events.every((e) => ["worlds", "championship", "dlc", "ccq", "major"].includes(e.tier)), "bad tier");
   ok(!p.events.some((e) => e.id === bad.id), "non-competitive event leaked into a profile");
+  // a registrant of the non-competitive event (likely with a profile of their own) must not see that event
+  for (const r of db.prepare("select user_id from registrations where event_id=? and user_id is not null limit 5").all(bad.id)) {
+    const q = await profile(r.user_id);
+    ok(!q || !q.events.some((e) => e.id === bad.id), "non-competitive event id " + bad.id + " appears in a registrant's profile");
+  }
   ok(p.player.handle === p.player.handles[0].handle, "handle != most recent handle");
   ok(p.summary.top8 <= p.summary.top32 && p.summary.top32 <= p.summary.events, "top8/top32 inconsistent");
   ok(!JSON.stringify(p).includes("account_name"), "account_name leaked");

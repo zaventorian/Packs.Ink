@@ -57,16 +57,16 @@ language sql
 immutable
 set search_path = public
 as $$
-  select case
-    when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event' then null
-    when coalesce(p_players, 0) < 32 then null
-    when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then 'worlds'
-    when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then 'championship'
-    when p_name ~* 'disney lorcana challenge|(^|[^a-z0-9])dlc([^a-z0-9]|$)' then 'dlc'
-    when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier' then 'ccq'
-    when coalesce(p_players, 0) >= 64 then 'major'
-    else null
-  end;
+  select coalesce(
+    -- name tiers: not excluded, and big enough that it is not a store's own event
+    case
+      when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist' or coalesce(p_players, 0) < 32 then null
+      when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then 'worlds'
+      when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then 'championship'
+      when p_name ~* 'disney lorcana challenge|(^|[^a-z0-9])dlc([^a-z0-9]|$)' then 'dlc'
+      when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier' then 'ccq'
+    end,
+    case when coalesce(p_players, 0) >= 64 then 'major' end);
 $$;
 
 -- One player's profile; null when the uid has no competitive results.
