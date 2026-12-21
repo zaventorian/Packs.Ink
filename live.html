@@ -86,6 +86,12 @@ a.lv-b{display:inline-block;text-decoration:none;color:inherit;border:1px solid 
 .lv-hero-links a{color:var(--text-dim);}
 .lv-hero .lv-prog{position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:0;margin:0;background:transparent;}
 .lv-hero .lv-clock{font-size:2.6rem;}
+/* Compact hero on every tab but Event: title, clock and round only. */
+.lv-hero.compact{padding-bottom:14px;margin-bottom:18px;}
+.lv-hero.compact .lv-tag,.lv-hero.compact .lv-ev-s,.lv-hero.compact .lv-hero-links{display:none;}
+.lv-hero.compact .lv-hero-main{margin-top:6px;align-items:center;}
+.lv-hero.compact .lv-ev-t{font-size:clamp(1.1rem,2.4vw,1.5rem);margin:0;}
+.lv-hero.compact .lv-clock{font-size:1.6rem;}
 .lv-wk{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;}
 .lv-wk a{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--border);color:var(--text-dim);text-decoration:none;background:var(--bg-solid);white-space:nowrap;}
 .lv-wk a.on{border-color:var(--accent);color:var(--accent);}
@@ -329,6 +335,8 @@ table.lv-t{width:100%;border-collapse:collapse;font-size:13.5px;}
   .lv-hero{margin:0 -12px 22px;border-radius:0 0 22px 22px;border-width:0 0 1px;padding:14px 16px 18px;}
   .lv-hero .lv-clock{font-size:2rem;}
   .lv-hero .lv-ev-t{font-size:1.45rem;}
+  .lv-hero.compact .lv-ev-t{font-size:1.1rem;}
+  .lv-hero.compact .lv-clock{font-size:1.35rem;}
   .lv-kpis{display:grid;grid-template-columns:1fr 1fr;row-gap:16px;}
   .lv-kpi:nth-child(odd){border-left:0;padding-left:0;}
   .lv-kpi-v{font-size:1.45rem;}

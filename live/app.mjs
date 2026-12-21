@@ -686,6 +686,8 @@ function roundLabel(m, g) {
   if (r.type === "cut") return E.bracket(m).find(b => b.g === g)?.label || `Top cut ${r.n}`;
   return `Round ${m.swissRounds.indexOf(r) + 1}`;
 }
+// A narrow column's label: "R7", "QF", "SF", "F", "Top 16".
+const shortRound = l => l.replace(/^Round /, "R").replace(/^Quarterfinals$/, "QF").replace(/^Semifinals$/, "SF").replace(/^Final$/, "F");
 const IDLE_MS = 4 * 36e5;
 // The last sign of life is the later of the round clock and the event's own update stamp: a
 // store can run the clock in round 1 and report five more rounds without it. Between phases
@@ -745,8 +747,11 @@ function renderEvent(app, q) {
   const where = [ev.store && ev.store.name, [ev.store && ev.store.city, ev.store && ev.store.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const players = (EV.data.regs || []).length || ev.starting || m.standings.length;
   loadSiblings(m);
+  // Overview carries the full hero; every other tab gets a compact one so the pairings or
+  // standings start near the top of a phone screen while the event is running.
+  const compact = tab !== "overview" && tab !== "weekend";
   app.innerHTML = `
-  <header class="lv-hero">
+  <header class="lv-hero${compact ? " compact" : ""}">
     <div class="lv-hero-top">
       <span class="lv-live"><span class="lv-dot ${st.live ? "on" : finished(ev) ? "" : "ok"}"></span>${esc(st.text)}</span>
       ${r && r.total && !finished(ev) ? `<span>${fmtN(r.reported)} / ${fmtN(r.total)} reported</span>` : ""}
@@ -1187,7 +1192,7 @@ function pairings(m, q) {
     <div class="lv-rep"><div><b>${fmtN(r.reported)}</b><span>Reported</span></div><div><b>${fmtN(r.total - r.reported)}</b><span>Left</span></div><div><b>${fmtN(r.total)}</b><span>Tables</span></div></div>
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="prQ" placeholder="Search a player or table" value="${esc(STATE.prQ)}" aria-label="Search pairings"></div>
     ${rows.some(x => x.mm[12] === "f") ? `<div class="lv-sub" style="margin-bottom:4px">★ feature match</div>` : ""}
-    ${shown.map(({ mm, mine }) => `<div class="lv-pr ${mine ? "me" : ""}"><span class="tb">${mm[12] === "f" ? "★" : ""}${mm[0] ?? ""}</span>
+    ${shown.map(({ mm, mine }) => `<div class="lv-pr ${mine ? "me" : ""}"><span class="tb">${mm[12] === "f" ? "★" : ""}${mm[0] > 0 ? mm[0] : ""}</span>
       ${side(mm[1], mm[2], mm[3], mm[7] === "a" || mm[7] === "y")}<span class="rs">${result(mm)}</span><span class="b">${side(mm[4], mm[5], mm[6], mm[7] === "b")}</span></div>`).join("")}
     ${!rows.length ? `<div class="lv-empty">No tables match.</div>` : ""}
     ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="prShow=${STATE.prShow + 200}">Show more (${rows.length - shown.length} left)</button>` : ""}
@@ -1299,7 +1304,7 @@ function followTab(m) {
   const here = Object.fromEntries(Object.keys(GROUPS).map(k => [k, follows.filter(f => (f.g || "watch") === k && m.players.has(f.uid)).length]));
   return `<div class="lv-card"><h2>Your players<span class="lv-hs">saved on this device</span></h2>
     <div class="lv-seg" style="margin-bottom:12px"><button class="${fg === "all" ? "on" : ""}" data-set="fwG=all">All · ${follows.length}</button>${Object.entries(GROUPS).map(([k, l]) => `<button class="${fg === k ? "on" : ""}" data-set="fwG=${k}">${l} · ${counts[k]}</button>`).join("")}</div>
-    <input class="lv-input" id="fwQ" placeholder="Find players in this event (a team tag finds the whole team)" value="${esc(STATE.fwQ)}" aria-label="Find players in this event">
+    <input class="lv-input" id="fwQ" placeholder="Search players or a team tag" value="${esc(STATE.fwQ)}" aria-label="Find players in this event">
     ${qq.length >= 2 ? (found.length ? `${found.length > 1 && found.length <= 40 ? `<div class="lv-row" style="margin:8px 0;flex-wrap:wrap"><span class="lv-sub">${found.length} match${found.length === 1 ? "" : "es"}: add all to</span>${Object.entries(GROUPS).map(([k, l]) => `<button class="lv-b" data-follow-all="${k}" data-list="${esc(JSON.stringify(found.map(p => [p.uid, p.name])))}">${l}</button>`).join("")}</div>` : ""}
       <ul class="lv-list" style="margin-top:6px">${found.slice(0, 15).map(p => {
       const s = playerStats(m, p.uid);
@@ -1678,7 +1683,7 @@ function showPlayer(uid, existing) {
       <div class="lv-stack">
         <div class="lv-card"><h2>Rounds</h2>${p.hist.length ? `<table class="lv-t lv-fit"><tbody>${p.hist.map(h => {
           const o = h.opp != null ? m.players.get(h.opp) : null;
-          return `<tr><td class="lv-muted" style="white-space:nowrap">${esc(roundLabel(m, h.g).replace("Round ", "R"))}</td><td class="lv-sub">${h.table != null ? "T" + h.table : ""}</td>
+          return `<tr><td class="lv-muted" style="white-space:nowrap">${esc(shortRound(roundLabel(m, h.g)))}</td><td class="lv-sub">${h.table > 0 ? "T" + h.table : ""}</td>
             <td class="lv-pl">${h.opp != null ? `<span data-player="${h.opp}" style="cursor:pointer">${pname(h.opp, h.oppName, (o && o.pair) || h.oppPair, { tap: false })}</span>` : `<span class="lv-muted">${h.res === "B" ? "Bye" : "No opponent"}</span>`}</td>
             <td class="n ${resClass(h.res)}">${esc(resText(h))}</td></tr>`;
         }).join("")}</tbody></table>` : `<div class="lv-empty">No rounds yet.</div>`}</div>
