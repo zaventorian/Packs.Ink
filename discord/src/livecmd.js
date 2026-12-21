@@ -328,13 +328,17 @@ async function followMany(it, ev, rows, deps) {
     })), "channel_id,rph_event_id,player_uid");
   }
   const names = (rs) => rs.map((r) => escMd(String(Array.isArray(r) ? r[1] : r))).slice(0, 25).join(", ");
-  return { content: "", embeds: [{
+  const confirm = { content: "", embeds: [{
     title: `Following ${add.length} player${add.length === 1 ? "" : "s"}`, url: liveUrl(ev.id), color: BRAND_COLOR,
     description: `<#${it.channel_id}> will get ${add.length ? names(add) : "no new players"} — table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`
       + (rows.length - add.length - over.length ? `\nAlready following: ${rows.length - add.length - over.length}.` : "")
       + (over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(over)}.` : ""),
     footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/live" },
   }], components: [] };
+  // The picker is private, so the confirmation is posted to the channel as a follow-up
+  // (interactions.js sends `_announce`), and the picker itself just says it is done.
+  // When nothing was added there is nothing for the channel to hear.
+  return add.length ? { content: "Done. Posted in the channel.", embeds: [], components: [], _announce: confirm } : confirm;
 }
 
 // ── saved teams (migration 214) ──────────────────────────────────────────

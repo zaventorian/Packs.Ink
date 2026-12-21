@@ -159,8 +159,17 @@ async function patchOriginal(it, deps, payload, { update = false } = {}) {
   const layout = (payload && payload._layout) || "embed";
   // The price history cardPayload already read, so the chart needn't read it again.
   const history = (payload && payload._history) || null;
-  if (payload && ("_layout" in payload || "_history" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; }
+  // A private reply (the /live picker) can hand the channel a public message of its own.
+  const announce = (payload && payload._announce) || null;
+  if (payload && ("_layout" in payload || "_history" in payload || "_announce" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; delete payload._announce; }
   const send = sender(deps);
+  if (announce) {
+    const r0 = await send("POST", webhookUrl(it, deps), announce);
+    if (!r0.ok) {
+      deps.log && deps.log("announce failed", r0.status);
+      payload = announce;   // never tell the clicker it was posted when it was not
+    }
+  }
   const orig = webhookUrl(it, deps) + "/messages/@original";
   // `attachments: []` on every plain edit: a card reply that switches from
   // its uploaded picture to the chart would otherwise keep the old file,

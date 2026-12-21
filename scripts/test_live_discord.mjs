@@ -34,6 +34,7 @@ const { liveCommand, liveRefusal, liveAutocomplete, findPlayer, liveComponent, l
 const { discordSender, supabaseStore } = await import(url("discord/src/livestore.js"));
 const { buildModel, bestOfPairs, standings } = await import(url("live/engine.mjs"));
 const { bestPairsChanges, resultsMessage } = await import(url("discord/src/live.js"));
+const { handleInteraction } = await import(url("discord/src/interactions.js"));
 
 let fails = 0, passes = 0;
 const ok = (c, m) => { if (c) passes++; else { fails++; console.log("FAIL " + m); } };
@@ -468,8 +469,26 @@ async function main() {
 
     const done = await liveComponent(pick(sel.custom_id, [9227, 24749, 38620]), deps2);
     eq(db2.tables.live_follows.length, 3, "J: submitting the menu follows the ticked players (9227 was already followed)");
-    ok(/Following 2 players/.test(done.embeds[0].title) && /Already following: 1/.test(done.embeds[0].description), `J: the answer counts new and already-followed (${done.embeds[0].title})`);
+    const said = done._announce;
+    ok(said && /Following 2 players/.test(said.embeds[0].title) && /Already following: 1/.test(said.embeds[0].description), `J: the confirmation counts new and already-followed (${said && said.embeds[0].title})`);
+    ok(/Posted in the channel/.test(done.content) && !done.embeds.length && !done.components.length, "J: the private picker is replaced by a short line, the confirmation goes to the channel");
     ok(db2.tables.live_follows.every((f) => f.channel_id === "C1" && f.guild_id === "G1" && f.discord_user_id === "U1"), "J: follow rows carry the channel, server and who asked");
+    // the Worker side: a follow-up POST (public: no ephemeral flag) THEN the picker is edited
+    {
+      const calls = [], jobs = [];
+      const hdeps = { ...deps2, appId: "APP", waitUntil: (p) => jobs.push(p), fetch: async (u, init) => { if (!/webhooks/.test(u)) return fetch(u, init); calls.push({ u, method: init.method, body: JSON.parse(init.body) }); return { ok: true, status: 200, json: async () => ({}), text: async () => "", clone() { return this; } }; } };
+      const db3 = fakeDb(); hdeps.db = db3;
+      const res = await handleInteraction({ ...pick(sel.custom_id, [9227, 24749]), type: 3, token: "TOK", application_id: "APP", id: "I1" }, hdeps);
+      await Promise.all(jobs);
+      ok(res.type === 6, "J: a pick is acknowledged as a deferred update");
+      ok(calls.length === 2 && calls[0].method === "POST" && /webhooks\/APP\/TOK$/.test(calls[0].u) && !((calls[0].body.flags || 0) & 64) && /Following 2 players/.test(calls[0].body.embeds[0].title), "J: the confirmation is a public follow-up (no ephemeral flag)");
+      ok(calls[1].method === "PATCH" && /@original$/.test(calls[1].u) && /Posted in the channel/.test(calls[1].body.content) && !("_announce" in calls[1].body), "J: the picker is then edited to a short line, with no internal fields sent");
+      const failing = [], fj = [];
+      const fdeps = { ...hdeps, db: fakeDb(), waitUntil: (p) => fj.push(p), fetch: async (u, init) => { if (!/webhooks/.test(u)) return fetch(u, init); failing.push({ method: init.method, body: JSON.parse(init.body) }); const okk = init.method !== "POST"; return { ok: okk, status: okk ? 200 : 403, json: async () => ({}), text: async () => "", clone() { return this; } }; }, sleep: async () => {} };
+      await handleInteraction({ ...pick(sel.custom_id, [9227, 24749]), type: 3, token: "TOK", application_id: "APP", id: "I2" }, fdeps);
+      await Promise.all(fj);
+      ok(failing.at(-1).method === "PATCH" && /Following 2 players/.test(failing.at(-1).body.embeds[0].title), "J: if the channel post is refused the picker shows the confirmation instead, never a false 'posted'");
+    }
     const fwd = await liveComponent(pick(sel.custom_id, [9227], { guild_id: undefined }), deps2);
     ok(/in a server/.test(fwd.content), "J: a menu submitted outside a server is refused");
 
