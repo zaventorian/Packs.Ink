@@ -93,9 +93,10 @@ export const COMMANDS = [
     description: "Follow a tournament live: standings, cut line, and your friends' tables and results",
     options: [
       { type: 1, name: "event", description: "An event right now: round, top of the standings, the cut line", options: [liveEventOpt(), privOpt] },
-      { type: 1, name: "follow", description: "Post a player's table and result here every round", options: [
+      { type: 1, name: "follow", description: "Post players' tables and results here every round: one by name, or search and tick several", options: [
         liveEventOpt(),
-        { type: 3, name: "player", required: true, autocomplete: true, max_length: 100, description: "The handle they show at the event" }] },
+        { type: 3, name: "player", autocomplete: true, max_length: 100, description: "One player: the handle they show at the event" },
+        { type: 3, name: "players", max_length: 200, description: "Several: names or a team tag, separated by commas. You tick who to follow" }] },
       { type: 1, name: "unfollow", description: "Stop following a player in this channel", options: [
         { type: 3, name: "player", required: true, autocomplete: true, max_length: 100, description: "Who to stop following" }] },
       { type: 1, name: "following", description: "Who this channel follows, with their record and table right now", options: [privOpt] },
@@ -104,8 +105,21 @@ export const COMMANDS = [
         { type: 5, name: "round_summary", description: "A summary when each round completes (default on)" },
         { type: 5, name: "top_tables", description: "Include the top tables (default on)" },
         { type: 5, name: "cut_line", description: "Include the cut line (default on)" },
-        { type: 5, name: "final", description: "Post the winner and final standings (default on)" }] },
+        { type: 5, name: "final", description: "Post the winner and final standings (default on)" },
+        { type: 5, name: "best_pairs", description: "Post when the best player of an ink pair changes after a Swiss round (default off)" }] },
       { type: 1, name: "unfeed", description: "Stop an event's feed in this channel (managers)", options: [liveEventOpt()] },
+      { type: 2, name: "team", description: "Saved teams: follow your whole group in an event, with a recap after every round", options: [
+        { type: 1, name: "save", description: "Save a team: search an event's players and tick who is on it", options: [
+          { type: 3, name: "name", required: true, max_length: 24, description: "Team name (1 to 24 letters, numbers, spaces)" },
+          liveEventOpt(),
+          { type: 3, name: "players", max_length: 200, description: "Names or a team tag, separated by commas (default: who this channel follows in that event)" }] },
+        { type: 1, name: "watch", description: "Follow every team member registered in an event here, with a recap after each round", options: [
+          liveTeamOpt(), liveEventOpt(),
+          { type: 5, name: "recap", description: "Post a recap of the team after each round (default on)" }] },
+        { type: 1, name: "unwatch", description: "Stop watching a team in an event here, and drop the follows it added", options: [liveTeamOpt(), liveEventOpt()] },
+        { type: 1, name: "list", description: "The teams saved in this server" },
+        { type: 1, name: "delete", description: "Delete a saved team", options: [liveTeamOpt()] },
+      ] },
     ],
   },
   {
@@ -128,6 +142,9 @@ export const COMMANDS = [
 
 function liveEventOpt() {
   return { type: 3, name: "event", required: true, max_length: 200, description: "The Ravensburger Play event link, or its number" };
+}
+function liveTeamOpt() {
+  return { type: 3, name: "team", required: true, autocomplete: true, max_length: 24, description: "A team saved in this server" };
 }
 function channelOpt() {
   return { type: 7, name: "channel", description: "Channel (default: this one)", channel_types: [0, 5] };

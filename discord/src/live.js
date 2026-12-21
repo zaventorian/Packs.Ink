@@ -5,7 +5,7 @@
 //
 // Names shown are the RPH event handles only (what a player shows at the
 // event), never an account name — live/rph.mjs already drops those.
-import { buildModel, standings, cutLine, recordStr, pairLabel, bracket } from "../../live/engine.mjs";
+import { buildModel, standings, cutLine, recordStr, pairLabel, bracket, bestOfPairs } from "../../live/engine.mjs";
 import { escMd } from "./text.js";
 import { BRAND_COLOR, SITE, fitLines } from "./embeds.js";
 
@@ -13,6 +13,8 @@ export const DEFAULT_LIVE_BASE = "https://packs.ink";
 // The page reads its state from the query (/live?e=<id>); /live/<id> is not a route.
 export const liveUrl = (eventId) => `${SITE}/live?e=${eventId}`;
 export const FINISHED = "EVENT_FINISHED";
+// Followed players per channel per event: one message has to fit them all (a Discord embed is 4,096 characters).
+export const MAX_FOLLOWS_PER_EVENT = 25;
 
 // "1254365", "https://packs.ink/live?e=1254365", an RPH link ".../events/1254365/"
 export function parseEventRef(s) {
@@ -199,7 +201,10 @@ export function resultsMessage(model, r, uids) {
     const p = model.players.get(uid);
     const h = p && p.hist.find((x) => x.g === r.g);
     if (!h || h.res === "P") continue;
-    const opp = h.opp != null ? `vs ${bold(h.oppName || nameOf(model, h.opp))}` : "";
+    // The opponent's ink pair (when the event shows them) and the record they came in with.
+    const oppRec = r.type === "swiss" && h.opp != null ? recAt(model, r.g - 1, h.opp) : "";
+    const oppTag = h.opp != null && (h.oppPair || oppRec) ? ` (${[h.oppPair ? pairLabel(h.oppPair) : "", oppRec].filter(Boolean).join(", ")})` : "";
+    const opp = h.opp != null ? `vs ${bold(h.oppName || nameOf(model, h.opp))}${oppTag}` : "";
     const sc = gameScore(h.games);
     let icon, verb, tail = "";
     if (h.res === "W") { icon = "✅"; verb = "won"; } else if (h.res === "D") { icon = "🤝"; verb = h.id ? "drew (intentional draw)" : "drew"; } else { icon = "❌"; verb = "lost"; }
@@ -297,5 +302,122 @@ export function finalMessage(model, followed = []) {
     title: `${String(ev.name || "Event").slice(0, 200)} — final`, url: liveUrl(ev.id), color: BRAND_COLOR,
     description: lines.join("\n"), fields,
     footer: footer(ev.id, f.source === "swiss" ? "Winner by Swiss standings" : ""),
+  }] };
+}
+
+// ── teams ────────────────────────────────────────────────────────────────
+/**
+ * The follow rows that put a saved team's members into a channel for one event: the ones
+ * registered in the roster (`regs`), not followed there yet, up to `cap` followed in all.
+ * Pure. `have` is the set of uids (as strings) the channel already follows in this event.
+ */
+export function teamFollowRows({ regs, members, have, cap = MAX_FOLLOWS_PER_EVENT, eventId, channelId, guildId, userId, teamId = null }) {
+  const roster = new Map((regs || []).filter((r) => r[0] != null).map((r) => [String(r[0]), r]));
+  const rows = [], missing = [], over = [];
+  let count = have.size, inEvent = 0;
+  for (const m of members || []) {
+    const r = roster.get(String(m.player_uid));
+    if (!r) { missing.push(m.player_handle); continue; }
+    inEvent++;
+    if (have.has(String(m.player_uid))) continue;
+    if (count >= cap) { over.push(String(r[1] || m.player_handle)); continue; }
+    count++;
+    rows.push({
+      discord_user_id: String(userId || ""), guild_id: String(guildId || ""), channel_id: String(channelId),
+      rph_event_id: Number(eventId), player_uid: Number(m.player_uid), player_handle: String(r[1] || m.player_handle).slice(0, 80),
+      ...(teamId != null ? { team_id: Number(teamId) } : {}),
+    });
+  }
+  return { rows, missing, over, inEvent };
+}
+
+// A player's round in a few words: who beat them, who they beat, their pair and the score.
+function roundPhrase(model, r, h) {
+  if (h.res === "B") return "bye";
+  if (h.res === "P") return "not reported yet";
+  const opp = h.opp != null ? bold(h.oppName || nameOf(model, h.opp)) : "no opponent";
+  const pair = h.oppPair ? ` (${pairLabel(h.oppPair)})` : "";
+  const sc = gameScore(h.games);
+  const verb = h.res === "W" ? `Won ${sc} vs` : h.res === "D" ? `Drew ${sc} with` : `Lost ${sc} to`;
+  return `${verb.replace(/\s+/g, " ")} ${opp}${pair}`;
+}
+
+/** One team member's line for the end-of-round recap, or null when they had no table this round. */
+function recapLine(model, r, uid) {
+  const p = model.players.get(uid);
+  const h = p && p.hist.find((x) => x.g === r.g);
+  if (!h) return null;
+  let tail;
+  if (r.type === "swiss") {
+    const now = standAt(model, r.g).by.get(uid);
+    const was = r.g > 1 ? standAt(model, r.g - 1).by.get(uid) : null;
+    const move = now && was ? (was.rank > now.rank ? ` (up ${was.rank - now.rank})` : was.rank < now.rank ? ` (down ${now.rank - was.rank})` : " (no change)") : "";
+    tail = ` · ${now ? recordStr(now) : "0-0"}${now ? ` · #${now.rank}${move}` : ""}${p.dropped ? " · dropped" : ""}`;
+  } else {
+    const isFinal = seated(model.rounds.find((x) => x.g === r.g) || r) === 1;
+    tail = h.res === "W" ? (isFinal ? " — wins the event" : " — advances") : h.res === "L" ? (isFinal ? " — finalist" : " — out") : "";
+  }
+  return `${bold(p.name)} — ${roundPhrase(model, r, h)}${tail}`;
+}
+
+/**
+ * End-of-round recap for the saved teams a channel watches: per team its round tally, then each
+ * member's result, who they lost to (with that player's ink pair when shown), record, rank and move.
+ * `teams` is [{name, uids}] of the members registered in this event.
+ */
+export function recapMessage(model, r, teams) {
+  const blocks = [];
+  for (const t of teams || []) {
+    const lines = [], idle = [];
+    let w = 0, l = 0, d = 0;
+    for (const uid of t.uids) {
+      const line = recapLine(model, r, uid);
+      const h = (model.players.get(uid) || { hist: [] }).hist.find((x) => x.g === r.g);
+      if (!line) { idle.push(nameOf(model, uid)); continue; }
+      if (h.res === "W") w++; else if (h.res === "L") l++; else if (h.res === "D") d++;
+      lines.push(line);
+    }
+    if (!lines.length) continue;
+    const tally = [`${w} won`, `${l} lost`, d ? `${d} drew` : ""].filter(Boolean).join(", ");
+    blocks.push([`**${esc(t.name)}** — this round ${tally}`, ...lines, idle.length ? `*Not in this round: ${idle.slice(0, 8).map(esc).join(", ")}${idle.length > 8 ? ` and ${idle.length - 8} more` : ""}*` : ""].filter(Boolean).join("\n"));
+  }
+  if (!blocks.length) return null;
+  const ev = model.event;
+  return { embeds: [{
+    title: `${roundLabel(model, r)} team recap`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: fitLines(blocks.join("\n\n").split("\n"), 3800),
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
+// ── best of each ink pair ────────────────────────────────────────────────
+/**
+ * Who leads each ink pair after Swiss round r, against the round before: the pairs whose best
+ * finisher changed. Reads the engine's bestOfPairs on the standings through each round.
+ * Null for the first Swiss round (it only sets the baseline), for a cut round, and when nothing
+ * changed or the event does not show ink pairs.
+ */
+export function bestPairsChanges(model, r) {
+  if (r.type !== "swiss" || !model.swissRounds.length || model.swissRounds[0].g === r.g) return null;
+  const at = (g) => bestOfPairs({ ...model, standings: standAt(model, g).rows });
+  const prev = new Map(at(r.g - 1).map((b) => [b.pair, b]));
+  const out = at(r.g).filter((b) => { const was = prev.get(b.pair); return was && was.uid !== b.uid; })
+    .map((b) => ({ ...b, was: prev.get(b.pair) }));
+  return out.length ? out : null;
+}
+
+export function bestPairsMessage(model, r) {
+  const ch = bestPairsChanges(model, r);
+  if (!ch) return null;
+  const by = standAt(model, r.g).by;
+  const lines = ch.map((b) => {
+    const old = by.get(b.was.uid);
+    return `${pairLabel(b.pair)} — ${bold(b.name)} (${b.record}, #${b.rank}) takes the lead from ${bold(b.was.name)}${old ? ` (${recordStr(old)}, #${old.rank})` : ""}`;
+  });
+  const ev = model.event;
+  return { embeds: [{
+    title: `${roundLabel(model, r)} best of each ink pair`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: `The best finisher of ${ch.length === 1 ? "an ink pair has" : `${ch.length} ink pairs have`} changed.\n` + fitLines(lines, 3600),
+    footer: footer(ev.id, ev.name),
   }] };
 }

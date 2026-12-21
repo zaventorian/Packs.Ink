@@ -13,7 +13,7 @@ import { setNumber, setQuery, setScore } from "./resolver.js";
 import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
 import * as DK from "./decks.js";
-import { liveCommand, liveRefusal, liveAutocomplete } from "./livecmd.js";
+import { liveCommand, liveRefusal, liveAutocomplete, liveComponent, liveEphemeral, parseLiveId } from "./livecmd.js";
 import { sender, DISCORD_API, EPHEMERAL, QUIET } from "./send.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
@@ -105,8 +105,7 @@ function command(it, deps) {
     case "live": {
       const no = liveRefusal(it, deps);
       if (no) return instant(no, true);
-      const sub = (o[0] && o[0].name) || "";
-      return deferred(it, deps, ["event", "following"].includes(sub) && !!optVal((o[0] && o[0].options) || [], "private", false), () => liveCommand(it, deps));
+      return deferred(it, deps, liveEphemeral(it), () => liveCommand(it, deps));
     }
     case "kaylee": return instant(kayleeStats(), priv);
     case "help": return { type: R_.MESSAGE, data: { ...E.helpMessage(deps.commandIds), flags: EPHEMERAL, allowed_mentions: QUIET } };
@@ -390,6 +389,9 @@ function component(it, deps) {
     if (!deps.R.sets[st.si]) return { type: R_.MESSAGE, data: { content: "That set is gone from the catalog.", flags: EPHEMERAL } };
     return instant(setReplyAt(st.si, deps), eph);
   }
+  // /live follow players: / team save: — the players ticked in the menu. It edits the private menu
+  // message into the answer; the menu is refused here before any read if the asker can't act.
+  if (parseLiveId(id)) return deferredUpdate(it, deps, () => liveComponent(it, deps));
   // /decks: a page of the list, or the decks picked from it.
   const dl = DK.parseListId(id);
   if (dl) return deferredUpdate(it, deps, () => DK.decksList(deps, dl, dl.page));

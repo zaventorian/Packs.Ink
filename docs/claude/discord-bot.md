@@ -815,6 +815,70 @@ The site side (`live/*.mjs`, `/live-api`) is on branch `live/events`; this is th
 - Cron + this feature switch on harmlessly: with no `DISCORD_BOT_TOKEN`/`SUPABASE_SERVICE_KEY`
   or without migration 212, `scheduled()` returns quietly. Setup steps: `discord/README.md`.
 
+### 2026-12-21: /live bulk follow, saved teams, team recap, best-of-pair (branch live/discord-teams, NOT deployed)
+
+Zaven: name the people you want to track (search the list, pick teammates, tick as many as you
+want), get end-of-round updates with how they are doing and who they lost to, and per-match
+insight as soon as a result is in. Needs migration `supabase/214_live_teams.sql` (NOT applied,
+needs 212) and a re-register of the commands (`discord/tools/register_commands.mjs`).
+
+- **Bulk follow**: `/live follow event:<id> players:<text>`. A select menu cannot search and holds
+  25 options, so the search is the `players:` text: names or a team tag separated by commas, matched
+  against the event roster (per term an exact handle wins, else every handle containing it).
+  The reply is PRIVATE and carries one multi-select (custom_id `lv|f|<event>`, all matches ticked,
+  at most 25, "N more matched" asks to narrow); submitting it follows the ticked players
+  (`liveComponent`, routed from `interactions.js` by `parseLiveId`). It re-reads the event, so only
+  registered uids are followed, and keeps the 25-per-channel-per-event cap (`MAX_FOLLOWS_PER_EVENT`,
+  now defined in `live.js`; the left-out names are listed). `player:` (autocomplete, one player)
+  is unchanged and now optional.
+- **Teams** (`/live team save | watch | unwatch | list | delete`, a subcommand GROUP; `liveSub()`
+  is the one place that resolves `{name: "team save", options}`). Teams are per SERVER
+  (`live_teams`, unique on `name_key = lower(name)`, 10 a server, 25 members): any member can save
+  one, only its creator or someone with Manage Channels can replace or delete it. `save` takes
+  `players:` through the same picker (custom_id `lv|s|<event>|<name>`; the name is validated to
+  `TEAM_NAME_RE`, no `|`, so it can ride in the id and no empty team is created if the menu is
+  abandoned) or, with no `players:`, saves who the channel follows in that event.
+- **Attach**: `/live team watch team event [recap]` writes a `live_team_watches` row and follows
+  every member registered in that event (`teamFollowRows`, pure, shared with the poller; follows
+  carry `team_id`). `unwatch` removes the watch and only the follows the team added (a player
+  someone followed by hand keeps their row: the insert is insert-if-absent). `/live event` does
+  not attach anything (it is read-only and works in DMs).
+- **No cheap "which events is this player in"** (probed 12/21): the Play Hub's `events/` list
+  ignores every user filter (`registered_user`, `user_id`, `participant`... all returned the full
+  count) and `users/<id>/...` and registration routes 404 unauthenticated. So there is no
+  auto-attach from a player lookup, and the bot does NOT scan running events (an event roster is
+  ~17 Play Hub calls inside the site Worker). Instead the poller reads each WATCHED event's roster
+  anyway (`api.event`, one bot subrequest, edge-cached 30 s) and follows any member who has
+  registered since (`store.attach`, one insert only when someone new appears), before the
+  event-started check so round 1's pairing reaches them. Never after the event is over.
+- **Recap** (`recapMessage`): a channel with a team watch (`options.recap`, default on) gets ONE
+  post when a round completes: per team a tally ("this round 5 won, 2 lost"), then each member:
+  `Lost 0-2 to **Opp** (Ruby/Steel) · 4-1 · #12 (down 3)`; cut rounds say advances/out. Members with
+  no table are listed as not in that round. Key `live:<ev>:recap:<ch>:<round>`. In a channel that
+  also has a feed the summary DROPS its "Followed here" block, since the recap carries it.
+- **Per-match insight**: `resultsMessage` (posts as results come in) now adds the opponent's ink
+  pair and the record they came in with: `vs **Opp** (Ruby/Steel, 4-1)`.
+- **Best of each ink pair** (`/live feed ... best_pairs:true`, default OFF, an opt-in read as
+  `=== true` because an old feed row has no key and `on()` reads a missing key as on): after a
+  Swiss round completes, `bestPairsMessage` posts the pairs whose best finisher changed, using the
+  engine's `bestOfPairs` on the standings through round g and g-1 (the engine is untouched).
+  The first Swiss round is the baseline and posts nothing; an event that hides ink pairs says
+  nothing. **A builder that returns nothing is CLAIMED, not retried**: the recap and best-of-pair
+  items are `quiet`, so a "no change" round claims its key (`live:<ev>:best:<ch>:<round>`) and the
+  next tick doesn't plan it again (otherwise the whole event would be re-read every minute).
+- **Cost per tick** vs the 12/20 numbers: +1 Supabase read (the watches, embedded team + members,
+  `[]` if 214 is missing so a bot on 212 alone keeps working). A due round adds NO Play Hub
+  calls (recap/best share the memoised standings of the summary); a new member adds one insert; a
+  message is still claim + send + record. CPU on the 345-player replay, cold: recap ~17 ms (it
+  builds the standings through g and g-1, which the summary and best-of-pair then reuse), best-of-pair
+  ~3 ms; the free plan's ~10 ms cron limit was already exceeded by a due tick, so the "big events
+  want Workers Paid" note stands.
+- Guard: `scripts/test_live_discord.mjs` sections J (bulk follow), K (teams), L (poller: attach, late
+  registrant, recap, best-of-pair), M (results line) and the adapter checks.
+- Open for Zaven: emoji in the existing result/final posts (left as they were; nothing new uses any),
+  whether `/live feed` should also attach watched teams, and whether to auto-watch a team on events
+  matched by a store or name pattern.
+
 ### 2026-12-07: /events near a place pages through everything
 
 Zaven: "it says and X more but you can't click and see more" (Set Championships near him stopped at ~10). The RPC was asked for 15 SCs / 15 prereleases / 40 weekly series, and a list stopped at 12 lines or 1,000 characters with a dead-end "…and N more". Now `EVENT_MAX_SERIES` is 400 per kind (Chicago at 100 mi: 39 SC, 56 prerelease, 117 weekly, ~200 KB in all), one query per kind at the chosen radius (the nearer-radius rings existed only because of the 40 cap), and one kind alone is paged `EVENT_PAGE` (10) at a time with Previous/Next: custom_id `e|p|…|<kind>|<page>|<label>` (page before the free-text label; `k`/`r` ids are unchanged). Everything stays a summary whose "…and N more" names the button with the rest. A page that runs past 1,024 characters continues in a field with an invisible name. Guard: walking Next reaches every event once. The calendar (DLCs/CCQs, no place) was already paged; with `near:` it narrows to that place's region, and (Zaven 12/10: "Region, labeled") a region that hides some now says so: "Showing North America: 5 of 14 DLCs — pick Everywhere in Region for all" (`calendarMessage`'s `everywhere` count).

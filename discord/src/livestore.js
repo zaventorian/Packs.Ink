@@ -5,7 +5,7 @@ import { sender, DISCORD_API } from "./send.js";
 import { makeLiveApi, DEFAULT_LIVE_BASE } from "./live.js";
 import { pollLive } from "./livepoll.js";
 
-export const T = { follows: "live_follows", feeds: "live_feeds", posts: "live_posts" };
+export const T = { follows: "live_follows", feeds: "live_feeds", posts: "live_posts", teams: "live_teams", members: "live_team_members", watches: "live_team_watches" };
 const tableMissing = (e) => e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01");
 const quoted = (keys) => `in.(${keys.map((k) => `"${String(k).replace(/"/g, "")}"`).join(",")})`;
 
@@ -14,6 +14,22 @@ export function supabaseStore(db) {
   return {
     follows: () => db.getService(T.follows, { select: "channel_id,rph_event_id,player_uid,player_handle,created_at", order: "id.asc", limit: 1000 }),
     feeds: () => db.getService(T.feeds, { select: "channel_id,rph_event_id,options", order: "id.asc", limit: 1000 }),
+    // Saved-team watches with their team's members (migration 214). Without that migration: none,
+    // so a bot on 212 alone keeps following and feeding.
+    async watches() {
+      try {
+        const rows = await db.getService(T.watches, {
+          select: "channel_id,guild_id,rph_event_id,team_id,options,created_by,team:live_teams(name,members:live_team_members(player_uid,player_handle))",
+          order: "id.asc", limit: 1000,
+        });
+        return (rows || []).filter((w) => w.team).map((w) => ({ ...w, name: w.team.name, members: w.team.members || [] }));
+      } catch (e) {
+        if (tableMissing(e)) return [];
+        throw e;
+      }
+    },
+    // Follows that don't exist yet; one a person already added by hand keeps its row.
+    async attach(rows) { if (rows.length) await db.insertIgnore(T.follows, rows, "channel_id,rph_event_id,player_uid"); },
     async done(ids) {
       const rows = await db.getService(T.posts, { select: "key", key: quoted(ids.map((i) => `live:${i}:done`)), limit: 1000 });
       return new Set((rows || []).map((r) => r.key.split(":")[1]));
