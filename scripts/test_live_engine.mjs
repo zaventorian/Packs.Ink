@@ -82,6 +82,30 @@ ok(route("/live-api/deck/7aaca258-7aa3-4b10-bfb5-3d6dd1d52907")?.kind === "deck"
 for (const bad of ["/live-api/event/../users", "/live-api/event/1?x", "/live-api/rph/anything", "/live-api/deck/not-a-uuid",
   "/live-api/event/12345678901", "/live-api/", "/live-api/events/1"]) ok(route(bad) === null, `route should refuse ${bad}`);
 
+// Search / batch decks: strict input, nothing else gets through to RPH's query string.
+{
+  const sp = q => new URLSearchParams(q);
+  ok(route("/live-api/search", sp("q=Pastimes"))?.kind === "search", "route search");
+  ok(route("/live-api/search", sp("q=Pastimes&from=2026-12-17&to=2026-12-21"))?.from === "2026-12-17", "route search dates");
+  for (const bad of ["q=ab", "q=a%26b%3Dc&x", "q=Pastimes&from=yesterday", "q=" + "x".repeat(61), "q=x%3Fpage%3D2", "q=%23hash"])
+    ok(route("/live-api/search", sp(bad)) === null, `search should refuse ${bad}`);
+  const u = "7aaca258-7aa3-4b10-bfb5-3d6dd1d52907";
+  ok(route(`/live-api/decks/${u},${u}`)?.ids.length === 2, "route decks batch");
+  ok(route(`/live-api/decks/${Array(31).fill(u).join(",")}`) === null, "decks batch capped at 30");
+  ok(route("/live-api/recent")?.kind === "recent", "route recent");
+}
+
+// Cut rounds are named by players seated, because RPH lists a cut round only once it is paired.
+{
+  const fx = JSON.parse(readFileSync(join(root, "live/test/fixtures", "ccq_1325866.json"), "utf8"));
+  const ev = structuredClone(fx.event);
+  const cut = ev.phases.find(p => p.type === "cut");
+  const first = cut.rounds[0];
+  cut.rounds = [first]; // only the quarterfinals listed so far
+  const m = buildModel({ event: ev, regs: fx.regs, rounds: { [first.id]: fx.rounds[first.id] } });
+  ok(bracket(m)[0].label === "Quarterfinals", `lazily listed first cut round reads Quarterfinals, got ${bracket(m)[0].label}`);
+}
+
 // Match mapping.
 {
   const rel = (id, order) => ({ player_order: order, player: { id }, user_event_status: { best_identifier: "x" + id,

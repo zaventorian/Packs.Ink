@@ -456,15 +456,20 @@ export function bestOfPairs(model) {
 
 /** Top-cut bracket: rounds of single elimination with each match's two players and result. */
 export function bracket(model) {
+  const ph = (model.event.phases || []).find(p => p.type === "cut");
+  const planned = Math.max(model.cutRounds.length, (ph && ph.rounds_planned) || 0);
   return model.cutRounds.map(r => ({
     g: r.g, n: r.n, status: r.status,
-    label: cutRoundLabel(r, model.cutRounds.length, model.cutRounds.indexOf(r)),
+    label: cutRoundLabel(r, planned, model.cutRounds.indexOf(r)),
     matches: (r.matches || []).map(m => ({ table: m[0], a: m[1], aName: m[2], b: m[4], bName: m[5], res: m[7], gw: m[8], gl: m[9] })),
   }));
 }
-function cutRoundLabel(r, n, i) {
-  const left = n - i; // rounds remaining including this one
-  return left === 1 ? "Final" : left === 2 ? "Semifinals" : left === 3 ? "Quarterfinals" : `Top ${2 ** left}`;
+// RPH lists a cut round only once it is paired, so its position in the list says nothing about
+// how deep it is. Name it by the players seated in it; fall back to the planned round count.
+function cutRoundLabel(r, planned, i) {
+  const seated = (r.matches || []).filter(m => m[1] != null && m[4] != null).length;
+  const left = seated ? Math.round(Math.log2(seated)) + 1 : planned - i; // rounds left including this one
+  return left <= 1 ? "Final" : left === 2 ? "Semifinals" : left === 3 ? "Quarterfinals" : `Top ${2 ** left}`;
 }
 
 /** Card-level stats once lists are public: play rate, average copies, win rate with/without. */
