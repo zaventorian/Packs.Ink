@@ -14,6 +14,7 @@ import { route, serve } from "../live/rph.mjs";
 import { profile, search, h2h, season } from "./live_profiles.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
+import { pklistsRoute, loadPkLists } from "../live/pklists.mjs";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
 
@@ -58,7 +59,7 @@ function toClient(res) {
 // keeps answering with the last copy, for up to `keep`, while one background fetch replaces it,
 // so nobody waits on the walk once a colo has a copy. Event and round data are not in here: a
 // page polls those every 30 s and must not be handed a stale round twice.
-const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400 };
+const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
@@ -67,15 +68,19 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
   // Paper meta (live/paper.mjs): Packs.Ink's own tournament results, not the Play Hub.
   const pp = paperRoute(url.pathname, url.searchParams);
+  // Decklists Packs.Ink holds for the event's days (live/pklists.mjs), for events whose lists
+  // the Play Hub keeps private.
+  const kp = pklistsRoute(url.pathname, url.searchParams);
   const sm = url.pathname === "/live-api/season" ? seasonDates(url.searchParams.get("from"), url.searchParams.get("to")) : null;
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
-  const r = pp ? { kind: "paper", ...pp } : pm || hm || sm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || sm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
   const canon = new URL(url.pathname, url.origin);
   if (r && r.kind === "search") { canon.searchParams.set("q", r.q); if (r.from) canon.searchParams.set("from", r.from); if (r.to) canon.searchParams.set("to", r.to); }
   if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
+  if (kp) canon.searchParams.set("date", kp.date);
   if (sm) { canon.searchParams.set("from", sm.from); canon.searchParams.set("to", sm.to); }
   if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
@@ -105,6 +110,13 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
   if (r && r.kind === "paper") {
     try {
       return reply(await loadPaper(r, sbGet), 200, 6 * 3600, STALE_OK.paper);
+    } catch {
+      return reply({ error: 502 }, 502, 0);
+    }
+  }
+  if (r && r.kind === "pklists") {
+    try {
+      return reply(await loadPkLists(r, sbGet), 200, 3600, STALE_OK.pklists);
     } catch {
       return reply({ error: 502 }, 502, 0);
     }

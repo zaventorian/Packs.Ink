@@ -16,6 +16,7 @@ import { join, extname, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { route, serve } from "../rph.mjs";
 import { paperRoute, loadPaper } from "../paper.mjs";
+import { pklistsRoute, loadPkLists } from "../pklists.mjs";
 import { seasonDates } from "../profile_stats.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -164,12 +165,13 @@ createServer(async (req, res) => {
   }
   // Paper meta: Packs.Ink's own tournament results, read with the site's public key.
   const pp = paperRoute(url.pathname, url.searchParams);
-  if (pp) {
-    const key = `paper:${pp.f}:${pp.before}`;
+  const kp = pklistsRoute(url.pathname, url.searchParams);
+  if (pp || kp) {
+    const key = pp ? `paper:${pp.f}:${pp.before}` : `pklists:${kp.date}`;
     let hit = answers.get(key);
     if (!hit || Date.now() - hit.t > 600e3) {
       try {
-        const body = await loadPaper(pp, async path => {
+        const body = await (pp ? loadPaper : loadPkLists)(pp || kp, async path => {
           const r = await fetch("https://umwqowkiatjjltologrd.supabase.co/rest/v1/" + path, { headers: { apikey: "sb_publishable_B2qq0Dsfij-7X2CZSxl2uQ_7PWc6Ob0", Accept: "application/json" } });
           if (!r.ok) throw new Error("sb " + r.status);
           return r.json();

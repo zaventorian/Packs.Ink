@@ -15,6 +15,7 @@
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
 import { paperQueryFor } from "./paper.mjs";
+import { pickTournament, matchPlayers, pkDeckUrl } from "./pklists.mjs";
 import * as PS from "./profile_stats.mjs";
 
 // ---------------------------------------------------------------------------------------
@@ -288,13 +289,13 @@ document.addEventListener("click", e => {
 // ---------------------------------------------------------------------------------------
 // event state + polling
 const EV = { id: null, data: null, done: new Set(), model: null, fetched: 0, loading: false, error: null,
-  odds: new Map(), oddsBusy: false, decks: {}, deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, prevStandings: null };
+  odds: new Map(), oddsBusy: false, decks: {}, deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, pk: null, prevStandings: null };
 let pollTimer = null;
 
 async function openEvent(id) {
   if (EV.id === id && EV.data) return;
   Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, odds: new Map(), oddsFailed: null, decks: {},
-    deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, prevStandings: null });
+    deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, pk: null, prevStandings: null });
   await refreshEvent(true);
 }
 
@@ -749,6 +750,7 @@ function renderEvent(app, q) {
   const where = [ev.store && ev.store.name, [ev.store && ev.store.city, ev.store && ev.store.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const players = (EV.data.regs || []).length || ev.starting || m.standings.length;
   loadSiblings(m);
+  loadPk(m);
   // Overview carries the full hero; every other tab gets a compact one so the pairings or
   // standings start near the top of a phone screen while the event is running.
   const compact = tab !== "overview" && tab !== "weekend";
@@ -801,6 +803,28 @@ function renderNav(m, tabs, tab) {
 }
 
 // The rest of the weekend at the same store (side events, CCQ, the other main event).
+// Decklists Packs.Ink holds for this event (live/pklists.mjs: the inkDecks import and uploads),
+// for players whose list the Play Hub keeps private. Loaded once per event open.
+function loadPk(m) {
+  if (EV.pk != null) return;
+  const ev = m.event, date = String(ev.start || "").slice(0, 10);
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || Date.parse(ev.start) > Date.now()) { EV.pk = "none"; return; }
+  EV.pk = "loading";
+  const id = EV.id;
+  getJSON(`/pklists?date=${date}`)
+    .then(d => {
+      if (EV.id !== id) return;
+      const regs = EV.data.regs || [];
+      const t = pickTournament(d && d.tournaments, { name: `${ev.name} ${(ev.store && ev.store.city) || ""}`, start: ev.start, players: ev.starting || regs.length });
+      EV.pk = t ? { t, byUid: matchPlayers(regs.map(r => ({ uid: r[0], name: r[1] })), t.rows) } : "none";
+      if (t && EV.pk.byUid.size) rerender();
+    })
+    .catch(() => { if (EV.id === id) EV.pk = "none"; });
+}
+const pkRow = uid => (EV.pk && EV.pk.byUid && EV.pk.byUid.get(uid)) || null;
+// The pair from a Packs.Ink list, as the engine keys it ("amber-steel"), when the Play Hub hid it.
+const pkPair = uid => { const r = pkRow(uid); return r && r.inks.length === 2 ? [...r.inks].sort().join("-") : null; };
+
 function loadSiblings(m) {
   const ev = m.event;
   const storeName = ev.store && ev.store.name;
@@ -1018,7 +1042,7 @@ function overview(m, q) {
   const champ = E.champion(m);
   const cp = champ != null ? m.players.get(champ) : null;
   return `
-  ${cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em")}</span>${av(cp.name, cp.pair, "lg")}<div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div><div class="lv-ev-s">${inks(cp.pair)} ${esc(deckOf(cp))}</div></div></div>` : ""}
+  ${cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em")}</span>${av(cp.name, cp.pair, "lg")}<div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div><div class="lv-ev-s">${inks(cp.pair || pkPair(cp.uid))} ${esc(deckOf(cp))}</div></div></div>` : ""}
   ${mine.length ? `<div class="lv-card"><h2>Your players<span class="lv-hs">${mine.length} followed · <a href="${href({ e: m.event.id, t: "follow" })}">manage</a></span></h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></div>` : ""}
   <div class="lv-kpis" style="margin-bottom:13px">
     <div class="lv-kpi"><div class="lv-kpi-l">Played</div><div class="lv-kpi-v">${fmtN(field)}</div><div class="lv-kpi-n">${[st.length - field ? `${st.length - field} no-shows` : "", drops ? `${drops} dropped` : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div></div>
@@ -1466,7 +1490,7 @@ function cutState(m) {
   }
   return out;
 }
-function deckOf(p) { return p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair) || "Deck not posted"; }
+function deckOf(p) { return p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(p.uid)) || "Deck not posted"; }
 
 // ---------- top cut ----------
 function top(m) {
@@ -1488,7 +1512,7 @@ function top(m) {
   const cp = champ != null ? m.players.get(champ) : null;
   const banner = cp ? `<div class="lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em")}</span>${av(cp.name, cp.pair, "xl")}
     <div style="min-width:0"><div class="k">Champion</div><div class="n">${esc(cp.name)}</div>
-    <div class="lv-ev-s">${inks(cp.pair, true)} ${esc(deckOf(cp))} · ${esc(E.recordStr(playerStats(m, champ) || { w: 0, l: 0, d: 0 }))} in the Swiss, ${runs.get(champ)?.wins || 0}-0 in the cut</div></div></div>` : "";
+    <div class="lv-ev-s">${inks(cp.pair || pkPair(cp.uid), true)} ${esc(deckOf(cp))} · ${esc(E.recordStr(playerStats(m, champ) || { w: 0, l: 0, d: 0 }))} in the Swiss, ${runs.get(champ)?.wins || 0}-0 in the cut</div></div></div>` : "";
   // title odds, decks left, matchups left
   let analysis = "";
   const to = champ == null && swissDone ? E.titleOdds(m) : null;
@@ -1659,7 +1683,7 @@ function showPlayer(uid, existing) {
     <div class="lv-row" style="gap:12px;align-items:center;padding-right:40px">
       <span class="lv-av lg">${esc(initials(p.name))}</span>
       <div style="min-width:0;flex:1"><div class="lv-ev-t">${esc(p.name)}</div>
-        <div class="lv-ev-s">${inks(p.pair, true)} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair) || "Ink pair not posted")}${deck ? " · list posted" : ""}${p.dropped ? " · dropped" : ""}</div></div>
+        <div class="lv-ev-s">${inks(p.pair || pkPair(uid), true)} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(uid)) || "Ink pair not posted")}${deck ? " · list posted" : ""}${!deck && pkDeckUrl(pkRow(uid)) ? ` · <a href="${esc(pkDeckUrl(pkRow(uid)))}">list on Packs.Ink</a>` : ""}${p.dropped ? " · dropped" : ""}</div></div>
     </div>
     <div class="lv-row" style="margin:10px 0;flex-wrap:wrap">
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(p.name)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button>
