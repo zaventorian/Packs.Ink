@@ -1,0 +1,148 @@
+"""Load competitive RPH events + results into rph_events / rph_results (supabase/213).
+
+    python scripts/load_rph_profiles.py             # dry run: counts + 3 masked sample rows, writes nothing
+    python scripts/load_rph_profiles.py --commit    # upsert into Supabase (service key from scripts/.env)
+
+Source: the local RPH database (Duels/meta/rph_db/rph.sqlite, override with --db or $RPH_DB).
+It is person-level data: this script only ever sends rows that pass the privacy filter in
+live/profile_tier.json (Challenges/DLC, CCQ, championships, Worlds, or >= 64 players) and never
+reads or sends account_name. Re-running is safe (merge-duplicates upsert). The upsert never
+deletes: if the filter is ever tightened, truncate rph_results / rph_events first.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except Exception:
+    pass
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
+DEFAULT_DB = r"C:\Users\zaven\Desktop\Duels\meta\rph_db\rph.sqlite"
+
+RULES = json.loads((Path(__file__).resolve().parent.parent / "live" / "profile_tier.json").read_text(encoding="utf-8"))
+_EXCLUDE = re.compile(RULES["exclude"], re.I)
+_TIERS = [(t["tier"], re.compile(t["pattern"], re.I)) for t in RULES["tiers"]]
+
+
+def tier_of(name, players):
+    """Tier string, or None when the event is not competitive. Same rule as live/profiles_local.mjs
+    tierOf() and the SQL rph_event_tier()."""
+    name = name or ""
+    if _EXCLUDE.search(name):
+        return None
+    if (players or 0) < RULES["min_players_named"]:
+        return None
+    for tier, rx in _TIERS:
+        if rx.search(name):
+            return tier
+    return RULES["fallback_tier"] if (players or 0) >= RULES["min_players"] else None
+
+
+def collect(db_path):
+    """-> (events, results): lists of dicts ready for upsert."""
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
+    events, results = [], []
+    rows = con.execute(
+        "select id,name,start,starting,n_regs,store,city,state,country from events "
+        f"where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in ({ids}) "
+        "and start is not null order by id").fetchall()
+    for id_, name, start, starting, n_regs, store, city, state, country in rows:
+        if name in RULES["test_names"]:
+            continue
+        players = starting or n_regs or 0
+        tier = tier_of(name, players)
+        if not tier:
+            continue
+        regs = con.execute(
+            "select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null", (id_,)).fetchall()
+        if not regs:
+            continue
+        events.append({"id": id_, "name": name, "start_date": start[:10], "store_name": store, "city": city,
+                       "state": state, "country": country, "players": players, "tier": tier})
+        for uid, handle, w, l, d, place in regs:
+            results.append({"event_id": id_, "uid": uid, "handle": handle, "w": w or 0, "l": l or 0, "d": d or 0,
+                            "place": place if place else None})
+    con.close()
+    return events, results
+
+
+def mask(h):
+    h = h or ""
+    return (h[:1] + "***") if h else ""
+
+
+def post(table, rows, on_conflict, chunk):
+    if not (SUPABASE_URL and SERVICE_KEY):
+        raise SystemExit("SUPABASE_URL / SUPABASE_SERVICE_KEY not set (scripts/.env)")
+    endpoint = f"{SUPABASE_URL}/rest/v1/{table}?on_conflict={on_conflict}"
+    headers = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}", "Content-Type": "application/json",
+               "Prefer": "resolution=merge-duplicates,return=minimal"}
+    done = 0
+    for i in range(0, len(rows), chunk):
+        body = json.dumps(rows[i:i + chunk]).encode()
+        for attempt in range(5):
+            try:
+                req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    r.read()
+                break
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode("utf-8", "ignore")[:400]
+                # 5xx = the gateway, re-sending is safe (merge upsert); 4xx = the payload, fails every time.
+                if e.code < 500 or attempt == 4:
+                    raise SystemExit(f"{table} upsert failed [{e.code}]: {msg}")
+                print(f"\n  ! {e.code}, retrying ({attempt + 1}/4): {msg[:120]}")
+                time.sleep(1.5 * (attempt + 1))
+            except Exception as e:
+                if attempt == 4:
+                    raise SystemExit(f"{table} batch failed after retries: {e}")
+                time.sleep(1.5 * (attempt + 1))
+        done += min(chunk, len(rows) - i)
+        sys.stdout.write(f"\r  {table}: {done}/{len(rows)}")
+        sys.stdout.flush()
+    print()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--db", default=os.environ.get("RPH_DB") or DEFAULT_DB)
+    ap.add_argument("--commit", action="store_true", help="upsert into Supabase (default is a dry run)")
+    args = ap.parse_args()
+    if not Path(args.db).exists():
+        raise SystemExit(f"RPH database not found: {args.db}")
+    events, results = collect(args.db)
+    players = len({r["uid"] for r in results})
+    by_tier = {}
+    for e in events:
+        by_tier[e["tier"]] = by_tier.get(e["tier"], 0) + 1
+    print(f"events={len(events)} results={len(results)} players={players} tiers={by_tier}")
+    for r in results[:: max(1, len(results) // 3)][:3]:
+        print("  sample:", {**r, "handle": mask(r["handle"])})
+    if not args.commit:
+        print("dry run: nothing written (pass --commit to upsert)")
+        return
+    post("rph_events", events, "id", 500)
+    post("rph_results", results, "event_id,uid", 1000)
+    print("committed")
+
+
+if __name__ == "__main__":
+    main()

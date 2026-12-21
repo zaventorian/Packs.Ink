@@ -1,0 +1,140 @@
+// Player profiles from the local RPH database (Duels/meta/rph_db/rph.sqlite).
+// Used by the local dev server for /live-api/player/<uid> and /live-api/players?q=.
+// Same privacy filter as the loader and supabase/213 (live/profile_tier.json) and
+// the same output shape as the player_profile / player_search RPCs.
+// Person-level data: reads only, never writes, never returns account_name.
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, existsSync } from "node:fs";
+
+const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
+const EXCLUDE = new RegExp(RULES.exclude, "i");
+const TIERS = RULES.tiers.map((t) => ({ tier: t.tier, re: new RegExp(t.pattern, "i") }));
+const DEFAULT_DB = "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph.sqlite";
+
+/** Tier string, or null when the event is not competitive. */
+export function tierOf(name, players) {
+  name = name || "";
+  if (EXCLUDE.test(name)) return null;
+  if ((players || 0) < RULES.min_players_named) return null;
+  for (const t of TIERS) if (t.re.test(name)) return t.tier;
+  return (players || 0) >= RULES.min_players ? RULES.fallback_tier : null;
+}
+
+export const dbPath = () => process.env.RPH_DB || DEFAULT_DB;
+export const dbAvailable = () => existsSync(dbPath());
+
+let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), handles: [[lower, uid]] }
+
+function load() {
+  const path = dbPath();
+  if (cache && cache.path === path) return cache;
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const ids = RULES.test_store_ids.map(Number).join(",");
+    const evRows = db.prepare(
+      "select id,name,start,starting,n_regs,store,city,state,country from events " +
+      `where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in (${ids}) and start is not null order by id`).all();
+    const regs = db.prepare("select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null");
+    const events = new Map(), byUid = new Map(), seen = new Set(), handles = [];
+    for (const e of evRows) {
+      if (RULES.test_names.includes(e.name)) continue;
+      const players = e.starting || e.n_regs || 0;
+      const tier = tierOf(e.name, players);
+      if (!tier) continue;
+      const rs = regs.all(e.id);
+      if (!rs.length) continue;
+      const ev = { id: e.id, date: String(e.start).slice(0, 10), name: e.name, store: e.store, city: e.city,
+                   state: e.state, country: e.country, players, tier };
+      events.set(e.id, ev);
+      for (const r of rs) {
+        const row = { ev, handle: r.handle || null, w: r.w || 0, l: r.l || 0, d: r.d || 0, place: r.place || null };
+        let list = byUid.get(r.user_id);
+        if (!list) byUid.set(r.user_id, (list = []));
+        list.push(row);
+        if (row.handle) {
+          const k = r.user_id + "\u0000" + row.handle;
+          if (!seen.has(k)) { seen.add(k); handles.push([row.handle.toLowerCase(), r.user_id]); }
+        }
+      }
+    }
+    cache = { path, events, byUid, handles };
+  } finally { db.close(); }
+  return cache;
+}
+
+// newest first: date desc, event id desc
+const newest = (a, b) => (a.ev.date < b.ev.date ? 1 : a.ev.date > b.ev.date ? -1 : b.ev.id - a.ev.id);
+
+/** Profile for one RPH user id, or null when they have no competitive results. */
+export async function profile(uid) {
+  uid = Number(uid);
+  if (!Number.isSafeInteger(uid)) return null;
+  const rows = load().byUid.get(uid);
+  if (!rows || !rows.length) return null;
+  const sorted = [...rows].sort(newest);
+
+  const hs = new Map(); // handle -> {last_seen, mx}
+  for (const r of sorted) {
+    if (!r.handle) continue;
+    const h = hs.get(r.handle);
+    if (!h) hs.set(r.handle, { last_seen: r.ev.date, mx: r.ev.id });
+    else if (r.ev.id > h.mx) h.mx = r.ev.id; // SQL: max(id) over all of the handle's rows
+  }
+  const handles = [...hs].map(([handle, v]) => ({ handle, ...v }))
+    .sort((a, b) => (a.last_seen < b.last_seen ? 1 : a.last_seen > b.last_seen ? -1 : b.mx - a.mx))
+    .map(({ handle, last_seen }) => ({ handle, last_seen }));
+
+  let w = 0, l = 0, d = 0, top8 = 0, top32 = 0, best = null;
+  const cc = new Map();
+  for (const r of sorted) {
+    w += r.w; l += r.l; d += r.d;
+    if (r.place >= 1 && r.place <= 8) top8++;
+    if (r.place >= 1 && r.place <= 32) top32++;
+    if (r.place > 0) {
+      // best finish = smallest place / players; ties: bigger field, then newest (sorted is newest first)
+      const p = Math.max(r.ev.players, 1);
+      if (!best) best = r;
+      else {
+        const bp = Math.max(best.ev.players, 1);
+        const lhs = r.place * bp, rhs = best.place * p;
+        if (lhs < rhs || (lhs === rhs && r.ev.players > best.ev.players)) best = r;
+      }
+    }
+    if (r.ev.country) cc.set(r.ev.country, (cc.get(r.ev.country) || 0) + 1);
+  }
+  const g = w + l + d;
+  const dates = sorted.map((r) => r.ev.date);
+  return {
+    player: { uid, handle: handles[0] ? handles[0].handle : null, handles },
+    summary: {
+      events: sorted.length, w, l, d,
+      win_pct: g > 0 ? Math.floor((2000 * w + g) / (2 * g)) / 10 : null, // half-up to 1 dp, integer math
+      top8, top32,
+      best: best ? { event_id: best.ev.id, name: best.ev.name, date: best.ev.date, place: best.place, players: best.ev.players } : null,
+      first_seen: dates[dates.length - 1], last_seen: dates[0],
+      countries: [...cc].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([c]) => c),
+    },
+    events: sorted.map((r) => ({
+      id: r.ev.id, date: r.ev.date, name: r.ev.name, store: r.ev.store, city: r.ev.city, state: r.ev.state,
+      country: r.ev.country, players: r.ev.players, tier: r.ev.tier, w: r.w, l: r.l, d: r.d, place: r.place,
+    })),
+  };
+}
+
+/** Handle-prefix search (>= 2 chars, <= 50). Result: [{uid, handle, events, last_seen}]. */
+export async function search(q, limit = 20) {
+  const s = String(q ?? "").trim().toLowerCase();
+  if ([...s].length < 2) return [];
+  limit = Math.min(Math.max(Number.isFinite(+limit) ? Math.trunc(+limit) : 20, 1), 50);
+  const { handles, byUid } = load();
+  const uids = new Set();
+  for (const [h, uid] of handles) if (h.startsWith(s)) uids.add(uid);
+  const out = [];
+  for (const uid of uids) {
+    const rows = [...byUid.get(uid)].sort(newest);
+    const h = rows.find((r) => r.handle);
+    out.push({ uid, handle: h ? h.handle : null, events: rows.length, last_seen: rows[0].ev.date });
+  }
+  out.sort((a, b) => b.events - a.events || (a.last_seen < b.last_seen ? 1 : a.last_seen > b.last_seen ? -1 : a.uid - b.uid));
+  return out.slice(0, limit);
+}
