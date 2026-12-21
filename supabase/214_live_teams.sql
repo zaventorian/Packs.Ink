@@ -45,6 +45,7 @@ create table if not exists public.live_team_watches (
   unique (channel_id, rph_event_id, team_id)
 );
 create index if not exists live_team_watches_event_idx on public.live_team_watches (rph_event_id);
+create index if not exists live_team_watches_team_idx on public.live_team_watches (team_id);  -- covers the FK (team delete cascades)
 
 alter table public.live_follows add column if not exists team_id bigint;
 
