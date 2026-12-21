@@ -17,7 +17,8 @@ const CASES = [
   ["兔妞DLC挑戰賽", 40, null], ["DLC Singapore 2025", 409, "dlc"], ["DLC London: Main Event 2", 345, "dlc"], ["DLC London: Challenge Championship Qualifier", 170, "ccq"], ["Disney Lorcana Challenge Championship Qualifier (CCQ) - Infinity Constructed", 216, "ccq"],
   ["DLC Indy - Sun 10am - Promo Quest - Core Constructed", 707, "major"], ["DLC - FRI 7PM - Ink Sprint - Core Constructed", 237, "major"], ["DLC London: Youth Division (Ages 8-12)", 52, null], ["Castle Black TCG x COSWARP - Mini DLC Main Event", 57, null], ["兔妞DLC挑戰賽", 20, null], ["Pre-DLC Qualifier", 31, null], ["Handlcraft Night", 10, null],
   ["CCQ Chicago", 32, "ccq"], ["CCQ Chicago", 31, null], ["Championship Qualifier #3", 50, "ccq"], ["Accqua Cup", 20, null],
-  ["Set Championship - Fabled", 30, null], ["Set Championship - Fabled", 64, "setchamp"], ["Disney Lorcana Set Championship", 32, "setchamp"],
+  ["Set Championship - Fabled", 30, "setchamp"], ["Set Championship - Fabled", 8, "setchamp"], ["Set Championship - Fabled", 7, null], ["Set Championship - Fabled", 64, "setchamp"], ["Disney Lorcana Set Championship", 32, "setchamp"],
+  ["Set Championship Weekly", 20, null], ["CCQ Set Championship", 20, null],
   ["Disney Lorcana TCG Challenge Manila 2026", 360, "dlc"], ["LDXP Tacoma 2025 Lorcana Championship Challenge Qualifier", 102, "ccq"],
   ["Regional Championship Milan", 40, "championship"], ["European Championship", 90, "championship"],
   ["North American Championship", 300, "championship"], ["National Championship", 100, "championship"],
@@ -51,10 +52,10 @@ else {
 // SQL: the rph_event_tier() body must carry the JSON's patterns, threshold and order verbatim.
 const sql = readFileSync(root + "supabase/213_rph_profiles.sql", "utf8");
 const body = sql.slice(sql.indexOf("function public.rph_event_tier"), sql.indexOf("function public.player_profile"));
-const lit = [...body.matchAll(/p_name ~\* '([^']*)'( or [^\n]*)? then (null|'(\w+)')/g)].map((m) => [m[1], m[4] ?? null]);
-const wantLit = [[RULES.exclude, null], ...RULES.tiers.map((t) => [t.pattern, t.tier])];
+const lit = [...body.matchAll(/p_name ~\* '([^']*)' then (?:null|case when coalesce\(p_players, 0\) >= (\d+) then '(\w+)' end)/g)]
+  .map((m) => [m[1], m[3] ?? null, m[2] ? Number(m[2]) : null]);
+const wantLit = [[RULES.exclude, null, null], ...RULES.tiers.map((t) => [t.pattern, t.tier, t.min ?? RULES.min_players_named])];
 ok(JSON.stringify(lit) === JSON.stringify(wantLit), "SQL rph_event_tier() patterns/order differ from live/profile_tier.json:\n" + JSON.stringify(lit));
-ok(body.includes(`< ${RULES.min_players_named} then null`), "SQL min_players_named differs from JSON");
 for (const [id, tier] of Object.entries(RULES.ids)) ok(body.includes(`when ${id} then '${tier}'`), `SQL rph_event_tier() lacks id ${id}`);
 ok(sql.includes("'" + [...new Set([...RULES.tiers.map(t => t.tier), RULES.fallback_tier])].sort().join("','") + "'") || RULES.tiers.every(t => new RegExp(`check \\(tier in \\([^)]*'${t.tier}'`).test(sql)), "rph_events CHECK lacks a tier");
 ok(new RegExp(`>= ${RULES.min_players} then '${RULES.fallback_tier}'`).test(body), "SQL min_players / fallback tier differ from JSON");

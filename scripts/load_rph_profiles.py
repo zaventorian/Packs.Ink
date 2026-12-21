@@ -39,7 +39,7 @@ DEFAULT_DB = r"C:\Users\zaven\Desktop\Duels\meta\rph_db\rph.sqlite"
 
 RULES = json.loads((Path(__file__).resolve().parent.parent / "live" / "profile_tier.json").read_text(encoding="utf-8"))
 _EXCLUDE = re.compile(RULES["exclude"], re.I)
-_TIERS = [(t["tier"], re.compile(t["pattern"], re.I)) for t in RULES["tiers"]]
+_TIERS = [(t["tier"], re.compile(t["pattern"], re.I), t.get("min", RULES["min_players_named"])) for t in RULES["tiers"]]
 
 
 def tier_of(name, players, eid=None):
@@ -48,10 +48,13 @@ def tier_of(name, players, eid=None):
     if eid is not None and str(eid) in RULES.get("ids", {}):
         return RULES["ids"][str(eid)]
     name = name or ""
-    if not _EXCLUDE.search(name) and (players or 0) >= RULES["min_players_named"]:
-        for tier, rx in _TIERS:
+    # The first tier whose pattern matches decides; below its floor the event is not named.
+    if not _EXCLUDE.search(name):
+        for tier, rx, floor in _TIERS:
             if rx.search(name):
-                return tier
+                if (players or 0) >= floor:
+                    return tier
+                break
     return RULES["fallback_tier"] if (players or 0) >= RULES["min_players"] else None
 
 

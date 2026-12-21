@@ -64,12 +64,12 @@ as $$
     case p_id when 169420 then 'ccq' when 198044 then 'ccq' when 225430 then 'ccq' when 239359 then 'ccq' when 319723 then 'ccq' end,
     -- name tiers: not excluded, and big enough that it is not a store's own event
     case
-      when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist|mini dlc|youth' or coalesce(p_players, 0) < 32 then null
-      when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then 'worlds'
-      when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then 'championship'
-      when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier' then 'ccq'
-      when p_name ~* 'disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])' then 'dlc'
-      when p_name ~* 'set championship' then 'setchamp'
+      when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist|mini dlc|youth' then null
+      when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then case when coalesce(p_players, 0) >= 32 then 'worlds' end
+      when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then case when coalesce(p_players, 0) >= 32 then 'championship' end
+      when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier' then case when coalesce(p_players, 0) >= 32 then 'ccq' end
+      when p_name ~* 'disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])' then case when coalesce(p_players, 0) >= 32 then 'dlc' end
+      when p_name ~* 'set championship' then case when coalesce(p_players, 0) >= 8 then 'setchamp' end
     end,
     case when coalesce(p_players, 0) >= 64 then 'major' end);
 $$;

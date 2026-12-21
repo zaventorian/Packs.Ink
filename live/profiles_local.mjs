@@ -8,15 +8,16 @@ import { readFileSync, existsSync } from "node:fs";
 
 const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
 const EXCLUDE = new RegExp(RULES.exclude, "i");
-const TIERS = RULES.tiers.map((t) => ({ tier: t.tier, re: new RegExp(t.pattern, "i") }));
+const TIERS = RULES.tiers.map((t) => ({ tier: t.tier, re: new RegExp(t.pattern, "i"), min: t.min ?? RULES.min_players_named }));
 const DEFAULT_DB = "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph.sqlite";
 
 /** Tier string, or null when the event is not competitive. */
 export function tierOf(name, players, id = null) {
   if (id != null && RULES.ids && RULES.ids[String(id)]) return RULES.ids[String(id)];
   name = name || "";
-  if (!EXCLUDE.test(name) && (players || 0) >= RULES.min_players_named)
-    for (const t of TIERS) if (t.re.test(name)) return t.tier;
+  // The first tier whose pattern matches decides; below its floor the event is not named.
+  if (!EXCLUDE.test(name))
+    for (const t of TIERS) if (t.re.test(name)) { if ((players || 0) >= t.min) return t.tier; break; }
   return (players || 0) >= RULES.min_players ? RULES.fallback_tier : null;
 }
 
