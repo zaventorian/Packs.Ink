@@ -256,7 +256,8 @@ export function cutLine(st, cut) {
  * round-1 no-shows are not paired. With a Day 2 rule, players outside it after Day 1 stop
  * playing and cannot make the cut.
  * force = {g: {uid: "W"|"L"|"D"}} pins results (the "what if I win / draw / lose" view).
- * Returns {odds: Map(uid -> p), ...}.
+ * Returns {odds: Map(uid -> p), day2: Map(uid -> p) | null (only while Day 1 is still being
+ * played), line: Map(points at the last cut spot -> share of runs), ...}.
  */
 export function cutOdds(model, { cut = model.cutSize, totalSwiss = model.swissPlanned, sims = 400, seed = 1, force = null, day2 = day2Rule(model) } = {}) {
   if (!cut || !totalSwiss) return null;
@@ -284,6 +285,10 @@ export function cutOdds(model, { cut = model.cutSize, totalSwiss = model.swissPl
   const future = Math.max(0, totalSwiss - paired.length);
   const d1 = day2 ? day2.afterRound : 0;
   const made = new Map([...base.keys()].map(u => [u, 0]));
+  // Day 2 is decided inside the simulation only when Day 1 is not over yet.
+  const d2Sim = d1 && totalSwiss > d1 && paired.length <= d1 && future > 0;
+  const madeD2 = d2Sim ? new Map([...base.keys()].map(u => [u, 0])) : null;
+  const lineHist = new Map();
   const pick = (g, a, b) => {
     const f = force && force[g];
     if (!f) return null;
@@ -309,7 +314,12 @@ export function cutOdds(model, { cut = model.cutSize, totalSwiss = model.swissPl
     for (let f = 0; f < future; f++) {
       const round = paired.length + f + 1;  // Swiss round number about to be played
       const g = lastG + f + 1;
-      if (d1 && round === d1 + 1) for (const s of S.values()) if (s.losses > day2.maxLosses) s.active = false;
+      if (d1 && round === d1 + 1) {
+        for (const s of S.values()) {
+          if (s.losses > day2.maxLosses) s.active = false;
+          else if (madeD2 && s.active) madeD2.set(s.uid, madeD2.get(s.uid) + 1);
+        }
+      }
       const act = [...S.values()].filter(s => s.active).map(s => [s, rnd()]);
       act.sort((x, y) => (y[0].pts - x[0].pts) || (x[1] - y[1]));
       for (let i = 0; i + 1 < act.length; i += 2) play(act[i][0].uid, act[i + 1][0].uid, pick(g, act[i][0].uid, act[i + 1][0].uid));
@@ -329,11 +339,14 @@ export function cutOdds(model, { cut = model.cutSize, totalSwiss = model.swissPl
       if (day2Out(s) || (s.dropped && future + pending.length > 0)) continue; // a drop cannot take a cut spot
       made.set(s.uid, made.get(s.uid) + 1);
       placed++;
+      if (placed === cut) lineHist.set(s.pts, (lineHist.get(s.pts) || 0) + 1);
     }
   }
   const odds = new Map();
   for (const [u, n] of made) odds.set(u, n / sims);
-  return { odds, sims, drawRate, future, pending: pending.length };
+  const day2Odds = madeD2 ? new Map([...madeD2].map(([u, n]) => [u, n / sims])) : null;
+  const line = new Map([...lineHist].sort((a, b) => b[1] - a[1]).map(([pts, n]) => [pts, n / sims]));
+  return { odds, day2: day2Odds, line, sims, drawRate, future, pending: pending.length };
 }
 const flip = r => (r === "W" ? "L" : r === "L" ? "W" : r);
 function mulberry32(a) {

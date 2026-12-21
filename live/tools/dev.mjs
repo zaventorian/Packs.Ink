@@ -2,7 +2,7 @@
 // in memory) or REPLAY (a finished event played back round by round from a slim fixture, so the
 // page and the Discord poller can be tested without waiting for a real event).
 //
-//   node live/tools/dev.mjs                          # http://localhost:8790/live
+//   node live/tools/dev.mjs                          # http://localhost:8790/live  (deep links: /live?e=<eventId>)
 //   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2]
 //
 // Replay: the fixture's event is served under its real id. It starts at round 1 with nothing
@@ -81,10 +81,15 @@ function replayEvent(s) {
   }
   const done = s.g >= s.rounds.length && s.reported >= s.rounds[s.rounds.length - 1].matches.length;
   ev.lifecycle = done ? "EVENT_FINISHED" : "EVENT_IN_PROGRESS";
+  ev.display_status = done ? "complete" : "inProgress";
   ev.timer = { end: new Date(Date.now() + 40 * 60e3).toISOString(), paused: null, running: !done };
   // Records on the roster are as of now: rebuild from the rounds served so far.
   // The fixture's roster holds FINAL records and places: blank them so nothing leaks ahead of the clock.
-  const regs = s.data.regs.map(r => [r[0], r[1], done ? r[2] : "COMPLETE", 0, 0, 0, 0, done ? r[7] : null, done ? r[8] : null]);
+  // Deck lists: RPH opens them with the phase that shows them (Day 2 at a DLC), so the replay
+  // hands out deck ids once it reaches the second phase (or the end).
+  const phase1 = s.data.event.phases[0].rounds.length;
+  const listsOpen = done || (s.g > phase1 && s.data.event.phases.slice(1).some(p => p.lists_shown));
+  const regs = s.data.regs.map(r => [r[0], r[1], done ? r[2] : "COMPLETE", 0, 0, 0, 0, done ? r[7] : null, listsOpen ? r[8] : null]);
   return { v: 1, event: ev, regs, fetched: new Date().toISOString(), replay: { g: s.g, reported: Math.max(0, s.reported) } };
 }
 function replayRound(s, rid) {
@@ -105,7 +110,7 @@ const replayOf = (kind, id) => {
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 function serveStatic(pathname, res) {
-  if (pathname === "/" || pathname === "/live" || pathname.startsWith("/live/") && !extname(pathname)) pathname = "/live.html";
+  if (pathname === "/" || pathname === "/live") pathname = "/live.html";
   const p = decodeURIComponent(pathname);
   if (p.split("/").some(seg => seg.startsWith(".")) || /^\/(scripts|supabase|node_modules)\//.test(p)) { res.writeHead(404); return res.end(); }
   const file = normalize(join(ROOT, p));
@@ -127,7 +132,7 @@ createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ event: s.data.event.id, g: s.g, reported: s.reported, paused: s.paused }));
   }
-  const r = route(url.pathname);
+  const r = route(url.pathname, url.searchParams);
   if (r) {
     const rp = replayOf(r.kind, r.id);
     let body;
@@ -136,9 +141,10 @@ createServer(async (req, res) => {
       body = { v: 1, events: [...replays.values()].map(s => ({ id: s.data.event.id, name: s.name, start: s.data.event.start, status: "inProgress",
         players: s.data.regs.length, format: s.data.event.format, store: "Replay", city: "", country: "" })), fetched: new Date().toISOString() };
     } else {
-      const hit = answers.get(url.pathname);
+      const key = url.pathname + url.search;
+      const hit = answers.get(key);
       if (hit && Date.now() - hit.t < hit.ttl * 1000) body = hit.body;
-      else { const out = await serve(r, fetchJson); answers.set(url.pathname, { t: Date.now(), ttl: Math.min(out.ttl, 60), body: out.body }); body = out.body; }
+      else { const out = await serve(r, fetchJson); answers.set(key, { t: Date.now(), ttl: Math.min(out.ttl, 60), body: out.body }); body = out.body; }
     }
     res.writeHead(body && body.error ? 502 : 200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(body));

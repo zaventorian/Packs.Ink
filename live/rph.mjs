@@ -180,13 +180,23 @@ export function slimListedEvent(e) {
   const st = e.store || {};
   const gf = e.gameplay_format;
   return {
-    id: e.id, name: e.name || "", start: iso(e.start_datetime),
+    id: e.id, name: e.name || "", start: iso(e.start_datetime), end: iso(e.end_datetime),
     status: e.display_status || "", players: num(e.starting_player_count) || num(e.registered_user_count) || 0,
     format: (gf && typeof gf === "object" ? gf.name : gf) || "",
     store: (typeof st === "object" && st && st.name) || "",
+    store_id: (typeof st === "object" && st && st.id) || e.game_store_id || null,
     city: (typeof st === "object" && st && st.city) || "", country: (typeof st === "object" && st && st.country) || "",
   };
 }
+
+/**
+ * RPH's event LIST reports 1 player for some multi-phase events (both Tampa main events showed
+ * starting 1 / registered 1 while 1,516 played), so a size filter alone would hide exactly the
+ * events people want. Names that mark a big event pass whatever the count says.
+ */
+export const BIG_EVENT_NAME = /\b(dlc|ccq|main event|disney lorcana (tcg )?challenge|championship qualifier|world championship|worlds)\b/i;
+const bigEnough = (e, min) => e.players >= min
+  || (BIG_EVENT_NAME.test(e.name) && !/celebration/i.test(e.name) && (e.players <= 1 || e.players >= 32));
 
 // ---------------------------------------------------------------------------------------
 // Fetching. `fetchJson(url)` is injected so the Worker can add its edge cache and the dev
@@ -248,12 +258,41 @@ export async function loadDeck(fetchJson, deckId) {
  * Lorcana events RPH lists as in progress that look like real tournaments: started in the
  * last 4 days (RPH leaves abandoned events "in progress" for months) with 8+ players.
  */
+/** Several decks in one call (the Decks tab of a 1,500-player event needs ~1,400). */
+export async function loadDecks(fetchJson, ids) {
+  const out = {};
+  let i = 0;
+  async function worker() {
+    while (i < ids.length) {
+      const id = ids[i++];
+      const d = await loadDeck(fetchJson, id);
+      if (d.deck) out[id] = d.deck;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, ids.length) }, worker));
+  return { v: 1, decks: out, missing: ids.filter(id => !out[id]) };
+}
+
+/**
+ * Lorcana events whose name OR store name contains q (RPH's own `name` filter matches both),
+ * inside a date window (default: 60 days back to 60 days ahead). Biggest first.
+ */
+export async function loadSearch(fetchJson, { q, from, to, now = Date.now() }) {
+  const a = from || new Date(now - 60 * 864e5).toISOString().slice(0, 10);
+  const b = to || new Date(now + 60 * 864e5).toISOString().slice(0, 10);
+  const { rows } = await pagesOf(fetchJson,
+    `events/?game_slug=disney-lorcana&name=${encodeURIComponent(q)}&start_date_after=${a}&start_date_before=${b}`,
+    { pageSize: 250, maxPages: 4 });
+  const out = rows.map(slimListedEvent).sort((x, y) => (y.players - x.players) || String(y.start).localeCompare(String(x.start))).slice(0, 80);
+  return { v: 1, q, from: a, to: b, events: out, total: rows.length };
+}
+
 export async function loadLiveNow(fetchJson, { now = Date.now(), minPlayers = 8 } = {}) {
   const { rows } = await pagesOf(fetchJson, "events/?game_slug=disney-lorcana&display_statuses=inProgress",
     { pageSize: 250, maxPages: 8 });
   const since = now - 4 * 864e5;
   const out = rows.map(slimListedEvent)
-    .filter(e => e.players >= minPlayers && e.start && Date.parse(e.start) >= since && Date.parse(e.start) <= now + 864e5)
+    .filter(e => bigEnough(e, minPlayers) && e.start && Date.parse(e.start) >= since && Date.parse(e.start) <= now + 864e5)
     .sort((a, b) => b.players - a.players);
   return { v: 1, events: out, fetched: new Date(now).toISOString() };
 }
@@ -265,7 +304,19 @@ export async function loadUpcoming(fetchJson, { now = Date.now(), minPlayers = 3
   const { rows } = await pagesOf(fetchJson,
     `events/?game_slug=disney-lorcana&display_statuses=upcoming&start_date_after=${a}&start_date_before=${b}`,
     { pageSize: 250, maxPages: 12 });
-  const out = rows.map(slimListedEvent).filter(e => e.players >= minPlayers).sort((x, y) => y.players - x.players).slice(0, 60);
+  const out = rows.map(slimListedEvent).filter(e => bigEnough(e, minPlayers)).sort((x, y) => y.players - x.players).slice(0, 60);
+  return { v: 1, events: out, fetched: new Date(now).toISOString() };
+}
+
+/** Finished big events (the archive row on the hub): last 14 days, 64+ players, newest first. */
+export async function loadRecent(fetchJson, { now = Date.now(), minPlayers = 64 } = {}) {
+  const a = new Date(now - 14 * 864e5).toISOString().slice(0, 10);
+  const b = new Date(now + 864e5).toISOString().slice(0, 10);
+  const { rows } = await pagesOf(fetchJson,
+    `events/?game_slug=disney-lorcana&display_statuses=complete&start_date_after=${a}&start_date_before=${b}`,
+    { pageSize: 250, maxPages: 40, concurrency: 6 });
+  const out = rows.map(slimListedEvent).filter(e => bigEnough(e, minPlayers) && !/^(DLC|CCQ) .*(side|draft|sealed|youth|pin pursuit|2v2|team)/i.test(e.name))
+    .sort((x, y) => String(y.start).localeCompare(String(x.start)) || (y.players - x.players)).slice(0, 60);
   return { v: 1, events: out, fetched: new Date(now).toISOString() };
 }
 
@@ -273,14 +324,28 @@ export async function loadUpcoming(fetchJson, { now = Date.now(), minPlayers = 3
 // Routing shared by the Worker and the dev server: /live-api/<kind>/<id> -> loader + TTL.
 // TTLs are by state: a finished round never changes again, a running one is polled.
 
-export function route(pathname) {
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_DECKS_PER_CALL = 30;
+
+export function route(pathname, params = null) {
   let m;
+  if ((m = pathname.match(new RegExp(`^/live-api/decks/(${UUID}(?:,${UUID}){0,${MAX_DECKS_PER_CALL - 1}})$`)))) return { kind: "decks", ids: m[1].split(",") };
+  if (pathname === "/live-api/search") {
+    const q = params && (params.get("q") || "").trim();
+    // Letters (any script), digits, spaces and a little punctuation: it goes into RPH's query string.
+    if (!q || q.length < 3 || q.length > 60 || !/^[\p{L}\p{N} .,'&()\-]+$/u.test(q)) return null;
+    const from = params.get("from"), to = params.get("to");
+    if ((from && !DATE.test(from)) || (to && !DATE.test(to))) return null;
+    return { kind: "search", q, from: from || null, to: to || null };
+  }
   if ((m = pathname.match(/^\/live-api\/event\/(\d{1,9})$/))) return { kind: "event", id: m[1] };
   if ((m = pathname.match(/^\/live-api\/round\/(\d{1,10})$/))) return { kind: "round", id: m[1] };
   if ((m = pathname.match(/^\/live-api\/standings\/(\d{1,10})$/))) return { kind: "standings", id: m[1] };
   if ((m = pathname.match(/^\/live-api\/deck\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/))) return { kind: "deck", id: m[1] };
   if (pathname === "/live-api/now") return { kind: "now" };
   if (pathname === "/live-api/upcoming") return { kind: "upcoming" };
+  if (pathname === "/live-api/recent") return { kind: "recent" };
   return null;
 }
 
@@ -299,8 +364,11 @@ export async function serve(r, fetchJson) {
     }
     case "standings": { const d = await loadStandings(fetchJson, r.id); return { body: d, ttl: d.error ? 30 : 120 }; }
     case "deck": { const d = await loadDeck(fetchJson, r.id); return { body: d, ttl: d.error ? 60 : 7 * 86400 }; }
+    case "decks": { const d = await loadDecks(fetchJson, r.ids); return { body: d, ttl: d.missing.length ? 300 : 7 * 86400 }; }
+    case "search": return { body: await loadSearch(fetchJson, r), ttl: 600 };
     case "now": return { body: await loadLiveNow(fetchJson), ttl: 120 };
     case "upcoming": return { body: await loadUpcoming(fetchJson), ttl: 3600 };
+    case "recent": return { body: await loadRecent(fetchJson), ttl: 3600 };
   }
   return { body: { error: 404 }, ttl: 60 };
 }
