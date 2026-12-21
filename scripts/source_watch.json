@@ -664,6 +664,14 @@
       "acked": "2026-12-11",
       "why": "intake 2026-12-11: not a real drop. duels.ink/api/cards no longer returns an imageSource field on any of its 3,477 cards (checked today), so the watch counts 0 reveal renders and 0 placeholders and can no longer tell them apart. Donald Duck - Taxi Driver 14-P4-1 still has an image there. The extractor (and import_duels_art.py's reveal filter) needs a new signal if the field stays gone; re-check at lapse",
       "until": "2026-12-18"
+    },
+    "lp-counters:wilds-unknown-trove-lore-counter": {
+      "acked": "2026-12-15",
+      "why": "intake 2026-12-15: already LORCANA_LORE_COUNTERS n:22 Wilds Unknown (Illumineer's Trove); photo compared, same Woody-and-Buzz dial"
+    },
+    "lp-counters:hyperia-city-trove-lore-counter": {
+      "acked": "2026-12-15",
+      "why": "intake 2026-12-15: prepared as n:27 Hyperia City (Illumineer's Trove, Oct 2026) on intake/2026-12-15; photo cut, upload waits for push"
     }
   }
 }
