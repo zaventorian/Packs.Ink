@@ -16,6 +16,7 @@ import {
   champion, cardStats, finalOrder, titleOdds, deckSummary,
 } from "../live/engine.mjs";
 import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent, betweenPhases } from "../live/rph.mjs";
+import { paperRoute, paperMeta, paperQueryFor } from "../live/paper.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let fails = 0;
@@ -211,6 +212,30 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(d.beats.every(x => x.wr > 0.5 && x.n >= d.minN) && d.losesTo.every(x => x.wr < 0.5 && x.n >= d.minN), "deck card: beats / struggles honour the sample floor");
   ok(d.players.every((s, i, a) => i === 0 || a[i - 1].rank < s.rank), "deck card: players best first");
   ok(titleOdds(m) === null, "no cut: no title odds");
+}
+
+// Paper meta ("Going in"): the window, Top 8 share, trend, conversion, and the route's shape.
+{
+  const R = (tid, date, players, rank, inks) => ({ tournament_id: tid, event_date: date, num_players: players, place_rank: rank, deck_inks: inks });
+  const AE = ["Amber", "Emerald"], SS = ["Sapphire", "Steel"];
+  const rows = [
+    // early half (weeks 4-6 before), top 8 only: 6 AE, 2 SS
+    ...[1, 2, 3, 4, 5, 6].map(r => R("a", "2026-11-10", 100, r, AE)), R("a", "2026-11-10", 100, 7, SS), R("a", "2026-11-10", 100, 8, SS),
+    // late half, a full field of 40: 20 AE (2 in top 8), 20 SS (6 in top 8, incl. the win)
+    ...Array.from({ length: 40 }, (_, i) => R("b", "2026-12-10", 40, i + 1, i < 6 || (i >= 8 && i < 22) ? SS : AE)),
+    R("c", "2026-12-18", 50, 1, AE), // the event day itself: out of the window
+    R("d", "2026-10-01", 50, 1, AE), // too old
+    R("a", "2026-11-10", 100, 9, ["Amber", "Amber"]), // not a pair
+  ];
+  const d = paperMeta(rows, { before: "2026-12-18", weeks: 6 });
+  const ae = d.pairs.find(p => p.key === "amber-emerald"), ss = d.pairs.find(p => p.key === "sapphire-steel");
+  ok(d.events === 2 && d.top8 === 16 && d.fullEvents === 1 && d.fieldPlayers === 40, `paper window: ${JSON.stringify({ e: d.events, t: d.top8, f: d.fullEvents, p: d.fieldPlayers })}`);
+  ok(ae.top8 === 8 && Math.abs(ae.share - 0.5) < 1e-9 && ss.wins === 1 && ae.wins === 1, "paper Top 8 share and wins");
+  ok(Math.abs(ae.trend - (2 / 8 - 6 / 8)) < 1e-9, `paper trend: ${ae.trend}`);
+  ok(Math.abs(ss.conv - (6 / 8) / (20 / 40)) < 1e-9 && Math.abs(ae.conv - (2 / 8) / (20 / 40)) < 1e-9, "paper conversion from the full field only");
+  ok(paperRoute("/live-api/paper", new URLSearchParams("f=core&before=2026-12-18")).f === "core", "paper route");
+  for (const q of ["f=sealed&before=2026-12-18", "f=core&before=2026-13-45", "f=core&before=x", "f=core"]) ok(paperRoute("/live-api/paper", new URLSearchParams(q)) === null, `paper route refuses ${q}`);
+  ok(paperQueryFor({ format: "Core Constructed", start: "2026-12-18T15:00:00Z" }).before === "2026-12-18" && paperQueryFor({ format: "Sealed", start: "2026-12-18" }) === null, "paper query from the event");
 }
 
 // Card art goes through /rph-img/ in exactly one shape; anything else is dropped.

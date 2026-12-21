@@ -11,6 +11,7 @@
 // [vars]); off, they answer 501 and the page hides everything profile-related.
 import { route, serve } from "../live/rph.mjs";
 import { profile, search } from "./live_profiles.mjs";
+import { paperRoute, loadPaper } from "../live/paper.mjs";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
 
@@ -55,18 +56,21 @@ function toClient(res) {
 // keeps answering with the last copy, for up to `keep`, while one background fetch replaces it,
 // so nobody waits on the walk once a colo has a copy. Event and round data are not in here: a
 // page polls those every 30 s and must not be handed a stale round twice.
-const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600 };
+const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400 };
 
-export async function liveApi(request, env, ctx, { sbRpc }) {
+export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
   const cache = caches.default;
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
-  const r = pm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  // Paper meta (live/paper.mjs): Packs.Ink's own tournament results, not the Play Hub.
+  const pp = paperRoute(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : pm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
   const canon = new URL(url.pathname, url.origin);
   if (r && r.kind === "search") { canon.searchParams.set("q", r.q); if (r.from) canon.searchParams.set("from", r.from); if (r.to) canon.searchParams.set("to", r.to); }
+  if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
   if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
@@ -79,18 +83,25 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
     // a minute first, so a burst of visitors starts one refresh, not one each.
     const bump = new Response(hit.clone().body, hit);
     bump.headers.set("X-Live-Fresh-Until", String(Date.now() + 60_000));
-    ctx.waitUntil(cache.put(key, bump).then(() => produce(r, env, sbRpc, pm, canon, url)).then(res =>
+    ctx.waitUntil(cache.put(key, bump).then(() => produce(r, env, sbRpc, pm, canon, url, sbGet)).then(res =>
       res.status === 200 ? cache.put(key, res) : undefined).catch(() => {}));
     return toClient(hit);
   }
 
-  const res = await produce(r, env, sbRpc, pm, canon, url);
+  const res = await produce(r, env, sbRpc, pm, canon, url, sbGet);
   if (res.status === 200 || res.status === 404) ctx.waitUntil(cache.put(key, res.clone()));
   return toClient(res);
 }
 
-async function produce(r, env, sbRpc, pm, canon, url) {
+async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
   let res;
+  if (r && r.kind === "paper") {
+    try {
+      return reply(await loadPaper(r, sbGet), 200, 6 * 3600, STALE_OK.paper);
+    } catch {
+      return reply({ error: 502 }, 502, 0);
+    }
+  }
   if (pm || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {

@@ -15,6 +15,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { route, serve } from "../rph.mjs";
+import { paperRoute, loadPaper } from "../paper.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -153,6 +154,25 @@ createServer(async (req, res) => {
     const q = (url.searchParams.get("q") || "").trim();
     if (q.length < 2 || q.length > 40) return send(400, { error: 400 });
     return send(200, { v: 1, q, players: await P.search(q, 20) });
+  }
+  // Paper meta: Packs.Ink's own tournament results, read with the site's public key.
+  const pp = paperRoute(url.pathname, url.searchParams);
+  if (pp) {
+    const key = `paper:${pp.f}:${pp.before}`;
+    let hit = answers.get(key);
+    if (!hit || Date.now() - hit.t > 600e3) {
+      try {
+        const body = await loadPaper(pp, async path => {
+          const r = await fetch("https://umwqowkiatjjltologrd.supabase.co/rest/v1/" + path, { headers: { apikey: "sb_publishable_B2qq0Dsfij-7X2CZSxl2uQ_7PWc6Ob0", Accept: "application/json" } });
+          if (!r.ok) throw new Error("sb " + r.status);
+          return r.json();
+        });
+        hit = { t: Date.now(), body: { ...body, fetched: new Date().toISOString() } };
+        answers.set(key, hit);
+      } catch { res.writeHead(502, { "Content-Type": "application/json" }); return res.end('{"error":502}'); }
+    }
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(hit.body));
   }
   const r = route(url.pathname, url.searchParams);
   if (r) {

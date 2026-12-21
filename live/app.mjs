@@ -13,6 +13,7 @@
 //   ...&follow=<uid>              share link: follows that player on open
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
+import { paperQueryFor } from "./paper.mjs";
 
 // ---------------------------------------------------------------------------------------
 // small helpers
@@ -239,13 +240,13 @@ document.addEventListener("click", e => {
 // ---------------------------------------------------------------------------------------
 // event state + polling
 const EV = { id: null, data: null, done: new Set(), model: null, fetched: 0, loading: false, error: null,
-  odds: new Map(), oddsBusy: false, decks: {}, deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, prevStandings: null };
+  odds: new Map(), oddsBusy: false, decks: {}, deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, prevStandings: null };
 let pollTimer = null;
 
 async function openEvent(id) {
   if (EV.id === id && EV.data) return;
   Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, odds: new Map(), oddsFailed: null, decks: {},
-    deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, prevStandings: null });
+    deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, prevStandings: null });
   await refreshEvent(true);
 }
 
@@ -725,6 +726,40 @@ function loadSiblings(m) {
     .then(d => { if (EV.id !== ev.id) return; EV.siblings = (d.events || []).filter(x => x.id !== ev.id && (!x.store_id || !ev.store.id || x.store_id === ev.store.id)); rerender(); })
     .catch(() => { if (EV.id === ev.id) EV.siblings = []; });
 }
+// Paper results from Packs.Ink's Tournaments data for the weeks before this event (live/paper.mjs).
+function loadPaper(m) {
+  if (EV.paper != null) return;
+  const pq = paperQueryFor(m.event);
+  if (!pq) { EV.paper = "none"; return; }
+  EV.paper = "loading";
+  const id = m.event.id;
+  getJSON(`/paper?f=${pq.f}&before=${pq.before}`)
+    .then(d => { if (EV.id !== id) return; EV.paper = d && d.pairs ? d : "none"; rerender(); })
+    .catch(() => { if (EV.id === id) EV.paper = "none"; });
+}
+function goingIn(m, t) {
+  loadPaper(m);
+  const d = EV.paper;
+  if (d === "loading" || d == null) return `<div class="lv-card"><h2>Going in</h2><div class="lv-empty">Loading paper results…</div></div>`;
+  if (d === "none" || !d.top8) return "";
+  const here = new Map(), field = t.known || 1;
+  for (const r of t.rows) { const k = r.key.split("|")[0]; here.set(k, (here.get(k) || 0) + r.players); }
+  const rows = d.pairs.slice(0, 12);
+  const max = Math.max(...rows.map(r => r.share));
+  const arrow = x => x == null || Math.abs(x) < 0.02 ? `<span class="lv-muted">–</span>` : x > 0 ? `<span class="lv-w">▲ ${Math.round(x * 100)}</span>` : `<span class="lv-l">▼ ${Math.round(-x * 100)}</span>`;
+  const fmtD = s => new Date(s + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `<div class="lv-card"><h2>Going in<span class="lv-hs">paper results ${fmtD(d.from)} – ${fmtD(d.before)}</span></h2>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:80px">Top 8 share</th><th class="n" title="Change in Top 8 share, last 3 weeks vs the 3 before (points)">Trend</th><th class="n">Wins</th><th class="n lv-hide-s" title="Top 8 share ÷ field share, from the events that list their whole field">Conversion</th><th class="n">Here</th></tr></thead>
+    <tbody>${rows.map(r => {
+      const h = here.get(r.key) || 0;
+      return `<tr${h ? ` class="tap" data-deck="${esc(r.key)}" data-by="pair"` : ""}><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
+        <td><div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${r.top8}</span></td>
+        <td class="n">${arrow(r.trend)}</td><td class="n">${r.wins || ""}</td>
+        <td class="n lv-hide-s ${r.conv == null ? "lv-muted" : r.conv >= 1.15 ? "lv-w" : r.conv < 0.85 ? "lv-l" : ""}">${r.conv == null ? "–" : r.conv.toFixed(2) + "×"}</td>
+        <td class="n">${h ? pct(h / field, 1) : "–"}</td></tr>`;
+    }).join("")}</tbody></table></div>
+    <div class="lv-note">${fmtN(d.top8)} Top 8 finishes from ${fmtN(d.events)} ${esc(d.f === "infinity" ? "Infinity" : "Core")} events on the Packs.Ink Tournaments page in the ${d.weeks} weeks before this event. Trend: Top 8 share in the last 3 weeks minus the 3 before, in points. Conversion: Top 8 share ÷ field share, from the ${d.fullEvents} event${d.fullEvents === 1 ? "" : "s"} listing the whole field (${fmtN(d.fieldPlayers)} players), shown when a pair had 20+ players there. Here: this event's field share.</div></div>`;
+}
 const isMainish = x => /main event|\bccq\b|championship qualifier/i.test(x.name || "");
 function sibShort(x) {
   const n = String(x.name || "");
@@ -1161,7 +1196,7 @@ function meta(m) {
   const archAvail = [...m.players.values()].some(p => p.archetype);
   const by = archAvail ? STATE.metaBy : "pair";
   const t = E.metaTable(m, by === "arch" ? "arch" : "pair");
-  if (!t.rows.length) return `<div class="lv-card"><div class="lv-empty">Ink pairs show once round 1 is paired. ${m.event.phases.some(p => p.pairs_shown) ? "" : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>`;
+  if (!t.rows.length) return `<div class="lv-card"><div class="lv-empty">Ink pairs show once round 1 is paired. ${m.event.phases.some(p => p.pairs_shown) ? "" : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>${goingIn(m, t)}`;
   const inkShare = new Map();
   for (const r of t.rows) for (const i of r.key.split("|")[0].split("-")) if (i) inkShare.set(i, (inkShare.get(i) || 0) + r.players / 2);
   const totInk = [...inkShare.values()].reduce((a, b) => a + b, 0) || 1;
@@ -1184,6 +1219,7 @@ function meta(m) {
     }).join("")}</tbody></table></div>
     <div class="lv-note">${fmtN(t.known)} of ${fmtN(t.field)} players with a known ${by === "arch" ? "deck" : "ink pair"}. Win % leaves out mirror matches, byes and round-1 no-shows; draws count as half a win. The range bar is the 95% interval: wide bars are small samples, so read them loosely.${by === "arch" ? " Decks are named from the published lists by Packs.Ink's archetype rules (the same ones as the Tournaments tab)." : ""}</div>
   </div>
+  ${by === "pair" ? goingIn(m, t) : ""}
   <div class="lv-grid">
     <div class="lv-card"><h2>Ink share<span class="lv-hs">half a player per ink</span></h2>${[...inkShare].sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="lv-row" style="margin:5px 0">${inks(i + "-" + i).replace(/(<img[^>]*>)\1/, "$1")}<span style="width:70px">${esc(E.pairLabel(i))}</span><div class="lv-bar" style="flex:1"><i style="width:${(n / totInk * 100 / (Math.max(...inkShare.values()) / totInk)).toFixed(1)}%;background:${INK_COLOR[i]}"></i></div><span class="lv-sub" style="width:44px;text-align:right">${pct(n / totInk, 1)}</span></div>`).join("")}
       </div>

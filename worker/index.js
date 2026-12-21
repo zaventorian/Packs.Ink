@@ -304,7 +304,7 @@ export default {
 
     // Live event data for /live and the Discord bot: the Play Hub, slimmed and
     // edge-cached (worker/live_api.mjs, routes and shapes in live/rph.mjs).
-    if (url.pathname.startsWith("/live-api/")) return liveApi(request, env, ctx, { sbRpc });
+    if (url.pathname.startsWith("/live-api/")) return liveApi(request, env, ctx, { sbRpc, sbGet });
 
     // packs.ink/ja/decks?deck=... -> /decks?deck=...&hl=ja (and /de/ /fr/ /it/ /en/,
     // /jp/ for Japanese). Only reached on an asset miss, and nothing the site
