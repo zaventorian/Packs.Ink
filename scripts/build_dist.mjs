@@ -54,13 +54,17 @@ const FILES = [
   // no worker route so ?bar=1 survives) — OBS Browser Source bar + configurator.
   "ticker.html",
   // Live event coverage at /live (pretty URL; every view is a query on it, so no worker
-  // route). Only the four browser modules ship: live/tools, live/test and
+  // route). Only the browser modules ship (every module app.mjs / odds_worker.mjs import,
+  // checked by scripts/test_live_engine.mjs): live/tools, live/test and
   // live/profiles_local.mjs (Node-only, reads a local SQLite) stay out.
   "live.html",
   "live/app.mjs",
   "live/engine.mjs",
   "live/rph.mjs",
   "live/odds_worker.mjs",
+  "live/paper.mjs",
+  "live/profile_stats.mjs",
+  "live/pklists.mjs",
   // Unlisted affiliate link page at /picks — noindex + robots-disallowed and
   // linked from nowhere, so it ships only because it must be reachable by
   // anyone who is handed the address.

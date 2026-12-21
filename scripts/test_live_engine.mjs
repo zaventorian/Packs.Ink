@@ -263,5 +263,26 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(inkPairKey({ parts: [{ value: "Steel, amber" }] }) === "amber-steel", "ink pair key order");
 }
 
+// Every module the browser loads for /live ships in dist: a module app.mjs imports but
+// build_dist.mjs leaves out 404s in production and blanks the whole page (the dev server
+// serves any file, so only this catches it). Walks the static imports from both entry points.
+{
+  const fs = await import("node:fs");
+  const ROOT = new URL("../", import.meta.url);
+  const build = fs.readFileSync(new URL("scripts/build_dist.mjs", ROOT), "utf8");
+  const shipped = new Set([...build.matchAll(/"(live\/[^"]+)"/g)].map(m => m[1]));
+  const seen = new Set(), todo = ["live/app.mjs", "live/odds_worker.mjs"];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    ok(shipped.has(f), `${f} is loaded by the /live page but not in build_dist.mjs FILES`);
+    const src = fs.readFileSync(new URL(f, ROOT), "utf8");
+    for (const m of src.matchAll(/^\s*import\s[^;]*?from\s+"(\.\/[^"]+)"/gm)) todo.push("live/" + m[1].slice(2));
+    for (const m of src.matchAll(/new Worker\(new URL\("(\.\/[^"]+)"/g)) todo.push("live/" + m[1].slice(2));
+  }
+  ok(seen.size >= 7, `walked ${seen.size} /live modules (expected 7+)`);
+}
+
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
 console.log("live engine: all checks passed");
