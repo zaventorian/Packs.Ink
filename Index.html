@@ -62253,6 +62253,10 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         ${_t("Decks submitted from tournament results. Each card lists the event, format, and number of decks; click in to see placements + decklists.")}
         ${isTournamentAdmin ? html` <strong>Admin:</strong> use <em>+ Bulk Upload</em> to import a tournament.` : ""}
       </div>
+      ${!selectedTournamentId && html`<div style=${{display:"flex",gap:8,flexWrap:"wrap",margin:"0 0 12px"}}>
+        <a class="chip" href="/live" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("clock", 13)}<span>${_t("Live event tracker")}</span></a>
+        <a class="chip" href="/live?v=season" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("trophy", 13)}<span>${_t("Players and season")}</span></a>
+      </div>`}
       ${isTournamentAdmin && html`<div style=${{display:"flex",justifyContent:"flex-end",marginBottom:10}}>
         <button class="active" onClick=${()=>setBulkUploadOpen(true)}
           style=${{padding:"7px 14px",fontSize:13}}>${_t("+ Bulk Upload Tournament")}</button>
