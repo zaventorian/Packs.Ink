@@ -79,6 +79,7 @@ node scripts/build_dist.mjs && npx wrangler@4 deploy
 ## Live events (`/live`) — built 2026-12-20, NOT shipped
 
 Full notes: `docs/claude/live-events.md` (how to test with the replay dev server, ship steps, decisions).
+Profiles refresh / 213 privacy / loader prune: `docs/claude/live-data-pipeline.md`. Read before changing it.
 Guards: `scripts/test_live_engine.mjs`, `scripts/test_live_worker.mjs`, `scripts/test_live_profiles.mjs`, `scripts/test_live_discord.mjs`.
 
 - `live/rph.mjs` owns every `/live-api` route and response shape (Worker, dev server and bot share it). Account names never leave it; only event handles.

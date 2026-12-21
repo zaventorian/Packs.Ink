@@ -1,7 +1,11 @@
 // Crawl the rounds of every circuit event on profiles (Worlds, championships, DLC mains, CCQs)
 // into a LOCAL sqlite, so profiles can show the deck (ink pair) each player brought.
 //
-//   node live/tools/crawl_circuit.mjs [--db <rph.sqlite>] [--out <rph_circuit.sqlite>] [--only <id,id>] [--workers 4]
+//   node live/tools/crawl_circuit.mjs [--db <rph.sqlite>] [--out <rph_circuit.sqlite>] [--only <id,id>] [--workers 4] [--setchamps]
+//
+// --setchamps: ALSO crawl Set Championships of 8+ (~17.5k events; matches only, no deck reads), for
+// head-to-head. Opt-in: the loader publishes whatever this database holds, so crawling them means
+// publishing their matches and pairs. Size and time: docs/claude/live-data-pipeline.md.
 //
 // Reads the event list from the RPH archive (Duels/meta/rph_db/rph.sqlite), fetches each event's
 // roster and rounds from the Play Hub with the same loaders /live uses (live/rph.mjs), and writes:
@@ -23,7 +27,8 @@ const DB = arg("--db", "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph.sqlite");
 const OUT = arg("--out", "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph_circuit.sqlite");
 const ONLY = arg("--only", "") ? new Set(arg("--only").split(",").map(Number)) : null;
 const WORKERS = Number(arg("--workers", 4));
-const CIRCUIT = new Set(["worlds", "championship", "dlc", "ccq"]);
+const SETCHAMPS = args.includes("--setchamps");
+const CIRCUIT = new Set(["worlds", "championship", "dlc", "ccq", ...(SETCHAMPS ? ["setchamp"] : [])]);
 
 async function fetchJson(url) {
   for (let a = 0; a < 5; a++) {
@@ -41,8 +46,9 @@ async function fetchJson(url) {
 const src = new DatabaseSync(DB, { readOnly: true });
 // Only events that have started: a future one has no rounds yet and must not be marked done.
 const cutoff = new Date().toISOString().slice(0, 10);
+const tierById = new Map();
 const events = src.prepare("select id,name,start,starting,n_regs from events where fetch_status='ok' and coalesce(is_test,0)=0 and start is not null and start < ? order by start")
-  .all(cutoff).filter(e => CIRCUIT.has(tierOf(e.name, e.starting || e.n_regs || 0, e.id)) && (!ONLY || ONLY.has(e.id)));
+  .all(cutoff).filter(e => { const t = tierOf(e.name, e.starting || e.n_regs || 0, e.id); tierById.set(e.id, t); return CIRCUIT.has(t) && (!ONLY || ONLY.has(e.id)); });
 src.close();
 
 const out = new DatabaseSync(OUT);
@@ -86,7 +92,8 @@ async function crawl(e) {
   }
   // Pairs the matches didn't show: the two inks of the player's deck (finished events only).
   const fromDeck = new Map();
-  const need = ev.regs.filter(reg => reg[0] != null && reg[8] && !seen.has(reg[0]));
+  // (Set Championships skip this: one request per player for a pair is not worth it at ~17k events.)
+  const need = tierById.get(e.id) === "setchamp" ? [] : ev.regs.filter(reg => reg[0] != null && reg[8] && !seen.has(reg[0]));
   for (let k = 0; k < need.length; k += 8) {
     await Promise.all(need.slice(k, k + 8).map(async reg => {
       const d = await loadDeck(fetchJson, reg[8]);

@@ -10,6 +10,12 @@
 -- are never loaded; `handle` is the public event display name.
 --
 -- Idempotent; safe to re-run. Tables are written only by the service role.
+--
+-- PRIVACY: the three tables hold every uid <-> handle <-> result row, so anon and authenticated get
+-- NO table grants (PostgREST would otherwise serve the whole set, with or without the LIVE_PROFILES
+-- flag). Reads go only through the SECURITY DEFINER functions below, each of which answers one
+-- question about one player (or a capped handle search). The functions pin search_path and are the
+-- only EXECUTE grants.
 
 create table if not exists public.rph_events (
   id          bigint primary key,            -- RPH event id
@@ -63,16 +69,20 @@ alter table public.rph_events  enable row level security;
 alter table public.rph_results enable row level security;
 alter table public.rph_matches enable row level security;
 
+-- No anon / authenticated policy and no grant: RLS denies them by default and the revoke below is
+-- the second lock. service_role has an explicit policy so its writes work under RLS too.
 drop policy if exists rph_events_read  on public.rph_events;
 drop policy if exists rph_results_read on public.rph_results;
 drop policy if exists rph_matches_read on public.rph_matches;
-create policy rph_events_read  on public.rph_events  for select to anon, authenticated using (true);
-create policy rph_results_read on public.rph_results for select to anon, authenticated using (true);
-create policy rph_matches_read on public.rph_matches for select to anon, authenticated using (true);
+drop policy if exists rph_events_service  on public.rph_events;
+drop policy if exists rph_results_service on public.rph_results;
+drop policy if exists rph_matches_service on public.rph_matches;
+create policy rph_events_service  on public.rph_events  for all to service_role using (true) with check (true);
+create policy rph_results_service on public.rph_results for all to service_role using (true) with check (true);
+create policy rph_matches_service on public.rph_matches for all to service_role using (true) with check (true);
 
-revoke all on public.rph_events, public.rph_results, public.rph_matches from anon, authenticated;
-grant select on public.rph_events, public.rph_results, public.rph_matches to anon, authenticated;
-grant all    on public.rph_events, public.rph_results, public.rph_matches to service_role;
+revoke all on public.rph_events, public.rph_results, public.rph_matches from public, anon, authenticated;
+grant all  on public.rph_events, public.rph_results, public.rph_matches to service_role;
 
 -- The privacy filter. Mirror of live/profile_tier.json: null = not competitive.
 create or replace function public.rph_event_tier(p_name text, p_players int, p_id bigint default null)
@@ -101,8 +111,8 @@ create or replace function public.player_profile(p_uid bigint)
 returns jsonb
 language sql
 stable
-security invoker
-set search_path = public
+security definer
+set search_path = public, pg_temp
 as $$
   with r as (
     select e.id, e.start_date, e.name, e.store_name, e.city, e.state, e.country,
@@ -187,8 +197,8 @@ create or replace function public.player_search(p_q text, p_limit int default 20
 returns table (uid bigint, handle text, events int, last_seen date)
 language sql
 stable
-security invoker
-set search_path = public
+security definer
+set search_path = public, pg_temp
 as $$
   with q as (
     select lower(btrim(coalesce(p_q, ''))) s
@@ -221,8 +231,8 @@ create or replace function public.player_h2h(p_a bigint, p_b bigint)
 returns jsonb
 language sql
 stable
-security invoker
-set search_path = public
+security definer
+set search_path = public, pg_temp
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
            'event_id', e.id, 'date', e.start_date, 'name', e.name, 'tier', e.tier, 'round', m.round,
@@ -237,7 +247,11 @@ as $$
    where p_a <> p_b and ((m.a = p_a and m.b = p_b) or (m.a = p_b and m.b = p_a));
 $$;
 
+revoke execute on function public.player_profile(bigint), public.player_search(text, int),
+                           public.player_h2h(bigint, bigint) from public;
 grant execute on function public.rph_event_tier(text, int, bigint) to anon, authenticated;
 grant execute on function public.player_h2h(bigint, bigint) to anon, authenticated;
 grant execute on function public.player_profile(bigint)    to anon, authenticated;
 grant execute on function public.player_search(text, int)  to anon, authenticated;
+
+notify pgrst, 'reload schema';
