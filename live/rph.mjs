@@ -1,0 +1,306 @@
+// Ravensburger Play Hub (RPH) -> the compact shapes the /live pages read.
+//
+// RPH's public API sends no Access-Control-Allow-Origin, so a browser cannot call it from
+// packs.ink. The site Worker (worker/live_api.mjs) and the local dev server
+// (live/tools/dev.mjs) both fetch it server-side through THIS module, slim each response
+// (a 1,500-player round is ~1.2 MB raw, almost all of it image URLs and nested profile
+// objects) and cache it. The browser never sees raw RPH JSON.
+//
+// Privacy: only the handle a player shows at the event (best_identifier on the event
+// registration) leaves this module. The account's own name (user.best_identifier, often a
+// real first name + initial) is dropped on purpose.
+//
+// No dependencies: runs in Workers, Node 18+ and the browser.
+
+export const API = "https://api.ravensburgerplay.com/api/v2";
+export const INKS = ["amber", "amethyst", "emerald", "ruby", "sapphire", "steel"];
+const PAGE = 100;
+const MAX_PAGES = 40; // 4,000 rows: far above the biggest Lorcana event so far (Ghent, ~1,800)
+
+/** A deck_descriptor_label -> "amber-emerald" (ink order), "" when hidden or unknown. */
+export function inkPairKey(label) {
+  if (!label) return "";
+  const inks = new Set();
+  for (const p of label.parts || []) {
+    for (const x of String(p.value || "").split(",")) {
+      const v = x.trim().toLowerCase();
+      if (v) inks.add(v);
+    }
+  }
+  if (!inks.size) return "";
+  const known = INKS.filter(i => inks.has(i));
+  return known.length === inks.size ? known.join("-") : "";
+}
+
+const num = v => (v == null || v === "" ? null : Number(v));
+const iso = v => (v ? String(v) : null);
+
+/** /events/<id>/ -> the event header and its phase/round skeleton. */
+export function slimEvent(e) {
+  const s = e.settings || {};
+  const st = e.store || {};
+  const gf = e.gameplay_format;
+  const phases = [...(e.tournament_phases || [])]
+    .sort((a, b) => a.order_in_phases - b.order_in_phases)
+    .map(p => ({
+      id: p.id,
+      order: p.order_in_phases,
+      type: p.round_type === "SWISS" ? "swiss" : "cut",
+      rounds_planned: num(p.number_of_rounds),
+      status: p.status,
+      cut: num(p.rank_required_to_enter_phase),
+      pairs_shown: !!p.effective_show_deck_descriptor_to_opponents,
+      lists_shown: !!p.effective_show_decklists_to_opponents,
+      rounds: [...(p.rounds || [])]
+        .sort((a, b) => a.round_number - b.round_number)
+        .map(r => ({ id: r.id, n: r.round_number, status: r.status, final: !!r.final_round_in_event })),
+    }));
+  return {
+    id: e.id,
+    name: e.name || "",
+    start: iso(e.start_datetime),
+    end: iso(e.end_datetime),
+    tz: e.timezone || null,
+    address: e.full_address || e.event_address_override || "",
+    lat: num(e.latitude),
+    lng: num(e.longitude),
+    online: !!e.event_is_online,
+    store: typeof st === "object" && st ? {
+      id: st.id ?? e.game_store_id ?? null, name: st.name || "", city: st.city || "",
+      state: st.state || "", country: st.country || "",
+    } : { id: e.game_store_id ?? null, name: "", city: "", state: "", country: "" },
+    format: (gf && typeof gf === "object" ? gf.name : gf) || "",
+    lifecycle: s.event_lifecycle_status || "",
+    display_status: e.display_status || "",
+    decklists: s.decklist_status || "",
+    starting: num(e.starting_player_count),
+    registered: num(e.registered_user_count),
+    capacity: num(e.capacity),
+    cost_cents: num(e.cost_in_cents),
+    currency: e.currency || "",
+    round_minutes: num(s.round_duration_in_minutes),
+    timer: { end: iso(e.timer_end_datetime), paused: iso(e.timer_paused_at_datetime), running: !!e.timer_is_running },
+    phases,
+    updated: iso(e.updated_at),
+  };
+}
+
+/**
+ * /events/<id>/registrations/ rows -> [uid, handle, status, w, l, d, pts, place, deck_id].
+ * `status` is RPH's registration_status (COMPLETE, ELIMINATED, DROPPED, ...).
+ */
+export function slimRegistration(r) {
+  const u = r.user || {};
+  return [
+    u.id ?? null,
+    r.best_identifier || u.best_identifier || "",
+    r.registration_status || "",
+    num(r.matches_won) ?? 0, num(r.matches_lost) ?? 0, num(r.matches_drawn) ?? 0,
+    num(r.total_match_points) ?? 0,
+    num(r.final_place_in_standings),
+    r.deck_id || null,
+  ];
+}
+export const REG_FIELDS = ["uid", "name", "status", "w", "l", "d", "pts", "place", "deck"];
+
+/**
+ * One match -> [table, a_uid, a_name, a_pair, b_uid, b_name, b_pair, res, gw, gl, gd, updated, flags]
+ * res: "a" | "b" (that side won), "d" draw, "i" intentional draw, "y" bye (side a),
+ *      "p" pending (not reported), "n" no opponent, "x" double loss.
+ * gw/gl are the winner's/loser's game wins as RPH reports them (draws: gw = a's, gl = b's).
+ * flags: "f" feature match.
+ */
+export function slimMatch(m) {
+  const rel = [...(m.player_match_relationships || [])].sort((x, y) => (x.player_order || 0) - (y.player_order || 0));
+  const side = x => {
+    if (!x) return [null, "", ""];
+    const ues = x.user_event_status || {};
+    const uid = (x.player || {}).id ?? (ues.user || {}).id ?? null;
+    return [uid, ues.best_identifier || "", inkPairKey(ues.deck_descriptor_label)];
+  };
+  const a = side(rel[0]), b = side(rel[1]);
+  let res;
+  if (m.match_is_bye) res = "y";
+  else if (rel.length < 2) res = "n";
+  else if (m.status !== "COMPLETE") res = "p";
+  else if (m.match_is_intentional_draw) res = "i";
+  else if (m.match_is_unintentional_draw) res = "d";
+  else if (m.match_is_loss && m.winning_player == null) res = "x";
+  else if (m.winning_player == null) res = "d";
+  else res = m.winning_player === a[0] ? "a" : m.winning_player === b[0] ? "b" : "d";
+  return [
+    num(m.table_number),
+    a[0], a[1], a[2], b[0], b[1], b[2],
+    res,
+    num(m.games_won_by_winner) ?? 0, num(m.games_won_by_loser) ?? 0, num(m.games_drawn) ?? 0,
+    iso(m.updated_at),
+    m.is_feature_match ? "f" : "",
+  ];
+}
+export const MATCH_FIELDS = ["table", "a", "a_name", "a_pair", "b", "b_name", "b_pair", "res", "gw", "gl", "gd", "updated", "flags"];
+
+/** A standings row -> [uid, rank, pts, omw, gw, ogw] (RPH's own numbers, for checking ours). */
+export function slimStanding(s) {
+  return [
+    (s.player || {}).id ?? s.id ?? null,
+    num(s.rank), num(s.match_points ?? s.points),
+    num(s.opponent_match_win_percentage), num(s.game_win_percentage), num(s.opponent_game_win_percentage),
+  ];
+}
+
+/** /deckbuilder/decks/<uuid>/ -> {id, name, format, cards:[[name, version, qty, inks, cost, type, set, num, img]]}. */
+export function slimDeck(d) {
+  const cards = [];
+  for (const sec of d.sections || []) {
+    if (sec.section_type && sec.section_type !== "main") continue;
+    for (const row of sec.cards || []) {
+      const c = row.card || {};
+      const av = c.attribute_values || {};
+      const opt = v => (Array.isArray(v) ? v.map(x => x && x.option).filter(Boolean) : v && v.option ? [v.option] : []);
+      const sets = opt(av["Card Set"]);
+      cards.push([
+        av.Name || c.name || "",
+        av.Version || "",
+        num(row.quantity) ?? 0,
+        opt(av.Ink).map(String).map(s => s.toLowerCase()),
+        num(av["Ink Cost"]),
+        c.type || (opt(av.Type)[0] || ""),
+        sets[sets.length - 1] || "",
+        av["Collector Number"] != null ? String(av["Collector Number"]) : "",
+        typeof av["Card Image"] === "string" && !/X-Goog-Signature/.test(av["Card Image"]) ? av["Card Image"] : "",
+      ]);
+    }
+  }
+  return { id: d.id, name: d.name || "", format: d.format || "", cards };
+}
+export const CARD_FIELDS = ["name", "version", "qty", "inks", "cost", "type", "set", "num", "img"];
+
+/** An events-search row -> the "live now" list entry. */
+export function slimListedEvent(e) {
+  const st = e.store || {};
+  const gf = e.gameplay_format;
+  return {
+    id: e.id, name: e.name || "", start: iso(e.start_datetime),
+    status: e.display_status || "", players: num(e.starting_player_count) || num(e.registered_user_count) || 0,
+    format: (gf && typeof gf === "object" ? gf.name : gf) || "",
+    store: (typeof st === "object" && st && st.name) || "",
+    city: (typeof st === "object" && st && st.city) || "", country: (typeof st === "object" && st && st.country) || "",
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Fetching. `fetchJson(url)` is injected so the Worker can add its edge cache and the dev
+// server its disk cache; it must resolve to parsed JSON, or to {_error: status} on 4xx.
+
+export async function pagesOf(fetchJson, path, { pageSize = PAGE, maxPages = MAX_PAGES, concurrency = 4 } = {}) {
+  const sep = path.includes("?") ? "&" : "?";
+  const first = await fetchJson(`${API}/${path}${sep}page_size=${pageSize}&page=1`);
+  if (!first || first._error) return { rows: [], error: first && first._error };
+  const rows = [...(first.results || [])];
+  const total = Number(first.count) || rows.length;
+  const pages = Math.min(maxPages, Math.ceil(total / pageSize));
+  const todo = [];
+  for (let p = 2; p <= pages; p++) todo.push(p);
+  const got = new Map();
+  let i = 0;
+  async function worker() {
+    while (i < todo.length) {
+      const p = todo[i++];
+      const d = await fetchJson(`${API}/${path}${sep}page_size=${pageSize}&page=${p}`);
+      got.set(p, d && !d._error ? d.results || [] : []);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker));
+  for (const p of todo) rows.push(...(got.get(p) || []));
+  return { rows, error: null };
+}
+
+/** Everything the event page needs that is not per-round: header + roster. */
+export async function loadEvent(fetchJson, id) {
+  const e = await fetchJson(`${API}/events/${id}/`);
+  if (!e || e._error) return { error: (e && e._error) || 502 };
+  const ev = slimEvent(e);
+  const regs = await pagesOf(fetchJson, `events/${id}/registrations/`);
+  return { v: 1, event: ev, regs: regs.rows.map(slimRegistration), fetched: new Date().toISOString() };
+}
+
+export async function loadRound(fetchJson, roundId) {
+  const ms = await pagesOf(fetchJson, `tournament-rounds/${roundId}/matches/paginated/`);
+  if (ms.error) return { error: ms.error };
+  const rows = ms.rows.map(slimMatch).sort((x, y) => (x[0] ?? 1e9) - (y[0] ?? 1e9));
+  const done = rows.filter(r => r[7] !== "p").length;
+  return { v: 1, round: roundId, matches: rows, reported: done, total: rows.length, fetched: new Date().toISOString() };
+}
+
+export async function loadStandings(fetchJson, roundId) {
+  const st = await pagesOf(fetchJson, `tournament-rounds/${roundId}/standings/paginated/`);
+  if (st.error) return { error: st.error };
+  return { v: 1, round: roundId, rows: st.rows.map(slimStanding), fetched: new Date().toISOString() };
+}
+
+export async function loadDeck(fetchJson, deckId) {
+  const d = await fetchJson(`${API}/deckbuilder/decks/${deckId}/`);
+  if (!d || d._error) return { error: (d && d._error) || 502 };
+  return { v: 1, deck: slimDeck(d) };
+}
+
+/**
+ * Lorcana events RPH lists as in progress that look like real tournaments: started in the
+ * last 4 days (RPH leaves abandoned events "in progress" for months) with 8+ players.
+ */
+export async function loadLiveNow(fetchJson, { now = Date.now(), minPlayers = 8 } = {}) {
+  const { rows } = await pagesOf(fetchJson, "events/?game_slug=disney-lorcana&display_statuses=inProgress",
+    { pageSize: 250, maxPages: 8 });
+  const since = now - 4 * 864e5;
+  const out = rows.map(slimListedEvent)
+    .filter(e => e.players >= minPlayers && e.start && Date.parse(e.start) >= since && Date.parse(e.start) <= now + 864e5)
+    .sort((a, b) => b.players - a.players);
+  return { v: 1, events: out, fetched: new Date(now).toISOString() };
+}
+
+/** Upcoming big events (for "coming up"): next 21 days, 32+ registered, biggest first. */
+export async function loadUpcoming(fetchJson, { now = Date.now(), minPlayers = 32 } = {}) {
+  const a = new Date(now).toISOString().slice(0, 10);
+  const b = new Date(now + 21 * 864e5).toISOString().slice(0, 10);
+  const { rows } = await pagesOf(fetchJson,
+    `events/?game_slug=disney-lorcana&display_statuses=upcoming&start_date_after=${a}&start_date_before=${b}`,
+    { pageSize: 250, maxPages: 12 });
+  const out = rows.map(slimListedEvent).filter(e => e.players >= minPlayers).sort((x, y) => y.players - x.players).slice(0, 60);
+  return { v: 1, events: out, fetched: new Date(now).toISOString() };
+}
+
+// ---------------------------------------------------------------------------------------
+// Routing shared by the Worker and the dev server: /live-api/<kind>/<id> -> loader + TTL.
+// TTLs are by state: a finished round never changes again, a running one is polled.
+
+export function route(pathname) {
+  let m;
+  if ((m = pathname.match(/^\/live-api\/event\/(\d{1,9})$/))) return { kind: "event", id: m[1] };
+  if ((m = pathname.match(/^\/live-api\/round\/(\d{1,10})$/))) return { kind: "round", id: m[1] };
+  if ((m = pathname.match(/^\/live-api\/standings\/(\d{1,10})$/))) return { kind: "standings", id: m[1] };
+  if ((m = pathname.match(/^\/live-api\/deck\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/))) return { kind: "deck", id: m[1] };
+  if (pathname === "/live-api/now") return { kind: "now" };
+  if (pathname === "/live-api/upcoming") return { kind: "upcoming" };
+  return null;
+}
+
+export async function serve(r, fetchJson) {
+  switch (r.kind) {
+    case "event": {
+      const d = await loadEvent(fetchJson, r.id);
+      const done = d.event && d.event.lifecycle === "EVENT_FINISHED";
+      return { body: d, ttl: d.error ? 30 : done ? 3600 : 30 };
+    }
+    case "round": {
+      const d = await loadRound(fetchJson, r.id);
+      const complete = d.total > 0 && d.reported === d.total;
+      // A complete round can still be corrected by a judge for a short while: an hour, not forever.
+      return { body: d, ttl: d.error ? 30 : complete ? 3600 : 15 };
+    }
+    case "standings": { const d = await loadStandings(fetchJson, r.id); return { body: d, ttl: d.error ? 30 : 120 }; }
+    case "deck": { const d = await loadDeck(fetchJson, r.id); return { body: d, ttl: d.error ? 60 : 7 * 86400 }; }
+    case "now": return { body: await loadLiveNow(fetchJson), ttl: 120 };
+    case "upcoming": return { body: await loadUpcoming(fetchJson), ttl: 3600 };
+  }
+  return { body: { error: 404 }, ttl: 60 };
+}

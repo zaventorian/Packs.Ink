@@ -1,0 +1,147 @@
+// Local server for /live: the repo's static files + /live-api/*, either LIVE (real RPH, cached
+// in memory) or REPLAY (a finished event played back round by round from a slim fixture, so the
+// page and the Discord poller can be tested without waiting for a real event).
+//
+//   node live/tools/dev.mjs                          # http://localhost:8790/live
+//   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2]
+//
+// Replay: the fixture's event is served under its real id. It starts at round 1 with nothing
+// reported and reports one table every --speed seconds (default 0.5), in the order RPH really
+// recorded them. Jump with  GET /live-api/_replay?event=<id>&g=<round>&frac=<0..1>  (frac = share
+// of that round already reported), pause with &pause=1, resume with &pause=0.
+// Fixtures: live/tools/fixture.mjs builds them from a Duels/meta pull; live/test/fixtures has two.
+import { createServer } from "node:http";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { join, extname, normalize, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { route, serve } from "../rph.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const args = process.argv.slice(2);
+const arg = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+const PORT = Number(arg("--port", 8790));
+const SPEED = Number(arg("--speed", 0.5));
+const replayFiles = args.flatMap((a, i) => (a === "--replay" ? [args[i + 1]] : []));
+
+// ---------- live RPH with an in-memory TTL cache ----------
+const cache = new Map(); // url -> {t, body}
+async function fetchJson(url) {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.t < 10_000) return hit.body;
+  for (let a = 0; a < 4; a++) {
+    try {
+      const r = await fetch(url, { headers: { "User-Agent": "packs.ink live (dev)", Accept: "application/json" } });
+      if (r.status === 401 || r.status === 403 || r.status === 404) return { _error: r.status };
+      if (!r.ok) throw new Error(String(r.status));
+      const body = await r.json();
+      cache.set(url, { t: Date.now(), body });
+      return body;
+    } catch (e) { await new Promise(res => setTimeout(res, 800 * (a + 1))); }
+  }
+  return { _error: 502 };
+}
+const answers = new Map(); // pathname -> {t, ttl, body}
+
+// ---------- replay ----------
+const replays = new Map(); // event id -> state
+for (const f of replayFiles) {
+  const data = JSON.parse(readFileSync(f, "utf8"));
+  const order = [];
+  for (const ph of data.event.phases) for (const r of ph.rounds) order.push(r.id);
+  const rounds = order.map(id => {
+    const ms = (data.rounds[id] || { matches: [] }).matches;
+    // report order = RPH's own updated_at (ties: table)
+    const idx = ms.map((m, i) => i).sort((a, b) => String(ms[a][11]).localeCompare(String(ms[b][11])) || (ms[a][0] - ms[b][0]));
+    const rank = new Map(idx.map((i, k) => [i, k]));
+    return { id, matches: ms, rank };
+  });
+  replays.set(String(data.event.id), { data, rounds, g: 1, reported: 0, paused: false, name: data.event.name });
+  console.log(`replay: ${data.event.name} (${data.event.id}), ${rounds.length} rounds`);
+}
+if (replays.size) setInterval(() => {
+  for (const s of replays.values()) {
+    if (s.paused) continue;
+    const r = s.rounds[s.g - 1];
+    if (!r) continue;
+    if (s.reported < r.matches.length) s.reported++;
+    else if (s.g < s.rounds.length) { s.g++; s.reported = -6; } // a few ticks with pairings up, nothing reported
+  }
+}, SPEED * 1000);
+
+function replayEvent(s) {
+  const ev = structuredClone(s.data.event);
+  let k = 0;
+  for (const ph of ev.phases) {
+    for (const r of ph.rounds) {
+      k++;
+      r.status = k < s.g ? "COMPLETE" : k === s.g ? (s.reported >= s.rounds[k - 1].matches.length ? "COMPLETE" : "IN_PROGRESS") : "UPCOMING";
+    }
+    const st = ph.rounds.map(r => r.status);
+    ph.status = st.every(x => x === "COMPLETE") ? "COMPLETE" : st.some(x => x !== "UPCOMING") ? "IN_PROGRESS" : "UPCOMING";
+  }
+  const done = s.g >= s.rounds.length && s.reported >= s.rounds[s.rounds.length - 1].matches.length;
+  ev.lifecycle = done ? "EVENT_FINISHED" : "EVENT_IN_PROGRESS";
+  ev.timer = { end: new Date(Date.now() + 40 * 60e3).toISOString(), paused: null, running: !done };
+  // Records on the roster are as of now: rebuild from the rounds served so far.
+  // The fixture's roster holds FINAL records and places: blank them so nothing leaks ahead of the clock.
+  const regs = s.data.regs.map(r => [r[0], r[1], done ? r[2] : "COMPLETE", 0, 0, 0, 0, done ? r[7] : null, done ? r[8] : null]);
+  return { v: 1, event: ev, regs, fetched: new Date().toISOString(), replay: { g: s.g, reported: Math.max(0, s.reported) } };
+}
+function replayRound(s, rid) {
+  const i = s.rounds.findIndex(r => String(r.id) === String(rid));
+  if (i < 0 || i + 1 > s.g) return { error: 404 };
+  const r = s.rounds[i];
+  const shown = i + 1 < s.g ? Infinity : Math.max(0, s.reported);
+  const matches = r.matches.map((m, j) => (r.rank.get(j) < shown ? m : [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7] === "y" || m[7] === "n" ? m[7] : "p", 0, 0, 0, null, m[12]]));
+  return { v: 1, round: r.id, matches, reported: matches.filter(m => m[7] !== "p").length, total: matches.length, fetched: new Date().toISOString() };
+}
+const replayOf = (kind, id) => {
+  if (kind === "event") return replays.get(String(id));
+  if (kind === "round" || kind === "standings") for (const s of replays.values()) if (s.rounds.some(r => String(r.id) === String(id))) return s;
+  return null;
+};
+
+// ---------- static ----------
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+  ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2" };
+function serveStatic(pathname, res) {
+  if (pathname === "/" || pathname === "/live" || pathname.startsWith("/live/") && !extname(pathname)) pathname = "/live.html";
+  const p = decodeURIComponent(pathname);
+  if (p.split("/").some(seg => seg.startsWith(".")) || /^\/(scripts|supabase|node_modules)\//.test(p)) { res.writeHead(404); return res.end(); }
+  const file = normalize(join(ROOT, p));
+  if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end("not found"); }
+  res.writeHead(200, { "Content-Type": TYPES[extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-cache" });
+  res.end(readFileSync(file));
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (url.pathname === "/live-api/_replay") {
+    const s = replays.get(url.searchParams.get("event") || [...replays.keys()][0]);
+    if (!s) { res.writeHead(404); return res.end("no replay"); }
+    if (url.searchParams.has("g")) {
+      s.g = Math.max(1, Math.min(s.rounds.length, Number(url.searchParams.get("g"))));
+      s.reported = Math.round(Number(url.searchParams.get("frac") || 0) * s.rounds[s.g - 1].matches.length);
+    }
+    if (url.searchParams.has("pause")) s.paused = url.searchParams.get("pause") === "1";
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ event: s.data.event.id, g: s.g, reported: s.reported, paused: s.paused }));
+  }
+  const r = route(url.pathname);
+  if (r) {
+    const rp = replayOf(r.kind, r.id);
+    let body;
+    if (rp) body = r.kind === "event" ? replayEvent(rp) : r.kind === "round" ? replayRound(rp, r.id) : { error: 404 };
+    else if (r.kind === "now" && replays.size) {
+      body = { v: 1, events: [...replays.values()].map(s => ({ id: s.data.event.id, name: s.name, start: s.data.event.start, status: "inProgress",
+        players: s.data.regs.length, format: s.data.event.format, store: "Replay", city: "", country: "" })), fetched: new Date().toISOString() };
+    } else {
+      const hit = answers.get(url.pathname);
+      if (hit && Date.now() - hit.t < hit.ttl * 1000) body = hit.body;
+      else { const out = await serve(r, fetchJson); answers.set(url.pathname, { t: Date.now(), ttl: Math.min(out.ttl, 60), body: out.body }); body = out.body; }
+    }
+    res.writeHead(body && body.error ? 502 : 200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(body));
+  }
+  serveStatic(url.pathname, res);
+}).listen(PORT, () => console.log(`live dev server: http://localhost:${PORT}/live`));

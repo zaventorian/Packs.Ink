@@ -156,3 +156,7 @@ scripts/swiss_replay_cache/
 supabase/functions/deck-poster/lib/
 # The Supabase CLI's local cache (linked project, version check).
 supabase/.temp/
+
+# /live: fixture cache (official standings fetched once) and the dev server data cache
+live/test/fixtures/.cache/
+live-data/

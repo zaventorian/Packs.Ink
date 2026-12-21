@@ -1,0 +1,99 @@
+// Guards for /live (live/engine.mjs + live/rph.mjs). Run: node scripts/test_live_engine.mjs
+//
+// 1. Our Swiss standings reproduce RPH's own tiebreakers exactly (two anonymised real events:
+//    DLC Tampa's CCQ and DLC London's Main Event 2). The rules this pins were found the hard
+//    way: RPH floors MW%/GW% at 0.33 (not 1/3), counts byes in an opponent's record, and
+//    scores a one-player "no opponent" match as a played loss.
+// 2. The archetype rules are the same list as Index.html's TOURNEY_ARCHETYPES.
+// 3. The /live-api router only answers its own shapes (no open proxy to RPH).
+// 4. Small invariants: match result mapping, cut odds once the Swiss is over, meta sums.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
+  recordBuckets, ARCHETYPES, classifyDeck,
+} from "../live/engine.mjs";
+import { route, slimMatch, inkPairKey } from "../live/rph.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+let fails = 0;
+const ok = (c, msg) => { if (!c) { fails++; console.error("FAIL", msg); } };
+
+for (const f of ["ccq_1325866.json", "me2_1254365.json"]) {
+  const data = JSON.parse(readFileSync(join(root, "live/test/fixtures", f), "utf8"));
+  const m = buildModel(data);
+  const last = m.swissRounds[m.swissRounds.length - 1].g;
+  const st = standings(m, { through: last, provisional: false });
+  const ours = new Map(st.map(s => [s.uid, s]));
+  let bad = 0;
+  for (const [uid, , pts, omw, gw, ogw] of data.official.rows) {
+    const s = ours.get(uid);
+    if (!s) { bad++; continue; }
+    if (s.pts !== pts || Math.abs(s.omw - omw) > 1e-6 || Math.abs(s.gwp - gw) > 1e-6 || Math.abs(s.ogw - ogw) > 1e-6) {
+      if (bad++ < 3) console.error(`  ${f} uid ${uid}: ours ${s.pts}/${s.omw}/${s.gwp}/${s.ogw} rph ${pts}/${omw}/${gw}/${ogw}`);
+    }
+  }
+  ok(bad === 0, `${f}: ${bad} players whose points or tiebreakers differ from RPH`);
+  const off = [...data.official.rows].sort((a, b) => a[1] - b[1]).slice(0, 32).map(r => r[0]).join();
+  ok(st.slice(0, 32).map(s => s.uid).join() === off, `${f}: top 32 order differs from RPH`);
+
+  // After the last Swiss round, cut odds are certainties that agree with the standings.
+  const odds = cutOdds(m, { cut: 8, sims: 20 });
+  const top8 = new Set(st.slice(0, 8).map(s => s.uid));
+  let wrong = 0;
+  for (const [uid, p] of odds.odds) if ((p === 1) !== top8.has(uid) || (p !== 0 && p !== 1)) wrong++;
+  ok(wrong === 0, `${f}: cut odds after the Swiss should be exactly the top 8 (${wrong} wrong)`);
+
+  const cl = cutLine(st, 8);
+  ok(cl && cl.above + cl.spotsOnLine === 8, `${f}: cut line arithmetic`);
+  const meta = metaTable(m);
+  ok(meta.rows.reduce((a, r) => a + r.players, 0) === meta.known, `${f}: meta player counts sum to the known field`);
+  const mx = matchupMatrix(m);
+  for (const a in mx) for (const b in mx[a]) {
+    const x = mx[a][b], y = (mx[b] || {})[a];
+    ok(y && x.w === y.l && x.l === y.w && x.d === y.d, `${f}: matchup ${a} vs ${b} is not the mirror of ${b} vs ${a}`);
+  }
+  ok(recordBuckets(m).reduce((a, b) => a + b.n, 0) > 0, `${f}: record buckets empty`);
+  ok(bestOfPairs(m).length === new Set([...m.players.values()].map(p => p.pair).filter(Boolean)).size, `${f}: best-of one per pair`);
+  if (m.cutRounds.length) ok(bracket(m).at(-1).label === "Final", `${f}: last cut round is the Final`);
+}
+
+// Archetype rules match Index.html.
+{
+  const src = readFileSync(join(root, "Index.html"), "utf8");
+  const block = src.slice(src.indexOf("const TOURNEY_ARCHETYPES = {"), src.indexOf("const tourneyArchetypesApply"));
+  const rules = [...block.matchAll(/\["([^"]+)", "([^"]+)", "([^"]+)"\]/g)].map(x => x.slice(1, 4).join("|"));
+  ok(rules.length > 5 && rules.join("\n") === ARCHETYPES.rules.map(r => r.join("|")).join("\n"),
+    "live/engine.mjs ARCHETYPES.rules differ from Index.html TOURNEY_ARCHETYPES (update both)");
+  for (const k of ["format", "since", "until"]) {
+    const v = (block.match(new RegExp(`${k}: "([^"]+)"`)) || [])[1];
+    ok(v === ARCHETYPES[k], `ARCHETYPES.${k} differs from Index.html (${v} vs ${ARCHETYPES[k]})`);
+  }
+  const deck = { cards: [["Circle of Life", "", 2, ["amber"]], ["Tinker Bell", "Giant Fairy", 4, ["emerald"]]] };
+  ok(classifyDeck(deck, "2026-12-18", "Core Constructed").archetype === "Circle", "classifyDeck Circle");
+  ok(classifyDeck(deck, "2026-10-01", "Core Constructed").archetype === null, "classifyDeck outside the rule window");
+}
+
+// Router: only its own shapes.
+ok(route("/live-api/event/1323660")?.kind === "event", "route event");
+ok(route("/live-api/round/1643098")?.kind === "round", "route round");
+ok(route("/live-api/deck/7aaca258-7aa3-4b10-bfb5-3d6dd1d52907")?.kind === "deck", "route deck");
+for (const bad of ["/live-api/event/../users", "/live-api/event/1?x", "/live-api/rph/anything", "/live-api/deck/not-a-uuid",
+  "/live-api/event/12345678901", "/live-api/", "/live-api/events/1"]) ok(route(bad) === null, `route should refuse ${bad}`);
+
+// Match mapping.
+{
+  const rel = (id, order) => ({ player_order: order, player: { id }, user_event_status: { best_identifier: "x" + id,
+    deck_descriptor_label: { parts: [{ value: "Emerald, Amber" }] } } });
+  const base = { status: "COMPLETE", player_match_relationships: [rel(1, 1), rel(2, 2)], games_won_by_winner: 2, games_won_by_loser: 1 };
+  ok(slimMatch({ ...base, winning_player: 2 })[7] === "b", "winner b");
+  ok(slimMatch({ ...base, winning_player: null, match_is_intentional_draw: true })[7] === "i", "intentional draw");
+  ok(slimMatch({ ...base, status: "IN_PROGRESS" })[7] === "p", "pending");
+  ok(slimMatch({ ...base, match_is_bye: true, player_match_relationships: [rel(1, 1)] })[7] === "y", "bye");
+  ok(slimMatch({ ...base, player_match_relationships: [rel(1, 1)] })[7] === "n", "no opponent");
+  ok(inkPairKey({ parts: [{ value: "Steel, amber" }] }) === "amber-steel", "ink pair key order");
+}
+
+if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
+console.log("live engine: all checks passed");
