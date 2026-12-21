@@ -63,7 +63,11 @@ optional) -> `load_rph_profiles.py` dry run -> `live/tools/refresh_report.py` (c
 `-Commit` is off by default and is **refused when the report prints a `!!` line** (selection shrank by
 2%+, fewer circuit events with pairs or Elo than last time).
 
-- `rph_db.py` (in `Duels\meta\rph_db`, not in git) got one change: `list [days]` lists only the last N
+- `rph_db.py` (in `Duels\meta\rph_db`, **not in git, no backup**) got one change (so it is recorded here):
+  docstring line `python rph_db.py list 28   # ...only the last 28 days ...`; `def list_events(days=None):` with
+  `windows, t = [], (max(START, now - timedelta(days=days)) if days else START)`; and in `__main__` a branch
+  `elif sys.argv[1] == "list": list_events(days=int(sys.argv[2]) if len(sys.argv) > 2 else None)` before the
+  `pin` branch. Details of that change: `list [days]` lists only the last N
   days. The runner uses 28, not 7: stores leave events open for days, and an event is only listed once
   RPH calls it complete. `-Full` is the old behaviour (86 windows).
 - Real run 12/21 (28-day window): list 1.4 min, fetch 0.1 min (34 events), crawl 0.1 min (1 event: the
@@ -87,10 +91,11 @@ Both depend on this branch being merged or the path pointing at this worktree
 
 **(a) New task `profiles-refresh`** (`create_scheduled_task`):
 - `taskId`: `profiles-refresh`, `title`: `Profiles refresh (RPH archive + circuit + Elo)`
-- `cronExpression`: `0 7 * * 1,2,5` (local): Friday before the weekend's events, **Monday** after the
-  weekend (after `tourney-scan-weekly` at 06:06), **Tuesday** for the late eLorcana Elo and events that
-  closed late. A DLC weekend is covered by Monday + Tuesday; trigger by hand
-  (`run_scheduled_task`) for a one-off.
+- `cronExpression`: **`0 7 * * 1,5`** (local): Friday morning and **Monday** morning (after
+  `tourney-scan-weekly`). "After DLC weekends" is the Monday run. **Option, a deviation from the brief:**
+  `0 7 * * 1,2,5` adds a Tuesday run, because eLorcana posts a weekend's Elo a day or two late and events
+  can close late; the incremental run is ~5 minutes and a no-op when nothing changed. Or trigger by hand
+  (`run_scheduled_task`) after a big DLC.
 - `description`: `Refresh the local RPH archive, crawl circuit rounds, link eLorcana Elo, dry-run the profiles loader, report. Publishes nothing.`
 - `prompt`:
   > Unattended run: nobody can answer. Run `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\zaven\Desktop\Packs.Ink\.claude\worktrees\live-data\live\tools\refresh_profiles.ps1` (about 5 minutes; allow 15). Do NOT pass -Commit or -Prune, do not push, do not touch Supabase, do not edit files. If it exits non-zero, read the tail of `C:\Users\zaven\Desktop\Duels\meta\rph_db\refresh_<today>.log` and report which step failed (a failed Elo link is only a warning). Report in five lines or fewer: new events (count and the biggest three), events/results/players/matches vs last run, circuit events with pairs and with Elo, any `!!` warning, and the log path. The known line "1294133 ... no matches yet" is expected, ignore it. Label guesses ASSUMPTION.
@@ -99,7 +104,7 @@ Both depend on this branch being merged or the path pointing at this worktree
   `-Commit -Prune` (the script refuses on any `!!` warning); that is his call, not part of this proposal.
 
 **(b) Change `tourney-scan-weekly` to run Fri-Mon** (`update_scheduled_task`, taskId `tourney-scan-weekly`):
-- `cronExpression`: `6 6 * * 0,1,5,6` (Fri, Sat, Sun, Mon at 06:06; was `0 6 * * 1`)
+- `cronExpression`: `0 6 * * 0,1,5,6` (Fri, Sat, Sun, Mon at 06:00 plus the usual dispatch jitter, which is why the list shows 06:06; was `0 6 * * 1`)
 - `title`: `Tourney scan (event season: Fri-Mon)`
 - `description`: `Fri-Mon 6 AM: import new 3-star inkDecks tournaments (full top cut, as deep as inkDecks has it) and any RPH published whole fields into Packs.Ink, verify every deck, report.`
 - `prompt` edits to `SKILL.md` (current text read; only these change):
@@ -121,7 +126,7 @@ matches** (today 129k).
 
 Measured on 60 random Set Championships into a scratch database (the real `rph_circuit.sqlite` untouched):
 59 crawled, 1 failed (not finished). 4 workers: 30 s for 59 events (0.5 s/event, **~2.5 h** for all);
-12 workers: 12 s (0.2 s/event, **~1 h**, no 429s in the sample). Local size ~2 KB/event, about 40 MB.
+12 workers: 12 s (0.2 s/event, **~1 h, a floor**: extrapolated from 60 events, and sustained load may hit 429s, whose backoff makes it slower, not wrong; no 429s in the sample). Local size ~2 KB/event, about 40 MB.
 Set Championships show no ink pairs (0 of 820 players), so the mode does matches only and skips the
 per-player deck reads (that would add ~14 requests per event).
 

@@ -13,6 +13,11 @@ const L = await import(pathToFileURL(WT + "/live/profiles_local.mjs").href);
 const sql213 = readFileSync(WT + "/supabase/213_rph_profiles.sql", "utf8");
 const db = new PGlite({ parsers: { 1082: (v) => v } });
 await db.exec(`create role anon; create role authenticated; create role service_role; create schema if not exists extensions;`);
+// Supabase's default privileges: every new table / function in public is granted to the API roles. 213's
+// revoke has to beat these (it runs after the create), so the check models them.
+await db.exec(`alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  grant usage on schema public to anon, authenticated, service_role;`);
 await db.exec(sql213);
 await db.exec(sql213); // re-runnable: applying twice must not fail
 console.log("213 applied (twice)");
