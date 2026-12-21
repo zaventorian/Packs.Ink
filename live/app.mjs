@@ -1312,7 +1312,7 @@ function top(m) {
   const swissDone = swissOver(m);
   const cutPaired = br.some(r => r.matches.length);
   const od = !swissDone ? oddsNow() : null;
-  const order = br.length ? E.finalOrder(m).filter(o => runs.has(o.uid)) : st.slice(0, cutN).map(s => ({ uid: s.uid, seed: s.rank }));
+  const order = cutPaired ? E.finalOrder(m).filter(o => runs.has(o.uid)) : st.slice(0, cutN).map(s => ({ uid: s.uid, seed: s.rank }));
   const cutPlayers = order.map(o => m.players.get(o.uid)).filter(Boolean);
   const byArch = cutPlayers.some(p => p.archetype);
   const keyOf = p => byArch ? (p.archetype ? `${p.pair}|${p.archetype}` : p.pair ? `${p.pair}|` : "") : p.pair || "";
