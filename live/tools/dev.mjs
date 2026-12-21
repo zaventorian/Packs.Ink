@@ -145,11 +145,13 @@ createServer(async (req, res) => {
   // Player profiles from the local RPH SQLite (live/profiles_local.mjs). --no-profiles answers
   // 501 the way production does while the LIVE_PROFILES switch is off.
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
-  if (pm || url.pathname === "/live-api/players") {
+  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
+  if (pm || hm || url.pathname === "/live-api/players") {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
     if (!P.dbAvailable()) return send(501, { error: 501, why: "no local RPH database" });
+    if (hm) return hm[1] === hm[2] ? send(404, { error: 404 }) : send(200, { v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await P.h2h(Number(hm[1]), Number(hm[2])) });
     if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
     const q = (url.searchParams.get("q") || "").trim();
     if (q.length < 2 || q.length > 40) return send(400, { error: 400 });

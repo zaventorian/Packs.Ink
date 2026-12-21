@@ -114,6 +114,19 @@ def collect(db_path, circuit_path=None):
     return events, results
 
 
+def collect_matches(circuit_path, event_ids):
+    """Finished matches at published events (rph_matches; byes and unpaired rows are not stored)."""
+    if not circuit_path or not Path(circuit_path).exists():
+        return []
+    con = sqlite3.connect(f"file:{circuit_path}?mode=ro", uri=True)
+    try:
+        rows = con.execute("select event_id, g, a, b, res from matches where a is not null and b is not null "
+                           "and a <> b and res in ('a','b','d','i','x')").fetchall()
+    finally:
+        con.close()
+    return [{"event_id": e, "round": g, "a": a, "b": b, "res": r} for e, g, a, b, r in rows if e in event_ids]
+
+
 def mask(h):
     h = h or ""
     return (h[:1] + "***") if h else ""
@@ -159,12 +172,13 @@ def main():
     if not Path(args.db).exists():
         raise SystemExit(f"RPH database not found: {args.db}")
     events, results = collect(args.db)
+    matches = collect_matches(str(Path(args.db).with_name("rph_circuit.sqlite")), {e["id"] for e in events})
     players = len({r["uid"] for r in results})
     by_tier = {}
     for e in events:
         by_tier[e["tier"]] = by_tier.get(e["tier"], 0) + 1
     print(f"events={len(events)} results={len(results)} players={players} tiers={by_tier} "
-          f"with_pair={sum(1 for r in results if r['pair'])}")
+          f"with_pair={sum(1 for r in results if r['pair'])} matches={len(matches)}")
     for r in results[:: max(1, len(results) // 3)][:3]:
         print("  sample:", {**r, "handle": mask(r["handle"])})
     if not args.commit:
@@ -172,6 +186,7 @@ def main():
         return
     post("rph_events", events, "id", 500)
     post("rph_results", results, "event_id,uid", 1000)
+    post("rph_matches", matches, "event_id,round,a,b", 2000)
     print("committed")
 
 

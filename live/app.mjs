@@ -1790,6 +1790,38 @@ function eventsTable(events, uid) {
       <td class="lv-hide-s lv-sub">${esc([e.city, e.state, e.country].filter(Boolean).join(", "))}</td><td class="n">${fmtN(e.players)}</td><td class="n">${recW(e)}</td>
       <td class="n" style="white-space:nowrap">${placeCell(e)}</td></tr>`).join("")}</tbody></table></div>`;
 }
+// Every meeting of two players (circuit events: the crawl keeps their matches).
+const H2H = new Map();
+function h2hOf(a, b) {
+  const k = a + ":" + b, got = H2H.get(k);
+  if (got) return got;
+  H2H.set(k, "loading");
+  getJSON(`/h2h/${a}/${b}`).then(d => { H2H.set(k, d.meetings || []); render(); })
+    .catch(() => { H2H.set(k, { error: true }); render(); });
+  return "loading";
+}
+const RES_TXT = { w: ["Won", "lv-w"], l: ["Lost", "lv-l"], d: ["Draw", ""], x: ["Double loss", "lv-l"] };
+function h2hBlock(a, b) {
+  const ms = h2hOf(a.player.uid, b.player.uid);
+  if (ms === "loading") return `<h2 style="margin-top:18px">Head to head</h2><div class="lv-sub">Loading…</div>`;
+  if (ms.error) return "";
+  const c = { w: 0, l: 0, d: 0 };
+  for (const m of ms) c[m.res === "x" ? "l" : m.res]++;
+  const pairCell = p => (p ? `<span title="${esc(E.pairLabel(p))}">${inks(p)}</span>` : `<span class="lv-muted">–</span>`);
+  return `<h2 style="margin-top:18px">Head to head<span class="lv-hs">${ms.length ? `${esc(a.player.handle)} ${recW(c)} in ${ms.length} match${ms.length === 1 ? "" : "es"}` : "never paired"}</span></h2>
+    ${ms.length ? `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="n">Round</th><th>${esc(a.player.handle)}</th><th class="n">Decks</th></tr></thead><tbody>
+      ${ms.map(m => `<tr><td class="lv-sub" style="white-space:nowrap">${esc(m.date)}</td><td><a href="${href({ e: m.event_id, p: a.player.uid })}">${esc(shortTitle(m))}</a> ${TIER_PILL(m.tier)}</td><td class="n">${m.round}</td>
+        <td class="${RES_TXT[m.res][1]}"><b>${RES_TXT[m.res][0]}</b></td><td class="n">${pairCell(m.a_pair)} <span class="lv-sub">vs</span> ${pairCell(m.b_pair)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <div class="lv-note">Matches at circuit events (Worlds, championships, DLCs, CCQs). Set Championships and other events keep only final places.</div>`;
+}
+function rivalsCard(p) {
+  const rs = p.rivals || [];
+  if (!rs.length) return "";
+  return `<section class="lv-card"><h2>Most played opponents<span class="lv-hs">circuit matches</span></h2><div class="lv-tw"><table class="lv-t"><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">Record</th><th class="n lv-hide-s">Last met</th><th></th></tr></thead><tbody>
+    ${rs.map(r => `<tr><td><a href="${href({ player: r.uid })}">${esc(r.handle || "Player " + r.uid)}</a></td><td class="n">${r.n}</td>
+      <td class="n ${r.w > r.l ? "lv-w" : r.l > r.w ? "lv-l" : ""}">${recW(r)}</td><td class="n lv-hide-s lv-sub">${esc(r.last_met)}</td>
+      <td class="n"><a class="lv-sub" href="${href({ player: p.player.uid, vs: r.uid })}">Compare ›</a></td></tr>`).join("")}</tbody></table></div></section>`;
+}
 function compareCard(a, b, q) {
   const A = PS.profileStats(a.events), B = PS.profileStats(b.events);
   const sh = PS.sharedEvents(a.events, b.events);
@@ -1800,12 +1832,13 @@ function compareCard(a, b, q) {
       ${row("Circuit Top 8s", s => `${s.circuit.top8}${s.circuit.top8Rate != null ? ` · ${pct(s.circuit.top8Rate)}` : ""}`)}${row("Circuit average finish", s => topPct(s.circuit.avgFinish))}
       ${row("Wins (all events)", s => s.all.wins)}${row("Other events", s => `${s.other.events} · ${recW(s.other)}`)}${row("Best finish", s => s.all.best ? `#${s.all.best.place} of ${fmtN(s.all.best.players)}` : "–")}
     </tbody></table></div>
+    ${h2hBlock(a, b)}
     <h2 style="margin-top:18px">Same events<span class="lv-hs">${sh.rows.length ? `${esc(a.player.handle)} ahead ${sh.aAhead} · ${esc(b.player.handle)} ahead ${sh.bAhead}` : "none yet"}</span></h2>
     ${sh.rows.length ? `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="n">${esc(a.player.handle)}</th><th class="n">${esc(b.player.handle)}</th></tr></thead><tbody>
       ${sh.rows.map(r => `<tr><td class="lv-sub">${esc(r.date)}</td><td><a href="${href({ e: r.id })}">${esc(shortTitle(r))}</a> ${TIER_PILL(r.tier)}</td>
         <td class="n ${r.a.place && r.b.place && r.a.place < r.b.place ? "lv-w" : ""}">${r.a.place ? "#" + r.a.place : "–"} <span class="lv-sub">${recW(r.a)}</span></td>
         <td class="n ${r.a.place && r.b.place && r.b.place < r.a.place ? "lv-w" : ""}">${r.b.place ? "#" + r.b.place : "–"} <span class="lv-sub">${recW(r.b)}</span></td></tr>`).join("")}</tbody></table></div>
-      <div class="lv-note">Final places at events both played. The profile archive holds each player's final record and place, not who they played, so this is who finished higher, not whether they met.</div>` : ""}</div>`;
+      <div class="lv-note">Final places at events both played: who finished higher, whether or not they met.</div>` : ""}</div>`;
 }
 // The player card's career line: Circuit and Other before this event, from the profile.
 function careerStrip(uid) {
@@ -1829,7 +1862,7 @@ function renderProfile(app, uid) {
   if (got.error) {
     const f = follows.find(x => x.uid === uid);
     app.innerHTML = `<div class="lv-card"><h2>${esc(f ? f.name : "Player")}</h2><div class="lv-empty">${got.error === "off" ? "Player histories aren't switched on yet."
-      : got.error === "notfound" ? "No events on record for this player yet. Profiles list DLCs, CCQs, championships, Set Championships of 32+ players and other events of 64+." : "Couldn't load this player just now."}</div>
+      : got.error === "notfound" ? "No events on record for this player yet. Profiles list DLCs, CCQs, championships, Set Championships of 8+ players and other events of 64+." : "Couldn't load this player just now."}</div>
       <a class="lv-b" href="/live">← All events</a></div>`;
     return;
   }
@@ -1857,6 +1890,7 @@ function renderProfile(app, uid) {
   <section class="lv-card"><h2>${pv === "circuit" ? "Circuit" : "Other events"}<span class="lv-hs">${pv === "circuit" ? "Worlds · championships · DLCs · CCQs" : "Set Championships · other big events"}</span></h2>
     ${sectionKpis(sec, pv === "circuit" ? "circuit" : "other")}${tierTable(sec)}</section>
   ${decksCard(sec)}
+  ${pv === "circuit" ? rivalsCard(got) : ""}
   ${pv === "circuit" && S.form.length > 1 ? `<section class="lv-card"><h2>Form<span class="lv-hs">last ${S.form.length} circuit events</span></h2>${formChart(S.form)}
     ${S.topQuarterRun > 1 ? `<div class="lv-sub">Longest run in the top quarter of the field: <b>${S.topQuarterRun}</b> events in a row.</div>` : ""}</section>` : ""}
   ${S.trophies.length ? `<section class="lv-card"><h2>Trophy case<span class="lv-hs">wins anywhere · circuit Top 8s</span></h2><div class="lv-t8">${S.trophies.slice(0, 16).map(e => `<a class="lv-t8c ${e.place === 1 ? "champ" : ""}" href="${href({ e: e.id, p: uid })}" style="text-decoration:none;color:inherit">
@@ -1869,7 +1903,7 @@ function renderProfile(app, uid) {
       ${travel ? `<div class="lv-sub" style="margin-top:12px">Played in: ${travel}</div>` : ""}</section>
   </div>
   <section class="lv-card"><h2>${pv === "circuit" ? "Circuit events" : "Other events"}<span class="lv-hs">${fmtN(secEv.length)} · newest first</span></h2>${secEv.length ? eventsTable(secEv, uid) : `<div class="lv-empty">None on record.</div>`}
-    <div class="lv-note">From the Play Hub's public results. On profiles: Worlds, championships, Disney Lorcana Challenges and CCQs (the events eLorcana tracks), Set Championships of 32+ players and other events of 64+. Smaller store events are left out, so a profile never shows where someone plays locally.</div></section>`;
+    <div class="lv-note">From the Play Hub's public results. On profiles: Worlds, championships, Disney Lorcana Challenges and CCQs (the events eLorcana tracks), Set Championships of 8+ players and other events of 64+. Weeklies, leagues and other small store events are left out.</div></section>`;
   const cf = $("#cmpForm");
   if (cf) cf.addEventListener("submit", async e => {
     e.preventDefault();

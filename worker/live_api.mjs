@@ -10,7 +10,7 @@
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search } from "./live_profiles.mjs";
+import { profile, search, h2h } from "./live_profiles.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
@@ -62,9 +62,10 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
   const cache = caches.default;
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
+  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
   // Paper meta (live/paper.mjs): Packs.Ink's own tournament results, not the Play Hub.
   const pp = paperRoute(url.pathname, url.searchParams);
-  const r = pp ? { kind: "paper", ...pp } : pm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : pm || hm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
@@ -95,6 +96,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
 
 async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
   let res;
+  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
   if (r && r.kind === "paper") {
     try {
       return reply(await loadPaper(r, sbGet), 200, 6 * 3600, STALE_OK.paper);
@@ -102,10 +104,13 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
   }
-  if (pm || url.pathname === "/live-api/players") {
+  if (pm || hm || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
-      if (pm) {
+      if (hm) {
+        if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
+        res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);
+      } else if (pm) {
         const p = await profile(Number(pm[1]), sbRpc);
         res = p ? reply(p, 200, 3600) : reply({ error: 404 }, 404, 600);
       } else {

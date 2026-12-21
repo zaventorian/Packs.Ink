@@ -11,6 +11,14 @@ export async function profile(uid, sbRpc) {
   return p && p.player ? p : null;
 }
 
+/** Every meeting of a and b, newest first, from a's side. */
+export async function h2h(a, b, sbRpc) {
+  a = Number(a); b = Number(b);
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a <= 0 || b <= 0 || a === b) return [];
+  const rows = await sbRpc("player_h2h", { p_a: a, p_b: b });
+  return Array.isArray(rows) ? rows : [];
+}
+
 /** Handle-prefix search (>= 2 chars, <= 50). Result: [{uid, handle, events, last_seen}]. */
 export async function search(q, limit = 20, sbRpc) {
   const s = String(q ?? "").trim();

@@ -55,6 +55,21 @@ ok(calls.length === 0, "refusals made no fetch");
   ok(calls.length === 0, "paper never touched the Play Hub");
 }
 
+// Head-to-head rides the profiles switch and the player_h2h RPC.
+{
+  stub(() => { throw new Error("network touched"); });
+  ok((await get("/live-api/h2h/1/2")).status === 501, "h2h off by default");
+  const seen = [];
+  const rpc = async (fn, args) => { seen.push([fn, args]); return [{ event_id: 9, res: "w" }]; };
+  const r = await get("/live-api/h2h/11/22?x=1", { LIVE_PROFILES: "1" }, rpc);
+  const b = await r.json();
+  ok(r.status === 200 && b.a === 11 && b.b === 22 && b.meetings.length === 1, "h2h answers: " + JSON.stringify(b));
+  ok(seen.length === 1 && seen[0][0] === "player_h2h" && seen[0][1].p_a === 11 && seen[0][1].p_b === 22, "h2h RPC args");
+  ok((await get("/live-api/h2h/5/5", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h with oneself is 404");
+  ok((await get("/live-api/h2h/5/x", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h junk id is 404");
+  ok(calls.length === 0, "h2h never touched the Play Hub");
+}
+
 // Profiles are off unless LIVE_PROFILES=1.
 ok((await get("/live-api/player/123")).status === 501, "profiles off by default");
 ok((await get("/live-api/players?q=ab")).status === 501, "player search off by default");

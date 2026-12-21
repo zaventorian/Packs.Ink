@@ -72,7 +72,25 @@ function load() {
         }
       }
     }
-    cache = { path, events, byUid, handles };
+    // Finished matches at profile events (crawl_circuit.mjs), indexed by both players.
+    const meets = new Map();
+    if (existsSync(circuitPath())) {
+      const cdb = new DatabaseSync(circuitPath(), { readOnly: true });
+      try {
+        for (const m of cdb.prepare("select event_id, g, a, b, res from matches where a is not null and b is not null and a <> b and res in ('a','b','d','i','x')").all()) {
+          const ev = events.get(m.event_id);
+          if (!ev) continue;
+          for (const me of [m.a, m.b]) {
+            const opp = me === m.a ? m.b : m.a;
+            const o = m.res === "d" || m.res === "i" ? "d" : m.res === "x" ? "x" : (m.res === "a") === (me === m.a) ? "w" : "l";
+            let list = meets.get(me);
+            if (!list) meets.set(me, (list = []));
+            list.push({ ev, round: m.g, opp, o });
+          }
+        }
+      } finally { cdb.close(); }
+    }
+    cache = { path, events, byUid, handles, meets };
   } finally { db.close(); }
   return cache;
 }
@@ -133,7 +151,40 @@ export async function profile(uid) {
       id: r.ev.id, date: r.ev.date, name: r.ev.name, store: r.ev.store, city: r.ev.city, state: r.ev.state,
       country: r.ev.country, players: r.ev.players, tier: r.ev.tier, w: r.w, l: r.l, d: r.d, place: r.place, pair: r.pair,
     })),
+    rivals: rivalsOf(uid),
   };
+}
+
+const latestHandle = (uid) => {
+  const rows = load().byUid.get(uid) || [];
+  const r = [...rows].sort(newest).find((x) => x.handle);
+  return r ? r.handle : null;
+};
+
+/** Most-played opponents: met at least twice, top 8 (most meetings, then latest, then uid). x counts as a loss. */
+function rivalsOf(uid) {
+  const by = new Map();
+  for (const m of load().meets.get(uid) || []) {
+    const k = by.get(m.opp) || { uid: m.opp, n: 0, w: 0, l: 0, d: 0, last_met: m.ev.date };
+    k.n++; if (m.o === "w") k.w++; else if (m.o === "d") k.d++; else k.l++;
+    if (m.ev.date > k.last_met) k.last_met = m.ev.date;
+    by.set(m.opp, k);
+  }
+  return [...by.values()].filter((k) => k.n >= 2)
+    .sort((a, b) => b.n - a.n || (a.last_met < b.last_met ? 1 : a.last_met > b.last_met ? -1 : a.uid - b.uid))
+    .slice(0, 8)
+    .map((k) => ({ uid: k.uid, handle: latestHandle(k.uid), n: k.n, w: k.w, l: k.l, d: k.d, last_met: k.last_met }));
+}
+
+/** Every meeting of a and b, newest first, from a's side (SQL: player_h2h). */
+export async function h2h(a, b) {
+  a = Number(a); b = Number(b);
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a === b) return [];
+  const pairAt = (uid, evId) => { const r = (load().byUid.get(uid) || []).find((x) => x.ev.id === evId); return r ? r.pair : null; };
+  return (load().meets.get(a) || []).filter((m) => m.opp === b)
+    .sort((x, y) => (x.ev.date < y.ev.date ? 1 : x.ev.date > y.ev.date ? -1 : y.ev.id - x.ev.id || y.round - x.round))
+    .map((m) => ({ event_id: m.ev.id, date: m.ev.date, name: m.ev.name, tier: m.ev.tier, round: m.round, res: m.o,
+                   a_pair: pairAt(a, m.ev.id), b_pair: pairAt(b, m.ev.id) }));
 }
 
 /** Handle-prefix search (>= 2 chars, <= 50). Result: [{uid, handle, events, last_seen}]. */

@@ -36,21 +36,39 @@ create table if not exists public.rph_results (
 );
 alter table public.rph_results add column if not exists pair text;
 
+-- Every finished match at a circuit event (live/tools/crawl_circuit.mjs), for head-to-head and
+-- most-played opponents. res: 'a' / 'b' = that side won, 'd' draw, 'i' intentional draw,
+-- 'x' double loss. Byes and unpaired rows are not stored. Published on Zaven's OK (12/21).
+create table if not exists public.rph_matches (
+  event_id bigint not null references public.rph_events(id) on delete cascade,
+  round    int    not null,                  -- 1-based across the event's phases (Swiss, then top cut)
+  a        bigint not null,
+  b        bigint not null,
+  res      text   not null check (res in ('a','b','d','i','x')),
+  primary key (event_id, round, a, b),
+  check (a <> b)
+);
+create index if not exists rph_matches_a on public.rph_matches (a);
+create index if not exists rph_matches_b on public.rph_matches (b);
+
 create index if not exists rph_results_uid on public.rph_results (uid);
 create index if not exists rph_results_handle_lower on public.rph_results (lower(handle) text_pattern_ops);
 create index if not exists rph_events_start on public.rph_events (start_date);
 
 alter table public.rph_events  enable row level security;
 alter table public.rph_results enable row level security;
+alter table public.rph_matches enable row level security;
 
 drop policy if exists rph_events_read  on public.rph_events;
 drop policy if exists rph_results_read on public.rph_results;
+drop policy if exists rph_matches_read on public.rph_matches;
 create policy rph_events_read  on public.rph_events  for select to anon, authenticated using (true);
 create policy rph_results_read on public.rph_results for select to anon, authenticated using (true);
+create policy rph_matches_read on public.rph_matches for select to anon, authenticated using (true);
 
-revoke all on public.rph_events, public.rph_results from anon, authenticated;
-grant select on public.rph_events, public.rph_results to anon, authenticated;
-grant all    on public.rph_events, public.rph_results to service_role;
+revoke all on public.rph_events, public.rph_results, public.rph_matches from anon, authenticated;
+grant select on public.rph_events, public.rph_results, public.rph_matches to anon, authenticated;
+grant all    on public.rph_events, public.rph_results, public.rph_matches to service_role;
 
 -- The privacy filter. Mirror of live/profile_tier.json: null = not competitive.
 create or replace function public.rph_event_tier(p_name text, p_players int, p_id bigint default null)
@@ -110,6 +128,24 @@ as $$
   ),
   ct as (
     select country, count(*) c from r where coalesce(country, '') <> '' group by country
+  ),
+  -- most-played opponents: met at least twice, top 8 (most meetings, then latest meeting, then uid)
+  mm as (
+    select case when m.a = p_uid then m.b else m.a end opp, e.start_date,
+           case when m.res in ('d', 'i') then 'd'
+                when m.res = 'x' then 'l'
+                when (m.res = 'a') = (m.a = p_uid) then 'w' else 'l' end o
+      from public.rph_matches m
+      join public.rph_events e on e.id = m.event_id
+     where m.a = p_uid or m.b = p_uid
+  ),
+  riv as (
+    select opp, count(*)::int n, (count(*) filter (where o = 'w'))::int w,
+           (count(*) filter (where o = 'l'))::int l, (count(*) filter (where o = 'd'))::int d,
+           max(start_date) last_met
+      from mm group by opp having count(*) >= 2
+     order by count(*) desc, max(start_date) desc, opp
+     limit 8
   )
   select case when (select n from tot) = 0 then null else jsonb_build_object(
     'player', jsonb_build_object(
@@ -130,7 +166,13 @@ as $$
                  'id', id, 'date', start_date, 'name', name, 'store', store_name, 'city', city,
                  'state', state, 'country', country, 'players', players, 'tier', tier,
                  'w', w, 'l', l, 'd', d, 'place', place, 'pair', pair)
-               order by start_date desc, id desc) from r)
+               order by start_date desc, id desc) from r),
+    'rivals', coalesce((select jsonb_agg(jsonb_build_object(
+                 'uid', riv.opp,
+                 'handle', (select x.handle from public.rph_results x join public.rph_events e on e.id = x.event_id
+                             where x.uid = riv.opp and x.handle is not null order by e.start_date desc, e.id desc limit 1),
+                 'n', riv.n, 'w', riv.w, 'l', riv.l, 'd', riv.d, 'last_met', riv.last_met)
+               order by riv.n desc, riv.last_met desc, riv.opp) from riv), '[]'::jsonb)
   ) end;
 $$;
 
@@ -168,6 +210,29 @@ as $$
    limit least(greatest(coalesce(p_limit, 20), 1), 50);
 $$;
 
+-- Every meeting of two players, newest first, from p_a's side: res 'w' / 'l' / 'd' (draws and
+-- intentional draws) / 'x' (double loss), each player's ink pair at that event when known.
+create or replace function public.player_h2h(p_a bigint, p_b bigint)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'event_id', e.id, 'date', e.start_date, 'name', e.name, 'tier', e.tier, 'round', m.round,
+           'res', case when m.res in ('d', 'i') then 'd' when m.res = 'x' then 'x'
+                       when (m.res = 'a') = (m.a = p_a) then 'w' else 'l' end,
+           'a_pair', ra.pair, 'b_pair', rb.pair)
+         order by e.start_date desc, e.id desc, m.round desc), '[]'::jsonb)
+    from public.rph_matches m
+    join public.rph_events e on e.id = m.event_id
+    left join public.rph_results ra on ra.event_id = m.event_id and ra.uid = p_a
+    left join public.rph_results rb on rb.event_id = m.event_id and rb.uid = p_b
+   where p_a <> p_b and ((m.a = p_a and m.b = p_b) or (m.a = p_b and m.b = p_a));
+$$;
+
 grant execute on function public.rph_event_tier(text, int, bigint) to anon, authenticated;
+grant execute on function public.player_h2h(bigint, bigint) to anon, authenticated;
 grant execute on function public.player_profile(bigint)    to anon, authenticated;
 grant execute on function public.player_search(text, int)  to anon, authenticated;

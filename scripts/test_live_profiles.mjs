@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { tierOf, profile, search, dbAvailable, dbPath } from "../live/profiles_local.mjs";
+import { tierOf, profile, search, h2h, dbAvailable, dbPath, circuitPath } from "../live/profiles_local.mjs";
+import { existsSync } from "node:fs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const RULES = JSON.parse(readFileSync(root + "live/profile_tier.json", "utf8"));
@@ -61,6 +62,12 @@ ok(sql.includes("'" + [...new Set([...RULES.tiers.map(t => t.tier), RULES.fallba
 ok(new RegExp(`>= ${RULES.min_players} then '${RULES.fallback_tier}'`).test(body), "SQL min_players / fallback tier differ from JSON");
 ok(!/\\b|\(\?[=!<]/.test(JSON.stringify(RULES.tiers) + RULES.exclude), "patterns must not use \\b or lookarounds (not portable)");
 console.log("filter agreement: " + CASES.length + " cases, JS" + (pyRun.status === 0 ? " + Python" : "") + " + SQL literals");
+
+// SQL shapes the page reads: rph_matches, player_h2h, rivals in player_profile.
+ok(/create table if not exists public\.rph_matches/.test(sql) && /alter table public\.rph_matches enable row level security/.test(sql)
+  && /create policy rph_matches_read on public\.rph_matches for select/.test(sql), "rph_matches table / RLS / policy");
+ok(/function public\.player_h2h\(p_a bigint, p_b bigint\)/.test(sql) && /grant execute on function public\.player_h2h\(bigint, bigint\) to anon, authenticated/.test(sql), "player_h2h function / grant");
+ok(/'rivals', coalesce/.test(sql) && /having count\(\*\) >= 2/.test(sql) && /limit 8/.test(sql), "player_profile rivals");
 
 // ---- profile stats (live/profile_stats.mjs) ----------------------------------------------------
 {
@@ -126,7 +133,23 @@ if (!dbAvailable()) {
   const p = await profile(uid);
   ok(p && p.player.uid === uid, "profile(uid) missing");
   const keys = (o) => Object.keys(o).join(",");
-  ok(keys(p) === "player,summary,events", "top-level keys: " + keys(p));
+  ok(keys(p) === "player,summary,events,rivals", "top-level keys: " + keys(p));
+  // Rivals and head-to-head (when the circuit crawl exists): mirror-consistent, records add up.
+  // A circuit regular too (the busiest player can be all Set Championships, with no matches).
+  const reg = await profile(7544);
+  const circuitCrawl = existsSync(circuitPath());
+  ok(!circuitCrawl || (reg && reg.rivals.length > 0), "circuit regular 7544 has no rivals");
+  for (const [pp, me] of [[p, uid], ...(reg ? [[reg, 7544]] : [])]) for (const r of pp.rivals) {
+    const uid = me;
+    ok(keys(r) === "uid,handle,n,w,l,d,last_met" && r.n >= 2 && r.w + r.l + r.d === r.n && r.uid !== uid, "rival row: " + JSON.stringify(r));
+    const ab = await h2h(uid, r.uid), ba = await h2h(r.uid, uid);
+    ok(ab.length === r.n && ba.length === r.n, `h2h count ${ab.length}/${ba.length} != rival n ${r.n}`);
+    const flip = { w: "l", l: "w", d: "d", x: "x" };
+    ok(ab.every((m, i) => flip[m.res] === ba[i].res && m.a_pair === ba[i].b_pair && m.event_id === ba[i].event_id), "h2h is not mirror-consistent");
+    ok(ab.every((m, i) => i === 0 || ab[i - 1].date >= m.date), "h2h not newest first");
+  }
+  ok(p.rivals.every((r, i) => i === 0 || p.rivals[i - 1].n >= r.n), "rivals not by meetings");
+  ok((await h2h(uid, uid)).length === 0, "h2h with oneself");
   ok(keys(p.player) === "uid,handle,handles", "player keys: " + keys(p.player));
   ok(keys(p.summary) === "events,w,l,d,win_pct,top8,top32,best,first_seen,last_seen,countries", "summary keys: " + keys(p.summary));
   ok(keys(p.events[0]) === "id,date,name,store,city,state,country,players,tier,w,l,d,place,pair", "event keys: " + keys(p.events[0]));
