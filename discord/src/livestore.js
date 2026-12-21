@@ -18,8 +18,11 @@ export function supabaseStore(db) {
       const rows = await db.getService(T.posts, { select: "key", key: quoted(ids.map((i) => `live:${i}:done`)), limit: 1000 });
       return new Set((rows || []).map((r) => r.key.split(":")[1]));
     },
-    async posted(id) {
-      const rows = await db.getService(T.posts, { select: "key", key: `like.live:${id}:*`, limit: 1000 });
+    // Only the keys the planner looks at: this event's current and previous round, and its finals.
+    // (Every key of a big event is past PostgREST's 1,000-row page.)
+    async posted(id, roundIds = []) {
+      const or = [...roundIds.map((r) => `key.like.live:${id}:*:${r}*`), `key.like.live:${id}:final:*`];
+      const rows = await db.getService(T.posts, { select: "key", or: `(${or.join(",")})`, limit: 1000 });
       return new Set((rows || []).map((r) => r.key));
     },
     // Insert-if-absent: PostgREST returns only the rows it really inserted.
@@ -56,12 +59,18 @@ export function discordSender({ token, fetch: f, api = DISCORD_API, log, sleep }
  */
 export async function liveTick(env, { fetch: f = (...a) => fetch(...a), log = (...a) => console.log(...a) } = {}) {
   if (!env.DISCORD_BOT_TOKEN || !env.SUPABASE_SERVICE_KEY) return null;
-  const db = makeDb(env, f);
+  // Count every subrequest (Supabase, the site, Discord): a Worker may make 50 on the free plan,
+  // and past the limit every fetch throws. LIVE_SUBREQUESTS raises it on the paid plan.
+  const cap = Number(env.LIVE_SUBREQUESTS) || 45;
+  let spent = 0;
+  const counted = (...a) => { spent++; return f(...a); };
+  const db = makeDb(env, counted);
   try {
     const res = await pollLive({
       store: supabaseStore(db),
-      send: discordSender({ token: env.DISCORD_BOT_TOKEN, fetch: f, api: env.DISCORD_API_BASE || DISCORD_API, log }),
-      api: makeLiveApi({ base: env.LIVE_API_BASE || DEFAULT_LIVE_BASE, fetch: f }),
+      send: discordSender({ token: env.DISCORD_BOT_TOKEN, fetch: counted, api: env.DISCORD_API_BASE || DISCORD_API, log }),
+      api: makeLiveApi({ base: env.LIVE_API_BASE || DEFAULT_LIVE_BASE, fetch: counted }),
+      spare: () => cap - spent,
       log,
     });
     if (res.messages || res.failed) log("live tick", JSON.stringify(res));

@@ -8,7 +8,7 @@
 //   store.follows()           [{channel_id, rph_event_id, player_uid, player_handle, created_at}]
 //   store.feeds()             [{channel_id, rph_event_id, options}]
 //   store.done(eventIds)      Set of event ids whose tracking is finished
-//   store.posted(eventId)     Set of live_posts keys of that event
+//   store.posted(eventId, roundIds)  Set of that event's live_posts keys for those rounds + its finals
 //   store.claim(rows)         insert-if-absent [{key, channel_id}] -> the keys THIS call inserted
 //   store.release(keys)       delete keys (the post failed, try again next tick)
 //   store.sent(keys, ch, id)  record the Discord message id on those keys
@@ -135,9 +135,11 @@ export function planEvent({ ev, follows, feeds, posted, payloads, now = Date.now
 }
 
 /**
- * One cron tick. `api` is makeLiveApi(); returns {posted, failed, events, skipped} for the logs.
+ * One cron tick. `api` is makeLiveApi(); `spare()` says how many subrequests the invocation may still make
+ * (livestore.js counts them; Workers allow 50 on the free plan). Returns {messages, failed, events, held} for the logs.
  */
-export async function pollLive({ store, send, api, now = Date.now, batchMs = BATCH_MS, maxMessages = MAX_MESSAGES, maxEvents = MAX_EVENTS, log = () => {} }) {
+export async function pollLive({ store, send, api, now = Date.now, batchMs = BATCH_MS, maxMessages = MAX_MESSAGES, maxEvents = MAX_EVENTS,
+  spare = () => Infinity, log = () => {} }) {
   const out = { messages: 0, failed: 0, events: 0, held: 0 };
   const [follows, feeds] = await Promise.all([store.follows(), store.feeds()]);
   const ids = [...new Set([...follows.map((f) => String(f.rph_event_id)), ...feeds.map((f) => String(f.rph_event_id))])];
@@ -145,8 +147,11 @@ export async function pollLive({ store, send, api, now = Date.now, batchMs = BAT
   const finishedIds = await store.done(ids);
   let budget = maxMessages;
 
-  for (const id of ids.filter((i) => !finishedIds.has(i)).slice(0, maxEvents)) {
-    if (budget <= 0) { out.held++; continue; }
+  // Rotate by the minute so events that have not started cannot hold the slots of a running one.
+  const live = ids.filter((i) => !finishedIds.has(i));
+  const off = live.length ? Math.floor(now() / 60000) % live.length : 0;
+  for (const id of [...live.slice(off), ...live.slice(0, off)].slice(0, maxEvents)) {
+    if (budget <= 0 || spare() < 8) { out.held++; continue; }
     const data = await api.event(id);
     if (!data || !data.event) continue;
     out.events++;
@@ -159,10 +164,10 @@ export async function pollLive({ store, send, api, now = Date.now, batchMs = BAT
       if (ev.start && now() - Date.parse(ev.start) > STALE_MS) await store.claim([{ key: doneKey(id), channel_id: null }]);
       continue;
     }
-    const posted = await store.posted(id);
 
     // Probe: the current and previous round only.
     const { cur, prev } = focusRounds(rs);
+    const posted = await store.posted(id, [cur, prev].filter(Boolean).map((r) => r.id));
     const payloads = {};
     for (const r of [prev, cur]) if (r) payloads[r.id] = await api.round(r);
     // The last round too, for the final-round test of a cut with no lifecycle flag yet.
@@ -177,28 +182,36 @@ export async function pollLive({ store, send, api, now = Date.now, batchMs = BAT
       continue;
     }
 
-    // Something is due: now the whole event (standings need every round).
+    // Something is due: now the whole event (standings need every round). Held when the
+    // invocation could not also afford a post (claim + send + record).
+    const uncached = rs.filter((r) => (r.status === "COMPLETE" || r.status === "IN_PROGRESS") && !payloads[r.id]).length;
+    if (spare() < uncached + 4) { out.held++; continue; }
     const model = await loadModel(api, ev, data.regs, payloads);
     if (!model) continue;
     let allSent = true;
     for (const item of plan.items) {
-      if (budget <= 0) { out.held++; allSent = false; continue; }
+      if (budget <= 0 || spare() < 4) { out.held++; allSent = false; continue; }
+      const build = (uids) => (item.kind === "pair" ? pairingMessage(model, item.round, uids)
+        : item.kind === "res" ? resultsMessage(model, item.round, uids)
+          : item.kind === "sum" ? summaryMessage(model, item.round, item.o, item.followed) : finalMessage(model, item.followed));
+      // Build BEFORE claiming: a crash while drawing must not leave a claim with no post.
+      let payload = build(item.uids);
+      if (!payload) { out.failed++; continue; }
       const claimed = new Set(await store.claim(item.keys.map((key) => ({ key, channel_id: item.ch }))));
       if (!claimed.size) continue; // another tick got there first
-      // Only the players this call really claimed (a concurrent tick may have taken some).
-      const uids = item.uids ? item.uids.filter((u) => claimed.has(keyOf(id, item.kind, item.ch, item.round.id, u))) : null;
-      let payload = null;
-      if (item.kind === "pair") payload = pairingMessage(model, item.round, uids);
-      else if (item.kind === "res") payload = resultsMessage(model, item.round, uids);
-      else if (item.kind === "sum") payload = summaryMessage(model, item.round, item.o, item.followed);
-      else payload = finalMessage(model, item.followed);
+      if (item.uids && item.uids.some((u) => !claimed.has(keyOf(id, item.kind, item.ch, item.round.id, u)))) {
+        // A concurrent tick took some of the players: post only the ones this call owns.
+        payload = build(item.uids.filter((u) => claimed.has(keyOf(id, item.kind, item.ch, item.round.id, u))));
+      }
       const claimedKeys = [...claimed];
-      if (!payload) { out.failed++; continue; } // nothing to say: keep the claim, it will not come back
+      if (!payload) continue;
       const r = await send(item.ch, payload);
       budget--;
-      if (r.ok) { out.messages++; await store.sent(claimedKeys, item.ch, r.id); }
-      else if (r.status === 0 || r.status === 429 || r.status >= 500) { out.failed++; allSent = false; await store.release(claimedKeys); }
-      else { out.failed++; log(`live: channel ${item.ch} refused (${r.status}); not retrying ${claimedKeys.length} post(s)`); }
+      if (r.ok) { out.messages++; await store.sent(claimedKeys, item.ch, r.id).catch((e) => log("live: could not record message id", e && e.message)); }
+      else if (r.status === 0 || r.status === 429 || r.status >= 500) {
+        out.failed++; allSent = false;
+        await store.release(claimedKeys).catch((e) => log("live: could not release claim", e && e.message));
+      } else { out.failed++; log(`live: channel ${item.ch} refused (${r.status}); not retrying ${claimedKeys.length} post(s)`); }
     }
     if (allSent && plan.finished) await store.claim([{ key: doneKey(id), channel_id: null }]);
   }

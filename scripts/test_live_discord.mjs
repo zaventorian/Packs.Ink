@@ -73,7 +73,13 @@ function fakeStore(follows = [], feeds = []) {
     follows: async () => follows.map((f) => ({ created_at: "2026-01-01", player_handle: "x", ...f })),
     feeds: async () => feeds.map((f) => ({ options: {}, ...f })),
     done: async (ids) => new Set(ids.filter((i) => posts.has(`live:${i}:done`))),
-    posted: async (id) => { calls.posted++; return new Set([...posts.keys()].filter((k) => k.startsWith(`live:${id}:`))); },
+    // Like the Supabase adapter: only this event's keys of the asked rounds (+ finals), and a 1,000-row page.
+    posted: async (id, roundIds = []) => {
+      calls.posted++;
+      const keys = [...posts.keys()].filter((k) => k.startsWith(`live:${id}:`) && !k.endsWith(":done")
+        && (k.startsWith(`live:${id}:final:`) || roundIds.some((r) => k.includes(`:${r}`))));
+      return new Set(keys.slice(0, 1000));
+    },
     claim: async (rows) => { calls.claim++; const got = []; for (const r of rows) if (!posts.has(r.key)) { posts.set(r.key, { ch: r.channel_id, message_id: null }); got.push(r.key); } return got; },
     release: async (keys) => { for (const k of keys) posts.delete(k); },
     sent: async (keys, ch, id) => { for (const k of keys) posts.get(k).message_id = id; },
@@ -309,12 +315,41 @@ async function main() {
     const s = fakeSender();
     const a = makeLiveApi({ base: BASE, fetch: (u, i) => { fetches.push(u); return fetch(u, i); }, cache: new Map() });
     await poll({ store: st, send: s.send, api: a });
-    ok(s.sent.length === 0 || true, "G: ran");
     await poll({ store: st, send: s.send, api: a });
     const n0 = fetches.length;
     await poll({ store: st, send: s.send, api: a });
     eq(fetches.length, n0, "G: an abandoned event is marked done and not read again");
     CLOCK = lastTouch(ME2);
+  }
+
+  // ── H: RPH lists a cut round only once it is paired: the last listed round can be a quarterfinal ──
+  {
+    const { resultsMessage, roundLabel, finalMessage } = await import(url("discord/src/live.js"));
+    const E2 = CCQ.event.id;
+    const crids = roundIds(CCQ);
+    const trimmed = structuredClone(CCQ.event);
+    trimmed.phases[1].rounds = trimmed.phases[1].rounds.slice(0, 1); // only the quarterfinals exist so far
+    const m = buildModel({ event: trimmed, regs: CCQ.regs, rounds: Object.fromEntries(crids.slice(0, 9).map((id) => [id, CCQ.rounds[id]])) });
+    const qf = m.rounds[m.rounds.length - 1];
+    eq(roundLabel(m, qf), "Quarterfinals", "H: a lone listed cut round of eight is the quarterfinals, not the final");
+    const winners = qf.matches.map((x) => (x[7] === "a" ? x[1] : x[4]));
+    const msg = resultsMessage(m, qf, winners);
+    ok(msg && !/wins the event|finalist/.test(msg.embeds[0].description) && /advances/.test(msg.embeds[0].description), "H: quarterfinal results never say 'wins the event'");
+    const fin = finalMessage(m, []);
+    ok(!fin || !fin.embeds[0].description.startsWith("🏆 **" + (qf.matches[0][7] === "a" ? qf.matches[0][2] : qf.matches[0][5])), "H: a quarterfinal winner is not announced as the champion");
+    void E2;
+  }
+
+  // ── I: subrequest budget: a tick that cannot afford a post holds, claims nothing ──
+  {
+    const st = fakeStore([{ channel_id: "chL", rph_event_id: E1, player_uid: 9227 }]);
+    const s = fakeSender();
+    await jump(E1, 7, 0);
+    const a = makeLiveApi({ base: BASE, fetch, cache: new Map() });
+    const o = await poll({ store: st, send: s.send, api: a, spare: () => 3 });
+    ok(o.messages === 0 && st.posts.size === 0 && o.held >= 1, "I: with no subrequests to spare, nothing is claimed or posted");
+    const o2 = await poll({ store: st, send: s.send, api: a, spare: () => 40 });
+    ok(o2.messages === 1, "I: with budget it posts");
   }
 
   // ── F: the commands, against the replay server ─────────────────────────
@@ -390,8 +425,8 @@ async function main() {
     ok(calls[0].init.headers.Authorization === "Bot TKN" && JSON.parse(calls[0].init.body).allowed_mentions.parse.length === 0, "adapter: bot token header, nobody is pinged");
     const dbCalls = [];
     const sb = supabaseStore({ getService: async (t, p) => { dbCalls.push([t, p]); return []; }, insertIgnore: async (t, rows) => { dbCalls.push([t, rows]); return rows; } });
-    await sb.posted("77"); await sb.done(["1", "2"]); await sb.claim([{ key: "k", channel_id: "c" }]);
-    ok(dbCalls[0][1].key === "like.live:77:*" && dbCalls[1][1].key === 'in.("live:1:done","live:2:done")', "adapter: live_posts reads are keyed by event");
+    await sb.posted("77", [5]); await sb.done(["1", "2"]); await sb.claim([{ key: "k", channel_id: "c" }]);
+    ok(dbCalls[0][1].or === "(key.like.live:77:*:5*,key.like.live:77:final:*)" && dbCalls[1][1].key === 'in.("live:1:done","live:2:done")', "adapter: live_posts reads are keyed by event");
   }
   void keyOf;
 }

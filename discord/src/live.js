@@ -91,12 +91,13 @@ const dash = "–";
 const gameScore = (g) => (g ? `${g[0]}${dash}${g[1]}${g[2] ? dash + g[2] : ""}` : "");
 const footer = (id, note) => ({ text: `${note ? note + " · " : ""}packs.ink/live/${id} · Ravensburger Play data` });
 
+// A cut round is named by how many players are seated in it, not by its place in the phase:
+// RPH only lists a cut round once it is paired, so the last one listed can be a quarterfinal.
+export const seated = (r) => ((r && r.matches) || []).filter((m) => m[4] != null).length;
 export function roundLabel(model, r) {
-  if (r.type === "cut") {
-    const b = bracket(model).find((x) => x.g === r.g);
-    return b ? b.label : `Top cut round ${r.n}`;
-  }
-  return `Round ${r.g}`;
+  if (r.type !== "cut") return `Round ${r.g}`;
+  const n = seated(model.rounds.find((x) => x.g === r.g) || r);
+  return n === 1 ? "Final" : n === 2 ? "Semifinals" : n === 4 ? "Quarterfinals" : n ? `Top ${2 * n}` : `Top cut round ${r.n}`;
 }
 function roundState(model) {
   const c = model.current;
@@ -192,7 +193,7 @@ export function pairingMessage(model, r, uids) {
 /** Results of round r for the followed players `uids` that have reported. */
 export function resultsMessage(model, r, uids) {
   const lines = [];
-  const last = model.rounds[model.rounds.length - 1];
+  const isFinal = r.type === "cut" && seated(model.rounds.find((x) => x.g === r.g) || r) === 1;
   for (const uid of uids) {
     const p = model.players.get(uid);
     const h = p && p.hist.find((x) => x.g === r.g);
@@ -202,8 +203,8 @@ export function resultsMessage(model, r, uids) {
     let icon, verb, tail = "";
     if (h.res === "W") { icon = "✅"; verb = "won"; } else if (h.res === "D") { icon = "🤝"; verb = h.id ? "drew (intentional draw)" : "drew"; } else { icon = "❌"; verb = "lost"; }
     if (r.type === "swiss") tail = ` — now **${recAt(model, r.g, uid)}**`;
-    else if (h.res === "W") tail = r === last || r.g === last.g ? " — **wins the event** 🏆" : " — advances";
-    else if (h.res === "L") tail = r.g === last.g ? " — finalist" : " — out";
+    else if (h.res === "W") tail = isFinal ? " — **wins the event** 🏆" : " — advances";
+    else if (h.res === "L") tail = isFinal ? " — finalist" : " — out";
     lines.push(`${icon} ${bold(p.name)} ${verb}${sc ? ` ${sc}` : ""} ${opp}${tail}`.replace(/\s+/g, " "));
   }
   if (!lines.length) return null;
@@ -261,7 +262,9 @@ export function summaryMessage(model, r, o = {}, followed = []) {
 export function finalists(model) {
   const cut = bracket(model).filter((b) => b.matches.length);
   const lastRound = cut[cut.length - 1];
-  const fm = lastRound && lastRound.matches.find((m) => m.b != null);
+  // Only a round with ONE seated match is the final (a quarterfinal can be the last round RPH has listed so far).
+  const seatedLast = lastRound ? lastRound.matches.filter((m) => m.b != null) : [];
+  const fm = seatedLast.length === 1 ? seatedLast[0] : null;
   if (fm && (fm.res === "a" || fm.res === "b")) {
     const win = fm.res === "a" ? { uid: fm.a, name: fm.aName } : { uid: fm.b, name: fm.bName };
     const lose = fm.res === "a" ? { uid: fm.b, name: fm.bName } : { uid: fm.a, name: fm.aName };

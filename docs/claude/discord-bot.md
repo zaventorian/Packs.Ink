@@ -798,9 +798,17 @@ The site side (`live/*.mjs`, `/live-api`) is on branch `live/events`; this is th
 - **Cost per tick**: the follows, feeds, done-markers, then per active event (max 4): the event,
   its posted keys, and the CURRENT and PREVIOUS round only. Only when something is due does it
   read every started round (standings need them; finished rounds are cached 10 minutes per
-  isolate) and build the model. At most 8 messages per tick. Free plan: 50 subrequests and
-  10 ms CPU per invocation; an 11-round 345-player event costs about 14 subrequests the first
-  time something is due and ~7 when idle. A 1,500-player event may need the paid plan.
+  isolate) and build the model. At most 8 messages per tick, at most 4 events (rotated by the
+  minute). `liveTick` counts every subrequest and the poller holds work it can't afford
+  (`LIVE_SUBREQUESTS`, default 45 of the free plan's 50). Measured on the replay: ~7
+  subrequests when idle, ~14 the first time an 11-round event has something due. CPU of a due
+  tick (parse 11 rounds + model + message), 345 players: ~6-14 ms; the free plan's cron limit
+  is about 10 ms, so a big event (1,500 players) wants **Workers Paid**. Idle ticks are cheap.
+- **Real RPH (checked 12/20 on live events)**: round statuses are `IN_PROGRESS`/`COMPLETE`/
+  `UPCOMING`; a cut round can be listed only once paired, so cut rounds are named by how many
+  players are seated (`seated()`: 1 = Final, 2 = Semifinals, 4 = Quarterfinals), never by
+  position. `posted()` reads only the current + previous round's keys and the finals (a big
+  event's keys pass PostgREST's 1,000-row page).
 - **Names are RPH event handles** only (live/rph.mjs drops the account name).
 - **Refusals are known up front** (ephemeral): follow/feed outside a server, a user-installed
   bot (no guild install, so no REST posting), no Manage Channels for `feed`, no service key.
