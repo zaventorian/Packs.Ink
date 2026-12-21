@@ -3380,5 +3380,22 @@
  "Archetypes": ["アーキタイプ", "Archetypen", "Archétypes", "Archetipi"],
  "Archetype": ["アーキタイプ", "Archetyp", "Archétype", "Archetipo"],
  "{name} (from its cards)": ["{name}（カードから判定）", "{name} (aus den Karten)", "{name} (d'après ses cartes)", "{name} (dalle sue carte)"],
- "Blank shows the ink pair": ["空欄ならインクの組み合わせを表示", "Leer zeigt die Farbkombination", "Vide : la paire d'encres s'affiche", "Se vuoto, mostra la coppia di inchiostri"]
+ "Blank shows the ink pair": ["空欄ならインクの組み合わせを表示", "Leer zeigt die Farbkombination", "Vide : la paire d'encres s'affiche", "Se vuoto, mostra la coppia di inchiostri"],
+ "Search player, deck or card…": ["プレイヤー・デッキ・カードを検索…", "Spieler, Deck oder Karte suchen…", "Joueur, deck ou carte…", "Cerca giocatore, mazzo o carta…"],
+ "Search player or deck…": ["プレイヤー・デッキを検索…", "Spieler oder Deck suchen…", "Joueur ou deck…", "Cerca giocatore o mazzo…"],
+ "Search this event's decks": ["このイベントのデッキを検索", "Decks dieses Events durchsuchen", "Rechercher dans les decks de cet événement", "Cerca nei mazzi di questo evento"],
+ "Placement": ["順位", "Platzierung", "Classement", "Piazzamento"],
+ "Player (A→Z)": ["プレイヤー（A→Z）", "Spieler (A→Z)", "Joueur (A→Z)", "Giocatore (A→Z)"],
+ "Ink pair": ["インクの組み合わせ", "Farbkombination", "Paire d'encres", "Coppia di inchiostri"],
+ "Searching decklists…": ["デッキリストを検索中…", "Decklisten werden durchsucht…", "Recherche dans les listes…", "Ricerca nelle liste…"],
+ "Search player, deck or event…": ["プレイヤー・デッキ・イベントを検索…", "Spieler, Deck oder Event suchen…", "Joueur, deck ou événement…", "Cerca giocatore, mazzo o evento…"],
+ "Search tournament decks": ["大会デッキを検索", "Turnierdecks durchsuchen", "Rechercher les decks de tournoi", "Cerca i mazzi dei tornei"],
+ "Search events…": ["イベントを検索…", "Events suchen…", "Rechercher un événement…", "Cerca eventi…"],
+ "Search events": ["イベントを検索", "Events suchen", "Rechercher un événement", "Cerca eventi"],
+ "Newest first": ["新しい順", "Neueste zuerst", "Plus récents d'abord", "Più recenti prima"],
+ "Oldest first": ["古い順", "Älteste zuerst", "Plus anciens d'abord", "Meno recenti prima"],
+ "Most players": ["参加者が多い順", "Meiste Spieler", "Le plus de joueurs", "Più giocatori"],
+ "Most decks": ["デッキが多い順", "Meiste Decks", "Le plus de decks", "Più mazzi"],
+ "{n} of {total} events": ["{total}イベント中{n}", "{n} von {total} Events", "{n} événements sur {total}", "{n} di {total} eventi"],
+ "No events match the current filters.": ["現在の絞り込みに一致するイベントはありません。", "Keine Events passen zu den aktuellen Filtern.", "Aucun événement ne correspond aux filtres actuels.", "Nessun evento corrisponde ai filtri attuali."]
 }

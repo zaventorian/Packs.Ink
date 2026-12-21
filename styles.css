@@ -6533,7 +6533,11 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 /* One event: Decks / Ink pairs / Cards tabs, the filter chip they set, and
    the two breakdowns. Rows are buttons (each one narrows the deck list). */
 .tdetail-tabs{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;}
-.tdetail-filter{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12px;}
+.tdetail-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:12px;}
+/* Search / sort / ink chips: an event's Decks tab and the events list. */
+.tdetail-tools,.tournament-list-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;}
+.tdetail-tools .deck-ink-filter{gap:4px;}
+@media (max-width:640px){.tdetail-tools .deck-search-input,.tournament-list-tools .deck-search-input{flex:1 1 100%;}}
 .tmeta{display:flex;flex-direction:column;gap:4px;}
 .tmeta-note{font-size:12px;margin:0 0 6px;}
 .tmeta-row{display:grid;grid-template-columns:44px minmax(0,1.4fr) minmax(60px,2fr) 48px 70px minmax(0,1fr);
