@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import {
   buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
   recordBuckets, ARCHETYPES, classifyDeck,
-  champion,
+  champion, cardStats,
 } from "../live/engine.mjs";
 import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent } from "../live/rph.mjs";
 
@@ -109,6 +109,46 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   const full = buildModel(fx);
   const fin = bracket(full).at(-1).matches[0];
   ok(champion(full) != null && champion(full) === (fin.res === "a" ? fin.a : fin.b), "champion = winner of the final");
+}
+
+// Mid-round states, built from the London ME2 fixture (found by an independent review, 12/20).
+{
+  const data = JSON.parse(readFileSync(join(root, "live/test/fixtures", "me2_1254365.json"), "utf8"));
+  const real = buildModel(data);
+  const realNs = [...real.players.values()].filter(p => p.noShow).length;
+  // Round 2 paired, nothing reported: losing round 1 does not make you a no-show.
+  const r2 = structuredClone(data);
+  const ph = r2.event.phases[0];
+  for (const k of Object.keys(r2.rounds)) if (k !== String(ph.rounds[0].id) && k !== String(ph.rounds[1].id)) delete r2.rounds[k];
+  r2.rounds[ph.rounds[1].id].matches = r2.rounds[ph.rounds[1].id].matches.map(x => { x = [...x]; if (x[7] !== "y" && x[7] !== "n") x[7] = "p"; return x; });
+  const mid = buildModel(r2);
+  const ns = [...mid.players.values()].filter(p => p.noShow).length;
+  ok(ns <= realNs, `no-shows while round 2 is pending: ${ns} (whole event: ${realNs})`);
+  // Day 2 round 1 paired, pending: Day 1 eliminations get no cut odds.
+  const d2 = structuredClone(data);
+  const ph2 = d2.event.phases[1];
+  const [g9, g10, g11] = ph2.rounds.map(r => r.id);
+  delete d2.rounds[g10]; delete d2.rounds[g11];
+  d2.rounds[g9].matches = d2.rounds[g9].matches.map(x => { x = [...x]; if (x[7] !== "y" && x[7] !== "n") x[7] = "p"; return x; });
+  ph2.rounds[0].status = "IN_PROGRESS"; ph2.rounds[1].status = "UPCOMING"; ph2.rounds[2].status = "UPCOMING";
+  const dm = buildModel(d2);
+  const od = cutOdds(dm, { cut: 32, sims: 60 });
+  const outs = [...dm.players.values()].filter(p => !p.hist.some(h => h.g === dm.swissRounds[8].g));
+  const leak = outs.filter(p => (od.odds.get(p.uid) || 0) > 0).length;
+  ok(outs.length > 200 && leak === 0, `Day 1 eliminations with cut odds once Day 2 is paired: ${leak} of ${outs.length}`);
+}
+
+// Card stats: a reprint (same card, two set rows in one list) is one card in one deck.
+{
+  const fx = JSON.parse(readFileSync(join(root, "live/test/fixtures", "ccq_1325866.json"), "utf8"));
+  const m0 = buildModel(fx);
+  const ps = [...m0.players.values()].filter(p => !p.noShow && p.hist.some(h => h.res !== "P")).slice(0, 4);
+  const decks = {};
+  ps.forEach((p, i) => { p.deck = "d" + i; decks["d" + i] = { cards: [["Tipo", "Growing Son", 2, "", 2, "Character", "5", "1"], ["Tipo", "Growing Son", 2, "", 2, "Character", "9", "1"]] }; });
+  const cs = cardStats(m0, decks);
+  const rows = cs.rows || cs;
+  const tipo = (Array.isArray(rows) ? rows : [...rows.values()]).find(c => c.name === "Tipo");
+  ok(tipo && tipo.decks === 4 && tipo.copies === 16, `reprint rows merge per deck: decks ${tipo && tipo.decks}, copies ${tipo && tipo.copies}`);
 }
 
 // "Live now" means running, not RPH's inProgress flag (stores leave events open for days, and

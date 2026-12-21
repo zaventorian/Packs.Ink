@@ -205,15 +205,18 @@ let pollTimer = null;
 
 async function openEvent(id) {
   if (EV.id === id && EV.data) return;
-  Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, odds: new Map(), decks: {},
+  Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, odds: new Map(), oddsFailed: null, decks: {},
     deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, prevStandings: null });
   await refreshEvent(true);
 }
 
 async function refreshEvent(first = false) {
-  if (!EV.id || EV.loading) return;
-  EV.loading = true;
+  // `loading` holds the id being loaded, not a flag: with a flag, opening event B while A's
+  // load was in flight returned early, A's load then bailed on the id check, and B sat on
+  // "Loading event…" for good (no poll either, since B had no data yet).
+  if (!EV.id || EV.loading === EV.id) return;
   const id = EV.id;
+  EV.loading = id;
   try {
     const d = await getJSON(`/event/${id}`);
     if (EV.id !== id) return;
@@ -247,7 +250,7 @@ async function refreshEvent(first = false) {
   } catch (e) {
     if (EV.id === id) EV.error = e.status === 404 ? "That event isn't on the Play Hub (or isn't public)." : "Couldn't reach the Play Hub just now. Retrying.";
   } finally {
-    EV.loading = false;
+    if (EV.loading === id) EV.loading = false;
   }
   if (EV.id === id) rerender();
 }
@@ -296,7 +299,8 @@ function watchFollowed(before, model) {
     if (!msg) continue;
     toast(msg, { onClick: () => openPlayer(p.uid) });
     if (notifyOn() && document.visibilityState !== "visible") {
-      try { new Notification("Packs.Ink live", { body: msg.replace(/<[^>]+>/g, ""), icon: "/icon-192.png", tag: key }); } catch {}
+      // Plain text: stripping tags alone left "&amp;" in names like "Tom & Jerry".
+      try { new Notification("Packs.Ink live", { body: new DOMParser().parseFromString(msg, "text/html").body.textContent, icon: "/icon-192.png", tag: key }); } catch {}
     }
   }
   store.set("seen", seen);
@@ -310,6 +314,11 @@ function worker() {
   if (oddsWorker) return oddsWorker;
   oddsWorker = new Worker("/live/odds_worker.mjs", { type: "module" });
   oddsWorker.onmessage = e => { const w = oddsWaiters.get(e.data.id); if (w) { oddsWaiters.delete(e.data.id); w(e.data); } };
+  // The module failed to load or crashed: answer every waiter, or "Simulating…" never ends.
+  oddsWorker.onerror = () => {
+    for (const w of oddsWaiters.values()) w({ ok: false });
+    oddsWaiters.clear(); oddsWorker.terminate(); oddsWorker = null;
+  };
   return oddsWorker;
 }
 function runOdds(opts) {
@@ -341,12 +350,15 @@ async function scheduleOdds() {
   const cut = currentTarget();
   if (!cut) return;
   const key = `${progressKey(m)}#${cut}`;
-  if (EV.odds.has(key) || EV.oddsBusy) return;
+  if (EV.odds.has(key) || EV.oddsBusy || EV.oddsFailed === key) return;
   EV.oddsBusy = true;
   const sims = m.players.size > 800 ? 250 : 500;
   const out = await runOdds({ cut, sims, seed: 7 });
   EV.oddsBusy = false;
-  if (!out.ok || EV.model !== m && progressKey(EV.model) !== progressKey(m)) { if (EV.model) scheduleOdds(); return; }
+  // A failed run is not retried for the same state (it would fail the same way, in a loop);
+  // the next reported result is a new state and tries again.
+  if (!out.ok) { EV.oddsFailed = key; rerender(); return; }
+  if (EV.model !== m && progressKey(EV.model) !== progressKey(m)) { if (EV.model) scheduleOdds(); return; }
   EV.odds.set(key, { cut, odds: new Map(out.odds || []), day2: out.day2 ? new Map(out.day2) : null, line: out.line || [], sims: out.sims, drawRate: out.drawRate });
   rerender();
   scheduleOdds(); // a newer poll may have landed while this ran
@@ -503,8 +515,9 @@ function fillHub() {
     const q = $("#plQ").value.trim(); HUB.playersQ = q;
     if (q.length < 2) return;
     HUB.players = "loading"; fillHub();
-    try { HUB.players = (await getJSON(`/players?q=${encodeURIComponent(q)}`)).players || []; } catch { HUB.players = []; }
-    fillHub();
+    let res; try { res = (await getJSON(`/players?q=${encodeURIComponent(q)}`)).players || []; } catch { res = []; }
+    if (HUB.playersQ !== q) return; // a newer search was typed while this one was out
+    HUB.players = res; fillHub();
   });
   $("#hubSearch").innerHTML = HUB.search == null ? "" : HUB.search === "loading" ? `<div class="lv-load">Searching…</div>`
     : HUB.search.length ? `<ul class="lv-list" style="margin-top:8px">${HUB.search.map(e => evRow(e, { showStatus: true })).join("")}</ul>`
@@ -534,8 +547,9 @@ async function hubSubmit(v) {
   if (m) return go({ e: m[1] });
   if (v.length < 3) { HUB.search = []; return fillHub(); }
   HUB.search = "loading"; fillHub();
-  try { HUB.search = (await getJSON(`/search?q=${encodeURIComponent(v)}`)).events; } catch { HUB.search = []; }
-  fillHub();
+  let res; try { res = (await getJSON(`/search?q=${encodeURIComponent(v)}`)).events; } catch { res = []; }
+  if (HUB.searchQ !== v) return; // a slower, older search must not replace a newer one
+  HUB.search = res; fillHub();
 }
 
 // ---------- event ----------
@@ -565,7 +579,7 @@ function statusLine(m) {
   // Stores often never close an event: past 4 h since the round clock last ran, stop calling
   // it live (the green dot over a dead event was the silent failure here).
   const idle = idleSince(ev);
-  if (idle) return { live: false, text: `${label}${of}${day} · no activity since ${fmtDate(idle, ev.tz)} ${fmtTime(idle, ev.tz)}`, r, idle };
+  if (idle) return { live: false, text: `${label}${of}${day}`, r, idle };
   return { live: true, text: `${label}${of}${day}`, r };
 }
 function clockHtml(ev) {
@@ -603,9 +617,10 @@ function renderEvent(app, q) {
         <div class="lv-ev-s"><a href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ↗</a>
           · updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span>${EV.loading ? " · refreshing…" : ""}
           · <a href="#" id="btnCsv">Standings CSV</a> · <a href="#" id="btnLink">Copy link</a>${EV.data.replay ? ` · <span class="lv-pill gold">replay</span>` : ""}</div>
+        ${st.idle ? `<div class="lv-ev-s lv-muted">No results since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event on the Play Hub.</div>` : ""}
         ${prog != null && st.live ? `<div class="lv-prog" title="${r.reported} of ${r.total} tables reported"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>` : ""}
       </div>
-      ${clockHtml(ev)}
+      ${st.idle ? "" : clockHtml(ev)}
     </div>
     ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}
   </div>
@@ -735,7 +750,7 @@ function overview(m, q) {
     cutCard = `<div class="lv-card"><h2>${swissDone ? `Top ${target} after the Swiss` : `Race for the Top ${target}`}<span class="lv-sp"></span>
       <span class="lv-chips">${list.map(c => `<button class="lv-b ${c === target ? "on" : ""}" data-cut="${c}">Top ${c}</button>`).join("")}</span></h2>
       ${line ? `<div>Line now: <b>${line.line} pts</b> (${esc(E.recordStr(recAt))}). ${line.above} above it, ${line.on} on ${line.line} for ${line.spotsOnLine} spot${line.spotsOnLine === 1 ? "" : "s"}.</div>` : ""}
-      ${!swissDone ? (od ? `<div style="margin-top:6px">Projected final line: ${projected || "–"}</div>` : `<div class="lv-load" style="padding:8px 0">Simulating the rest of the Swiss…</div>`) : ""}
+      ${!swissDone ? (od ? `<div style="margin-top:6px">Projected final line: ${projected || "–"}</div>` : EV.oddsFailed ? `<div class="lv-note">The odds couldn't be worked out in this browser just now.</div>` : `<div class="lv-load" style="padding:8px 0">Simulating the rest of the Swiss…</div>`) : ""}
       ${bubble.length ? `<h2 class="lv-h2" style="margin-top:12px">On the bubble</h2><table class="lv-t"><tbody>${bubble.map(({ s, p }) => {
         const pl = m.players.get(s.uid);
         return `<tr class="tap ${isFollowed(s.uid) ? "me" : ""}" data-player="${s.uid}"><td class="n lv-muted">#${s.rank}</td><td class="lv-pl">${pname(s.uid, pl.name, pl.pair, { tap: false })}</td><td class="n">${esc(E.recordStr(s))}</td>
@@ -816,8 +831,9 @@ function siblingsCard(m) {
     const to = new Date(d.getTime() + 3 * 864e5).toISOString().slice(0, 10);
     const qn = storeName.replace(/[^\p{L}\p{N} .,'&()\-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
     getJSON(`/search?q=${encodeURIComponent(qn)}&from=${from}&to=${to}`)
-      .then(d => { EV.siblings = (d.events || []).filter(x => x.id !== ev.id && (!x.store_id || !ev.store.id || x.store_id === ev.store.id)); rerender(); })
-      .catch(() => { EV.siblings = []; });
+      // Only if the page still shows this event: a late answer for A must not land on B.
+      .then(d => { if (EV.id !== ev.id) return; EV.siblings = (d.events || []).filter(x => x.id !== ev.id && (!x.store_id || !ev.store.id || x.store_id === ev.store.id)); rerender(); })
+      .catch(() => { if (EV.id === ev.id) EV.siblings = []; });
     return "";
   }
   if (EV.siblings === "loading" || !EV.siblings.length) return "";
@@ -1012,6 +1028,16 @@ function decks(m) {
   <div class="lv-card"><h2>Decks</h2><ul class="lv-list">${archT.rows.slice(0, 30).map(r => `<li><span class="lv-pair">${inks(r.key.split("|")[0])}</span><span class="grow">${esc(archKeyLabel(r.key))}</span><span class="lv-sub">${fmtN(r.players)} · ${pct(r.share, 1)}${r.n >= 20 ? ` · ${pct(r.wr, 1)} win` : ""}</span></li>`).join("")}</ul></div>`;
 }
 
+// Where a player stands in the top cut: a Swiss rank of #1 said nothing about being knocked out.
+function cutNote(m, p) {
+  const cut = p.hist.filter(h => h.type === "cut");
+  if (!cut.length) return "";
+  if (E.champion(m) === p.uid) return "Champion";
+  const last = cut[cut.length - 1];
+  const label = roundLabel(m, last.g);
+  return last.res === "L" ? `Out in the ${label.toLowerCase().replace(/^top/, "Top")}` : last.res === "P" ? `Playing the ${label.toLowerCase().replace(/^top/, "Top")}` : `Through the ${label.toLowerCase().replace(/^top/, "Top")}`;
+}
+
 // ---------- top cut ----------
 function top(m) {
   const br = E.bracket(m);
@@ -1078,7 +1104,7 @@ function showPlayer(uid, existing) {
   if (canWhatIf && !wi) {
     WHATIF.set(wkey, "busy");
     runOdds({ cut: currentTarget(), sims: m.players.size > 800 ? 160 : 300, seed: 11, whatIf: { uid, g: nextG } }).then(out => {
-      WHATIF.set(wkey, out.ok ? out.whatIf : null);
+      WHATIF.set(wkey, out.ok ? out.whatIf : "failed"); // never null: null re-ran it on every render
       if (Number(Q().get("p")) === uid) rerender();
     });
   }
@@ -1095,12 +1121,12 @@ function showPlayer(uid, existing) {
       <a class="lv-b" href="${href({ player: uid })}" id="lnkProfile">All events ›</a>
     </div>
     <div class="lv-kpis">
-      <div class="lv-kpi"><div class="lv-kpi-l">${swissOver(m) ? "Place" : "Standing"}</div><div class="lv-kpi-v">${p.place ? "#" + p.place : s ? "#" + s.rank : "–"}</div><div class="lv-kpi-n">of ${fmtN(m.standings.length)} in standings</div></div>
+      <div class="lv-kpi"><div class="lv-kpi-l">${p.place ? "Place" : swissOver(m) ? "Seed" : "Standing"}</div><div class="lv-kpi-v">${p.place ? "#" + p.place : s ? "#" + s.rank : "–"}</div><div class="lv-kpi-n">${esc(cutNote(m, p) || `of ${fmtN(m.standings.length)} in standings`)}</div></div>
       <div class="lv-kpi"><div class="lv-kpi-l">Record</div><div class="lv-kpi-v">${s ? esc(E.recordStr(s)) : "–"}</div><div class="lv-kpi-n">${s ? `${s.pts} pts` : "&nbsp;"}</div></div>
       <div class="lv-kpi"><div class="lv-kpi-l">OMW · GW</div><div class="lv-kpi-v" style="font-size:1rem">${s ? `${pct(s.omw, 1)} · ${pct(s.gwp, 1)}` : "–"}</div><div class="lv-kpi-n">${s ? `OGW ${pct(s.ogw, 1)}` : "&nbsp;"}</div></div>
       ${od && !swissOver(m) ? `<div class="lv-kpi"><div class="lv-kpi-l">Top ${od.cut} chance</div><div class="lv-kpi-v">${pctOdds(od.odds.get(uid) ?? 0)}</div><div class="lv-kpi-n">${od.day2 && od.day2.has(uid) ? `Day 2: ${pctOdds(od.day2.get(uid))}` : "&nbsp;"}</div></div>` : ""}
     </div>
-    ${canWhatIf ? `<div class="lv-card" style="margin-top:12px"><h2>What the next result does · Top ${currentTarget()}</h2>${wi && wi !== "busy"
+    ${canWhatIf ? `<div class="lv-card" style="margin-top:12px"><h2>What the next result does · Top ${currentTarget()}</h2>${wi === "failed" ? `<div class="lv-note">Couldn't run this one just now.</div>` : wi && wi !== "busy"
       ? `<div class="lv-kpis">${["W", "D", "L"].map(r => `<div class="lv-kpi"><div class="lv-kpi-l">${r === "W" ? "Win" : r === "D" ? "Draw" : "Loss"}</div><div class="lv-kpi-v">${pctOdds(wi[r].cut)}</div>${wi[r].day2 != null ? `<div class="lv-kpi-n">Day 2 ${pctOdds(wi[r].day2)}</div>` : ""}</div>`).join("")}</div>
         <div class="lv-note">The same simulation with ${esc(roundLabel(m, nextG).toLowerCase())} pinned to each result. Handy when a draw is on the table.</div>`
       : `<div class="lv-load" style="padding:6px 0">Simulating win / draw / loss…</div>`}</div>` : ""}
@@ -1110,7 +1136,7 @@ function showPlayer(uid, existing) {
         ${vs.size ? `<div class="lv-card"><h2>Record vs ink pairs</h2><ul class="lv-list">${[...vs].sort((a, b) => (b[1].w + b[1].l + b[1].d) - (a[1].w + a[1].l + a[1].d)).map(([k, r]) => `<li>${k ? `<span class="lv-pair">${inks(k)} ${esc(E.pairLabel(k))}</span>` : `<span class="lv-muted">Not posted</span>`}<span class="grow"></span><b>${r.w}-${r.l}${r.d ? "-" + r.d : ""}</b></li>`).join("")}</ul></div>` : ""}
       </div>
       <div class="lv-stack">
-        <div class="lv-card"><h2>Rounds</h2>${p.hist.length ? `<table class="lv-t"><tbody>${p.hist.map(h => {
+        <div class="lv-card"><h2>Rounds</h2>${p.hist.length ? `<table class="lv-t lv-fit"><tbody>${p.hist.map(h => {
           const o = h.opp != null ? m.players.get(h.opp) : null;
           return `<tr><td class="lv-muted" style="white-space:nowrap">${esc(roundLabel(m, h.g).replace("Round ", "R"))}</td><td class="lv-sub">${h.table != null ? "T" + h.table : ""}</td>
             <td class="lv-pl">${h.opp != null ? `<span data-player="${h.opp}" style="cursor:pointer">${pname(h.opp, h.oppName, (o && o.pair) || h.oppPair, { tap: false })}</span>` : `<span class="lv-muted">${h.res === "B" ? "Bye" : "No opponent"}</span>`}</td>

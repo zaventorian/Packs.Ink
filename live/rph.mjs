@@ -225,17 +225,21 @@ export async function pagesOf(fetchJson, path, { pageSize = PAGE, maxPages = MAX
   const todo = [];
   for (let p = 2; p <= pages; p++) todo.push(p);
   const got = new Map();
-  let i = 0;
+  let i = 0, partial = total > maxPages * pageSize;
   async function worker() {
     while (i < todo.length) {
       const p = todo[i++];
       const d = await fetchJson(`${API}/${path}${sep}page_size=${pageSize}&page=${p}`);
+      if (!d || d._error) partial = true;
       got.set(p, d && !d._error ? d.results || [] : []);
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker));
   for (const p of todo) rows.push(...(got.get(p) || []));
-  return { rows, error: null };
+  // `partial`: a later page failed (or the cap cut it). Rounds and rosters must not be served,
+  // or cached, with tables missing: a "complete" round minus a page looked whole and was
+  // pinned for an hour. Lists (search, live now) can live with it.
+  return { rows, error: null, partial };
 }
 
 /** Everything the event page needs that is not per-round: header + roster. */
@@ -244,12 +248,14 @@ export async function loadEvent(fetchJson, id) {
   if (!e || e._error) return { error: (e && e._error) || 502 };
   const ev = slimEvent(e);
   const regs = await pagesOf(fetchJson, `events/${id}/registrations/`);
+  if (regs.error || regs.partial) return { error: 502 };
   return { v: 1, event: ev, regs: regs.rows.map(slimRegistration), fetched: new Date().toISOString() };
 }
 
 export async function loadRound(fetchJson, roundId) {
   const ms = await pagesOf(fetchJson, `tournament-rounds/${roundId}/matches/paginated/`);
   if (ms.error) return { error: ms.error };
+  if (ms.partial) return { error: 502 };
   const rows = ms.rows.map(slimMatch).sort((x, y) => (x[0] ?? 1e9) - (y[0] ?? 1e9));
   const done = rows.filter(r => r[7] !== "p").length;
   return { v: 1, round: roundId, matches: rows, reported: done, total: rows.length, fetched: new Date().toISOString() };
@@ -267,10 +273,6 @@ export async function loadDeck(fetchJson, deckId) {
   return { v: 1, deck: slimDeck(d) };
 }
 
-/**
- * Lorcana events RPH lists as in progress that look like real tournaments: started in the
- * last 4 days (RPH leaves abandoned events "in progress" for months) with 8+ players.
- */
 /** Several decks in one call (the Decks tab of a 1,500-player event needs ~1,400). */
 export async function loadDecks(fetchJson, ids) {
   const out = {};

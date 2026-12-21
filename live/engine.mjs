@@ -147,10 +147,12 @@ export function buildModel(data) {
     p.dropped = /DROP/i.test(p.status || "");
   }
   // Round-1 no-shows: lost round 1 and never paired again once round 2 exists (as refresh.py).
+  // A PENDING later pairing counts as paired: filtering pending rows out flagged everyone who
+  // lost round 1 as a no-show while round 2 was being played (170 of 345 on London ME2).
   if (rounds.length > 1 && rounds[1].matches && rounds[1].matches.length) {
     for (const p of players.values()) {
-      const played = p.hist.filter(h => h.res !== "P");
-      if (played.length === 1 && played[0].g === 1 && played[0].res === "L") p.noShow = true;
+      const r1 = p.hist.find(h => h.g === 1);
+      if (r1 && r1.res === "L" && !p.hist.some(h => h.g > 1)) p.noShow = true;
     }
   }
   const model = { event: ev, players, rounds, swissRounds, cutRounds, swissPlanned, cutSize };
@@ -284,6 +286,13 @@ export function cutOdds(model, { cut = model.cutSize, totalSwiss = model.swissPl
   const lastG = paired.length ? paired[paired.length - 1].g : 0;
   const future = Math.max(0, totalSwiss - paired.length);
   const d1 = day2 ? day2.afterRound : 0;
+  // Day 2 already paired: whoever has no seat in its first round is out (RPH marks them
+  // ELIMINATED, not dropped). Left in, they kept cut odds and were paired against live players.
+  if (d1 && paired.length > d1) {
+    const seated = new Set();
+    for (const m of paired[d1].matches) { if (m[1] != null) seated.add(m[1]); if (m[4] != null) seated.add(m[4]); }
+    for (const s of base.values()) if (!seated.has(s.uid)) s.active = false;
+  }
   const made = new Map([...base.keys()].map(u => [u, 0]));
   // Day 2 is decided inside the simulation only when Day 1 is not over yet.
   const d2Sim = d1 && totalSwiss > d1 && paired.length <= d1 && future > 0;
@@ -494,8 +503,15 @@ export function cardStats(model, decks) {
   let totW = 0, totN = 0;
   for (const p of field) {
     const [w, n] = mw(p); totW += w; totN += n;
+    // One entry per card per deck: a list can carry the same card from two sets (a reprint),
+    // and counting rows put play rates over 100% and weighted that deck's record twice.
+    const inDeck = new Map();
     for (const [name, version, q] of decks[p.deck].cards) {
       const k = cardKey(name, version);
+      const e = inDeck.get(k);
+      if (e) e.q += q; else inDeck.set(k, { name, version, q });
+    }
+    for (const [k, { name, version, q }] of inDeck) {
       let c = byCard.get(k);
       if (!c) byCard.set(k, c = { key: k, name, version, decks: 0, copies: 0, w: 0, n: 0, pairs: new Map() });
       c.decks++; c.copies += q; c.w += w; c.n += n;

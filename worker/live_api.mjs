@@ -32,13 +32,23 @@ async function rphFetchJson(url) {
 }
 
 function reply(body, status, ttl, keep = ttl) {
-  // Browsers always revalidate (the page polls on its own clock); the edge keeps it for `keep`
-  // and calls it fresh for `ttl` (see STALE_OK).
+  // This Cache-Control is for caches.default only: the edge keeps the answer for `keep` and
+  // calls it fresh for `ttl` (see STALE_OK). Cloudflare's docs don't say how cache.put reads
+  // "max-age=0, s-maxage=N" (and say a put that Cache-Control forbids fails), so the stored
+  // copy carries a plain max-age, and toClient() gives browsers no-cache on the way out.
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=0, s-maxage=${keep}`,
+    headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${keep}`,
       "X-Live-Fresh-Until": String(Date.now() + ttl * 1000) },
   });
+}
+
+// Browsers always revalidate: the page polls on its own clock.
+function toClient(res) {
+  const out = new Response(res.body, res);
+  out.headers.set("Cache-Control", "no-cache");
+  out.headers.set("X-Live-Fresh-Until", "");
+  return out;
 }
 
 // The hub's lists walk many Play Hub pages (6-10 s cold on 12/20). Past their TTL the edge
@@ -61,20 +71,22 @@ export async function liveApi(request, env, ctx, { sbRpc }) {
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
   if (hit) {
-    const fresh = Number(hit.headers.get("X-Live-Fresh-Until")) || 0;
-    if (!(r && STALE_OK[r.kind]) || Date.now() < fresh) return hit;
+    // No stamp (if the edge ever dropped the header) counts as fresh: the safe way to fail is
+    // plain TTL expiry, not a background refresh on every request.
+    const fresh = Number(hit.headers.get("X-Live-Fresh-Until")) || Infinity;
+    if (!(r && STALE_OK[r.kind]) || Date.now() < fresh) return toClient(hit);
     // Stale but allowed: answer now, refresh behind it. The stale copy is re-stamped fresh for
     // a minute first, so a burst of visitors starts one refresh, not one each.
     const bump = new Response(hit.clone().body, hit);
     bump.headers.set("X-Live-Fresh-Until", String(Date.now() + 60_000));
     ctx.waitUntil(cache.put(key, bump).then(() => produce(r, env, sbRpc, pm, canon, url)).then(res =>
       res.status === 200 ? cache.put(key, res) : undefined).catch(() => {}));
-    return hit;
+    return toClient(hit);
   }
 
   const res = await produce(r, env, sbRpc, pm, canon, url);
   if (res.status === 200 || res.status === 404) ctx.waitUntil(cache.put(key, res.clone()));
-  return res;
+  return toClient(res);
 }
 
 async function produce(r, env, sbRpc, pm, canon, url) {

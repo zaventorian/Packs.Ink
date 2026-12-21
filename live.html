@@ -50,6 +50,7 @@ a.lv-b{display:inline-block;text-decoration:none;color:inherit;border:1px solid 
 .lv-card > h2,.lv-h2{font-family:'Cinzel',serif;font-size:.8rem;font-weight:600;text-transform:uppercase;
   letter-spacing:1px;color:var(--text-dim);margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .lv-h2 .lv-sp{flex:1;}
+.lv-card > h2 .lv-b{white-space:normal;text-transform:none;letter-spacing:0;max-width:100%;}
 .lv-note{font-size:11px;color:var(--text-muted);line-height:1.5;margin-top:8px;}
 .lv-muted{color:var(--text-muted);}
 .lv-dim{color:var(--text-dim);}
@@ -101,6 +102,11 @@ table.lv-t{width:100%;border-collapse:collapse;font-size:12.5px;}
 /* player name + ink dots */
 .lv-nm{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;}
 .lv-nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* A table that must fit its card (the player card's rounds): the name cell shrinks and truncates, the result never leaves the screen. */
+.lv-t.lv-fit{width:100%;table-layout:fixed;}
+.lv-t.lv-fit td{white-space:nowrap;}
+.lv-t.lv-fit td:nth-child(1){width:3.4em;}.lv-t.lv-fit td:nth-child(2){width:2.8em;}.lv-t.lv-fit td:last-child{width:5.6em;}
+.lv-t.lv-fit td.lv-pl{overflow:hidden;}.lv-t.lv-fit td.lv-pl > span{display:block;max-width:100%;}
 .lv-ink{display:inline-flex;gap:1px;flex:none;}
 .lv-ink img{width:14px;height:14px;display:block;}
 .lv-ink.lg img{width:20px;height:20px;}

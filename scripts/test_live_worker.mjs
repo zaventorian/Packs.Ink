@@ -57,7 +57,8 @@ const a = await get("/live-api/event/4242");
 const body = await a.json();
 ok(a.status === 200 && body.event.name === "Test" && body.regs[0][1] === "Handle", "event served");
 ok(!JSON.stringify(body).includes("acct"), "account name never leaves");
-ok(/s-maxage=30/.test(a.headers.get("Cache-Control")), "running event cached 30 s at the edge");
+ok(a.headers.get("Cache-Control") === "no-cache", "browsers always revalidate");
+ok(/^public, max-age=30$/.test(store.get("https://packs.ink/live-api/event/4242").headers.get("Cache-Control")), "running event kept 30 s at the edge (plain max-age)");
 const n = calls.length;
 const b = await get("/live-api/event/4242");
 ok(b.status === 200 && calls.length === n, "second request is an edge-cache hit");
@@ -96,14 +97,28 @@ for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
   await Promise.all(pending.splice(0));
   ok(calls.length - c0 === 1, `one background refresh for the burst, got ${calls.length - c0} fetches`);
   ok((await (await get("/live-api/now")).json()).events[0].name === "Gen 2", "the refresh replaced the copy");
-  ok(/s-maxage=3600/.test(store.get(k).headers.get("Cache-Control")), "list kept an hour for stale serving");
+  ok(/max-age=3600/.test(store.get(k).headers.get("Cache-Control")), "list kept an hour for stale serving");
   // event data never served stale
   stub(u => u.endsWith("/events/4243/") ? json({ id: 4243, name: "E" + (++gen), tournament_phases: [], settings: {} }) : json({ count: 0, results: [] }));
   await get("/live-api/event/4243");
   const ek = "https://packs.ink/live-api/event/4243";
   const eo = store.get(ek); const ea = new Response(eo.clone().body, eo); ea.headers.set("X-Live-Fresh-Until", "1"); store.set(ek, ea);
   // (a real expired entry is gone from caches.default; the fresh stamp is not what expires it)
-  ok(!/s-maxage=3600/.test(eo.headers.get("Cache-Control")), "event data is not kept for stale serving");
+  ok(!/max-age=3600/.test(eo.headers.get("Cache-Control")), "event data is not kept for stale serving");
+}
+
+// A round whose second page fails is an error, never a short "complete" round cached for an hour.
+{
+  stub(u => {
+    if (u.includes("/tournament-rounds/555/matches/paginated/")) {
+      if (u.includes("page=2")) return json({}, 500);
+      return json({ count: 150, results: Array.from({ length: 100 }, (_, k) => ({ id: k, table_number: k + 1, match_is_bye: false, players: [], winning_player: 1 })) });
+    }
+    return json({}, 404);
+  });
+  const r = await get("/live-api/round/555");
+  ok(r.status === 502, `partial round -> 502, got ${r.status}`);
+  ok(!store.has("https://packs.ink/live-api/round/555"), "partial round not cached");
 }
 
 // RPH down: 502, not cached.
