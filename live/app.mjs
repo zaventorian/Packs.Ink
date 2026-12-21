@@ -1771,6 +1771,28 @@ function formChart(form) {
     <line x1="8" x2="${W - 8}" y1="${H - 16 - 0.75 * (H - 26)}" y2="${H - 16 - 0.75 * (H - 26)}" stroke="var(--border)" stroke-dasharray="3 4"/>${bars}</svg>
     <div class="lv-note">Each bar is one event, oldest on the left; taller = a better share of the field. Gold = Top 8, green = top quarter (above the dashed line). Hover a bar for the event.</div>`;
 }
+// eLorcana Elo line: one point per rated event, after the event.
+function eloCard(el) {
+  if (!el) return "";
+  const pts = el.series, n = pts.length;
+  const vals = [el.start, ...pts.map(p => p.after)];
+  const lo = Math.floor((Math.min(...vals) - 20) / 50) * 50, hi = Math.ceil((Math.max(...vals) + 20) / 50) * 50;
+  const W = Math.max(260, Math.min(720, n * 46 + 60)), H = 150, L = 38, R = 10, T = 10, B = 20;
+  const x = i => L + (n === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1)), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ticks = []; for (let v = lo; v <= hi; v += (hi - lo) / 50 > 6 ? 100 : 50) ticks.push(v);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.after).toFixed(1)}`).join("");
+  const chart = n > 1 ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin-top:10px" role="img" aria-label="eLorcana Elo after each rated event">
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--border)" stroke-dasharray="2 4"/><text x="${L - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" style="font-size:9px;fill:var(--text-dim)">${v}</text>`).join("")}
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${pts.map((p, i) => `<g><title>${esc(`${p.date} · ${p.name} · ${p.place ? "#" + p.place + " · " : ""}${p.before.toFixed(0)} → ${p.after.toFixed(0)}`)}</title><circle cx="${x(i).toFixed(1)}" cy="${y(p.after).toFixed(1)}" r="4" fill="${p.after >= p.before ? "var(--green)" : "var(--red)"}" stroke="var(--bg-solid)" stroke-width="1.5"/></g>`).join("")}
+    <text x="${L}" y="${H - 4}" style="font-size:9px;fill:var(--text-dim)">${esc(pts[0].date.slice(0, 7))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end" style="font-size:9px;fill:var(--text-dim)">${esc(pts[n - 1].date.slice(0, 7))}</text></svg>` : "";
+  const sign = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(0);
+  return `<section class="lv-card"><h2>eLorcana Elo<span class="lv-hs">${el.rated} rated event${el.rated === 1 ? "" : "s"}</span></h2><div class="lv-kpis">
+    <div class="lv-kpi"><div class="lv-kpi-l">Latest</div><div class="lv-kpi-v">${el.current.toFixed(0)}</div><div class="lv-kpi-n"><span class="${el.change > 0 ? "lv-w" : el.change < 0 ? "lv-l" : ""}">${sign(el.change)}</span> at ${esc(shortTitle(el.asOf))}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Peak</div><div class="lv-kpi-v">${el.peak.toFixed(0)}</div><div class="lv-kpi-n">after ${esc(shortTitle(el.peakAt))}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Since first rated</div><div class="lv-kpi-v">${sign(el.current - el.start)}</div><div class="lv-kpi-n">from ${el.start.toFixed(0)}</div></div></div>
+    ${chart}<div class="lv-note">Elo by <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>, an independent rating of the circuit (1500 = no history), matched to Play Hub players by name and record. Hover a point for the event.</div></section>`;
+}
 function monthsChart(months) {
   if (months.length < 2) return "";
   const max = Math.max(...months.map(m => m.events));
@@ -1785,10 +1807,11 @@ function decksCard(s) {
     <div class="lv-note">The ink pair the player's opponents saw, or the two inks of their submitted deck where the event hid pairs. Only the inks are kept, never the list.</div></section>`;
 }
 function eventsTable(events, uid) {
-  return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="lv-hide-s">Where</th><th class="n">Players</th><th class="n">Record</th><th class="n">Finish</th></tr></thead>
+  return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="lv-hide-s">Where</th><th class="n">Players</th><th class="n">Record</th><th class="n">Finish</th><th class="n lv-hide-s">Elo</th></tr></thead>
     <tbody>${events.map(e => `<tr><td class="lv-sub" style="white-space:nowrap">${esc(e.date)}</td><td>${e.pair ? `<span title="${esc(E.pairLabel(e.pair))}">${inks(e.pair)}</span> ` : ""}<a href="${href({ e: e.id, p: uid })}">${esc(e.name)}</a> ${TIER_PILL(e.tier)}</td>
       <td class="lv-hide-s lv-sub">${esc([e.city, e.state, e.country].filter(Boolean).join(", "))}</td><td class="n">${fmtN(e.players)}</td><td class="n">${recW(e)}</td>
-      <td class="n" style="white-space:nowrap">${placeCell(e)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td class="n" style="white-space:nowrap">${placeCell(e)}</td>
+      <td class="n lv-hide-s" style="white-space:nowrap">${e.elo_after != null ? `${e.elo_after.toFixed(0)} <span class="lv-sub ${e.elo_after > e.elo_before ? "lv-w" : e.elo_after < e.elo_before ? "lv-l" : ""}">${e.elo_after >= e.elo_before ? "+" : "−"}${Math.abs(e.elo_after - e.elo_before).toFixed(0)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 // Every meeting of two players (circuit events: the crawl keeps their matches).
 const H2H = new Map();
@@ -1830,6 +1853,7 @@ function compareCard(a, b, q) {
     <div class="lv-tw"><table class="lv-t"><thead><tr><th></th><th class="n">${esc(a.player.handle)}</th><th class="n"><a href="${href({ player: b.player.uid })}">${esc(b.player.handle)}</a></th></tr></thead><tbody>
       ${row("Circuit events", s => fmtN(s.circuit.events))}${row("Circuit record", s => recW(s.circuit) + (s.circuit.winPct != null ? ` · ${pct(s.circuit.winPct, 1)}` : ""))}
       ${row("Circuit Top 8s", s => `${s.circuit.top8}${s.circuit.top8Rate != null ? ` · ${pct(s.circuit.top8Rate)}` : ""}`)}${row("Circuit average finish", s => topPct(s.circuit.avgFinish))}
+      ${A.elo || B.elo ? row("eLorcana Elo (latest)", s => (s.elo ? `${s.elo.current.toFixed(0)} <span class="lv-sub">peak ${s.elo.peak.toFixed(0)}</span>` : "–")) : ""}
       ${row("Wins (all events)", s => s.all.wins)}${row("Other events", s => `${s.other.events} · ${recW(s.other)}`)}${row("Best finish", s => s.all.best ? `#${s.all.best.place} of ${fmtN(s.all.best.players)}` : "–")}
     </tbody></table></div>
     ${h2hBlock(a, b)}
@@ -1889,6 +1913,7 @@ function renderProfile(app, uid) {
   ${vs && vs !== "loading" && !vs.error ? compareCard(got, vs, q) : vs === "loading" ? `<div class="lv-card"><div class="lv-load">Loading the other player…</div></div>` : ""}
   <section class="lv-card"><h2>${pv === "circuit" ? "Circuit" : "Other events"}<span class="lv-hs">${pv === "circuit" ? "Worlds · championships · DLCs · CCQs" : "Set Championships · other big events"}</span></h2>
     ${sectionKpis(sec, pv === "circuit" ? "circuit" : "other")}${tierTable(sec)}</section>
+  ${pv === "circuit" ? eloCard(S.elo) : ""}
   ${decksCard(sec)}
   ${pv === "circuit" ? rivalsCard(got) : ""}
   ${pv === "circuit" && S.form.length > 1 ? `<section class="lv-card"><h2>Form<span class="lv-hs">last ${S.form.length} circuit events</span></h2>${formChart(S.form)}

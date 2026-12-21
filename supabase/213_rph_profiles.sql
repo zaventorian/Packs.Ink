@@ -35,6 +35,10 @@ create table if not exists public.rph_results (
   primary key (event_id, uid)
 );
 alter table public.rph_results add column if not exists pair text;
+-- eLorcana's Elo (elorcana.com, third-party) going in and coming out, linked by handle + record
+-- (scripts/link_elorcana_elo.py). Shown with credit on profiles: Zaven's OK 12/21.
+alter table public.rph_results add column if not exists elo_before numeric(6,1);
+alter table public.rph_results add column if not exists elo_after  numeric(6,1);
 
 -- Every finished match at a circuit event (live/tools/crawl_circuit.mjs), for head-to-head and
 -- most-played opponents. res: 'a' / 'b' = that side won, 'd' draw, 'i' intentional draw,
@@ -102,7 +106,7 @@ set search_path = public
 as $$
   with r as (
     select e.id, e.start_date, e.name, e.store_name, e.city, e.state, e.country,
-           e.players, e.tier, x.w, x.l, x.d, x.place, x.handle, x.pair
+           e.players, e.tier, x.w, x.l, x.d, x.place, x.handle, x.pair, x.elo_before, x.elo_after
       from public.rph_results x
       join public.rph_events e on e.id = x.event_id
      where x.uid = p_uid
@@ -165,7 +169,8 @@ as $$
     'events', (select jsonb_agg(jsonb_build_object(
                  'id', id, 'date', start_date, 'name', name, 'store', store_name, 'city', city,
                  'state', state, 'country', country, 'players', players, 'tier', tier,
-                 'w', w, 'l', l, 'd', d, 'place', place, 'pair', pair)
+                 'w', w, 'l', l, 'd', d, 'place', place, 'pair', pair,
+                 'elo_before', elo_before, 'elo_after', elo_after)
                order by start_date desc, id desc) from r),
     'rivals', coalesce((select jsonb_agg(jsonb_build_object(
                  'uid', riv.opp,

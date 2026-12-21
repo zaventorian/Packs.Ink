@@ -104,6 +104,21 @@ export function profileStats(events) {
     trophies,
     form: circuitEv.slice(0, 12).reverse().map(e => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, place: e.place, players: e.players, share: finishShare(e) })),
     topQuarterRun: bestRun,
+    elo: eloStats(events),
+  };
+}
+
+/** eLorcana Elo across rated events (oldest first): latest, its last move, peak, series. null when unrated. */
+export function eloStats(events) {
+  const rated = events.filter(e => e.elo_after != null && e.elo_before != null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+  if (!rated.length) return null;
+  const last = rated[rated.length - 1];
+  const peak = rated.reduce((p, e) => (e.elo_after > p.elo_after ? e : p), rated[0]);
+  return {
+    current: last.elo_after, change: Math.round((last.elo_after - last.elo_before) * 10) / 10, asOf: last,
+    peak: peak.elo_after, peakAt: peak, start: rated[0].elo_before, rated: rated.length,
+    series: rated.map(e => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, place: e.place, players: e.players, before: e.elo_before, after: e.elo_after })),
   };
 }
 

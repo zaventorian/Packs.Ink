@@ -206,6 +206,27 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   88,703 results, 25,186 players. The crawl
   also keeps every match locally (`matches`), unused so far: head-to-head and an own rating
   would come from it, **but publishing match rows is a bigger privacy step (Zaven's call)**.
+- **Set Championships from 8 players (12/21, Zaven's call)**: a tier can carry its own `min`
+  (setchamp 8; the rest keep 32). Profiles: 17,784 events, 320,768 results, 56,902 players.
+- **Head-to-head + most-played opponents (12/21, Zaven's OK to publish match rows)**: 213 adds
+  `rph_matches` (every finished circuit match from the crawl; 129,176), `player_h2h(a, b)` and
+  `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch).
+  Compare lists every meeting (round, result, both decks); the Circuit view lists most-played
+  opponents. Set Championships have no match rows (not crawled), so H2H is circuit-only.
+- **eLorcana Elo (12/21, Zaven's OK, credited)**: `python -I scripts/link_elorcana_elo.py`
+  pulls every RPH-sourced eLorcana event (Elo before/after per player), maps it to its RPH
+  event (elo_event_map.json, else the RPH event within 2 days sharing the most name+record
+  rows: Tampa's three auto-mapped), links players by squashed handle + W-L-D, then a unique
+  untagged-name match inside a record group, then an eLorcana id already linked elsewhere; an
+  eLorcana id on two RPH accounts is dropped. 12/21: 98 of 103 events mapped, 29,974 of 32,881
+  players linked; Tampa agrees with the 12/20 analysis join on 1,725 of 1,729 (the one
+  difference is two accounts both named PidgeyPotPie, where the record and the Elo chain back
+  this link). Writes `elo` into rph_circuit.sqlite; 213 adds `elo_before/elo_after` on
+  `rph_results`. Profiles show latest, peak, a line over rated events, an Elo column and a
+  compare row. Re-run after each big weekend (eLorcana imports within about a day), then the
+  loader. `--cached` re-links without fetching.
+- **213's new SQL is checked by text only** (no PGlite here; installing it needs Zaven's OK).
+  The local implementation of the same shapes is what the tests exercise.
 - **CCQ before DLC**: "Disney Lorcana Challenge Championship Qualifier" matched the DLC
   pattern; the ccq rule now runs first (JSON, Python, SQL).
 - **Tier rule changes (12/21)**: a DLC is "Disney Lorcana (TCG) Challenge" or "DLC <city> ...

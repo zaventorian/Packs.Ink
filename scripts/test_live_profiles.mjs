@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { tierOf, profile, search, h2h, dbAvailable, dbPath, circuitPath } from "../live/profiles_local.mjs";
 import { existsSync } from "node:fs";
+import * as PS2 from "../live/profile_stats.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const RULES = JSON.parse(readFileSync(root + "live/profile_tier.json", "utf8"));
@@ -87,6 +88,9 @@ ok(/'rivals', coalesce/.test(sql) && /having count\(\*\) >= 2/.test(sql) && /lim
   const ae = S.circuit.decks[0];
   ok(S.circuit.decksKnown === 3 && S.circuit.decks.length === 2 && ae.pair === "amber-emerald" && ae.events === 2 && ae.w === 15 && ae.l === 4 && ae.d === 1 && ae.top8 === 1 && ae.best.id === 5 && ae.last === "2026-11-01",
     "decks played: " + JSON.stringify(S.circuit.decks.map(k => [k.pair, k.events, k.w, k.l, k.d, k.top8])));
+  ok(S.elo === null, "no elo -> null");
+  const R = PS.eloStats([{ id: 2, date: "2026-02-01", elo_before: 1550, elo_after: 1520 }, { id: 1, date: "2026-01-01", elo_before: 1500, elo_after: 1550 }, { id: 3, date: "2026-03-01" }]);
+  ok(R && R.current === 1520 && R.change === -30 && R.peak === 1550 && R.peakAt.id === 1 && R.start === 1500 && R.rated === 2 && R.series[0].id === 1, "eloStats: " + JSON.stringify(R && { c: R.current, ch: R.change, p: R.peak }));
   ok(S.circuit.w === 19 && S.circuit.l === 10 && S.circuit.d === 1 && Math.abs(S.circuit.winPct - 19 / 30) < 1e-9, "circuit record");
   ok(S.circuit.top8 === 1 && S.circuit.top8Rate === 1 / 3 && S.circuit.wins === 0, "top 8s count placed events only");
   ok(Math.abs(S.circuit.avgFinish - (0.008 + 0.2 + 0.5) / 3) < 1e-9, "average finish share: " + S.circuit.avgFinish);
@@ -139,6 +143,11 @@ if (!dbAvailable()) {
   const reg = await profile(7544);
   const circuitCrawl = existsSync(circuitPath());
   ok(!circuitCrawl || (reg && reg.rivals.length > 0), "circuit regular 7544 has no rivals");
+  // eLorcana Elo (when linked): before/after both or neither; the stats' latest is the newest rated event.
+  ok(reg.events.every((e) => (e.elo_before == null) === (e.elo_after == null)), "elo before/after half set");
+  const el = PS2.eloStats(reg.events);
+  const newestRated = reg.events.find((e) => e.elo_after != null);
+  ok(!newestRated || (el && el.current === newestRated.elo_after && el.series.length === reg.events.filter((e) => e.elo_after != null).length), "eloStats latest / series");
   for (const [pp, me] of [[p, uid], ...(reg ? [[reg, 7544]] : [])]) for (const r of pp.rivals) {
     const uid = me;
     ok(keys(r) === "uid,handle,n,w,l,d,last_met" && r.n >= 2 && r.w + r.l + r.d === r.n && r.uid !== uid, "rival row: " + JSON.stringify(r));
@@ -152,7 +161,7 @@ if (!dbAvailable()) {
   ok((await h2h(uid, uid)).length === 0, "h2h with oneself");
   ok(keys(p.player) === "uid,handle,handles", "player keys: " + keys(p.player));
   ok(keys(p.summary) === "events,w,l,d,win_pct,top8,top32,best,first_seen,last_seen,countries", "summary keys: " + keys(p.summary));
-  ok(keys(p.events[0]) === "id,date,name,store,city,state,country,players,tier,w,l,d,place,pair", "event keys: " + keys(p.events[0]));
+  ok(keys(p.events[0]) === "id,date,name,store,city,state,country,players,tier,w,l,d,place,pair,elo_before,elo_after", "event keys: " + keys(p.events[0]));
   ok(p.events.every((e) => e.pair === null || /^[a-z]+-[a-z]+$/.test(e.pair)), "pair shape");
   ok(p.summary.events === n && p.events.length === n, `events count ${p.summary.events}/${p.events.length} != ${n}`);
   const sum = (k) => p.events.reduce((a, e) => a + e[k], 0);
