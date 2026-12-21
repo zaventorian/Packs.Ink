@@ -5,6 +5,7 @@
 // Person-level data: reads only, never writes, never returns account_name.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, existsSync } from "node:fs";
+import { CIRCUIT } from "./profile_stats.mjs";
 
 const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
 const EXCLUDE = new RegExp(RULES.exclude, "i");
@@ -216,4 +217,33 @@ export async function search(q, limit = 20) {
   }
   out.sort((a, b) => b.events - a.events || (a.last_seen < b.last_seen ? 1 : a.last_seen > b.last_seen ? -1 : a.uid - b.uid));
   return out.slice(0, limit);
+}
+
+/** Circuit season from..to (ISO dates, inclusive; SQL: circuit_season). Leaders: 2+ circuit events, top 8s then titles then win %. */
+export async function season(from, to) {
+  const { events, byUid } = load();
+  const inWin = (ev) => CIRCUIT.has(ev.tier) && ev.date >= from && ev.date <= to;
+  const winner = new Map(); // event id -> {uid, handle}, lowest uid on a tie
+  const leaders = [];
+  for (const [uid, rows] of byUid) {
+    const rs = rows.filter((r) => inWin(r.ev)).sort(newest);
+    for (const r of rs) if (r.place === 1) { const w = winner.get(r.ev.id); if (!w || uid < w.uid) winner.set(r.ev.id, { uid, handle: r.handle }); }
+    if (rs.length < 2) continue;
+    let w = 0, l = 0, d = 0, top8 = 0, wins = 0, best = null;
+    for (const r of rs) {
+      w += r.w; l += r.l; d += r.d;
+      if (r.place >= 1 && r.place <= 8) top8++;
+      if (r.place === 1) wins++;
+      if (r.place > 0 && (!best || r.place * Math.max(best.ev.players, 1) < best.place * Math.max(r.ev.players, 1)
+        || (r.place * Math.max(best.ev.players, 1) === best.place * Math.max(r.ev.players, 1) && r.ev.players > best.ev.players))) best = r;
+    }
+    const g = w + l + d, h = rs.find((r) => r.handle), e = rs.find((r) => r.elo);
+    leaders.push({ uid, handle: h ? h.handle : null, events: rs.length, w, l, d,
+      win_pct: g > 0 ? Math.floor((2000 * w + g) / (2 * g)) / 10 : null, top8, wins,
+      best: best ? { place: best.place, players: best.ev.players, event_id: best.ev.id } : null, elo: e ? e.elo[1] : null });
+  }
+  leaders.sort((a, b) => b.top8 - a.top8 || b.wins - a.wins || (b.win_pct ?? -1) - (a.win_pct ?? -1) || a.uid - b.uid);
+  const evs = [...events.values()].filter(inWin).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)).slice(0, 100)
+    .map((e) => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, players: e.players, winner: winner.get(e.id) || null }));
+  return { from, to, leaders: leaders.slice(0, 200), events: evs };
 }

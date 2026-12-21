@@ -29,3 +29,9 @@ export async function search(q, limit = 20, sbRpc) {
     ? rows.map((r) => ({ uid: r.uid, handle: r.handle, events: r.events, last_seen: r.last_seen }))
     : [];
 }
+
+/** Circuit season from..to (ISO dates): leaders + events, see supabase/215_rph_season.sql. */
+export async function season(from, to, sbRpc) {
+  const d = await sbRpc("circuit_season", { p_from: from, p_to: to });
+  return d && Array.isArray(d.leaders) ? d : { from, to, leaders: [], events: [] };
+}

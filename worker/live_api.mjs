@@ -8,9 +8,11 @@
 //
 // Player profiles (/live-api/player/<uid>, /live-api/players?q=) read Supabase through
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
-// [vars]); off, they answer 501 and the page hides everything profile-related.
+// [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
+// gates /live-api/season?from=&to= (the Season hub), cached an hour per (from, to).
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h } from "./live_profiles.mjs";
+import { profile, search, h2h, season } from "./live_profiles.mjs";
+import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
@@ -65,13 +67,16 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
   // Paper meta (live/paper.mjs): Packs.Ink's own tournament results, not the Play Hub.
   const pp = paperRoute(url.pathname, url.searchParams);
-  const r = pp ? { kind: "paper", ...pp } : pm || hm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  const sm = url.pathname === "/live-api/season" ? seasonDates(url.searchParams.get("from"), url.searchParams.get("to")) : null;
+  if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
+  const r = pp ? { kind: "paper", ...pp } : pm || hm || sm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
   const canon = new URL(url.pathname, url.origin);
   if (r && r.kind === "search") { canon.searchParams.set("q", r.q); if (r.from) canon.searchParams.set("from", r.from); if (r.to) canon.searchParams.set("to", r.to); }
   if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
+  if (sm) { canon.searchParams.set("from", sm.from); canon.searchParams.set("to", sm.to); }
   if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
@@ -104,10 +109,12 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
   }
-  if (pm || hm || url.pathname === "/live-api/players") {
+  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
-      if (hm) {
+      if (url.pathname === "/live-api/season") {
+        res = reply(await season(canon.searchParams.get("from"), canon.searchParams.get("to"), sbRpc), 200, 3600);
+      } else if (hm) {
         if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
         res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);
       } else if (pm) {

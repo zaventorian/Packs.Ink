@@ -10,6 +10,7 @@
 //   /live?e=<eventId>             an event   &t=overview|pairings|standings|meta|matchups|decks|top
 //                                            &r=<round g> (pairings)  &p=<uid> (player card)
 //   /live?player=<uid>            a player profile (when /live-api/player is switched on)
+//   /live?v=season                the season hub: circuit leaderboard + events   &s=12m|<year>|all
 //   ...&follow=<uid>              share link: follows that player on open
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
@@ -542,7 +543,7 @@ function render(soft = false) {
   const navOff = () => { nav.classList.add("lv-hide"); document.body.classList.remove("lv-has-nav"); };
   if (q.get("player")) { stopPolling(); navOff(); return renderProfile(app, Number(q.get("player"))); }
   const id = Number(q.get("e"));
-  if (!id) { stopPolling(); EV.id = null; navOff(); return renderHub(app, soft); }
+  if (!id) { stopPolling(); EV.id = null; navOff(); return q.get("v") === "season" ? renderSeason(app, q) : renderHub(app, soft); }
   if (EV.id !== id) { navOff(); app.innerHTML = `<div class="lv-load">Loading event ${id}…</div>`; openEvent(id).then(() => startPolling()); return; }
   if (!EV.data) { app.innerHTML = EV.error ? eventError() : `<div class="lv-load">Loading event ${id}…</div>`; return; }
   renderEvent(app, q);
@@ -579,6 +580,7 @@ const HUB = { now: null, upcoming: null, recent: null, search: null, searchQ: ""
 function renderHub(app, soft) {
   if (!soft || !app.querySelector("#hubQ")) {
     app.innerHTML = `
+    ${modeSwitch("live")}
     <header class="lv-hero">
       <span class="lv-tag">Live events</span>
       <h2 class="lv-ev-t">Track any Lorcana event</h2>
@@ -824,6 +826,7 @@ function loadPaper(m) {
     .then(d => { if (EV.id !== id) return; EV.paper = d && d.pairs ? d : "none"; rerender(); })
     .catch(() => { if (EV.id === id) EV.paper = "none"; });
 }
+const trendArrow = x => x == null || Math.abs(x) < 0.02 ? `<span class="lv-muted">–</span>` : x > 0 ? `<span class="lv-w">▲ ${Math.round(x * 100)}</span>` : `<span class="lv-l">▼ ${Math.round(-x * 100)}</span>`;
 function goingIn(m, t) {
   loadPaper(m);
   const d = EV.paper;
@@ -833,7 +836,6 @@ function goingIn(m, t) {
   for (const r of t.rows) { const k = r.key.split("|")[0]; here.set(k, (here.get(k) || 0) + r.players); }
   const rows = d.pairs.slice(0, 12);
   const max = Math.max(...rows.map(r => r.share));
-  const arrow = x => x == null || Math.abs(x) < 0.02 ? `<span class="lv-muted">–</span>` : x > 0 ? `<span class="lv-w">▲ ${Math.round(x * 100)}</span>` : `<span class="lv-l">▼ ${Math.round(-x * 100)}</span>`;
   const fmtD = s => new Date(s + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `<div class="lv-card"><h2>Going in<span class="lv-hs">paper results ${fmtD(d.from)} – ${fmtD(d.before)}</span></h2>
     <div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:80px">Top 8 share</th><th class="n" title="Change in Top 8 share, last 3 weeks vs the 3 before (points)">Trend</th><th class="n">Wins</th><th class="n lv-hide-s" title="Top 8 share ÷ field share, from the events that list their whole field">Conversion</th><th class="n">Here</th></tr></thead>
@@ -841,7 +843,7 @@ function goingIn(m, t) {
       const h = here.get(r.key) || 0;
       return `<tr${h ? ` class="tap" data-deck="${esc(r.key)}" data-by="pair"` : ""}><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
         <td><div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${r.top8}</span></td>
-        <td class="n">${arrow(r.trend)}</td><td class="n">${r.wins || ""}</td>
+        <td class="n">${trendArrow(r.trend)}</td><td class="n">${r.wins || ""}</td>
         <td class="n lv-hide-s ${r.conv == null ? "lv-muted" : r.conv >= 1.15 ? "lv-w" : r.conv < 0.85 ? "lv-l" : ""}">${r.conv == null ? "–" : r.conv.toFixed(2) + "×"}</td>
         <td class="n">${h ? pct(h / field, 1) : "–"}</td></tr>`;
     }).join("")}</tbody></table></div>
@@ -1954,6 +1956,100 @@ function renderProfile(app, uid) {
     if (CMP.q !== s) return;
     CMP.res = res; render();
   });
+}
+
+// ---------------------------------------------------------------------------------------
+// season hub (/live?v=season): the "go back and analyse" view. Circuit events only (Worlds,
+// championships, DLCs, CCQs); /live-api/season for the window, /live-api/paper for the meta.
+const modeSwitch = on => `<nav class="lv-seg" aria-label="Live or season"><a href="${href({})}" class="${on === "live" ? "on" : ""}">Live</a><a href="${href({ v: "season" })}" class="${on === "season" ? "on" : ""}">Season</a></nav>`;
+const SEASON = { data: new Map(), paper: null, sort: "rank", dir: 1, q: "", show: 50, evShow: 20 };
+const SEASON_COLS = [["rank", "#", 1], ["handle", "Player", 1], ["events", "Events", -1], ["w", "Record", -1], ["win_pct", "Win %", -1], ["top8", "Top 8s", -1], ["wins", "Titles", -1], ["best", "Best", 1], ["elo", "Elo", -1]];
+const seasonVal = (r, k) => k === "best" ? (r.best ? r.best.place / Math.max(r.best.players, 1) : null) : k === "handle" ? String(r.handle || "").toLowerCase() : r[k];
+function seasonLoad(win) {
+  const key = win.from + "|" + win.to, got = SEASON.data.get(key);
+  if (got) return got;
+  SEASON.data.set(key, "loading");
+  const done = v => { SEASON.data.set(key, v); const q = Q(); if (q.get("v") === "season" && !q.get("e") && !q.get("player")) rerender(); };
+  getJSON(`/season?from=${win.from}&to=${win.to}`).then(done).catch(e => done({ error: e.status === 501 ? "off" : "err" }));
+  return "loading";
+}
+function seasonPaper(today) {
+  if (SEASON.paper) return SEASON.paper;
+  SEASON.paper = "loading";
+  const done = v => { SEASON.paper = v; const q = Q(); if (q.get("v") === "season" && !q.get("e") && !q.get("player")) rerender(); };
+  getJSON(`/paper?f=core&before=${today}`).then(d => done(d && d.pairs && d.top8 ? d : "none")).catch(() => done("none"));
+  return "loading";
+}
+function seasonTable(d) {
+  const sq = SEASON.q.trim().toLowerCase();
+  const rows = d.leaders.map((r, i) => ({ ...r, rank: i + 1 }));
+  rows.sort((a, b) => {
+    const x = seasonVal(a, SEASON.sort), y = seasonVal(b, SEASON.sort);
+    if (x == null || y == null) return x == null && y == null ? a.rank - b.rank : x == null ? 1 : -1; // empty cells last either way
+    return (x < y ? -1 : x > y ? 1 : 0) * SEASON.dir || a.rank - b.rank;
+  });
+  const shown = rows.filter(r => !sq || String(r.handle || "").toLowerCase().includes(sq));
+  const vis = shown.slice(0, SEASON.show);
+  const th = ([k, label, dir]) => `<th class="s ${k === "rank" || k === "handle" ? "" : "n"} ${SEASON.sort === k ? "on" : ""}" data-sort="${k}" data-dir="${dir}" title="Sort by ${label}">${label}${SEASON.sort === k ? ` ${SEASON.dir > 0 ? "▲" : "▼"}` : ""}</th>`;
+  return `<div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="slQ" placeholder="Search this table" value="${esc(SEASON.q)}" aria-label="Search the leaderboard"></div>
+    <div class="lv-tw"><table class="lv-t"><thead><tr>${SEASON_COLS.map(th).join("")}</tr></thead>
+    <tbody>${vis.map(r => {
+      const g = r.w + r.l + r.d;
+      return `<tr><td class="n rk">${r.rank}</td><td class="lv-pl"><a href="${href({ player: r.uid })}"><b>${esc(r.handle || "Player " + r.uid)}</b></a></td>
+        <td class="n">${r.events}</td><td class="n">${r.w}-${r.l}${r.d ? "-" + r.d : ""}</td><td class="n">${r.win_pct == null ? "–" : r.win_pct.toFixed(1) + "%"}</td>
+        <td class="n"><b class="${r.top8 ? "lv-star" : ""}">${r.top8 || "–"}</b></td><td class="n">${r.wins ? `${glyph("trophy")} ${r.wins}` : "–"}</td>
+        <td class="n">${r.best ? `<a href="${href({ e: r.best.event_id, p: r.uid })}">#${r.best.place}</a> <span class="lv-sub">of ${fmtN(r.best.players)}</span>` : "–"}</td>
+        <td class="n">${r.elo == null ? "–" : Math.round(r.elo)}</td></tr>`;
+    }).join("") || `<tr><td colspan="${SEASON_COLS.length}" class="lv-empty">Nobody by that name in this table.</td></tr>`}</tbody></table></div>
+    ${shown.length > vis.length ? `<button class="lv-b" style="margin-top:12px" data-sshow="${shown.length}">Show all ${fmtN(shown.length)}</button>` : ""}`;
+}
+function seasonMeta(today) {
+  const d = seasonPaper(today);
+  const links = `<div class="lv-chips" style="margin-top:12px"><a class="lv-b" href="/decks?s=tournaments">Tournament results ${glyph("ext")}</a><a class="lv-b" href="/analytics">Analytics ${glyph("ext")}</a></div>`;
+  if (d === "loading") return `<div class="lv-load">Loading paper results…</div>${links}`;
+  if (d === "none") return `<div class="lv-empty">No paper results to show for core right now.</div>${links}`;
+  const rows = d.pairs.slice(0, 10), max = Math.max(...rows.map(r => r.share));
+  const fmtD = s => new Date(s + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:80px">Top 8 share</th><th class="n" title="Change in Top 8 share, last 3 weeks vs the 3 before (points)">Trend</th><th class="n">Wins</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
+      <td><div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${r.top8}</span></td>
+      <td class="n">${trendArrow(r.trend)}</td><td class="n">${r.wins || ""}</td></tr>`).join("")}</tbody></table></div>
+    <div class="lv-note">Core format, ${fmtN(d.top8)} Top 8 finishes from ${fmtN(d.events)} events on the Packs.Ink Tournaments page, ${fmtD(d.from)} to ${fmtD(d.before)} (the ${d.weeks} weeks up to today). Trend: Top 8 share in the last 3 weeks minus the 3 before, in points.</div>${links}`;
+}
+function renderSeason(app, q) {
+  const today = new Date().toISOString().slice(0, 10), y = Number(today.slice(0, 4));
+  const win = PS.seasonWindow(q.get("s"), today);
+  const d = seasonLoad(win);
+  const chips = [["12m", "Last 12 months"], [String(y), String(y)], [String(y - 1), String(y - 1)], ["all", "All time"]];
+  const leader = d === "loading" ? `<div class="lv-load">Loading the season…</div>`
+    : d.error === "off" ? `<div class="lv-empty">Player histories aren't switched on yet, so there's no leaderboard. The meta below still works.</div>`
+    : d.error ? `<div class="lv-empty">Couldn't load the season just now.</div>`
+    : d.leaders.length ? seasonTable(d) : `<div class="lv-empty">No players with 2 or more circuit events in this window.</div>`;
+  const evs = d && d.events ? d.events : [];
+  app.innerHTML = `${modeSwitch("season")}
+  <header class="lv-hero">
+    <span class="lv-tag">Season</span>
+    <h2 class="lv-ev-t">The circuit, analyzed</h2>
+    <div class="lv-ev-s">Worlds, championships, Disney Lorcana Challenges and CCQs: who kept finishing near the top, the events themselves, and the paper meta going in. Pick a window.</div>
+    <div class="lv-chips" style="margin-top:14px">${chips.map(([k, l]) => `<a class="lv-b ${win.s === k ? "on" : ""}" href="${href({ v: "season", s: k === "12m" ? null : k })}" data-keep>${l}</a>`).join("")}</div>
+    <div class="lv-sub" style="margin-top:8px">${esc(fmtDate(win.from))} to ${esc(fmtDate(win.to))}</div>
+  </header>
+  <section class="lv-card"><h2>Leaderboard<span class="lv-hs">${d && d.leaders ? `${fmtN(d.leaders.length)} players · 2+ circuit events` : ""}</span></h2>${leader}
+    <div class="lv-note">Circuit events in the window, sorted by Top 8s, then titles, then win %. Best = highest finish as a share of the field. Top 200 players. Elo: eLorcana (elorcana.com), the latest rating in the window for players it tracks.</div></section>
+  ${evs.length ? `<section class="lv-card"><h2>Circuit events<span class="lv-hs">${fmtN(evs.length)} · newest first</span></h2>
+    <ul class="lv-list">${evs.slice(0, SEASON.evShow).map(e => `<li class="tap lv-evrow"><a href="${href({ e: e.id })}" style="display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;width:100%;min-width:0">
+      <span class="grow"><b>${esc(shortTitle(e))}</b><span class="lv-sub">${esc(fmtDate(e.date))} · ${TIER_PILL(e.tier)} · ${fmtN(e.players)} players</span></span>
+      <span class="lv-sub" style="text-align:right">${e.winner && e.winner.handle ? `${glyph("trophy")} ${esc(e.winner.handle)}` : ""}</span></a></li>`).join("")}</ul>
+    ${evs.length > SEASON.evShow ? `<button class="lv-b" style="margin-top:12px" data-evshow="1">Show all ${evs.length}</button>` : ""}</section>` : ""}
+  <section class="lv-card"><h2>Meta going in<span class="lv-hs">core · as of today</span></h2>${seasonMeta(today)}</section>`;
+  for (const h of app.querySelectorAll("th[data-sort]")) h.addEventListener("click", () => {
+    const k = h.getAttribute("data-sort");
+    if (SEASON.sort === k) SEASON.dir = -SEASON.dir; else { SEASON.sort = k; SEASON.dir = Number(h.getAttribute("data-dir")); }
+    rerender();
+  });
+  const sq = $("#slQ"); if (sq) sq.addEventListener("input", () => { SEASON.q = sq.value; SEASON.show = 50; rerenderSoonFast(); });
+  const sa = app.querySelector("[data-sshow]"); if (sa) sa.addEventListener("click", () => { SEASON.show = 1e6; rerender(); });
+  const ea = app.querySelector("[data-evshow]"); if (ea) ea.addEventListener("click", () => { SEASON.evShow = 1e6; rerender(); });
 }
 
 // ---------------------------------------------------------------------------------------

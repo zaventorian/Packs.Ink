@@ -133,3 +133,21 @@ export function sharedEvents(a, b) {
   }
   return { rows, aAhead, bAhead };
 }
+
+// ---- Season hub (/live?v=season) -------------------------------------------------------
+/** ?s=12m|<year>|all -> {s, from, to} (ISO dates, `today` = UTC date). Anything else is 12m. */
+export function seasonWindow(s, today) {
+  const y = Number(today.slice(0, 4));
+  if (s === "all") return { s, from: "2023-01-01", to: today };
+  if (/^20\d\d$/.test(s) && +s >= 2023 && +s <= y) return { s, from: s + "-01-01", to: +s < y ? s + "-12-31" : today };
+  const d = new Date(today + "T00:00:00Z");
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  return { s: "12m", from: d.toISOString().slice(0, 10), to: today };
+}
+/** Validated /live-api/season dates -> {from, to}, or null. Each pair is a cache key and an RPC: only windows the page can ask for. */
+export function seasonDates(from, to, now = Date.now()) {
+  const day = (d) => { const t = /^20\d\d-\d\d-\d\d$/.test(d) ? Date.parse(d + "T00:00:00Z") : NaN; return isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d ? NaN : t; };
+  const a = day(from), b = day(to);
+  if (isNaN(a) || isNaN(b) || a > b || from < "2023-01-01" || b > now + 864e5 || b - a > 1830 * 864e5) return null;
+  return { from, to };
+}

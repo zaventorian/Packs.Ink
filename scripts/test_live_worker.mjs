@@ -82,6 +82,26 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok(s.status === 200 && (await s.json()).players.length === 1, "player search on");
 }
 
+// The Season hub: same switch, validated dates, one canonical cache key per window.
+{
+  stub(() => { throw new Error("network touched"); });
+  const a = new Date().toISOString().slice(0, 10), q = `?from=2025-12-21&to=${a}`;
+  ok((await get("/live-api/season" + q)).status === 501, "season off by default");
+  const seen = [];
+  const rpc = async (fn, args) => { seen.push([fn, args]); return { from: args.p_from, to: args.p_to, leaders: [{ uid: 1, handle: "x" }], events: [] }; };
+  for (const bad of ["", "?from=2025-12-21", "?from=x&to=" + a, "?from=2026-02-31&to=" + a, `?from=${a}&to=2025-01-01`, "?from=2020-01-01&to=" + a, "?from=2025-12-21&to=2099-01-01"])
+    ok((await get("/live-api/season" + bad, { LIVE_PROFILES: "1" }, rpc)).status === 400, "season bad dates 400: " + bad);
+  ok(seen.length === 0, "bad dates never reached Supabase");
+  const r = await get("/live-api/season" + q, { LIVE_PROFILES: "1" }, rpc);
+  const b = await r.json();
+  ok(r.status === 200 && b.leaders.length === 1 && seen.length === 1 && seen[0][0] === "circuit_season" && seen[0][1].p_from === "2025-12-21" && seen[0][1].p_to === a, "season RPC args: " + JSON.stringify(seen));
+  ok(r.headers.get("Cache-Control") === "no-cache", "season: browsers revalidate");
+  ok(/^public, max-age=3600$/.test(store.get(`https://packs.ink/live-api/season?from=2025-12-21&to=${a}`).headers.get("Cache-Control")), "season kept an hour at the edge, canonical key");
+  await get(`/live-api/season?junk=1&to=${a}&from=2025-12-21&x=2`, { LIVE_PROFILES: "1" }, rpc);
+  ok(seen.length === 1, "junk params share the cache key");
+  ok(calls.length === 0, "season never touched the Play Hub");
+}
+
 // An event: fetched once, then served from the edge cache.
 calls = [];
 stub(u => {

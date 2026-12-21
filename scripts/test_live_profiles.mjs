@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { tierOf, profile, search, h2h, dbAvailable, dbPath, circuitPath } from "../live/profiles_local.mjs";
+import { tierOf, profile, search, h2h, season, dbAvailable, dbPath, circuitPath } from "../live/profiles_local.mjs";
 import { existsSync } from "node:fs";
 import * as PS2 from "../live/profile_stats.mjs";
 
@@ -108,6 +108,25 @@ ok(/'rivals', coalesce/.test(sql) && /having count\(\*\) >= 2/.test(sql) && /lim
   ok(PS.finishShare({ place: 1, players: 100 }) === 0.01 && PS.finishShare({ place: null, players: 9 }) === null, "finish share");
 }
 
+// ---- Season hub: windows, dates, the 215 SQL shape ------------------------------------------
+{
+  const PS = await import("../live/profile_stats.mjs");
+  ok(JSON.stringify(PS.seasonWindow("12m", "2026-12-21")) === '{"s":"12m","from":"2025-12-21","to":"2026-12-21"}', "12m window");
+  ok(PS.seasonWindow("junk", "2026-12-21").s === "12m" && PS.seasonWindow(undefined, "2026-12-21").s === "12m", "bad s -> 12m");
+  ok(JSON.stringify(PS.seasonWindow("2025", "2026-12-21")) === '{"s":"2025","from":"2025-01-01","to":"2025-12-31"}', "past year window");
+  ok(PS.seasonWindow("2026", "2026-12-21").to === "2026-12-21" && PS.seasonWindow("2027", "2026-12-21").s === "12m" && PS.seasonWindow("2022", "2026-12-21").s === "12m", "this year ends today; out-of-range years -> 12m");
+  ok(PS.seasonWindow("all", "2026-12-21").from === "2023-01-01", "all window");
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  ok(PS.seasonDates("2025-12-21", "2026-12-21", now) !== null && PS.seasonDates("2023-01-01", "2026-12-22", now) !== null, "valid season dates");
+  for (const [a, b] of [["2025-12-21", null], ["x", "2026-12-21"], ["2026-02-31", "2026-12-21"], ["2026-12-21", "2025-12-21"], ["2022-12-31", "2026-01-01"], ["2026-01-01", "2026-12-23"], ["2023-01-01", "2029-01-01"], ["2025-1-1", "2026-12-21"]])
+    ok(PS.seasonDates(a, b, now) === null, `season dates ${a}..${b} must be refused`);
+  const s215 = readFileSync(root + "supabase/215_rph_season.sql", "utf8");
+  ok(/function public\.circuit_season\(p_from date, p_to date\)/.test(s215) && /security definer/.test(s215) && /set search_path = public, pg_temp/.test(s215)
+    && /revoke all on function public\.circuit_season\(date, date\) from public/.test(s215)
+    && /grant execute on function public\.circuit_season\(date, date\) to anon, authenticated/.test(s215), "215 function / definer / search_path / grants");
+  ok(s215.includes("e.tier in ('worlds', 'championship', 'dlc', 'ccq')") && /having count\(\*\) >= 2/.test(s215) && /limit 200/.test(s215) && /limit 100/.test(s215), "215 circuit tiers / >= 2 events / caps");
+}
+
 // ---- (b) real data --------------------------------------------------------------------------
 if (!dbAvailable()) {
   console.log("NOTE: RPH sqlite not found at " + dbPath() + "; skipping the real-data checks (b)");
@@ -192,6 +211,34 @@ if (!dbAvailable()) {
   ok((await search("a")).length === 0 && (await search("")).length === 0, "search must need >= 2 chars");
   ok((await search("ab", 9999)).length <= 50, "search limit not capped at 50");
   console.log(`real data OK: busiest player has ${n} competitive events (${Date.now() - t0} ms incl. scan)`);
+  // Season hub: circuit only, window-filtered, ordered, capped (SQL twin: circuit_season in 215).
+  {
+    const from = "2025-12-21", to = new Date().toISOString().slice(0, 10), CIRC = ["worlds", "championship", "dlc", "ccq"];
+    const s = await season(from, to);
+    ok(keys(s) === "from,to,leaders,events" && s.from === from && s.to === to, "season keys: " + keys(s));
+    ok(s.leaders.length > 0 && s.leaders.length <= 200 && s.events.length > 0 && s.events.length <= 100, `season counts ${s.leaders.length}/${s.events.length}`);
+    ok(keys(s.leaders[0]) === "uid,handle,events,w,l,d,win_pct,top8,wins,best,elo" && keys(s.events[0]) === "id,date,name,tier,players,winner", "season row keys");
+    ok(s.leaders[0].best === null || keys(s.leaders[0].best) === "place,players,event_id", "best keys");
+    ok(s.events.every((e, i) => CIRC.includes(e.tier) && e.date >= from && e.date <= to && (i === 0 || s.events[i - 1].date >= e.date)), "season events: circuit only, in window, newest first");
+    ok(s.leaders.every((r, i) => r.events >= 2 && r.top8 <= r.events && r.wins <= r.top8 && (i === 0 || s.leaders[i - 1].top8 > r.top8
+      || (s.leaders[i - 1].top8 === r.top8 && (s.leaders[i - 1].wins > r.wins || (s.leaders[i - 1].wins === r.wins && (s.leaders[i - 1].win_pct ?? -1) >= (r.win_pct ?? -1)))))), "leaders: 2+ events, ordered top8, wins, win %");
+    // Recount the top leader from their profile: same window, circuit only.
+    const L = s.leaders[0], pr = await profile(L.uid);
+    const mine = pr.events.filter((e) => CIRC.includes(e.tier) && e.date >= from && e.date <= to);
+    ok(mine.length === L.events && mine.reduce((a, e) => a + e.w, 0) === L.w && mine.filter((e) => e.place >= 1 && e.place <= 8).length === L.top8
+      && mine.filter((e) => e.place === 1).length === L.wins, "top leader recount vs profile()");
+    const rated = mine.find((e) => e.elo_after != null);
+    ok(L.elo === (rated ? rated.elo_after : null), "leader elo = latest elo_after in window");
+    ok(s.events.every((e) => !e.winner || typeof e.winner.uid === "number"), "winner shape");
+    const w = s.events.find((e) => e.winner), wp = w && await profile(w.winner.uid);
+    ok(!w || wp.events.some((e) => e.id === w.id && e.place === 1), "winner really placed 1st");
+    const narrow = await season("2026-12-01", "2026-12-01");
+    ok(narrow.events.every((e) => e.date === "2026-12-01") && narrow.leaders.every((r) => r.events >= 2), "one-day window");
+    const none = await season("2023-01-01", "2023-01-02");
+    ok(none.leaders.length === 0 && none.events.length === 0, "empty window");
+    ok(!JSON.stringify(s).includes("account_name"), "account_name in season");
+    console.log(`season OK: ${s.leaders.length} leaders, ${s.events.length} events (${from}..${to})`);
+  }
 }
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }

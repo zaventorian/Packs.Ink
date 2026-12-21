@@ -16,6 +16,7 @@ import { join, extname, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { route, serve } from "../rph.mjs";
 import { paperRoute, loadPaper } from "../paper.mjs";
+import { seasonDates } from "../profile_stats.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -146,11 +147,15 @@ createServer(async (req, res) => {
   // 501 the way production does while the LIVE_PROFILES switch is off.
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
-  if (pm || hm || url.pathname === "/live-api/players") {
+  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
     if (!P.dbAvailable()) return send(501, { error: 501, why: "no local RPH database" });
+    if (url.pathname === "/live-api/season") {
+      const sd = seasonDates(url.searchParams.get("from"), url.searchParams.get("to"));
+      return sd ? send(200, await P.season(sd.from, sd.to)) : send(400, { error: 400 });
+    }
     if (hm) return hm[1] === hm[2] ? send(404, { error: 404 }) : send(200, { v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await P.h2h(Number(hm[1]), Number(hm[2])) });
     if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
     const q = (url.searchParams.get("q") || "").trim();
