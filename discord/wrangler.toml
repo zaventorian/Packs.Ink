@@ -33,5 +33,15 @@ binding = "ASSETS"
 #   SUPABASE_SERVICE_KEY     only for /reports subscriptions (optional)
 #   DECK_POSTER_SECRET       shared with the deck-poster Supabase function, which
 #                            draws /decks posters (src/posterjob.js)
+# The /live poller: posts followed players' pairings and results and the event feeds
+# (src/livepoll.js). It does nothing until the secrets below exist and migration 212 is applied.
+[triggers]
+crons = ["* * * * *"]
+
+# More secrets for it (`npx wrangler secret put NAME`, never in this file):
+#   DISCORD_BOT_TOKEN        the bot's token: posts to channels (POST /channels/{id}/messages)
+#   SUPABASE_SERVICE_KEY     (above) also reads/writes live_follows, live_feeds, live_posts
+# Plain var, optional: LIVE_API_BASE (default https://packs.ink) is where /live-api is read from.
+
 [observability]
 enabled = true

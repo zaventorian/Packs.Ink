@@ -1,0 +1,307 @@
+# Live events (`/live`) — built 2026-12-20 overnight, NOT shipped
+
+Live coverage of ANY Ravensburger Play Hub Lorcana event: pairings, standings with the Play
+Hub's exact tiebreakers, cut and Day 2 odds with a what-if, meta by ink pair and by deck,
+matchups, decklists and card stats, the top-cut bracket, the rest of the weekend at the same
+store, followed players with alerts, player profiles, and a Discord follow/feed bot. Zaven's
+brief: recreate the DLC Tampa coverage site (Ryan's, d17gu69hfiuatc.cloudfront.net/tampa.html),
+make it better, make it work for any event, add profiles and a Discord tracker.
+
+Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
+applied.
+
+## Test it locally (no deploy, no database)
+
+```
+node live/tools/dev.mjs --port 8790 --replay live/test/fixtures/me2_1254365.json --speed 0.05
+```
+then open http://localhost:8790/live . The dev server serves the repo's files and `/live-api/*`:
+
+- **Any real event, live from the Play Hub:** `http://localhost:8790/live?e=<eventId>`, or paste
+  a Play Hub link / search a store name on the hub. Finished events work too
+  (`?e=1323660` Tampa ME1, `?e=1325866` the Tampa CCQ, `?e=1325863` ME2).
+- **Replay** (`--replay <fixture>`, repeatable): a finished event plays back under its real id
+  as if live, one table reported per `--speed` seconds, records and lists hidden until they
+  would have been public. Jump: `GET /live-api/_replay?event=<id>&g=<round>&frac=<0..1>&pause=1`.
+  Committed fixtures: `live/test/fixtures/me2_1254365.json` (London ME2, 345 players, 11 Swiss,
+  no cut) and `ccq_1325866.json` (Tampa CCQ, top 8). Build more with `live/tools/fixture.mjs`
+  from a `Duels/meta/london_dlc/out_<id>` pull (`--anon` to strip names).
+- **Profiles** come from the local `Duels/meta/rph_db/rph.sqlite` (`--no-profiles` to see the
+  page as prod has it while profiles are switched off). The DB was last refreshed 12/16, so
+  Tampa is not in profiles yet.
+- **Things to try:** follow a player (☆ on their card), then step the replay: tiles, toasts,
+  the "Alerts on" browser notification (fires while the tab is hidden). Open a player in a live
+  round for the win / draw / loss what-if. Standings → Top 8/16/32/64 chips. Meta → Decks once
+  lists are out (Decks tab loads them). Share a player link (`?follow=<uid>`) to another browser.
+
+Tests: `node scripts/test_live_engine.mjs` (tiebreakers vs the Play Hub on two fixtures, routes,
+image proxy shape, archetype rules equal to Index.html), `node scripts/test_live_worker.mjs
+[--live]` (the Worker route with a stubbed edge cache), `node scripts/test_live_profiles.mjs`,
+`node scripts/test_live_discord.mjs`, plus the existing `test_csp_headers.mjs`,
+`test_sw_shell_pages.mjs`, `test_discord_bot.mjs`.
+
+## How it fits together
+
+| Piece | File | Notes |
+|---|---|---|
+| Play Hub → slim JSON, routes, TTLs | `live/rph.mjs` | Shared by the Worker, the dev server and the bot. Account names (`user.best_identifier`) are dropped here; only the event handle leaves. |
+| Standings / odds / meta engine | `live/engine.mjs` | Pure. Tiebreakers checked exact against the Play Hub on 7 events (floor 0.33, byes, "no opponent" = played loss). Top 32 identical in order on all 7. |
+| Page | `live.html` + `live/app.mjs` | Standalone like /swiss (no React, no i18n yet). Every view is a query on `/live`, so it works as a Workers Assets pretty URL with no route. |
+| Cut odds off the main thread | `live/odds_worker.mjs` | ~1 s per 400 runs for 1,500 players on a laptop; 250 runs above 800 players. |
+| Edge-cached API | `worker/live_api.mjs` | `/live-api/*` in `worker/index.js`. One RPH fetch per canonical URL per TTL per colo: running round 15 s, event 30 s, finished round 1 h, decklist 7 d. Keys are rebuilt from what the route reads, so junk query strings can't bust the cache. Errors are not cached, and a round or roster with a failed page is an error (502), never a short "complete" answer. Hub lists (`now`, `upcoming`, `recent`, `search`) are served stale-while-revalidate: past their TTL the last copy answers and one background fetch replaces it. The stored copy carries `Cache-Control: public, max-age=<keep>` plus `X-Live-Fresh-Until`; browsers get `no-cache`. |
+| "Live now" | `isRunning()` in `live/rph.mjs` | RPH's `inProgress` is not "running": stores leave events open for days (two thirds of the list on 12/20). Running = started in the last 4 days AND (started in the last 4 h, or round clock / update stamp in the last 4 h, or between phases, e.g. a DLC overnight before Day 2, within 2 days of the start). RPH carries no Day 2 date (`day_2_start_datetime` null, `number_of_days` 1 even for DLCs). |
+| Card art | `/rph-img/<sha1>.webp` in `worker/index.js` | Proxies the Play Hub's `storage.googleapis.com/spicerack_media/cards/disney-lorcana/` bucket, EXACT shape only (a `../` path would reach any GCS bucket). Keeps the CSP unchanged. |
+| Service worker | `sw.js` | `/live-api/` bypasses the SW (its same-origin branch is cache-first and would pin the first standings until a deploy); `/live` is in `NON_SHELL_PAGES`. |
+| Discord | `discord/src/live*.js` | `/live event|follow|unfollow|following|feed|unfeed`, a `* * * * *` cron poller. Links are `packs.ink/live?e=<id>` (`/live/<id>` is not a route). Full notes in `docs/claude/discord-bot.md`. |
+| Profiles | see below | OFF in prod until `LIVE_PROFILES = "1"`. |
+
+## To ship (Zaven's calls in bold)
+
+1. **Where /live is linked from.** Nothing in Index.html links to it yet (a nav entry needs
+   ja/de/fr/it strings and a version bump past the live one). Suggest: a "Live" chip on the
+   Tournaments page and the Home DLC tile.
+2. `sw.js` changed → bump the cache version in lockstep with the shell (`/bump-cache`).
+3. Deploy the site Worker (the normal push chain). Check `https://packs.ink/live-api/now` and
+   `/live?e=1325866`.
+4. **Discord:** apply migration 212, `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`
+   (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
+   Until then the cron runs and does nothing.
+5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied; run
+   `node live/tools/check_213_pglite.mjs <folder with PGlite installed>` again right before):
+   `setchamp` tier and floor, `rph_event_tier(text, int, bigint)`, `rph_matches`, `player_h2h`,
+   rivals, `pair` and `elo_before/elo_after` on `rph_results`. Then, **in this order** (the
+   loader treats rph_circuit.sqlite as optional, so a run without it quietly publishes no pairs,
+   matches or Elo):
+   1. refresh the RPH DB (`Duels/meta/rph_db`);
+   2. `node live/tools/crawl_circuit.mjs` (resumes; new circuit events only);
+   3. `python -I scripts/link_elorcana_elo.py`;
+   4. `python -I scripts/load_rph_profiles.py` (dry run) and check the counts (12/21:
+      with_pair ~13.5k, with_elo ~30k, matches ~129k);
+   5. the same with `--commit`; then set `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`.
+   The loader only upserts: an event that later falls out of the rules stays published until it
+   is deleted by hand. Read "Decisions" first: **applying 213
+   and loading is what publishes the data**, not the flag (see there).
+6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
+   over all of them): `/live` pretty URL with a `live/` folder beside `live.html`; `.mjs`
+   served as JavaScript under `nosniff`; `_headers` applying on `/live`; `/live-api/*` reaching
+   the Worker; `/rph-img/<sha1>.webp`. And whether the bot Worker can fetch
+   `packs.ink/live-api` (same-zone Worker-to-Worker fetches can be refused; a service binding
+   avoids it). And the edge cache itself, which Cloudflare's docs leave open: hit
+   `/live-api/now` twice and check the second is a cache hit (no upstream fetch), and that the
+   cached copy still carries `X-Live-Fresh-Until`. If that header is dropped, hub lists fall
+   back to plain TTL expiry (served up to `keep` old, never refreshed early): safe, but stale.
+   **Checked 12/20 under wrangler 4.153 (local):** every path above behaved (`/live` 200,
+   `/live.html` 307 to `/live`, `.mjs` as text/javascript, CSP/nosniff/DENY on `/live`,
+   `/rph-img` 200 and refusals 400/404, `/live-api` cache hits ~10 ms, a junk query still a hit).
+   Stale-while-revalidate fired: past the `now` TTL the request came back in 19 ms (stale copy)
+   and the Worker's spans showed one cache match, two puts (the one-minute bump, then the
+   refreshed copy) and the upstream fetches; the next request was a plain hit. So the header
+   survives `caches.default` locally. Still unchecked: the real edge, and the bot fetching
+   `packs.ink/live-api` from its own Worker.
+7. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
+   "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
+   event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
+
+## 12/21 evening pass (branches and checks)
+
+Work split three ways, all local, nothing pushed or applied:
+- **`live/events`** (this branch): emoji out of /live (`scripts/test_no_emoji.mjs` now covers
+  `live.html` and `live/*.mjs`; inline glyphs are the site's own paths via `glyph()` in app.mjs);
+  a compact hero on every tab but Event; bye rows show no table; QF/SF/F in narrow columns;
+  Tournaments page links to `/live` and `/live?v=season` (ja/de/fr/it); the Season hub (below);
+  **Packs.Ink lists in /live** (`live/pklists.mjs`, `/live-api/pklists?date=`): the event is
+  matched to a Packs.Ink tournament (inkDecks import / uploads) by day, distinctive name words
+  (the store city is added to the RPH name) and size; players by handle with team tags stripped,
+  ambiguous handles skipped. The player card then shows the pair and "list on Packs.Ink" when the
+  Play Hub hid the list. Real weekend: Tampa ME1 1,372 of 1,388, ME2 21/21, Conflux 119/120, the
+  CCQ (never imported) no match. Tests: `scripts/test_live_pklists.mjs`.
+  `live/tools/check_215_pglite.mjs` runs 213 + 215 on PGlite over all 112 circuit events and
+  matches `season()` on four windows (it reports anon-readable tables until the RPC-only 213 from
+  `live/data-pipeline` is merged).
+- **`live/discord-teams`**: bulk follow, saved teams, team recap, best-of-pair alerts, mig 214
+  (`docs/claude/discord-bot.md`).
+- **`live/data-pipeline`**: 213 RPC-only, loader `--commit --prune`, `live/tools/refresh_profiles.ps1`,
+  opt-in `--setchamps` crawl (`docs/claude/live-data-pipeline.md`). Merging it needs a CLAUDE.md
+  link to that doc or `test_claude_docs.mjs` fails, and step 5 above gains `--prune`.
+- A trial merge of all three passed every live/discord/guard test plus both PGlite checks.
+- **Merged into `live/events` 12/21** (Zaven's OK): discord-teams through 271af1c (bulk-follow
+  confirmation now posted in the channel) and data-pipeline 0d673db. All tests green; 213 PGlite
+  check passes on the merge. Re-run `check_215_pglite.mjs` after the Set Championship crawl
+  (started 12/21 13:13 in the data session) releases `rph_circuit.sqlite`.
+
+**Service worker:** `/live/*.mjs` is a same-origin static file, so `sw.js` serves it cache-first
+until `CACHE_VERSION` changes: every /live change ships with the usual cache bump. (Opening
+Index.html on the dev server's port registers the SW there too and pins old /live files: unregister
+it in devtools when testing.)
+
+## Known and left alone (12/20 audit)
+
+- **Event-id enumeration:** each distinct `/live-api/event/<id>` costs ~17 Play Hub fetches
+  the first time per colo, unthrottled. Canonical keys stopped cache-busting, not walking ids.
+  A per-IP rate limit (Cloudflare rule) is the fix if it is ever abused.
+- **Search is case-sensitive in the cache key** (`Pastimes` and `pastimes` are two entries).
+- **`/live follow` needs no channel permission:** any member can add up to 25 follows per event
+  to a channel.
+- **`?follow=<uid>&n=<name>` links can carry any name**; it is replaced by the real handle
+  once that player's event loads (escaped, so spoofing only, not script).
+- **Migration 213 has never been run** (no PGlite here; installing it needs Zaven's OK).
+- **The production paths ran only under local `wrangler dev`** (step 6), not the real edge.
+
+## Decisions taken while Zaven was away (ASSUMPTIONS, all reversible)
+
+- Standalone page at `/live` (like /swiss), not a tab inside Index.html: no i18n or version
+  lockstep needed to test, and it loads fast. Can be embedded or linked later.
+- Follows are per device (localStorage), keyed by Play Hub user id, not by name.
+- Profiles list competitive events only (tier rules in `live/profile_tier.json`). Since 12/21
+  that includes Set Championships of 8+ players, which are store events, so a profile CAN show
+  where someone plays (Zaven's call); weeklies and leagues stay out. The Play Hub shows a player's history only to logged-in users, so
+  **turning profiles on publicly is Zaven's call**. ⚠ `LIVE_PROFILES` gates only the Worker
+  route: migration 213 as written grants anon SELECT on `rph_events` / `rph_results`, so the
+  moment 213 is applied AND the loader runs, every uid↔handle↔result row is readable straight
+  from PostgREST with the publishable key, flag or no flag. The tighter option: no table grants
+  to anon, and `player_profile` / `player_search` as SECURITY DEFINER RPCs as the only way in
+  (one edit to 213 before applying it).
+- The "Championship invites" card applies the usual DLC main-event rule (Top 32 + ties with a
+  top cut of 8, Top 8 without) and says so; Bangkok-style events may differ.
+- No analytics beacons, no name tracking ("most tracked"), no third-party pixels.
+
+## Compared with the Tampa coverage site
+
+(Ryan's feature inventory: what the page does, ours vs theirs.)
+
+| Their feature | Ours |
+|---|---|
+| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; "Live now", "Coming up", "Recent big events"; "Same weekend at <store>" lists every other event of a DLC weekend automatically |
+| Round clock, reported x/y, Live/Paused | Same, plus a progress bar, round label with Day 1/Day 2 |
+| Pairings with search, your tables first | Same, plus feature-match ★, records before the round, every round of the bracket |
+| Standings from the Play Hub (lag) | Our own standings from each reported result with the Play Hub's tiebreakers (OMW/GW/OGW shown), ahead of the Play Hub's page; Day 2 and cut lines drawn; CSV download |
+| Cut chance = coin-flip binomial on losses, no tiebreakers, draws ignored | Monte Carlo on points with real pairings, Swiss pairing by record, the event's draw rate, Day 2 elimination, drops, OMW recomputed every run; any cut size (8/16/32/64/128); projected cut line; Day 2 odds; per-player **what if I win / draw / lose** |
+| Undefeated, records by losses | Same (one consistent loss rule everywhere: draws never count as losses except for the Day 2 line, where the Play Hub's rule counts them) |
+| Meta by pair / archetype, win % with ≥20 games | Same plus 95% ranges, Day 2 and top-cut conversion per deck, ink share, best finish per pair; bracket matches never leak into Swiss stats (round type comes from the phase, not a label regex) |
+| Matchup matrix (pairs/archetypes), faded under 12 | Same with a 6/12/25 sample switch and tap-for-record |
+| Decklists per player, inkdecks archetype map by name | Every list from the Play Hub, classified by Packs.Ink's own archetype rules; card table: play rate, average copies, win % with vs without; top cut lists; cost curve + card grid in the player card |
+| Top 8 page with seeds, bracket, champion | Same for any cut size; cut rounds named by players seated. Top cut tab: champion banner, title odds while the cut runs, decks left, the matchups on the table with this event's win rate, Top N cards with live status (In the Semis / Out · Quarters), "X is on N of the M decks" and who missed in 9th. Before the cut it says "if the Swiss ended now" |
+| Track by name (collides), tiles for 3 pinned, toasts | Follow by Play Hub id (no collisions, survives renames), a tile for every followed player, toasts, **browser notifications**, share links, Discord follow/feed posts |
+| Player card per event | Same plus OMW/GW/OGW, points-by-round vs cut pace, record vs pairs, and a link to a cross-event **profile** |
+| Meta tab: Worlds / duels.ink / paper weekend / forecast / brief | Not rebuilt here: Packs.Ink already has the Tournaments and Analytics meta pages. A link from /live to them is the cheap win. |
+| Tap a deck row (theirs does nothing) | Deck card (`k=`): players and share, match win %, Day 2 and top-cut conversion, best against / struggles against, decks on that pair, best finishes, who is still X-3 or better |
+| Best finish per pair with Open / Locked / Top cut decides | Same states; once a cut starts the order is the final placing (cut wins first), not Swiss seed |
+| Side-event list per weekend | "Side events · N" chip → the whole weekend by day, with live / final state and players by format |
+| Beacons with player names, no consent | None |
+| Known bugs there (dead deck card, Top 8 games in Swiss stats, three loss rules, name collisions, `players: 1`) | Not present; each has a guard in the code or a test |
+
+## Layout (12/20 restyle)
+
+- Open sections instead of boxed cards: gold small-caps headings on a hairline, subtitle on the right (`.lv-hs`). A gradient hero holds status, the event-type pill, the short title, date/store/format, the round clock, weekend chips (Main 1 / Main 2 / CCQ / Side events) and a progress bar.
+- Navigation: a bottom bar on phones (Event, Pairings, a raised Following orb with a count badge, Standings, Meta, Top cut), a left rail from 900px. Hidden on the hub, profiles and while loading. Top cut appears once there are cut rounds or the Swiss is over with a known cut size.
+- Pairings and Standings share a round stepper (Swiss rounds, a "Day 2" marker, QF/SF/F). Standings after a past round: `r=`. Once a cut starts, Standings and the Event mini table use the final order (`finalOrder`): cut wins, then still alive, then Swiss seed; the Play Hub's own places when the event is finished.
+- Meta is one tab with Field / Matchups / Cards. Old links still work: `t=matchups` → Meta · Matchups, `t=decks` → Meta · Cards.
+- Initials avatars tinted by the player's two inks. No photos or flags (person-level data stays out).
+- Engine additions, tested in `scripts/test_live_engine.mjs`: `finalOrder` (the computed Top 8 equals the Play Hub's places on the Tampa CCQ), `titleOdds` (coin flips per remaining cut round; 1/2, 1/4, 1/4 mid-semis), `deckSummary`.
+
+## Going in (paper meta), 12/21
+
+`/live-api/paper?f=core|infinity&before=YYYY-MM-DD` (`live/paper.mjs`, Worker + dev server) reads
+`tournament_results_v` (anon-readable, the Tournaments page's data) for the 6 weeks before an
+event and returns aggregates only: each ink pair's share of Top 8 finishes, trend (last 3 weeks
+minus the 3 before, in points), wins, and Top 8 conversion (Top 8 share / field share) from the
+events that list at least half their field (shown at 20+ players on the pair). Edge-cached 6 h,
+stale-while-revalidate for a day. Meta → Field shows it as "Going in" beside this event's own
+field share ("Here"), also before round 1. Most results there are top cuts only, which is why
+share is "of Top 8s", not of fields. Archetypes are left out (the view's archetype column is
+sparse manual overrides).
+
+## Groups (Following tab), 12/21
+
+A follow carries a group: Team, Friends or Watching (default; old follows read as Watching).
+The Following tab filters by group, sets a group per player, bulk-adds every search match to a
+group (search a team tag), shares a group as one link (`?follow=a,b,c&g=team`, up to 50 ids,
+junk ignored), and shows a recap of the latest round with results (result, opponent, record,
+rank after the round and the move). When a round completes, a toast (and a notification when
+Alerts are on) gives each group's results: "Round 7 done · Team 3-1-1 · Friends 1-1".
+
+## Player profiles
+
+One page per RPH (Ravensburger Play) user id: every competitive event the player took part in.
+
+- **Circuit vs Other (12/21)**: Circuit = Worlds, championships, DLC main events, CCQs (the
+  events eLorcana tracks); Other = Set Championships (8+ players since 12/21) and other events of 64+.
+  `live/profile_stats.mjs` derives everything from the event list the RPC already returns, so
+  the RPC shape did not change: per section record, Top 8 rate, wins, average finish (share of
+  the field at or above them), best, by-type table; form (last 12 circuit finishes), trophy
+  case, months (gaps filled), travel; `?vs=<uid>` compares two players and who finished ahead
+  at shared events (final places only: the archive has no round-by-round matches). The event
+  player card shows a Career box (both sections, before this event) from the same profile.
+- **Decks played (12/21)**: `node live/tools/crawl_circuit.mjs` crawls every circuit event's
+  rounds (same loaders as /live) into `Duels/meta/rph_db/rph_circuit.sqlite` (person-level,
+  local, never committed; resumable, skips events not started yet). A player's pair = the one
+  their opponents saw most; where the event hid pairs, the two inks of their submitted deck
+  (inks only). First run 12/21: 113 events in 8 min, pairs known at 32 of them (13.5k of 36.8k
+  entries: 4.2k seen, 9.3k from decks); most CCQs neither show pairs nor collect lists. Profiles
+  read it beside the archive (`RPH_CIRCUIT_DB` overrides); the loader sends `pair` in
+  `rph_results` (213): both the pairs opponents saw and the deck-read ones from events that
+  hid pairs (accurate, 200/200 against shown pairs at Tampa ME1; publishing them anyway was
+  Zaven's call, 12/21). Only
+  events marked complete are marked crawled. Re-run the crawl, then the loader, after each big
+  weekend.
+- **Only events that happened**: profiles take events started by today (upcoming registrations
+  would say where someone will be) where someone has a game or a place (drops shells like
+  Worlds' "Infinity Deck Submission" and never-run events). Dry run after both: 746 events,
+  88,703 results, 25,186 players. The crawl
+  also keeps every match locally (`matches`), unused so far: head-to-head and an own rating
+  would come from it, **but publishing match rows is a bigger privacy step (Zaven's call)**.
+- **Set Championships from 8 players (12/21, Zaven's call)**: a tier can carry its own `min`
+  (setchamp 8; the rest keep 32). Profiles: 17,784 events, 320,768 results, 56,902 players.
+- **Head-to-head + most-played opponents (12/21, Zaven's OK to publish match rows)**: 213 adds
+  `rph_matches` (every finished circuit match from the crawl; 129,176), `player_h2h(a, b)` and
+  `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch).
+  Compare lists every meeting (round, result, both decks); the Circuit view lists most-played
+  opponents. Set Championships have no match rows (not crawled), so H2H is circuit-only.
+- **eLorcana Elo (12/21, Zaven's OK, credited)**: `python -I scripts/link_elorcana_elo.py`
+  pulls every RPH-sourced eLorcana event (Elo before/after per player), maps it to its RPH
+  event (elo_event_map.json, else the RPH event within 2 days sharing the most name+record
+  rows: Tampa's three auto-mapped), links players by squashed handle + W-L-D, then a unique
+  untagged-name match inside a record group, then an eLorcana id already linked elsewhere; an
+  eLorcana id on two RPH accounts is dropped. 12/21: 98 of 103 events mapped, 29,974 of 32,881
+  players linked; Tampa agrees with the 12/20 analysis join on 1,725 of 1,729 (the one
+  difference is two accounts both named PidgeyPotPie, where the record and the Elo chain back
+  this link). Writes `elo` into rph_circuit.sqlite; 213 adds `elo_before/elo_after` on
+  `rph_results`. Profiles show latest, peak, a line over rated events, an Elo column and a
+  compare row. Re-run after each big weekend (eLorcana imports within about a day), then the
+  loader. `--cached` re-links without fetching.
+- **213 runs on real Postgres (PGlite) and matches the local implementation (12/21)**:
+  `live/tools/check_213_pglite.mjs` applies 213 twice (re-runnable, keeps data), loads a real
+  slice (4 players + their most-played opponents: 409 events, 593 results, 1,628 matches),
+  and diffs `player_profile` (player, summary, events, rivals) and `player_h2h` against
+  live/profiles_local.mjs, runs `rph_event_tier` over ~38k real event names against the JS
+  rule, and checks anon can read but not write. All equal. Not covered: `player_search`.
+  PGlite is not a repo dependency: `npm install @electric-sql/pglite` in a scratch folder.
+- **CCQ before DLC**: "Disney Lorcana Challenge Championship Qualifier" matched the DLC
+  pattern; the ccq rule now runs first (JSON, Python, SQL).
+- **Tier rule changes (12/21)**: a DLC is "Disney Lorcana (TCG) Challenge" or "DLC <city> ...
+  Main Event / <year>". Before, any "DLC" in a name counted, so 80 of 104 "DLCs" were weekend
+  side events (Ink Sprint, Promo Quest, Sealed, 2v2); they now fall to `major` at 64+. "TCG
+  Challenge" (Manila, Bangkok) was missed before. "challenge qualifier" is a CCQ. `ids` in the
+  JSON lists eLorcana CCQs whose names miss every pattern (opens), checked against
+  `Duels/meta/rph_db/elorcana/elo_event_map.json`. New `setchamp` tier (32-player floor at first; 8 since 12/21, below).
+  Events dated more than a year ahead are dropped (RPH has one in 2569). Dry run 12/21: 768
+  events, 91,399 results, 25,053 players (19 DLC, 83 CCQ, 10 championship, 2 Worlds, 371 Set
+  Championships, 283 major).
+
+- **Data source**: `Duels/meta/rph_db/rph.sqlite` (local, person-level, never committed; `RPH_DB` overrides the path). `user_id` there is the live layer's `uid`. `account_name` (often a real name) is never read, loaded or returned; only the event display `handle`.
+- **Privacy filter** (one definition, `live/profile_tier.json`): only competitive events are ever uploaded (Set Championships of 8+ included since 12/21, so a home store can show). Tier = first match in priority order worlds, championship, dlc, ccq; otherwise `major` at >= 64 players. Names matching `exclude` (weekly, practice, watch party, locals, road to, prepara, trial, side event, celebration, decklist) never get a name tier, but still count as `major` at >= 64 players. Named events also need >= 32 players (Set Championships: 8, their own `min`): store-run events borrow DLC/CCQ/Worlds words (about 1,500 such events of <32 players, from ~1,100 stores, would otherwise have been included). Players = RPH `starting`, falling back to the registration count. Test events (store 2, `is_test`, the two HQ test names) are dropped.
+- **Three copies, kept equal by `scripts/test_live_profiles.mjs`**: the JSON (read at runtime by `live/profiles_local.mjs` and `scripts/load_rph_profiles.py`), and the patterns pasted into `rph_event_tier()` in `supabase/213_rph_profiles.sql`. Change the rule: edit the JSON, copy the patterns into the SQL function, rerun the test. Patterns avoid `\b`/lookarounds so JS, Python and Postgres read them identically. A tightened rule needs `truncate rph_results, rph_events` before reloading (the loader only upserts).
+- **Tables** (mig 213): `rph_events(id, name, start_date, store_name, city, state, country, players, tier)`, `rph_results(event_id, uid, handle, w, l, d, place)`, public SELECT (anon + authenticated), writes service-role only.
+- **RPCs**: `player_profile(p_uid)` returns the profile jsonb (null when the uid has no competitive results); `player_search(p_q, p_limit)` is a handle prefix search (>= 2 chars, <= 50 rows; matches any handle the player used). Shape: `{player:{uid,handle,handles[]}, summary:{events,w,l,d,win_pct,top8,top32,best,first_seen,last_seen,countries[]}, events[] newest first}`. `win_pct` = w / (w+l+d), 1 dp. `best` = smallest place/players (ties: bigger field, newer). Search rows: `{uid, handle, events, last_seen}`, events desc then last_seen desc.
+- **Consumers**: `live/profiles_local.mjs` (local dev server, reads the sqlite) and `worker/live_profiles.mjs` (Worker, calls the RPCs through `sbRpc`). Both return identical shapes.
+- **Refresh**: refresh the sqlite (`python Duels/meta/rph_db/rph_db.py list` then `fetch`), then `python scripts/load_rph_profiles.py` (dry run: counts and masked samples), then `--commit` (service key from `scripts/.env`). First time: apply `supabase/213_rph_profiles.sql` first. Not scheduled.
+- **Test**: `node scripts/test_live_profiles.mjs` (real-data checks skip with a note when the sqlite is absent).
+
+## Season hub
+
+`/live?v=season` (`&s=12m|<year>|all`, default 12m): the "go back and analyse" view, next to the live one; a Live / Season switch sits at the top of the hub and of this page (no bottom nav).
+
+- **Data**: circuit tiers only (worlds, championship, dlc, ccq), events by start date inside `from..to`. `season(from, to)` in `live/profiles_local.mjs` (local), `season(from, to, sbRpc)` in `worker/live_profiles.mjs` (calls `circuit_season(p_from, p_to)`, `supabase/215_rph_season.sql`, SECURITY DEFINER, needs 213; **215 is not applied**). Same shape and order: `{from, to, leaders[{uid, handle, events, w, l, d, win_pct, top8, wins, best{place, players, event_id}, elo}], events[{id, date, name, tier, players, winner|null}]}`. Leaders: 2+ circuit events in the window, top8 desc, wins desc, win_pct desc, uid; 200 max; `elo` = latest eLorcana `elo_after` in the window. Events newest first, 100 max.
+- **API**: `/live-api/season?from=&to=` behind `LIVE_PROFILES` (501 off), dates validated by `seasonDates()` in `live/profile_stats.mjs` (from >= 2023-01-01, not past tomorrow, <= ~5 years, else 400 before any cache or RPC), canonical cache key, 1 h edge cache. `live/tools/dev.mjs` serves it locally (`--no-profiles` = 501). `seasonWindow()` turns `s` into dates (UTC today).
+- **Page** (`renderSeason`, `lv-` styles): window chips; sortable, searchable leaderboard (first 50, then Show all; the table only ever holds the top 200); circuit events list; "Meta going in" = the same `/live-api/paper` data as the event Meta tab (core, before today) plus links to `/decks?s=tournaments` and `/analytics`. With profiles off, the leaderboard says so and the meta stays.
+- **Tests**: `scripts/test_live_profiles.mjs` (windows, dates, 215 shape, real-data season checks) and `scripts/test_live_worker.mjs` (gate, 400s, cache key). 215 has not been run on Postgres (PGlite): extend `live/tools/check_213_pglite.mjs` to diff `circuit_season` against `season()` before applying.

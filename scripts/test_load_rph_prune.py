@@ -1,0 +1,95 @@
+"""test_load_rph_prune.py: load_rph_profiles.py lists published events that fell out of the
+selection in a dry run and deletes them only with --commit --prune, after the upsert. Offline: the
+database calls are replaced, the source is a tiny sqlite built here.
+
+    python scripts/test_load_rph_prune.py
+"""
+import contextlib, io, os, sqlite3, sys, tempfile
+
+os.environ.setdefault("SUPABASE_URL", "http://stub")
+os.environ.setdefault("SUPABASE_SERVICE_KEY", "stub")
+sys.path.insert(0, os.path.dirname(__file__))
+import load_rph_profiles as M
+
+fails = 0
+
+
+def ok(name, got, want):
+    global fails
+    if got == want:
+        print("  ok   " + name)
+    else:
+        fails += 1
+        print(f"  FAIL {name}\n        got  {got!r}\n        want {want!r}")
+
+
+tmp = tempfile.mkdtemp()
+dbp = os.path.join(tmp, "rph.sqlite")
+con = sqlite3.connect(dbp)
+con.executescript("""
+create table events(id integer, name text, start text, starting int, n_regs int, store text, city text, state text,
+  country text, fetch_status text, is_test int, store_id int);
+create table registrations(event_id int, user_id int, handle text, w int, l int, d int, place int);
+""")
+# 1 and 2 qualify (a DLC, a 70-player event); 3 is a 10-player weekly (never qualifies)
+for i, (name, n) in enumerate([("Disney Lorcana Challenge - Chicago", 40), ("Friday Night Big One", 70), ("Weekly Play", 10)], 1):
+    con.execute("insert into events values (?,?,?,?,?,?,?,?,?,?,0,5)", (i, name, "2026-01-01", n, n, "S", "C", "IL", "US", "ok"))
+    con.execute("insert into registrations values (?,?,?,?,?,?,?)", (i, 100 + i, "h" + str(i), 3, 1, 0, 1))
+con.commit(); con.close()
+
+state = {"published": None, "upserts": [], "deleted": []}
+M.published_events = lambda: state["published"]
+M.post = lambda table, rows, on_conflict, chunk: state["upserts"].append((table, len(rows)))
+M.delete_events = lambda ids: state["deleted"].append(list(ids))
+
+
+def run(*args, published=None):
+    state.update(published=published, upserts=[], deleted=[])
+    out, code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(out):
+            M.main(["--db", dbp, *args])
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else 1
+        out.write(str(e.code))
+    return out.getvalue(), code
+
+
+def pub(*ids):
+    return {i: {"id": i, "name": f"E{i}", "start_date": "2026-01-01", "tier": "major"} for i in ids}
+
+
+out, code = run(published=pub(1, 2, 3, 4))
+ok("dry run lists the stale events", ("would delete: 3 " in out and "would delete: 4 " in out and "2 outside" in out), True)
+ok("dry run does not list a selected event", "would delete: 1 " in out or "would delete: 2 " in out, False)
+ok("dry run writes and deletes nothing", (state["upserts"], state["deleted"], code), ([], [], 0))
+
+out, code = run("--commit", published=pub(1, 2, 3, 4))
+ok("--commit alone upserts and does NOT delete", (len(state["upserts"]) == 3, state["deleted"]), (True, []))
+ok("--commit alone says the stale events remain", "2 stale event(s) left published" in out, True)
+
+out, code = run("--commit", "--prune", published=pub(1, 2, 3, 4))
+ok("--commit --prune deletes exactly the stale ids", state["deleted"], [[3, 4]])
+ok("the upsert came first", len(state["upserts"]), 3)
+
+out, code = run("--commit", "--prune", published=pub(1, 2))
+ok("nothing stale: nothing deleted", state["deleted"], [])
+
+out, code = run("--prune")
+ok("--prune without --commit is refused", (code != 0, state["upserts"], state["deleted"]), (True, [], []))
+
+out, code = run("--commit", "--prune", published=None)
+ok("no way to read the table: upsert only, nothing deleted", (len(state["upserts"]), state["deleted"], "skipped" in out), (3, [], True))
+
+big = pub(*range(1, 11))  # 10 published vs a selection of 2: under half
+out, code = run(published=big)
+ok("dry run flags a refusal", "[REFUSED]" in out and code == 0, True)
+out, code = run("--commit", "--prune", published=big)
+ok("a truncated-looking selection refuses to prune, before writing anything", (code != 0, state["upserts"], state["deleted"]), (True, [], []))
+out, code = run("--commit", "--prune", "--prune-force", published=big)
+ok("--prune-force overrides", (code, state["deleted"]), (0, [list(range(3, 11))]))
+
+ok("plan_prune: equal sets", M.plan_prune(pub(1, 2), {1, 2}), ([], None))
+
+print("FAILED" if fails else "ok")
+sys.exit(1 if fails else 0)

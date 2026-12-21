@@ -26,7 +26,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Every text file the Worker serves that renders UI. build_dist.mjs is the
 // include-list; these are the ones that hold markup, copy or styles.
 const FILES = ["Index.html", "styles.css", "picks.html", "ticker.html", "swiss.html",
-  "privacy.html", "logo.js", "box.html"];
+  "privacy.html", "logo.js", "box.html",
+  // /live: a standalone page with its own glyph map (ICON in live/app.mjs).
+  "live.html", "live/app.mjs", "live/engine.mjs", "live/rph.mjs", "live/paper.mjs",
+  "live/profile_stats.mjs", "live/pklists.mjs"];
 
 // In Nunito Sans's latin subset, so the page font draws them as type.
 const ALLOWED = new Set([0x00a9, 0x00ae, 0x2122]);

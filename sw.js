@@ -1,6 +1,6 @@
 // packs.ink - service worker
 // Bump CACHE_VERSION whenever Index.html or core assets change to force clients to update.
-const CACHE_VERSION = 'packsink-v581';
+const CACHE_VERSION = 'packsink-v582';
 // Card art + other images live in their own cache that is NOT wiped on
 // deploys. Before this existed, every CACHE_VERSION bump threw away every
 // runtime-cached card image, so devices never accumulated art for offline
@@ -34,7 +34,7 @@ const CORE_ASSETS = [
   '/vendor/react-dom.production.min.js?v=254',
   '/vendor/htm.js?v=254',
   '/vendor/supabase.js?v=254',
-  '/styles.css?v=581',
+  '/styles.css?v=582',
   '/logo.js?v=348',
   // scanner*.js intentionally NOT precached: the scanner is a modal most
   // visits never open — it runtime-caches on first use instead of costing
@@ -100,7 +100,7 @@ const swRetryDelayMs = (res, attempt) => {
 // missing from this list, so opening either one made it the page every route
 // showed offline (review, 2026-10-06). scripts/test_sw_shell_pages.mjs fails
 // when build_dist ships a standalone .html page that is not listed here.
-const NON_SHELL_PAGES = ['/privacy', '/swiss', '/ticker', '/lab/swiss', '/picks', '/box'];
+const NON_SHELL_PAGES = ['/privacy', '/swiss', '/ticker', '/lab/swiss', '/picks', '/box', '/live'];
 
 // The cross-origin hosts the site loads images from. A fetch() from a service
 // worker is checked against connect-src, not img-src, so every one of these
@@ -238,7 +238,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Skip data APIs entirely — they should always hit the network.
+  // Skip data APIs entirely — they should always hit the network. /live-api is
+  // same-origin, so without this line the cache-first branch below would pin the
+  // first standings anyone saw until the next deploy.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/live-api/')) return;
   if (
     url.hostname.endsWith('supabase.co') ||
     url.hostname.endsWith('tcgcsv.com') ||

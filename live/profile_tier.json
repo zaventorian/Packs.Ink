@@ -1,0 +1,17 @@
+{
+  "_doc": "The ONE definition of which RPH events appear on player profiles. Read at runtime by live/profiles_local.mjs and scripts/load_rph_profiles.py; copied verbatim into the rph_event_tier() function in supabase/213_rph_profiles.sql (scripts/test_live_profiles.mjs fails if the three drift). Patterns are case-insensitive, searched anywhere in the event name, and use no \\b or lookarounds so JS, Python re and Postgres ~* read them identically. Tier = first matching entry of `tiers` (priority order); a matching event still needs players >= its own `min` when it has one, else min_players_named (Set Championships: 8, Zaven 12/21, since a Set Champ IS a store event and below 8 is not a real Swiss) (store-run events borrow DLC/CCQ/Worlds words: \"Road to DLC\", \"World Championship Celebration\" at 8 players would reveal a home store); an event with no match is 'major' only when players >= min_players, else not competitive (null). `exclude` only switches the name tiers off (an excluded name still counts as major at >= min_players). `ids` = eLorcana-tracked events whose names the patterns miss (opens run as CCQs), checked against Duels/meta/rph_db/elorcana/elo_event_map.json on 2026-12-21; an id there wins over every other rule. Tracked tiers = worlds, championship, dlc, ccq; the rest (setchamp, major) are Other on profiles. players = RPH starting count, falling back to the registration count when starting is 0.",
+  "min_players": 64,
+  "min_players_named": 32,
+  "fallback_tier": "major",
+  "exclude": "weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist|mini dlc|youth",
+  "tiers": [
+    { "tier": "worlds", "pattern": "world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)" },
+    { "tier": "championship", "pattern": "regional|continental|national championship|(north american|european|asia|brazil|latin american) championship" },
+    { "tier": "ccq", "pattern": "(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier" },
+    { "tier": "dlc", "pattern": "disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])" },
+    { "tier": "setchamp", "pattern": "set championship", "min": 8 }
+  ],
+  "ids": {"169420": "ccq", "198044": "ccq", "225430": "ccq", "239359": "ccq", "319723": "ccq"},
+  "test_store_ids": [2],
+  "test_names": ["Match Report Test Tournament", "Temp User Generation Event"]
+}

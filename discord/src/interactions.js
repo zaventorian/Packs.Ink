@@ -13,6 +13,7 @@ import { setNumber, setQuery, setScore } from "./resolver.js";
 import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
 import * as DK from "./decks.js";
+import { liveCommand, liveRefusal, liveAutocomplete, liveComponent, liveEphemeral, parseLiveId } from "./livecmd.js";
 import { sender, DISCORD_API, EPHEMERAL, QUIET } from "./send.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
@@ -47,6 +48,11 @@ function autocomplete(it, deps) {
   const focused = (it.data.options || []).find((o) => o.focused)
     || (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.focused);
   const q = focused ? String(focused.value || "") : "";
+  // /live follow player: — the event's roster; /live unfollow player: — who this channel follows.
+  if (it.data.name === "live") {
+    return liveAutocomplete(it, deps).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
+      .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
+  }
   // /decks tournament event: — the events on record, newest first.
   if (focused && focused.name === "event") {
     return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
@@ -92,6 +98,14 @@ function command(it, deps) {
       const f = deckFilter(sub, deps);
       if (typeof f === "string") return instant({ content: f }, true);
       return deferred(it, deps, true, () => DK.decksList(deps, f, 0));
+    }
+    // event/following answer the asker (or the channel, without private); follow, unfollow and
+    // feed change what the bot posts here, so they answer in the channel. A refusal is known
+    // before any read, so it goes to the asker alone.
+    case "live": {
+      const no = liveRefusal(it, deps);
+      if (no) return instant(no, true);
+      return deferred(it, deps, liveEphemeral(it), () => liveCommand(it, deps));
     }
     case "kaylee": return instant(kayleeStats(), priv);
     case "help": return { type: R_.MESSAGE, data: { ...E.helpMessage(deps.commandIds), flags: EPHEMERAL, allowed_mentions: QUIET } };
@@ -145,8 +159,17 @@ async function patchOriginal(it, deps, payload, { update = false } = {}) {
   const layout = (payload && payload._layout) || "embed";
   // The price history cardPayload already read, so the chart needn't read it again.
   const history = (payload && payload._history) || null;
-  if (payload && ("_layout" in payload || "_history" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; }
+  // A private reply (the /live picker) can hand the channel a public message of its own.
+  const announce = (payload && payload._announce) || null;
+  if (payload && ("_layout" in payload || "_history" in payload || "_announce" in payload)) { payload = { ...payload }; delete payload._layout; delete payload._history; delete payload._announce; }
   const send = sender(deps);
+  if (announce) {
+    const r0 = await send("POST", webhookUrl(it, deps), announce);
+    if (!r0.ok) {
+      deps.log && deps.log("announce failed", r0.status);
+      payload = announce;   // never tell the clicker it was posted when it was not
+    }
+  }
   const orig = webhookUrl(it, deps) + "/messages/@original";
   // `attachments: []` on every plain edit: a card reply that switches from
   // its uploaded picture to the chart would otherwise keep the old file,
@@ -375,6 +398,9 @@ function component(it, deps) {
     if (!deps.R.sets[st.si]) return { type: R_.MESSAGE, data: { content: "That set is gone from the catalog.", flags: EPHEMERAL } };
     return instant(setReplyAt(st.si, deps), eph);
   }
+  // /live follow players: / team save: — the players ticked in the menu. It edits the private menu
+  // message into the answer; the menu is refused here before any read if the asker can't act.
+  if (parseLiveId(id)) return deferredUpdate(it, deps, () => liveComponent(it, deps));
   // /decks: a page of the list, or the decks picked from it.
   const dl = DK.parseListId(id);
   if (dl) return deferredUpdate(it, deps, () => DK.decksList(deps, dl, dl.page));

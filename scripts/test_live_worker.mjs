@@ -1,0 +1,195 @@
+// worker/live_api.mjs under Node: the edge cache, refusals, the profiles switch.
+// No network: fetch is stubbed. `--live` also runs one real Play Hub request through it.
+//
+//   node scripts/test_live_worker.mjs [--live]
+import { liveApi } from "../worker/live_api.mjs";
+
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.error("FAIL " + m); } };
+
+// caches.default stand-in (Workers Cache API subset).
+const store = new Map();
+globalThis.caches = { default: {
+  async match(req) { const r = store.get(req.url); return r ? r.clone() : undefined; },
+  async put(req, res) { store.set(req.url, res); },
+} };
+const pending = [];
+const ctx = { waitUntil: p => pending.push(p) };
+const realFetch = globalThis.fetch;
+let calls = [];
+const stub = handler => { globalThis.fetch = async (u, init) => { calls.push(String(u)); return handler(String(u), init); }; };
+const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
+const get = async (path, env = {}, sbRpc = async () => { throw new Error("no sb"); }) => {
+  const res = await liveApi(new Request("https://packs.ink" + path), env, ctx, { sbRpc });
+  await Promise.all(pending.splice(0));
+  return res;
+};
+
+// Refusals never reach the network.
+stub(() => { throw new Error("network touched"); });
+for (const p of ["/live-api/", "/live-api/event/abc", "/live-api/rph/events", "/live-api/event/1/../../x", "/live-api/standings/123",
+  "/live-api/search?q=a", "/live-api/decks/not-a-uuid"]) {
+  const r = await get(p);
+  ok(r.status === 404, `${p} -> 404, got ${r.status}`);
+}
+ok(calls.length === 0, "refusals made no fetch");
+
+// Paper meta reads Supabase through sbGet (not the Play Hub), one canonical cache key per
+// format + date, and refuses dates outside the window that can matter.
+{
+  const seen = [];
+  const sbGet = async path => { seen.push(path); return [
+    { tournament_id: "t", event_date: "2026-12-01", num_players: 100, place_rank: 1, deck_inks: ["Amber", "Emerald"] },
+    { tournament_id: "t", event_date: "2026-12-01", num_players: 100, place_rank: 2, deck_inks: ["Ruby", "Steel"] }]; };
+  stub(() => { throw new Error("network touched"); });
+  const ask = q => liveApi(new Request("https://packs.ink/live-api/paper" + q), {}, ctx, { sbRpc: async () => { throw new Error("no rpc"); }, sbGet });
+  const r1 = await ask("?f=core&before=2026-12-18&junk=1"); await Promise.all(pending.splice(0));
+  const b1 = await r1.json();
+  ok(r1.status === 200 && b1.top8 === 2 && b1.pairs[0].key === "amber-emerald", "paper route answers from sbGet");
+  ok(seen.length === 1 && /tournament_format=eq\.core/.test(seen[0]) && /event_date=lt\.2026-12-18/.test(seen[0]), "paper query shape: " + seen[0]);
+  const r2 = await ask("?before=2026-12-18&f=CORE&other=2"); await Promise.all(pending.splice(0));
+  ok(r2.status === 200 && seen.length === 1, "paper: a junk query param or case is the same cache entry");
+  for (const q of ["?f=core&before=2019-01-01", "?f=core&before=2099-01-01", "?f=sealed&before=2026-12-18"]) {
+    const r = await ask(q); ok(r.status === 404, `paper refuses ${q}: ${r.status}`);
+  }
+  ok(calls.length === 0, "paper never touched the Play Hub");
+}
+
+// Head-to-head rides the profiles switch and the player_h2h RPC.
+{
+  stub(() => { throw new Error("network touched"); });
+  ok((await get("/live-api/h2h/1/2")).status === 501, "h2h off by default");
+  const seen = [];
+  const rpc = async (fn, args) => { seen.push([fn, args]); return [{ event_id: 9, res: "w" }]; };
+  const r = await get("/live-api/h2h/11/22?x=1", { LIVE_PROFILES: "1" }, rpc);
+  const b = await r.json();
+  ok(r.status === 200 && b.a === 11 && b.b === 22 && b.meetings.length === 1, "h2h answers: " + JSON.stringify(b));
+  ok(seen.length === 1 && seen[0][0] === "player_h2h" && seen[0][1].p_a === 11 && seen[0][1].p_b === 22, "h2h RPC args");
+  ok((await get("/live-api/h2h/5/5", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h with oneself is 404");
+  ok((await get("/live-api/h2h/5/x", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h junk id is 404");
+  ok(calls.length === 0, "h2h never touched the Play Hub");
+}
+
+// Profiles are off unless LIVE_PROFILES=1.
+ok((await get("/live-api/player/123")).status === 501, "profiles off by default");
+ok((await get("/live-api/players?q=ab")).status === 501, "player search off by default");
+{
+  const sb = async (fn, args) => fn === "player_profile" ? (args.p_uid === 7 ? { player: { uid: 7, handle: "x" }, summary: {}, events: [] } : null) : [{ uid: 7, handle: "x", events: 3, last_seen: "2026-12-01" }];
+  const r = await get("/live-api/player/7", { LIVE_PROFILES: "1" }, sb);
+  ok(r.status === 200 && (await r.json()).player.uid === 7, "profile on");
+  ok((await get("/live-api/player/8", { LIVE_PROFILES: "1" }, sb)).status === 404, "unknown profile 404");
+  const s = await get("/live-api/players?q=xy", { LIVE_PROFILES: "1" }, sb);
+  ok(s.status === 200 && (await s.json()).players.length === 1, "player search on");
+}
+
+// The Season hub: same switch, validated dates, one canonical cache key per window.
+{
+  stub(() => { throw new Error("network touched"); });
+  const a = new Date().toISOString().slice(0, 10), q = `?from=2025-12-21&to=${a}`;
+  ok((await get("/live-api/season" + q)).status === 501, "season off by default");
+  const seen = [];
+  const rpc = async (fn, args) => { seen.push([fn, args]); return { from: args.p_from, to: args.p_to, leaders: [{ uid: 1, handle: "x" }], events: [] }; };
+  for (const bad of ["", "?from=2025-12-21", "?from=x&to=" + a, "?from=2026-02-31&to=" + a, `?from=${a}&to=2025-01-01`, "?from=2020-01-01&to=" + a, "?from=2025-12-21&to=2099-01-01"])
+    ok((await get("/live-api/season" + bad, { LIVE_PROFILES: "1" }, rpc)).status === 400, "season bad dates 400: " + bad);
+  ok(seen.length === 0, "bad dates never reached Supabase");
+  const r = await get("/live-api/season" + q, { LIVE_PROFILES: "1" }, rpc);
+  const b = await r.json();
+  ok(r.status === 200 && b.leaders.length === 1 && seen.length === 1 && seen[0][0] === "circuit_season" && seen[0][1].p_from === "2025-12-21" && seen[0][1].p_to === a, "season RPC args: " + JSON.stringify(seen));
+  ok(r.headers.get("Cache-Control") === "no-cache", "season: browsers revalidate");
+  ok(/^public, max-age=3600$/.test(store.get(`https://packs.ink/live-api/season?from=2025-12-21&to=${a}`).headers.get("Cache-Control")), "season kept an hour at the edge, canonical key");
+  await get(`/live-api/season?junk=1&to=${a}&from=2025-12-21&x=2`, { LIVE_PROFILES: "1" }, rpc);
+  ok(seen.length === 1, "junk params share the cache key");
+  ok(calls.length === 0, "season never touched the Play Hub");
+}
+
+// An event: fetched once, then served from the edge cache.
+calls = [];
+stub(u => {
+  if (u.endsWith("/events/4242/")) return json({ id: 4242, name: "Test", tournament_phases: [], settings: {} });
+  if (u.includes("/events/4242/registrations/")) return json({ count: 1, results: [{ user: { id: 1, best_identifier: "acct" }, best_identifier: "Handle", registration_status: "COMPLETE" }] });
+  return json({}, 404);
+});
+const a = await get("/live-api/event/4242");
+const body = await a.json();
+ok(a.status === 200 && body.event.name === "Test" && body.regs[0][1] === "Handle", "event served");
+ok(!JSON.stringify(body).includes("acct"), "account name never leaves");
+ok(a.headers.get("Cache-Control") === "no-cache", "browsers always revalidate");
+ok(/^public, max-age=30$/.test(store.get("https://packs.ink/live-api/event/4242").headers.get("Cache-Control")), "running event kept 30 s at the edge (plain max-age)");
+const n = calls.length;
+const b = await get("/live-api/event/4242");
+ok(b.status === 200 && calls.length === n, "second request is an edge-cache hit");
+
+// Junk query strings share the canonical entry: no way to bust the cache from outside.
+for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
+  const before = calls.length;
+  const r = await get("/live-api/event/4242" + junk);
+  ok(r.status === 200 && calls.length === before, `cache-busting query ${junk} is still a hit`);
+}
+{
+  stub(u => json({ count: 0, results: [] }));
+  const c0 = calls.length;
+  await get("/live-api/search?q=Pastimes&junk=1");
+  const c1 = calls.length;
+  await get("/live-api/search?junk=2&q=Pastimes");
+  ok(c1 > c0 && calls.length === c1, "search: same q, different junk -> one upstream fetch");
+}
+
+// Hub lists: past their TTL the stale copy answers at once and ONE background fetch replaces it.
+{
+  let gen = 0;
+  const nowIso = new Date().toISOString();
+  stub(u => u.includes("/events/?") ? json({ count: 1, next: null, results: [{ id: 77, name: "Gen " + (++gen), start_datetime: nowIso,
+    timer_end_datetime: nowIso, updated_at: nowIso, display_status: "inProgress", starting_player_count: 40, store: { id: 1, name: "S" } }] }) : json({}, 404));
+  const first = await (await get("/live-api/now")).json();
+  ok(first.events[0].name === "Gen 1", "now: first fetch");
+  const k = "https://packs.ink/live-api/now";
+  // age it past its TTL
+  const old = store.get(k); const aged = new Response(old.clone().body, old); aged.headers.set("X-Live-Fresh-Until", "1"); store.set(k, aged);
+  const c0 = calls.length;
+  const res = await liveApi(new Request("https://packs.ink/live-api/now"), {}, ctx, { sbRpc: null });
+  ok((await res.json()).events[0].name === "Gen 1", "stale list answered from the edge");
+  const burst = await liveApi(new Request("https://packs.ink/live-api/now"), {}, ctx, { sbRpc: null });
+  ok((await burst.json()).events[0].name === "Gen 1", "a second visitor during the refresh gets the copy too");
+  await Promise.all(pending.splice(0));
+  ok(calls.length - c0 === 1, `one background refresh for the burst, got ${calls.length - c0} fetches`);
+  ok((await (await get("/live-api/now")).json()).events[0].name === "Gen 2", "the refresh replaced the copy");
+  ok(/max-age=3600/.test(store.get(k).headers.get("Cache-Control")), "list kept an hour for stale serving");
+  // event data never served stale
+  stub(u => u.endsWith("/events/4243/") ? json({ id: 4243, name: "E" + (++gen), tournament_phases: [], settings: {} }) : json({ count: 0, results: [] }));
+  await get("/live-api/event/4243");
+  const ek = "https://packs.ink/live-api/event/4243";
+  const eo = store.get(ek); const ea = new Response(eo.clone().body, eo); ea.headers.set("X-Live-Fresh-Until", "1"); store.set(ek, ea);
+  // (a real expired entry is gone from caches.default; the fresh stamp is not what expires it)
+  ok(!/max-age=3600/.test(eo.headers.get("Cache-Control")), "event data is not kept for stale serving");
+}
+
+// A round whose second page fails is an error, never a short "complete" round cached for an hour.
+{
+  stub(u => {
+    if (u.includes("/tournament-rounds/555/matches/paginated/")) {
+      if (u.includes("page=2")) return json({}, 500);
+      return json({ count: 150, results: Array.from({ length: 100 }, (_, k) => ({ id: k, table_number: k + 1, match_is_bye: false, players: [], winning_player: 1 })) });
+    }
+    return json({}, 404);
+  });
+  const r = await get("/live-api/round/555");
+  ok(r.status === 502, `partial round -> 502, got ${r.status}`);
+  ok(!store.has("https://packs.ink/live-api/round/555"), "partial round not cached");
+}
+
+// RPH down: 502, not cached.
+stub(() => json({}, 500));
+const c = await get("/live-api/round/999");
+ok(c.status === 502, `RPH 5xx -> 502, got ${c.status}`);
+ok(!store.has("https://packs.ink/live-api/round/999"), "an error is not cached");
+
+if (process.argv.includes("--live")) {
+  globalThis.fetch = realFetch;
+  const r = await get("/live-api/event/1325866");
+  const d = await r.json();
+  ok(r.status === 200 && d.regs.length > 100, `live: CCQ event (${d.regs && d.regs.length} regs)`);
+  console.log(`live: ${d.event && d.event.name}, ${d.regs && d.regs.length} players, cache ${r.headers.get("Cache-Control")}`);
+}
+
+if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
+console.log("live worker: all checks passed");
