@@ -65,9 +65,21 @@ ok(!/\\b|\(\?[=!<]/.test(JSON.stringify(RULES.tiers) + RULES.exclude), "patterns
 console.log("filter agreement: " + CASES.length + " cases, JS" + (pyRun.status === 0 ? " + Python" : "") + " + SQL literals");
 
 // SQL shapes the page reads: rph_matches, player_h2h, rivals in player_profile.
-ok(/create table if not exists public\.rph_matches/.test(sql) && /alter table public\.rph_matches enable row level security/.test(sql)
-  && /create policy rph_matches_read on public\.rph_matches for select/.test(sql), "rph_matches table / RLS / policy");
+ok(/create table if not exists public\.rph_matches/.test(sql), "rph_matches table");
+// Privacy: the person-level tables are NEVER readable by anon/authenticated (PostgREST would serve every
+// uid<->handle<->result row); reads go through SECURITY DEFINER functions with a pinned search_path.
+for (const t of ["rph_events", "rph_results", "rph_matches"]) {
+  ok(new RegExp(`alter table public\\.${t}\\s+enable row level security`).test(sql), `${t} RLS`);
+  ok(!new RegExp(`create policy \\w+ on public\\.${t}\\s+for select to (anon|authenticated)`).test(sql), `${t} has a public read policy`);
+}
+ok(!/grant\s+(select|all)[^;]*public\.rph_(events|results|matches)[^;]*\bto\b[^;]*\b(anon|authenticated)\b/i.test(sql), "213 grants table access to anon/authenticated");
+ok(/revoke all on public\.rph_events, public\.rph_results, public\.rph_matches from public, anon, authenticated/.test(sql), "213 does not revoke table access");
+for (const f of ["player_profile", "player_search", "player_h2h"]) {
+  const m = sql.match(new RegExp(`function public\\.${f}\\([^)]*\\)[\\s\\S]*?\\$\\$;`));
+  ok(m && /security definer/.test(m[0]) && !/security invoker/.test(m[0]) && /set search_path = public, pg_temp/.test(m[0]), `${f} must be security definer with a pinned search_path`);
+}
 ok(/function public\.player_h2h\(p_a bigint, p_b bigint\)/.test(sql) && /grant execute on function public\.player_h2h\(bigint, bigint\) to anon, authenticated/.test(sql), "player_h2h function / grant");
+ok(/grant execute on function public\.player_search\(text, int\)\s+to anon, authenticated/.test(sql) && /grant execute on function public\.player_profile\(bigint\)\s+to anon, authenticated/.test(sql), "player_search / player_profile grants");
 ok(/'rivals', coalesce/.test(sql) && /having count\(\*\) >= 2/.test(sql) && /limit 8/.test(sql), "player_profile rivals");
 
 // ---- profile stats (live/profile_stats.mjs) ----------------------------------------------------
