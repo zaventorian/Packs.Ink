@@ -235,7 +235,8 @@ async function refreshEvent(first = false) {
     if (before) watchFollowed(before, EV.model);
     else primeSeen(EV.model);
     scheduleOdds();
-    if (first && EV.model.players.size && hasLists(EV.model)) loadDecks(); // finished events: lists are public
+    // New lists published since the last load (Day 2 opens them): pick them up too.
+    if (EV.deckState === "done" && [...EV.model.players.values()].some(p => p.deck && !EV.decks[p.deck])) { EV.deckState = "idle"; loadDecks(); }
   } catch (e) {
     if (EV.id === id) EV.error = e.status === 404 ? "That event isn't on the Play Hub (or isn't public)." : "Couldn't reach the Play Hub just now. Retrying.";
   } finally {
@@ -604,7 +605,6 @@ function wireEvent(app, m, tab) {
     STATE[k] = isNaN(Number(v)) ? v : Number(v);
     rerender();
   });
-  const ld = $("#btnLoadDecks"); if (ld) ld.addEventListener("click", () => loadDecks());
   for (const td of app.querySelectorAll("td[data-mu]")) td.addEventListener("click", () => {
     $("#muNote").innerHTML = td.getAttribute("data-mu");
   });
@@ -890,7 +890,8 @@ function meta(m) {
   const anyDay2 = t.rows.some(r => r.day2), anyCut = t.rows.some(r => r.cut);
   const best = E.bestOfPairs(m);
   return `<div class="lv-card"><h2>Field by ${by === "arch" ? "deck" : "ink pair"}<span class="lv-sp"></span>
-      ${archAvail ? `<span class="lv-chips"><button class="lv-b ${by === "pair" ? "on" : ""}" data-set="metaBy=pair">Ink pairs</button><button class="lv-b ${by === "arch" ? "on" : ""}" data-set="metaBy=arch">Decks</button></span>` : ""}</h2>
+      ${archAvail ? `<span class="lv-chips"><button class="lv-b ${by === "pair" ? "on" : ""}" data-set="metaBy=pair">Ink pairs</button><button class="lv-b ${by === "arch" ? "on" : ""}" data-set="metaBy=arch">Decks</button></span>`
+        : hasLists(m) ? `<a class="lv-b" href="${href({ e: m.event.id, t: "decks" })}" data-keep>Lists are public: load them to split by deck ›</a>` : ""}</h2>
     <div class="lv-tw"><table class="lv-t"><thead><tr><th>${by === "arch" ? "Deck" : "Ink pair"}</th><th class="n">Players</th><th style="min-width:80px">Share</th><th class="n">Win %</th><th class="lv-hide-s" title="95% range">Range</th><th class="n lv-hide-s">W-L-D</th>${anyDay2 ? `<th class="n">Day 2</th>` : ""}${anyCut ? `<th class="n">Top cut</th>` : ""}<th class="lv-hide-s">Best</th></tr></thead>
     <tbody>${t.rows.map(r => {
       const pair = r.key.split("|")[0];
@@ -949,10 +950,10 @@ function matchups(m) {
 function decks(m) {
   if (!hasLists(m)) return `<div class="lv-card"><div class="lv-empty">Decklists aren't public yet. The Play Hub opens them with the phase that shows lists${m.event.phases.some(p => p.lists_shown) ? ` (here: ${m.event.phases.filter(p => p.lists_shown).map(p => p.type === "cut" ? "the top cut" : `Swiss phase ${p.order}`).join(", ")})` : ""}, and for everyone when the event ends.</div></div>`;
   if (EV.deckState !== "done") {
-    return `<div class="lv-card"><h2>Decklists</h2>${EV.deckState === "loading"
-      ? `<div>Loading lists… ${fmtN(EV.deckDone)} / ${fmtN(EV.deckTotal)}</div><div class="lv-prog"><i style="width:${(EV.deckDone / Math.max(1, EV.deckTotal) * 100).toFixed(1)}%"></i></div>`
-      : `<button class="lv-b" id="btnLoadDecks">Load ${fmtN([...m.players.values()].filter(p => p.deck).length)} decklists</button>`}
-      <div class="lv-note">Lists load once per visit; after that, decks, card play rates and win rates with and without each card all fill in.</div></div>`;
+    if (EV.deckState === "idle") setTimeout(loadDecks, 0); // opening the tab is the ask
+    return `<div class="lv-card"><h2>Decklists</h2>
+      <div>Loading lists… ${fmtN(EV.deckDone)} / ${fmtN(EV.deckTotal || [...m.players.values()].filter(p => p.deck).length)}</div><div class="lv-prog"><i style="width:${(EV.deckDone / Math.max(1, EV.deckTotal) * 100).toFixed(1)}%"></i></div>
+      <div class="lv-note">Lists load once per visit. Then decks by name, card play rates and win rates with and without each card all fill in, here and on the Meta and Matchups tabs.</div></div>`;
   }
   const cs = E.cardStats(m, EV.decks);
   const qq = STATE.cdQ.trim().toLowerCase();
