@@ -102,6 +102,34 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
    event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
 
+## 12/21 evening pass (branches and checks)
+
+Work split three ways, all local, nothing pushed or applied:
+- **`live/events`** (this branch): emoji out of /live (`scripts/test_no_emoji.mjs` now covers
+  `live.html` and `live/*.mjs`; inline glyphs are the site's own paths via `glyph()` in app.mjs);
+  a compact hero on every tab but Event; bye rows show no table; QF/SF/F in narrow columns;
+  Tournaments page links to `/live` and `/live?v=season` (ja/de/fr/it); the Season hub (below);
+  **Packs.Ink lists in /live** (`live/pklists.mjs`, `/live-api/pklists?date=`): the event is
+  matched to a Packs.Ink tournament (inkDecks import / uploads) by day, distinctive name words
+  (the store city is added to the RPH name) and size; players by handle with team tags stripped,
+  ambiguous handles skipped. The player card then shows the pair and "list on Packs.Ink" when the
+  Play Hub hid the list. Real weekend: Tampa ME1 1,372 of 1,388, ME2 21/21, Conflux 119/120, the
+  CCQ (never imported) no match. Tests: `scripts/test_live_pklists.mjs`.
+  `live/tools/check_215_pglite.mjs` runs 213 + 215 on PGlite over all 112 circuit events and
+  matches `season()` on four windows (it reports anon-readable tables until the RPC-only 213 from
+  `live/data-pipeline` is merged).
+- **`live/discord-teams`**: bulk follow, saved teams, team recap, best-of-pair alerts, mig 214
+  (`docs/claude/discord-bot.md`).
+- **`live/data-pipeline`**: 213 RPC-only, loader `--commit --prune`, `live/tools/refresh_profiles.ps1`,
+  opt-in `--setchamps` crawl (`docs/claude/live-data-pipeline.md`). Merging it needs a CLAUDE.md
+  link to that doc or `test_claude_docs.mjs` fails, and step 5 above gains `--prune`.
+- A trial merge of all three passed every live/discord/guard test plus both PGlite checks.
+
+**Service worker:** `/live/*.mjs` is a same-origin static file, so `sw.js` serves it cache-first
+until `CACHE_VERSION` changes: every /live change ships with the usual cache bump. (Opening
+Index.html on the dev server's port registers the SW there too and pins old /live files: unregister
+it in devtools when testing.)
+
 ## Known and left alone (12/20 audit)
 
 - **Event-id enumeration:** each distinct `/live-api/event/<id>` costs ~17 Play Hub fetches
