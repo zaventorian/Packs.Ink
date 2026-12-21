@@ -1,0 +1,23 @@
+// Player profiles through Supabase RPCs (supabase/213_rph_profiles.sql).
+// `sbRpc(fn, args)` is worker/index.js's helper (POST /rest/v1/rpc/<fn> with the
+// publishable key); it is passed in so this module has no keys or fetch of its own.
+// Same output shapes as live/profiles_local.mjs.
+
+/** Profile for one RPH user id, or null when they have no competitive results. */
+export async function profile(uid, sbRpc) {
+  uid = Number(uid);
+  if (!Number.isSafeInteger(uid) || uid <= 0) return null;
+  const p = await sbRpc("player_profile", { p_uid: uid });
+  return p && p.player ? p : null;
+}
+
+/** Handle-prefix search (>= 2 chars, <= 50). Result: [{uid, handle, events, last_seen}]. */
+export async function search(q, limit = 20, sbRpc) {
+  const s = String(q ?? "").trim();
+  if ([...s].length < 2) return [];
+  limit = Math.min(Math.max(Number.isFinite(+limit) ? Math.trunc(+limit) : 20, 1), 50);
+  const rows = await sbRpc("player_search", { p_q: s, p_limit: limit });
+  return Array.isArray(rows)
+    ? rows.map((r) => ({ uid: r.uid, handle: r.handle, events: r.events, last_seen: r.last_seen }))
+    : [];
+}
