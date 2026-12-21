@@ -76,6 +76,17 @@ node scripts/build_dist.mjs && npx wrangler@4 deploy
 - **Sealed catalog**: `scripts/load_sealed_products.py`.
 - **MCP**: Supabase, Sentry and Gmail are **claude.ai account connectors** (claude.ai → Customize → Connectors), so they reach desktop, cloud and phone sessions alike — direct DB query/mutation access without paste-back. **There is no project `.mcp.json`**: its `supabase` and `netlify` entries and a local-scope `sentry` were removed 2026-09-27. The CLI copies' sign-ins had lapsed, so every session opened with "need authorizing" (and signed in, they'd double every tool); Netlify never had a token and stopped building the site 2026-09-05. Don't re-add them — git history has the old file. ⚠ `claude mcp list` does not show the connectors even with the app's environment stripped, so their absence there proves nothing; per the docs a terminal session on the claude.ai login lists them under `/mcp`.
 
+## Live events (`/live`) — built 2026-12-20, NOT shipped
+
+Full notes: `docs/claude/live-events.md` (how to test with the replay dev server, ship steps, decisions).
+Guards: `scripts/test_live_engine.mjs`, `scripts/test_live_worker.mjs`, `scripts/test_live_profiles.mjs`, `scripts/test_live_discord.mjs`.
+
+- `live/rph.mjs` owns every `/live-api` route and response shape (Worker, dev server and bot share it). Account names never leave it; only event handles.
+- `live/engine.mjs` tiebreakers match the Play Hub exactly (floor 0.33, byes, "no opponent" = played loss). Change them only with the fixture test passing.
+- `/rph-img/` proxies Play Hub card art in ONE exact shape (`RPH_IMG_RE`); never widen it to a prefix match, or it proxies any Google Cloud Storage bucket.
+- `sw.js` must keep bypassing `/live-api/` (its same-origin branch is cache-first).
+- Profiles stay off unless `LIVE_PROFILES = "1"`: turning them on is Zaven's privacy call.
+
 ## Native app (Capacitor) — groundwork 2026-07-17
 
 Android/iOS shell around the SAME zero-build web app. **Read `native/README.md` before touching it** (architecture decision, phase roadmap, store checklists). Invariants:

@@ -576,7 +576,9 @@ function renderEvent(app, q) {
   const prog = r && r.total ? r.reported / r.total : null;
   const where = [ev.store && ev.store.name, [ev.store && ev.store.city, ev.store && ev.store.state].filter(Boolean).join(", "), ev.store && ev.store.country].filter(Boolean).join(" · ");
   const players = (EV.data.regs || []).length || ev.starting || m.standings.length;
-  const tabs = TABS.filter(([k]) => k !== "top" || m.cutRounds.length).filter(([k]) => k !== "decks" || hasLists(m) || ev.decklists);
+  // Decks: when lists are out, or still could be (a running event whose phases show lists).
+  const tabs = TABS.filter(([k]) => k !== "top" || m.cutRounds.length)
+    .filter(([k]) => k !== "decks" || hasLists(m) || (!finished(ev) && ev.phases.some(p => p.lists_shown)));
   app.innerHTML = `
   <div class="lv-card">
     <div class="lv-ev-h">
@@ -955,6 +957,7 @@ function matchups(m) {
 
 // ---------- decks ----------
 function decks(m) {
+  if (!hasLists(m) && finished(m.event)) return `<div class="lv-card"><div class="lv-empty">The Play Hub didn't publish decklists for this event.</div></div>`;
   if (!hasLists(m)) return `<div class="lv-card"><div class="lv-empty">Decklists aren't public yet. The Play Hub opens them with the phase that shows lists${m.event.phases.some(p => p.lists_shown) ? ` (here: ${m.event.phases.filter(p => p.lists_shown).map(p => p.type === "cut" ? "the top cut" : `Swiss phase ${p.order}`).join(", ")})` : ""}, and for everyone when the event ends.</div></div>`;
   if (EV.deckState !== "done") {
     if (EV.deckState === "idle") setTimeout(loadDecks, 0); // opening the tab is the ask

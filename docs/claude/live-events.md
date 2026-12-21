@@ -1,4 +1,109 @@
-# Live events
+# Live events (`/live`) — built 2026-12-20 overnight, NOT shipped
+
+Live coverage of ANY Ravensburger Play Hub Lorcana event: pairings, standings with the Play
+Hub's exact tiebreakers, cut and Day 2 odds with a what-if, meta by ink pair and by deck,
+matchups, decklists and card stats, the top-cut bracket, the rest of the weekend at the same
+store, followed players with alerts, player profiles, and a Discord follow/feed bot. Zaven's
+brief: recreate the DLC Tampa coverage site (Ryan's, d17gu69hfiuatc.cloudfront.net/tampa.html),
+make it better, make it work for any event, add profiles and a Discord tracker.
+
+Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
+applied.
+
+## Test it locally (no deploy, no database)
+
+```
+node live/tools/dev.mjs --port 8790 --replay live/test/fixtures/me2_1254365.json --speed 0.05
+```
+then open http://localhost:8790/live . The dev server serves the repo's files and `/live-api/*`:
+
+- **Any real event, live from the Play Hub:** `http://localhost:8790/live?e=<eventId>`, or paste
+  a Play Hub link / search a store name on the hub. Finished events work too
+  (`?e=1323660` Tampa ME1, `?e=1325866` the Tampa CCQ, `?e=1325863` ME2).
+- **Replay** (`--replay <fixture>`, repeatable): a finished event plays back under its real id
+  as if live, one table reported per `--speed` seconds, records and lists hidden until they
+  would have been public. Jump: `GET /live-api/_replay?event=<id>&g=<round>&frac=<0..1>&pause=1`.
+  Committed fixtures: `live/test/fixtures/me2_1254365.json` (London ME2, 345 players, 11 Swiss,
+  no cut) and `ccq_1325866.json` (Tampa CCQ, top 8). Build more with `live/tools/fixture.mjs`
+  from a `Duels/meta/london_dlc/out_<id>` pull (`--anon` to strip names).
+- **Profiles** come from the local `Duels/meta/rph_db/rph.sqlite` (`--no-profiles` to see the
+  page as prod has it while profiles are switched off). The DB was last refreshed 12/16, so
+  Tampa is not in profiles yet.
+- **Things to try:** follow a player (☆ on their card), then step the replay: tiles, toasts,
+  the "Alerts on" browser notification (fires while the tab is hidden). Open a player in a live
+  round for the win / draw / loss what-if. Standings → Top 8/16/32/64 chips. Meta → Decks once
+  lists are out (Decks tab loads them). Share a player link (`?follow=<uid>`) to another browser.
+
+Tests: `node scripts/test_live_engine.mjs` (tiebreakers vs the Play Hub on two fixtures, routes,
+image proxy shape, archetype rules equal to Index.html), `node scripts/test_live_worker.mjs
+[--live]` (the Worker route with a stubbed edge cache), `node scripts/test_live_profiles.mjs`,
+`node scripts/test_live_discord.mjs`, plus the existing `test_csp_headers.mjs`,
+`test_sw_shell_pages.mjs`, `test_discord_bot.mjs`.
+
+## How it fits together
+
+| Piece | File | Notes |
+|---|---|---|
+| Play Hub → slim JSON, routes, TTLs | `live/rph.mjs` | Shared by the Worker, the dev server and the bot. Account names (`user.best_identifier`) are dropped here; only the event handle leaves. |
+| Standings / odds / meta engine | `live/engine.mjs` | Pure. Tiebreakers checked exact against the Play Hub on 7 events (floor 0.33, byes, "no opponent" = played loss). Top 32 identical in order on all 7. |
+| Page | `live.html` + `live/app.mjs` | Standalone like /swiss (no React, no i18n yet). Every view is a query on `/live`, so it works as a Workers Assets pretty URL with no route. |
+| Cut odds off the main thread | `live/odds_worker.mjs` | ~1 s per 400 runs for 1,500 players on a laptop; 250 runs above 800 players. |
+| Edge-cached API | `worker/live_api.mjs` | `/live-api/*` in `worker/index.js`. One RPH fetch per URL per TTL per colo: running round 15 s, event 30 s, finished round 1 h, decklist 7 d. Errors are not cached. |
+| Card art | `/rph-img/<sha1>.webp` in `worker/index.js` | Proxies the Play Hub's `storage.googleapis.com/spicerack_media/cards/disney-lorcana/` bucket, EXACT shape only (a `../` path would reach any GCS bucket). Keeps the CSP unchanged. |
+| Service worker | `sw.js` | `/live-api/` bypasses the SW (its same-origin branch is cache-first and would pin the first standings until a deploy); `/live` is in `NON_SHELL_PAGES`. |
+| Discord | `discord/src/live*.js` | `/live event|follow|unfollow|following|feed|unfeed`, a `* * * * *` cron poller. Full notes in `docs/claude/discord-bot.md`. |
+| Profiles | see below | OFF in prod until `LIVE_PROFILES = "1"`. |
+
+## To ship (Zaven's calls in bold)
+
+1. **Where /live is linked from.** Nothing in Index.html links to it yet (a nav entry needs
+   ja/de/fr/it strings and a version bump past the live one). Suggest: a "Live" chip on the
+   Tournaments page and the Home DLC tile.
+2. `sw.js` changed → bump the cache version in lockstep with the shell (`/bump-cache`).
+3. Deploy the site Worker (the normal push chain). Check `https://packs.ink/live-api/now` and
+   `/live?e=1325866`.
+4. **Discord:** apply migration 212, `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`
+   (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
+   Until then the cron runs and does nothing.
+5. **Profiles (privacy call):** apply 213, `python scripts/load_rph_profiles.py --commit`, set
+   `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`. Read "Decisions" first.
+6. **Plan limits:** a 1,500-player event fetch is ~17 subrequests, a round ~8 to 16, the
+   "recent" list up to 41 (free plan: 50). The bot's tick costs 6-14 ms CPU on a 345-player
+   event; Workers Free allows ~10 ms, so a DLC-size event likely needs Workers Paid for the bot.
+
+## Decisions taken while Zaven was away (ASSUMPTIONS, all reversible)
+
+- Standalone page at `/live` (like /swiss), not a tab inside Index.html: no i18n or version
+  lockstep needed to test, and it loads fast. Can be embedded or linked later.
+- Follows are per device (localStorage), keyed by Play Hub user id, not by name.
+- Profiles list competitive events only (tier rules in `live/profile_tier.json`), so they never
+  show someone's home store; the tables are publicly readable. The Play Hub shows a player's
+  history only to logged-in users, so **turning profiles on publicly is Zaven's call**.
+- The "Championship invites" card applies the usual DLC main-event rule (Top 32 + ties with a
+  top cut of 8, Top 8 without) and says so; Bangkok-style events may differ.
+- No analytics beacons, no name tracking ("most tracked"), no third-party pixels.
+
+## Compared with the Tampa coverage site
+
+(Ryan's feature inventory: what the page does, ours vs theirs.)
+
+| Their feature | Ours |
+|---|---|
+| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; "Live now", "Coming up", "Recent big events"; "Same weekend at <store>" lists every other event of a DLC weekend automatically |
+| Round clock, reported x/y, Live/Paused | Same, plus a progress bar, round label with Day 1/Day 2 |
+| Pairings with search, your tables first | Same, plus feature-match ★, records before the round, every round of the bracket |
+| Standings from the Play Hub (lag) | Our own standings from each reported result with the Play Hub's tiebreakers (OMW/GW/OGW shown), ahead of the Play Hub's page; Day 2 and cut lines drawn; CSV download |
+| Cut chance = coin-flip binomial on losses, no tiebreakers, draws ignored | Monte Carlo on points with real pairings, Swiss pairing by record, the event's draw rate, Day 2 elimination, drops, OMW recomputed every run; any cut size (8/16/32/64/128); projected cut line; Day 2 odds; per-player **what if I win / draw / lose** |
+| Undefeated, records by losses | Same (one consistent loss rule everywhere: draws never count as losses except for the Day 2 line, where the Play Hub's rule counts them) |
+| Meta by pair / archetype, win % with ≥20 games | Same plus 95% ranges, Day 2 and top-cut conversion per deck, ink share, best finish per pair; bracket matches never leak into Swiss stats (round type comes from the phase, not a label regex) |
+| Matchup matrix (pairs/archetypes), faded under 12 | Same with a 6/12/25 sample switch and tap-for-record |
+| Decklists per player, inkdecks archetype map by name | Every list from the Play Hub, classified by Packs.Ink's own archetype rules; card table: play rate, average copies, win % with vs without; top cut lists; cost curve + card grid in the player card |
+| Top 8 page with seeds, bracket, champion | Same for any cut size; cut rounds named by players seated |
+| Track by name (collides), tiles for 3 pinned, toasts | Follow by Play Hub id (no collisions, survives renames), a tile for every followed player, toasts, **browser notifications**, share links, Discord follow/feed posts |
+| Player card per event | Same plus OMW/GW/OGW, points-by-round vs cut pace, record vs pairs, and a link to a cross-event **profile** |
+| Meta tab: Worlds / duels.ink / paper weekend / forecast / brief | Not rebuilt here: Packs.Ink already has the Tournaments and Analytics meta pages. A link from /live to them is the cheap win. |
+| Beacons with player names, no consent | None |
+| Known bugs there (dead deck card, Top 8 games in Swiss stats, three loss rules, name collisions, `players: 1`) | Not present; each has a guard in the code or a test |
 
 ## Player profiles
 
