@@ -66,9 +66,20 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 4. **Discord:** apply migration 212, `cd discord && npx wrangler secret put DISCORD_BOT_TOKEN`
    (the Worker has never held it; posting needs it), deploy the bot (re-registers commands).
    Until then the cron runs and does nothing.
-5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied): `setchamp` tier
-   and CHECK, `rph_event_tier(text, int, bigint)`. Apply 213, `python scripts/load_rph_profiles.py --commit`, set
-   `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`. Read "Decisions" first: **applying 213
+5. **Profiles (privacy call):** 213 changed on 12/21 (still never applied, and its new SQL has
+   only been checked by text: run it once on PGlite against the local implementation first):
+   `setchamp` tier and floor, `rph_event_tier(text, int, bigint)`, `rph_matches`, `player_h2h`,
+   rivals, `pair` and `elo_before/elo_after` on `rph_results`. Then, **in this order** (the
+   loader treats rph_circuit.sqlite as optional, so a run without it quietly publishes no pairs,
+   matches or Elo):
+   1. refresh the RPH DB (`Duels/meta/rph_db`);
+   2. `node live/tools/crawl_circuit.mjs` (resumes; new circuit events only);
+   3. `python -I scripts/link_elorcana_elo.py`;
+   4. `python -I scripts/load_rph_profiles.py` (dry run) and check the counts (12/21:
+      with_pair ~13.5k, with_elo ~30k, matches ~129k);
+   5. the same with `--commit`; then set `LIVE_PROFILES = "1"` in `wrangler.toml` `[vars]`.
+   The loader only upserts: an event that later falls out of the rules stays published until it
+   is deleted by hand. Read "Decisions" first: **applying 213
    and loading is what publishes the data**, not the flag (see there).
 6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
    over all of them): `/live` pretty URL with a `live/` folder beside `live.html`; `.mjs`
@@ -109,8 +120,9 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 - Standalone page at `/live` (like /swiss), not a tab inside Index.html: no i18n or version
   lockstep needed to test, and it loads fast. Can be embedded or linked later.
 - Follows are per device (localStorage), keyed by Play Hub user id, not by name.
-- Profiles list competitive events only (tier rules in `live/profile_tier.json`), so they never
-  show someone's home store. The Play Hub shows a player's history only to logged-in users, so
+- Profiles list competitive events only (tier rules in `live/profile_tier.json`). Since 12/21
+  that includes Set Championships of 8+ players, which are store events, so a profile CAN show
+  where someone plays (Zaven's call); weeklies and leagues stay out. The Play Hub shows a player's history only to logged-in users, so
   **turning profiles on publicly is Zaven's call**. ⚠ `LIVE_PROFILES` gates only the Worker
   route: migration 213 as written grants anon SELECT on `rph_events` / `rph_results`, so the
   moment 213 is applied AND the loader runs, every uid↔handle↔result row is readable straight
@@ -181,7 +193,7 @@ Alerts are on) gives each group's results: "Round 7 done · Team 3-1-1 · Friend
 One page per RPH (Ravensburger Play) user id: every competitive event the player took part in.
 
 - **Circuit vs Other (12/21)**: Circuit = Worlds, championships, DLC main events, CCQs (the
-  events eLorcana tracks); Other = Set Championships (32+ players) and other events of 64+.
+  events eLorcana tracks); Other = Set Championships (8+ players since 12/21) and other events of 64+.
   `live/profile_stats.mjs` derives everything from the event list the RPC already returns, so
   the RPC shape did not change: per section record, Top 8 rate, wins, average finish (share of
   the field at or above them), best, by-type table; form (last 12 circuit finishes), trophy
@@ -234,13 +246,13 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   side events (Ink Sprint, Promo Quest, Sealed, 2v2); they now fall to `major` at 64+. "TCG
   Challenge" (Manila, Bangkok) was missed before. "challenge qualifier" is a CCQ. `ids` in the
   JSON lists eLorcana CCQs whose names miss every pattern (opens), checked against
-  `Duels/meta/rph_db/elorcana/elo_event_map.json`. New `setchamp` tier (same 32-player floor).
+  `Duels/meta/rph_db/elorcana/elo_event_map.json`. New `setchamp` tier (32-player floor at first; 8 since 12/21, below).
   Events dated more than a year ahead are dropped (RPH has one in 2569). Dry run 12/21: 768
   events, 91,399 results, 25,053 players (19 DLC, 83 CCQ, 10 championship, 2 Worlds, 371 Set
   Championships, 283 major).
 
 - **Data source**: `Duels/meta/rph_db/rph.sqlite` (local, person-level, never committed; `RPH_DB` overrides the path). `user_id` there is the live layer's `uid`. `account_name` (often a real name) is never read, loaded or returned; only the event display `handle`.
-- **Privacy filter** (one definition, `live/profile_tier.json`): only competitive events are ever uploaded, so a profile cannot reveal someone's home store. Tier = first match in priority order worlds, championship, dlc, ccq; otherwise `major` at >= 64 players. Names matching `exclude` (weekly, practice, watch party, locals, road to, prepara, trial, side event, celebration, decklist) never get a name tier, but still count as `major` at >= 64 players. Named events also need >= 32 players: store-run events borrow DLC/CCQ/Worlds words (about 1,500 such events of <32 players, from ~1,100 stores, would otherwise have been included). Players = RPH `starting`, falling back to the registration count. Test events (store 2, `is_test`, the two HQ test names) are dropped.
+- **Privacy filter** (one definition, `live/profile_tier.json`): only competitive events are ever uploaded (Set Championships of 8+ included since 12/21, so a home store can show). Tier = first match in priority order worlds, championship, dlc, ccq; otherwise `major` at >= 64 players. Names matching `exclude` (weekly, practice, watch party, locals, road to, prepara, trial, side event, celebration, decklist) never get a name tier, but still count as `major` at >= 64 players. Named events also need >= 32 players (Set Championships: 8, their own `min`): store-run events borrow DLC/CCQ/Worlds words (about 1,500 such events of <32 players, from ~1,100 stores, would otherwise have been included). Players = RPH `starting`, falling back to the registration count. Test events (store 2, `is_test`, the two HQ test names) are dropped.
 - **Three copies, kept equal by `scripts/test_live_profiles.mjs`**: the JSON (read at runtime by `live/profiles_local.mjs` and `scripts/load_rph_profiles.py`), and the patterns pasted into `rph_event_tier()` in `supabase/213_rph_profiles.sql`. Change the rule: edit the JSON, copy the patterns into the SQL function, rerun the test. Patterns avoid `\b`/lookarounds so JS, Python and Postgres read them identically. A tightened rule needs `truncate rph_results, rph_events` before reloading (the loader only upserts).
 - **Tables** (mig 213): `rph_events(id, name, start_date, store_name, city, state, country, players, tier)`, `rph_results(event_id, uid, handle, w, l, d, place)`, public SELECT (anon + authenticated), writes service-role only.
 - **RPCs**: `player_profile(p_uid)` returns the profile jsonb (null when the uid has no competitive results); `player_search(p_q, p_limit)` is a handle prefix search (>= 2 chars, <= 50 rows; matches any handle the player used). Shape: `{player:{uid,handle,handles[]}, summary:{events,w,l,d,win_pct,top8,top32,best,first_seen,last_seen,countries[]}, events[] newest first}`. `win_pct` = w / (w+l+d), 1 dp. `best` = smallest place/players (ties: bigger field, newer). Search rows: `{uid, handle, events, last_seen}`, events desc then last_seen desc.
