@@ -14,6 +14,7 @@
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
 import { paperQueryFor } from "./paper.mjs";
+import * as PS from "./profile_stats.mjs";
 
 // ---------------------------------------------------------------------------------------
 // small helpers
@@ -1532,7 +1533,7 @@ function showPlayer(uid, existing) {
     <div class="lv-row" style="margin:10px 0;flex-wrap:wrap">
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(p.name)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button>
       <button class="lv-b" data-share="${uid}" data-name="${esc(p.name)}">Share</button>
-      <a class="lv-b" href="${href({ player: uid })}" id="lnkProfile">All events ›</a>
+      ${(PROFILES.get(uid) || {}).error === "off" ? "" : `<a class="lv-b" href="${href({ player: uid })}" id="lnkProfile">Profile ›</a>`}
     </div>
     <div class="lv-kpis">
       <div class="lv-kpi"><div class="lv-kpi-l">${p.place ? "Place" : swissOver(m) ? "Seed" : "Standing"}</div><div class="lv-kpi-v">${p.place ? "#" + p.place : s ? "#" + s.rank : "–"}</div><div class="lv-kpi-n">${esc(cutNote(m, p) || `of ${fmtN(m.standings.length)} in standings`)}</div></div>
@@ -1540,6 +1541,7 @@ function showPlayer(uid, existing) {
       <div class="lv-kpi"><div class="lv-kpi-l">OMW · GW</div><div class="lv-kpi-v" style="font-size:1rem">${s ? `${pct(s.omw, 1)} · ${pct(s.gwp, 1)}` : "–"}</div><div class="lv-kpi-n">${s ? `OGW ${pct(s.ogw, 1)}` : "&nbsp;"}</div></div>
       ${od && !swissOver(m) ? `<div class="lv-kpi"><div class="lv-kpi-l">Top ${od.cut} chance</div><div class="lv-kpi-v">${pctOdds(od.odds.get(uid) ?? 0)}</div><div class="lv-kpi-n">${od.day2 && od.day2.has(uid) ? `Day 2: ${pctOdds(od.day2.get(uid))}` : "&nbsp;"}</div></div>` : ""}
     </div>
+    ${careerStrip(uid)}
     ${canWhatIf ? `<div class="lv-card" style="margin-top:12px"><h2>What the next result does · Top ${currentTarget()}</h2>${wi === "failed" ? `<div class="lv-note">Couldn't run this one just now.</div>` : wi && wi !== "busy"
       ? `<div class="lv-kpis">${["W", "D", "L"].map(r => `<div class="lv-kpi"><div class="lv-kpi-l">${r === "W" ? "Win" : r === "D" ? "Draw" : "Loss"}</div><div class="lv-kpi-v">${pctOdds(wi[r].cut)}</div>${wi[r].day2 != null ? `<div class="lv-kpi-n">Day 2 ${pctOdds(wi[r].day2)}</div>` : ""}</div>`).join("")}</div>
         <div class="lv-note">The same simulation with ${esc(roundLabel(m, nextG).toLowerCase())} pinned to each result. Handy when a draw is on the table.</div>`
@@ -1607,42 +1609,152 @@ function deckView(deck) {
 
 // ---------------------------------------------------------------------------------------
 // player profile (cross-event history from the RPH archive; /live-api/player/<uid>)
+// Circuit (Worlds, championships, DLCs, CCQs: what eLorcana tracks) and Other (Set
+// Championships, other big events) side by side; ?pv=circuit|other picks the section,
+// ?vs=<uid> compares two players.
 const PROFILES = new Map();
-function renderProfile(app, uid) {
+function profileOf(uid, onReady = render) {
   const got = PROFILES.get(uid);
-  if (!got) {
-    app.innerHTML = `<div class="lv-load">Loading player…</div>`;
-    PROFILES.set(uid, "loading");
-    getJSON(`/player/${uid}`).then(d => { PROFILES.set(uid, d); render(); })
-      .catch(e => { PROFILES.set(uid, { error: e.status === 404 ? "notfound" : e.status === 501 ? "off" : "err" }); render(); });
-    return;
-  }
-  if (got === "loading") return;
+  if (got) return got;
+  PROFILES.set(uid, "loading");
+  getJSON(`/player/${uid}`).then(d => { PROFILES.set(uid, d); onReady(); })
+    .catch(e => { PROFILES.set(uid, { error: e.status === 404 ? "notfound" : e.status === 501 ? "off" : "err" }); onReady(); });
+  return "loading";
+}
+const recW = s => `${s.w}-${s.l}${s.d ? "-" + s.d : ""}`;
+const topPct = x => (x == null ? "–" : x <= 0.005 ? "top 1%" : `top ${Math.max(1, Math.round(x * 100))}%`);
+const TIER_PILL = t => `<span class="lv-pill ${PS.CIRCUIT.has(t) ? "gold" : ""}">${esc(PS.TIER_LABEL[t] || t)}</span>`;
+function placeCell(e) { return e.place ? `<b class="${e.place <= 8 ? "lv-star" : ""}">#${e.place}</b> <span class="lv-sub">${esc(topPct(PS.finishShare(e)))}</span>` : "–"; }
+
+function sectionKpis(s, label) {
+  if (!s.events) return `<div class="lv-empty">No ${label} events on record.</div>`;
+  return `<div class="lv-kpis">
+    <div class="lv-kpi"><div class="lv-kpi-l">Events</div><div class="lv-kpi-v">${fmtN(s.events)}</div><div class="lv-kpi-n">${esc(fmtDate(s.first))} – ${esc(fmtDate(s.last))}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Record</div><div class="lv-kpi-v">${recW(s)}</div><div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) : "–"} match wins</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Top 8s</div><div class="lv-kpi-v">${fmtN(s.top8)}${s.wins ? ` <span class="lv-sub">· ${s.wins} 🏆</span>` : ""}</div><div class="lv-kpi-n">${s.top8Rate != null ? pct(s.top8Rate) + " of events" : "&nbsp;"} · Top 32: ${fmtN(s.top32)}</div></div>
+    <div class="lv-kpi"><div class="lv-kpi-l">Average finish</div><div class="lv-kpi-v">${esc(topPct(s.avgFinish))}</div><div class="lv-kpi-n">${s.best ? `best #${s.best.place} of ${fmtN(s.best.players)}` : "&nbsp;"}</div></div>
+  </div>`;
+}
+function tierTable(s) {
+  if (s.tiers.length < 2) return "";
+  return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Type</th><th class="n">Events</th><th class="n">Record</th><th class="n">Win %</th><th class="n">Top 8s</th><th class="n">Wins</th><th class="lv-hide-s">Best</th></tr></thead><tbody>
+    ${s.tiers.map(t => { const g = t.w + t.l + t.d; return `<tr><td>${TIER_PILL(t.tier)}</td><td class="n">${t.events}</td><td class="n">${recW(t)}</td><td class="n">${g ? pct(t.w / g, 1) : "–"}</td><td class="n">${t.top8 || ""}</td><td class="n">${t.wins || ""}</td>
+      <td class="lv-hide-s lv-sub">${t.best ? `#${t.best.place} · ${esc(shortTitle(t.best))}` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// Finish share per circuit event, oldest to newest: taller = better.
+function formChart(form) {
+  if (form.length < 2) return "";
+  const n = form.length, W = Math.max(240, n * 52 + 20), H = 120, bw = Math.min(36, (W - 20) / n - 8);
+  const bars = form.map((f, i) => {
+    const x = 10 + i * ((W - 20) / n) + ((W - 20) / n - bw) / 2;
+    const h = f.share == null ? 4 : Math.max(4, (1 - f.share) * (H - 26));
+    const col = f.place && f.place <= 8 ? "var(--accent)" : f.share != null && f.share <= 0.25 ? "var(--green)" : "var(--text-muted)";
+    return `<g><title>${esc(`${f.date} · ${f.name} · ${f.place ? "#" + f.place + " of " + f.players : "no place"}`)}</title><rect x="${x.toFixed(1)}" y="${(H - 16 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${col}" opacity=".9"/>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" style="font-size:9px;fill:var(--text-dim)">${esc(PS.TIER_LABEL[f.tier] === "Championship" ? "Ch" : PS.TIER_LABEL[f.tier] || "")}</text>
+      ${f.place ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - 19 - h).toFixed(1)}" text-anchor="middle" style="font-size:9px;font-weight:700;fill:var(--text)">${f.place}</text>` : ""}</g>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block" role="img" aria-label="Finishes at the last ${n} circuit events">
+    <line x1="8" x2="${W - 8}" y1="${H - 16 - 0.75 * (H - 26)}" y2="${H - 16 - 0.75 * (H - 26)}" stroke="var(--border)" stroke-dasharray="3 4"/>${bars}</svg>
+    <div class="lv-note">Each bar is one event, oldest on the left; taller = a better share of the field. Gold = Top 8, green = top quarter (above the dashed line). Hover a bar for the event.</div>`;
+}
+function monthsChart(months) {
+  if (months.length < 2) return "";
+  const max = Math.max(...months.map(m => m.events));
+  return `<div class="lv-hist" style="height:90px">${months.slice(-18).map((m, i) => { const g = m.w + m.l + m.d; return `<div title="${esc(`${m.ym}: ${m.events} events, ${m.w}-${m.l}-${m.d}${g ? ", " + pct(m.w / g) + " wins" : ""}`)}"><em>${m.events}</em><i style="height:${(m.events / max * 100).toFixed(0)}%;${m.circuit ? "" : "opacity:.55"}"></i><span>${esc(new Date(m.ym + "-15T12:00:00Z").toLocaleDateString(undefined, { month: "short" }))}${i === 0 || m.ym.endsWith("-01") ? ` ’${m.ym.slice(2, 4)}` : ""}</span></div>`; }).join("")}</div>`;
+}
+function eventsTable(events, uid) {
+  return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="lv-hide-s">Where</th><th class="n">Players</th><th class="n">Record</th><th class="n">Finish</th></tr></thead>
+    <tbody>${events.map(e => `<tr><td class="lv-sub" style="white-space:nowrap">${esc(e.date)}</td><td><a href="${href({ e: e.id, p: uid })}">${esc(e.name)}</a> ${TIER_PILL(e.tier)}</td>
+      <td class="lv-hide-s lv-sub">${esc([e.city, e.state, e.country].filter(Boolean).join(", "))}</td><td class="n">${fmtN(e.players)}</td><td class="n">${recW(e)}</td>
+      <td class="n" style="white-space:nowrap">${placeCell(e)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function compareCard(a, b, q) {
+  const A = PS.profileStats(a.events), B = PS.profileStats(b.events);
+  const sh = PS.sharedEvents(a.events, b.events);
+  const row = (label, f) => `<tr><td class="lv-sub">${label}</td><td class="n"><b>${f(A)}</b></td><td class="n"><b>${f(B)}</b></td></tr>`;
+  return `<div class="lv-card"><h2>${esc(a.player.handle)} vs ${esc(b.player.handle)}<a class="lv-hs" href="${href({ player: a.player.uid, pv: q.get("pv") })}">close ✕</a></h2>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th></th><th class="n">${esc(a.player.handle)}</th><th class="n"><a href="${href({ player: b.player.uid })}">${esc(b.player.handle)}</a></th></tr></thead><tbody>
+      ${row("Circuit events", s => fmtN(s.circuit.events))}${row("Circuit record", s => recW(s.circuit) + (s.circuit.winPct != null ? ` · ${pct(s.circuit.winPct, 1)}` : ""))}
+      ${row("Circuit Top 8s", s => `${s.circuit.top8}${s.circuit.top8Rate != null ? ` · ${pct(s.circuit.top8Rate)}` : ""}`)}${row("Circuit average finish", s => topPct(s.circuit.avgFinish))}
+      ${row("Wins (all events)", s => s.all.wins)}${row("Other events", s => `${s.other.events} · ${recW(s.other)}`)}${row("Best finish", s => s.all.best ? `#${s.all.best.place} of ${fmtN(s.all.best.players)}` : "–")}
+    </tbody></table></div>
+    <h2 style="margin-top:18px">Same events<span class="lv-hs">${sh.rows.length ? `${esc(a.player.handle)} ahead ${sh.aAhead} · ${esc(b.player.handle)} ahead ${sh.bAhead}` : "none yet"}</span></h2>
+    ${sh.rows.length ? `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="n">${esc(a.player.handle)}</th><th class="n">${esc(b.player.handle)}</th></tr></thead><tbody>
+      ${sh.rows.map(r => `<tr><td class="lv-sub">${esc(r.date)}</td><td><a href="${href({ e: r.id })}">${esc(shortTitle(r))}</a> ${TIER_PILL(r.tier)}</td>
+        <td class="n ${r.a.place && r.b.place && r.a.place < r.b.place ? "lv-w" : ""}">${r.a.place ? "#" + r.a.place : "–"} <span class="lv-sub">${recW(r.a)}</span></td>
+        <td class="n ${r.a.place && r.b.place && r.b.place < r.a.place ? "lv-w" : ""}">${r.b.place ? "#" + r.b.place : "–"} <span class="lv-sub">${recW(r.b)}</span></td></tr>`).join("")}</tbody></table></div>
+      <div class="lv-note">Final places at events both played. The Play Hub keeps no round-by-round history here, so this is who finished higher, not whether they met.</div>` : ""}</div>`;
+}
+// The player card's career line: Circuit and Other before this event, from the profile.
+function careerStrip(uid) {
+  const got = profileOf(uid, () => { if (Number(Q().get("p")) === uid) rerender(); });
+  if (got === "loading") return `<div class="lv-sub" style="margin-top:12px">Loading their history…</div>`;
+  if (!got || got.error) return got && got.error === "notfound" ? `<div class="lv-sub" style="margin-top:12px">No earlier circuit or big events on record.</div>` : "";
+  const S = PS.profileStats(got.events.filter(e => !EV.model || e.id !== EV.model.event.id));
+  const line = (label, s) => s.events ? `<div class="lv-kpi"><div class="lv-kpi-l">${label}</div><div class="lv-kpi-v" style="font-size:1.05rem">${s.events} events · ${recW(s)}</div>
+    <div class="lv-kpi-n">${s.winPct != null ? pct(s.winPct, 1) + " wins · " : ""}${s.top8} Top 8${s.top8 === 1 ? "" : "s"}${s.wins ? ` · ${s.wins} 🏆` : ""}${s.best ? ` · best #${s.best.place} of ${fmtN(s.best.players)}` : ""}</div></div>` : "";
+  const c = line("Circuit before this", S.circuit), o = line("Other events", S.other);
+  if (!c && !o) return "";
+  return `<div class="lv-card" style="margin-top:12px"><h2>Career<a class="lv-hs" href="${href({ player: uid })}">full history ›</a></h2><div class="lv-kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${c}${o}</div>
+    ${S.form.length > 1 ? `<div class="lv-sub" style="margin-top:6px">Last circuit finishes: ${S.form.slice(-6).reverse().map(f => f.place ? `<b class="${f.place <= 8 ? "lv-star" : ""}">#${f.place}</b>/${fmtN(f.players)}` : "–").join(" · ")}</div>` : ""}</div>`;
+}
+const CMP = { q: "", res: null };
+function renderProfile(app, uid) {
+  const got = profileOf(uid);
+  if (got === "loading") { app.innerHTML = `<div class="lv-load">Loading player…</div>`; return; }
   if (got.error) {
     const f = follows.find(x => x.uid === uid);
     app.innerHTML = `<div class="lv-card"><h2>${esc(f ? f.name : "Player")}</h2><div class="lv-empty">${got.error === "off" ? "Player histories aren't switched on yet."
-      : got.error === "notfound" ? "No competitive events on record for this player yet. Profiles list DLCs, CCQs, championships and other big events only." : "Couldn't load this player just now."}</div>
+      : got.error === "notfound" ? "No events on record for this player yet. Profiles list DLCs, CCQs, championships, Set Championships of 32+ players and other events of 64+." : "Couldn't load this player just now."}</div>
       <a class="lv-b" href="/live">← All events</a></div>`;
     return;
   }
-  const { player, summary: s, events } = got;
-  app.innerHTML = `<div class="lv-card">
-    <div class="lv-row" style="gap:12px;align-items:center"><span class="lv-av lg">${esc(initials(player.handle))}</span>
-      <div style="flex:1;min-width:0"><div class="lv-ev-t">${esc(player.handle)}</div>
-      <div class="lv-ev-s">${esc([`${fmtN(s.events)} competitive events`, s.first_seen && `since ${fmtDate(s.first_seen)}`, (s.countries || []).join(", ")].filter(Boolean).join(" · "))}</div>
-      ${player.handles && player.handles.length > 1 ? `<div class="lv-sub">Also played as ${player.handles.slice(1, 6).map(h => esc(h.handle)).join(", ")}</div>` : ""}</div>
+  const q = Q();
+  const { player, events } = got;
+  const S = PS.profileStats(events);
+  const pv = q.get("pv") === "other" || (!S.circuit.events && q.get("pv") !== "circuit") ? "other" : "circuit";
+  const sec = S[pv], secEv = events.filter(e => PS.CIRCUIT.has(e.tier) === (pv === "circuit"));
+  const vsUid = Number(q.get("vs")) || null;
+  const vs = vsUid && vsUid !== uid ? profileOf(vsUid) : null;
+  const travel = S.countries.length > 1 ? S.countries.map(([c, n]) => `${esc(c)} ×${n}`).join(" · ") : S.places.slice(0, 6).map(([c, n]) => `${esc(c)} ×${n}`).join(" · ");
+  app.innerHTML = `
+  <header class="lv-hero">
+    <div class="lv-hero-top"><a class="lv-tag" href="/live" style="text-decoration:none">← Live events</a><span class="lv-sp"></span>
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(player.handle)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button></div>
-    <div class="lv-kpis" style="margin-top:12px">
-      <div class="lv-kpi"><div class="lv-kpi-l">Record</div><div class="lv-kpi-v">${s.w}-${s.l}${s.d ? "-" + s.d : ""}</div><div class="lv-kpi-n">${s.win_pct != null ? s.win_pct + "%" : "–"} match wins</div></div>
-      <div class="lv-kpi"><div class="lv-kpi-l">Top 8s</div><div class="lv-kpi-v">${fmtN(s.top8)}</div><div class="lv-kpi-n">Top 32: ${fmtN(s.top32)}</div></div>
-      <div class="lv-kpi"><div class="lv-kpi-l">Best finish</div><div class="lv-kpi-v">${s.best ? "#" + s.best.place : "–"}</div><div class="lv-kpi-n">${s.best ? esc(`${s.best.name} (${fmtN(s.best.players)})`) : "&nbsp;"}</div></div>
-      <div class="lv-kpi"><div class="lv-kpi-l">Last seen</div><div class="lv-kpi-v" style="font-size:1rem">${esc(fmtDate(s.last_seen))}</div><div class="lv-kpi-n">&nbsp;</div></div>
-    </div></div>
-  <div class="lv-card"><h2>Events</h2><div class="lv-tw"><table class="lv-t"><thead><tr><th>Date</th><th>Event</th><th class="lv-hide-s">Where</th><th class="n">Players</th><th class="n">Record</th><th class="n">Place</th></tr></thead>
-    <tbody>${events.map(e => `<tr class="tap"><td class="lv-sub" style="white-space:nowrap">${esc(e.date)}</td><td><a href="${href({ e: e.id, p: uid })}">${esc(e.name)}</a> <span class="lv-pill">${esc(e.tier)}</span></td>
-      <td class="lv-hide-s lv-sub">${esc([e.city, e.state, e.country].filter(Boolean).join(", "))}</td><td class="n">${fmtN(e.players)}</td><td class="n">${e.w}-${e.l}${e.d ? "-" + e.d : ""}</td>
-      <td class="n">${e.place ? `<b class="${e.place <= 8 ? "lv-star" : ""}">#${e.place}</b>` : "–"}</td></tr>`).join("")}</tbody></table></div>
-    <div class="lv-note">Competitive events only (Disney Lorcana Challenges, CCQs, championships and events of 64+ players), from the Play Hub's public results. Local and store events are left out.</div></div>`;
+    <div class="lv-row" style="gap:16px;align-items:center;margin-top:10px">${av(player.handle, null, "xl")}
+      <div style="min-width:0;flex:1"><h2 class="lv-ev-t">${esc(player.handle)}</h2>
+        <div class="lv-ev-s">${esc([`${fmtN(events.length)} events on record`, S.all.first && `since ${fmtDate(S.all.first)}`, S.countries.slice(0, 4).map(c => c[0]).join(", ")].filter(Boolean).join(" · "))}</div>
+        ${player.handles && player.handles.length > 1 ? `<div class="lv-sub">Also played as ${player.handles.slice(1, 6).map(h => esc(h.handle)).join(", ")}</div>` : ""}</div></div>
+    <div class="lv-wk" style="margin-top:14px">
+      <a class="${pv === "circuit" ? "on" : ""}" href="${href({ player: uid, pv: "circuit", vs: vsUid })}">Circuit · ${S.circuit.events}</a>
+      <a class="${pv === "other" ? "on" : ""}" href="${href({ player: uid, pv: "other", vs: vsUid })}">Other events · ${S.other.events}</a></div>
+  </header>
+  ${vs && vs !== "loading" && !vs.error ? compareCard(got, vs, q) : vs === "loading" ? `<div class="lv-card"><div class="lv-load">Loading the other player…</div></div>` : ""}
+  <section class="lv-card"><h2>${pv === "circuit" ? "Circuit" : "Other events"}<span class="lv-hs">${pv === "circuit" ? "Worlds · championships · DLCs · CCQs" : "Set Championships · other big events"}</span></h2>
+    ${sectionKpis(sec, pv === "circuit" ? "circuit" : "other")}${tierTable(sec)}</section>
+  ${pv === "circuit" && S.form.length > 1 ? `<section class="lv-card"><h2>Form<span class="lv-hs">last ${S.form.length} circuit events</span></h2>${formChart(S.form)}
+    ${S.topQuarterRun > 1 ? `<div class="lv-sub">Longest run in the top quarter of the field: <b>${S.topQuarterRun}</b> events in a row.</div>` : ""}</section>` : ""}
+  ${S.trophies.length ? `<section class="lv-card"><h2>Trophy case<span class="lv-hs">wins anywhere · circuit Top 8s</span></h2><div class="lv-t8">${S.trophies.slice(0, 16).map(e => `<a class="lv-t8c ${e.place === 1 ? "champ" : ""}" href="${href({ e: e.id, p: uid })}" style="text-decoration:none;color:inherit">
+      <div class="lv-ev-t" style="font-size:1.6rem">${e.place === 1 ? "🏆" : "#" + e.place}</div><div><b>${esc(shortTitle(e))}</b></div><div class="lv-sub">${esc(e.date)} · ${fmtN(e.players)} players</div><div>${TIER_PILL(e.tier)}</div></a>`).join("")}</div></section>` : ""}
+  <div class="lv-grid">
+    <section class="lv-card"><h2>Activity<span class="lv-hs">events a month · faded = no circuit event</span></h2>${monthsChart(S.months) || `<div class="lv-empty">One month of events so far.</div>`}</section>
+    <section class="lv-card"><h2>Compare<span class="lv-hs">two players side by side</span></h2>
+      <form class="lv-row" id="cmpForm" autocomplete="off"><input class="lv-input" id="cmpQ" placeholder="Another player's name" value="${esc(CMP.q)}"><button class="lv-b">Find</button></form>
+      <div id="cmpRes">${CMP.res === "loading" ? `<div class="lv-load">Searching…</div>` : Array.isArray(CMP.res) ? (CMP.res.filter(p => p.uid !== uid).length ? `<ul class="lv-list">${CMP.res.filter(p => p.uid !== uid).map(p => `<li class="tap"><a href="${href({ player: uid, pv, vs: p.uid })}" style="display:flex;gap:8px;width:100%;color:inherit;text-decoration:none"><span class="grow"><b>${esc(p.handle)}</b></span><span class="lv-sub">${fmtN(p.events)} events</span></a></li>`).join("")}</ul>` : `<div class="lv-empty">Nobody by that name.</div>`) : ""}</div>
+      ${travel ? `<div class="lv-sub" style="margin-top:12px">Played in: ${travel}</div>` : ""}</section>
+  </div>
+  <section class="lv-card"><h2>${pv === "circuit" ? "Circuit events" : "Other events"}<span class="lv-hs">${fmtN(secEv.length)} · newest first</span></h2>${secEv.length ? eventsTable(secEv, uid) : `<div class="lv-empty">None on record.</div>`}
+    <div class="lv-note">From the Play Hub's public results. On profiles: Worlds, championships, Disney Lorcana Challenges and CCQs (the events eLorcana tracks), Set Championships of 32+ players and other events of 64+. Smaller store events are left out, so a profile never shows where someone plays locally.</div></section>`;
+  const cf = $("#cmpForm");
+  if (cf) cf.addEventListener("submit", async e => {
+    e.preventDefault();
+    const s = $("#cmpQ").value.trim(); CMP.q = s;
+    if (s.length < 2) return;
+    CMP.res = "loading"; render();
+    let res; try { res = (await getJSON(`/players?q=${encodeURIComponent(s)}`)).players || []; } catch { res = []; }
+    if (CMP.q !== s) return;
+    CMP.res = res; render();
+  });
 }
 
 // ---------------------------------------------------------------------------------------

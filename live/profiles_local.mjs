@@ -12,7 +12,8 @@ const TIERS = RULES.tiers.map((t) => ({ tier: t.tier, re: new RegExp(t.pattern, 
 const DEFAULT_DB = "C:/Users/zaven/Desktop/Duels/meta/rph_db/rph.sqlite";
 
 /** Tier string, or null when the event is not competitive. */
-export function tierOf(name, players) {
+export function tierOf(name, players, id = null) {
+  if (id != null && RULES.ids && RULES.ids[String(id)]) return RULES.ids[String(id)];
   name = name || "";
   if (!EXCLUDE.test(name) && (players || 0) >= RULES.min_players_named)
     for (const t of TIERS) if (t.re.test(name)) return t.tier;
@@ -32,13 +33,14 @@ function load() {
     const ids = RULES.test_store_ids.map(Number).join(",");
     const evRows = db.prepare(
       "select id,name,start,starting,n_regs,store,city,state,country from events " +
-      `where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in (${ids}) and start is not null order by id`).all();
+      `where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in (${ids}) and start is not null and start < ? order by id`)
+      .all(new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10)); // some RPH dates are year 2569
     const regs = db.prepare("select user_id,handle,w,l,d,place from registrations where event_id=? and user_id is not null");
     const events = new Map(), byUid = new Map(), seen = new Set(), handles = [];
     for (const e of evRows) {
       if (RULES.test_names.includes(e.name)) continue;
       const players = e.starting || e.n_regs || 0;
-      const tier = tierOf(e.name, players);
+      const tier = tierOf(e.name, players, e.id);
       if (!tier) continue;
       const rs = regs.all(e.id);
       if (!rs.length) continue;

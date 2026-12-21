@@ -13,10 +13,12 @@ const ok = (c, m) => { if (!c) { fails++; console.error("FAIL " + m); } };
 
 // ---- (a) filter agreement -------------------------------------------------------------------
 const CASES = [
-  ["Disney Lorcana Challenge - Chicago", 40, "dlc"], ["DLC Tampa Saturday", 200, "dlc"],
-  ["兔妞DLC挑戰賽", 40, "dlc"], ["兔妞DLC挑戰賽", 20, null], ["Pre-DLC Qualifier", 31, null], ["Handlcraft Night", 10, null],
+  ["Disney Lorcana Challenge - Chicago", 40, "dlc"], ["DLC Tampa Saturday", 200, "major"], ["DLC Tampa 2026 - Main Event 1", 1516, "dlc"],
+  ["兔妞DLC挑戰賽", 40, null], ["DLC Singapore 2025", 409, "dlc"], ["DLC London: Main Event 2", 345, "dlc"], ["DLC London: Challenge Championship Qualifier", 170, "ccq"],
+  ["DLC Indy - Sun 10am - Promo Quest - Core Constructed", 707, "major"], ["DLC - FRI 7PM - Ink Sprint - Core Constructed", 237, "major"], ["DLC London: Youth Division (Ages 8-12)", 52, null], ["Castle Black TCG x COSWARP - Mini DLC Main Event", 57, null], ["兔妞DLC挑戰賽", 20, null], ["Pre-DLC Qualifier", 31, null], ["Handlcraft Night", 10, null],
   ["CCQ Chicago", 32, "ccq"], ["CCQ Chicago", 31, null], ["Championship Qualifier #3", 50, "ccq"], ["Accqua Cup", 20, null],
-  ["Set Championship - Fabled", 30, null], ["Set Championship - Fabled", 64, "major"],
+  ["Set Championship - Fabled", 30, null], ["Set Championship - Fabled", 64, "setchamp"], ["Disney Lorcana Set Championship", 32, "setchamp"],
+  ["Disney Lorcana TCG Challenge Manila 2026", 360, "dlc"], ["LDXP Tacoma 2025 Lorcana Championship Challenge Qualifier", 102, "ccq"],
   ["Regional Championship Milan", 40, "championship"], ["European Championship", 90, "championship"],
   ["North American Championship", 300, "championship"], ["National Championship", 100, "championship"],
   ["Continental Series", 50, "championship"], ["Latin American Championship", 50, "championship"],
@@ -29,6 +31,8 @@ const CASES = [
   ["Super Sealed Open", 63, null], ["Super Sealed Open", 64, "major"], ["", 0, null], [null, 70, "major"],
   ["WORLD CHAMPIONSHIP FINALS", 50, "worlds"],
 ];
+// eLorcana ids win over the name rules (opens run as CCQs); an unknown id changes nothing.
+ok(tierOf("Czech Open Prague 2025", 124, 198044) === "ccq" && tierOf("Czech Open Prague 2025", 124, 5) === "major", "id override");
 for (const [name, n, want] of CASES) ok(tierOf(name, n) === want, `JS tierOf(${JSON.stringify(name)}, ${n}) = ${tierOf(name, n)}, want ${want}`);
 
 // Python: the loader's own tier_of.
@@ -51,9 +55,42 @@ const lit = [...body.matchAll(/p_name ~\* '([^']*)'( or [^\n]*)? then (null|'(\w
 const wantLit = [[RULES.exclude, null], ...RULES.tiers.map((t) => [t.pattern, t.tier])];
 ok(JSON.stringify(lit) === JSON.stringify(wantLit), "SQL rph_event_tier() patterns/order differ from live/profile_tier.json:\n" + JSON.stringify(lit));
 ok(body.includes(`< ${RULES.min_players_named} then null`), "SQL min_players_named differs from JSON");
+for (const [id, tier] of Object.entries(RULES.ids)) ok(body.includes(`when ${id} then '${tier}'`), `SQL rph_event_tier() lacks id ${id}`);
+ok(sql.includes("'" + [...new Set([...RULES.tiers.map(t => t.tier), RULES.fallback_tier])].sort().join("','") + "'") || RULES.tiers.every(t => new RegExp(`check \\(tier in \\([^)]*'${t.tier}'`).test(sql)), "rph_events CHECK lacks a tier");
 ok(new RegExp(`>= ${RULES.min_players} then '${RULES.fallback_tier}'`).test(body), "SQL min_players / fallback tier differ from JSON");
 ok(!/\\b|\(\?[=!<]/.test(JSON.stringify(RULES.tiers) + RULES.exclude), "patterns must not use \\b or lookarounds (not portable)");
 console.log("filter agreement: " + CASES.length + " cases, JS" + (pyRun.status === 0 ? " + Python" : "") + " + SQL literals");
+
+// ---- profile stats (live/profile_stats.mjs) ----------------------------------------------------
+{
+  const PS = await import("../live/profile_stats.mjs");
+  const E = (id, date, tier, players, place, w, l, d = 0) => ({ id, date, name: "E" + id, city: "C" + (id % 2), state: "IL", country: id === 6 ? "CA" : "US", players, tier, w, l, d, place });
+  const evs = [ // newest first
+    E(6, "2026-12-01", "setchamp", 40, 1, 5, 0),
+    E(5, "2026-11-01", "dlc", 1000, 8, 10, 2, 1),
+    E(4, "2026-10-01", "ccq", 100, 20, 5, 2),
+    E(3, "2026-07-01", "ccq", 100, 50, 3, 3),
+    E(2, "2026-06-01", "dlc", 1000, null, 1, 3),
+    E(1, "2026-05-01", "major", 64, 64, 0, 5),
+  ];
+  const S = PS.profileStats(evs);
+  ok(S.circuit.events === 4 && S.other.events === 2, "circuit/other split");
+  ok(S.circuit.w === 19 && S.circuit.l === 10 && S.circuit.d === 1 && Math.abs(S.circuit.winPct - 19 / 30) < 1e-9, "circuit record");
+  ok(S.circuit.top8 === 1 && S.circuit.top8Rate === 1 / 3 && S.circuit.wins === 0, "top 8s count placed events only");
+  ok(Math.abs(S.circuit.avgFinish - (0.008 + 0.2 + 0.5) / 3) < 1e-9, "average finish share: " + S.circuit.avgFinish);
+  ok(S.circuit.best.id === 5 && S.other.best.id === 6, "best = smallest place / players");
+  ok(S.circuit.tiers.map(t => t.tier).join() === "dlc,ccq", "tiers in order");
+  ok(S.trophies.map(e => e.id).join() === "6,5", "trophy case: wins anywhere + circuit top 8s");
+  ok(S.topQuarterRun === 2, "top-quarter run counts consecutive circuit events: " + S.topQuarterRun);
+  ok(S.months.length === 8 && S.months[0].ym === "2026-05" && S.months[7].ym === "2026-12", "months run first to last");
+  ok(S.months.map(m => m.events).join() === "1,1,1,0,0,1,1,1", "month counts with gaps: " + S.months.map(m => m.events).join());
+  ok(S.form.map(f => f.id).join() === "2,3,4,5", "form oldest to newest, circuit only");
+  ok(S.countries[0][0] === "US" && S.countries[0][1] === 5, "countries");
+  const other = [E(5, "2026-11-01", "dlc", 1000, 3, 11, 1), E(3, "2026-07-01", "ccq", 100, 60, 2, 4), E(9, "2026-01-01", "dlc", 500, 1, 9, 0)];
+  const sh = PS.sharedEvents(evs, other);
+  ok(sh.rows.length === 2 && sh.aAhead === 1 && sh.bAhead === 1, "shared events and who finished ahead");
+  ok(PS.finishShare({ place: 1, players: 100 }) === 0.01 && PS.finishShare({ place: null, players: 9 }) === null, "finish share");
+}
 
 // ---- (b) real data --------------------------------------------------------------------------
 if (!dbAvailable()) {
@@ -69,8 +106,9 @@ if (!dbAvailable()) {
   const t0 = Date.now();
   const top = await (async () => {
     const counts = new Map();
-    const evs = db.prepare("select id,name,starting,n_regs from events where fetch_status='ok' and coalesce(is_test,0)=0 and store_id is not 2 and start is not null").all()
-      .filter((e) => !RULES.test_names.includes(e.name) && tierOf(e.name, e.starting || e.n_regs || 0));
+    const cutoff = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10); // same bound as profiles_local
+    const evs = db.prepare("select id,name,starting,n_regs from events where fetch_status='ok' and coalesce(is_test,0)=0 and store_id is not 2 and start is not null and start < ?").all(cutoff)
+      .filter((e) => !RULES.test_names.includes(e.name) && tierOf(e.name, e.starting || e.n_regs || 0, e.id));
     const q = db.prepare("select user_id from registrations where event_id=? and user_id is not null");
     for (const e of evs) for (const r of q.all(e.id)) counts.set(r.user_id, (counts.get(r.user_id) || 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
@@ -87,7 +125,7 @@ if (!dbAvailable()) {
   const sum = (k) => p.events.reduce((a, e) => a + e[k], 0);
   ok(sum("w") === p.summary.w && sum("l") === p.summary.l && sum("d") === p.summary.d, "w/l/d sums do not match events");
   ok(p.events.every((e, i) => i === 0 || p.events[i - 1].date >= e.date), "events not newest first");
-  ok(p.events.every((e) => ["worlds", "championship", "dlc", "ccq", "major"].includes(e.tier)), "bad tier");
+  ok(p.events.every((e) => ["worlds", "championship", "dlc", "ccq", "setchamp", "major"].includes(e.tier)), "bad tier");
   ok(!p.events.some((e) => e.id === bad.id), "non-competitive event leaked into a profile");
   // a registrant of the non-competitive event (likely with a profile of their own) must not see that event
   for (const r of db.prepare("select user_id from registrations where event_id=? and user_id is not null limit 5").all(bad.id)) {

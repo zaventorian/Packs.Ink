@@ -20,7 +20,7 @@ create table if not exists public.rph_events (
   state       text,
   country     text,
   players     int  not null default 0,
-  tier        text not null check (tier in ('worlds','championship','dlc','ccq','major'))
+  tier        text not null check (tier in ('worlds','championship','dlc','ccq','setchamp','major'))
 );
 
 create table if not exists public.rph_results (
@@ -51,20 +51,23 @@ grant select on public.rph_events, public.rph_results to anon, authenticated;
 grant all    on public.rph_events, public.rph_results to service_role;
 
 -- The privacy filter. Mirror of live/profile_tier.json: null = not competitive.
-create or replace function public.rph_event_tier(p_name text, p_players int)
+create or replace function public.rph_event_tier(p_name text, p_players int, p_id bigint default null)
 returns text
 language sql
 immutable
 set search_path = public
 as $$
   select coalesce(
+    -- eLorcana-tracked events the name patterns miss (profile_tier.json "ids")
+    case p_id when 169420 then 'ccq' when 198044 then 'ccq' when 225430 then 'ccq' when 239359 then 'ccq' when 319723 then 'ccq' end,
     -- name tiers: not excluded, and big enough that it is not a store's own event
     case
-      when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist' or coalesce(p_players, 0) < 32 then null
+      when p_name ~* 'weekly|practice|watch party|locals|road to|prepara|trial|side event|celebration|decklist|mini dlc|youth' or coalesce(p_players, 0) < 32 then null
       when p_name ~* 'world championship|(^|[^a-z0-9])worlds([^a-z0-9]|$)' then 'worlds'
       when p_name ~* 'regional|continental|national championship|(north american|european|asia|brazil|latin american) championship' then 'championship'
-      when p_name ~* 'disney lorcana challenge|(^|[^a-z0-9])dlc([^a-z0-9]|$)' then 'dlc'
-      when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier' then 'ccq'
+      when p_name ~* 'disney lorcana (tcg )?challenge|(^|[^a-z0-9])dlc[^a-z0-9]+[a-z :]*(main event|20[0-9][0-9])' then 'dlc'
+      when p_name ~* '(^|[^a-z0-9])ccq([^a-z0-9]|$)|championship qualifier|challenge qualifier' then 'ccq'
+      when p_name ~* 'set championship' then 'setchamp'
     end,
     case when coalesce(p_players, 0) >= 64 then 'major' end);
 $$;
@@ -163,6 +166,6 @@ as $$
    limit least(greatest(coalesce(p_limit, 20), 1), 50);
 $$;
 
-grant execute on function public.rph_event_tier(text, int) to anon, authenticated;
+grant execute on function public.rph_event_tier(text, int, bigint) to anon, authenticated;
 grant execute on function public.player_profile(bigint)    to anon, authenticated;
 grant execute on function public.player_search(text, int)  to anon, authenticated;

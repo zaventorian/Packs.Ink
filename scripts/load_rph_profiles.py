@@ -20,6 +20,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 try:
@@ -41,15 +42,21 @@ _EXCLUDE = re.compile(RULES["exclude"], re.I)
 _TIERS = [(t["tier"], re.compile(t["pattern"], re.I)) for t in RULES["tiers"]]
 
 
-def tier_of(name, players):
+def tier_of(name, players, eid=None):
     """Tier string, or None when the event is not competitive. Same rule as live/profiles_local.mjs
     tierOf() and the SQL rph_event_tier()."""
+    if eid is not None and str(eid) in RULES.get("ids", {}):
+        return RULES["ids"][str(eid)]
     name = name or ""
     if not _EXCLUDE.search(name) and (players or 0) >= RULES["min_players_named"]:
         for tier, rx in _TIERS:
             if rx.search(name):
                 return tier
     return RULES["fallback_tier"] if (players or 0) >= RULES["min_players"] else None
+
+
+# A few RPH events carry impossible dates (year 2569): keep them off profiles' last_seen.
+FUTURE_CUTOFF = (date.today() + timedelta(days=366)).isoformat()
 
 
 def collect(db_path):
@@ -60,12 +67,12 @@ def collect(db_path):
     rows = con.execute(
         "select id,name,start,starting,n_regs,store,city,state,country from events "
         f"where fetch_status='ok' and coalesce(is_test,0)=0 and coalesce(store_id,-1) not in ({ids}) "
-        "and start is not null order by id").fetchall()
+        "and start is not null and start < ? order by id", (FUTURE_CUTOFF,)).fetchall()
     for id_, name, start, starting, n_regs, store, city, state, country in rows:
         if name in RULES["test_names"]:
             continue
         players = starting or n_regs or 0
-        tier = tier_of(name, players)
+        tier = tier_of(name, players, id_)
         if not tier:
             continue
         regs = con.execute(
