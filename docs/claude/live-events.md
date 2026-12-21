@@ -195,9 +195,9 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   (inks only). First run 12/21: 113 events in 8 min, pairs known at 32 of them (13.5k of 36.8k
   entries: 4.2k seen, 9.3k from decks); most CCQs neither show pairs nor collect lists. Profiles
   read it beside the archive (`RPH_CIRCUIT_DB` overrides); the loader sends `pair` in
-  `rph_results` (213): **only pairs opponents saw** by default; `--deck-pairs` adds the
-  deck-read ones from events that hid pairs (accurate, 200/200 against shown pairs at Tampa ME1,
-  but it publishes what those events hid: **Zaven's call**). Local profiles show both. Only
+  `rph_results` (213): both the pairs opponents saw and the deck-read ones from events that
+  hid pairs (accurate, 200/200 against shown pairs at Tampa ME1; publishing them anyway was
+  Zaven's call, 12/21). Only
   events marked complete are marked crawled. Re-run the crawl, then the loader, after each big
   weekend.
 - **Only events that happened**: profiles take events started by today (upcoming registrations
