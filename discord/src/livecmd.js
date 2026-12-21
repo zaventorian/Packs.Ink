@@ -3,13 +3,17 @@
 // The posting itself is the cron poller's (livepoll.js); these only record WHAT to post WHERE.
 import { escMd } from "./text.js";
 import { BRAND_COLOR } from "./embeds.js";
-import { parseEventRef, makeLiveApi, loadModel, eventMessage, playerStatus, liveUrl, FINISHED } from "./live.js";
+import { parseEventRef, makeLiveApi, loadModel, eventMessage, playerStatus, liveUrl, teamFollowRows, MAX_FOLLOWS_PER_EVENT, FINISHED } from "./live.js";
 import { T } from "./livestore.js";
 
 const MANAGE_CHANNELS = 1n << 4n;
 const MANAGE_GUILD = 1n << 5n;
-export const MAX_FOLLOWS_PER_EVENT = 25;   // per channel
+export { MAX_FOLLOWS_PER_EVENT };
 export const MAX_FEEDS_PER_CHANNEL = 3;
+export const MAX_TEAMS_PER_GUILD = 10;
+export const MAX_TEAM_MEMBERS = 25;          // one select menu holds 25 options
+export const MAX_WATCHES_PER_CHANNEL = 6;
+export const TEAM_NAME_RE = /^[\p{L}\p{N} ._'-]{1,24}$/u;
 
 const opt = (options, name) => (options || []).find((o) => o.name === name);
 const optVal = (options, name, dflt) => { const o = opt(options, name); return o ? o.value : dflt; };
@@ -19,11 +23,26 @@ const perms = (it) => BigInt(it.member && it.member.permissions ? it.member.perm
 const canManage = (it) => !!(perms(it) & (MANAGE_CHANNELS | MANAGE_GUILD));
 const apiFor = (deps) => makeLiveApi({ base: deps.liveApiBase, fetch: deps.fetch });
 
+// /live <sub> and /live team <sub>: {name: "follow" | "team save", options}.
+export function liveSub(it) {
+  const top = (it.data.options || [])[0] || {};
+  if (top.name === "team") { const s = (top.options || [])[0] || {}; return { name: `team ${s.name || ""}`.trim(), options: s.options || [] }; }
+  return { name: top.name, options: top.options || [] };
+}
+
+// Does this reply go to the asker alone? (interactions.js decides before the work starts.)
+export function liveEphemeral(it) {
+  const { name, options } = liveSub(it);
+  if (["event", "following"].includes(name)) return !!optVal(options, "private", false);
+  if (name === "follow") return !!String(optVal(options, "players", "")).trim();
+  return ["team save", "team list", "team delete"].includes(name);
+}
+
 // Known before any read: a refusal answers the asker alone.
 export function liveRefusal(it, deps) {
-  const sub = ((it.data.options || [])[0] || {}).name;
-  if (!["follow", "unfollow", "feed", "unfeed"].includes(sub)) return null;
-  if (!it.guild_id) return say("Following and feeds post into a server channel — run this in a server.");
+  const sub = liveSub(it).name;
+  if (!["follow", "unfollow", "feed", "unfeed"].includes(sub) && !String(sub).startsWith("team ")) return null;
+  if (!it.guild_id) return say("Following, teams and feeds post into a server channel — run this in a server.");
   // Posting is the bot's own REST call: it has to be IN the server, not just user-installed.
   const owners = it.authorizing_integration_owners;
   if (owners && !("0" in owners)) return say("Add the bot to this server first (the install link is `/invite` on the bot's page) — user-installed commands can't post by themselves.");
@@ -33,8 +52,8 @@ export function liveRefusal(it, deps) {
 }
 
 export async function liveCommand(it, deps) {
-  const sub = (it.data.options || [])[0] || {};
-  const o = sub.options || [];
+  const sub = liveSub(it);
+  const o = sub.options;
   try {
     switch (sub.name) {
       case "event": return await eventCmd(String(optVal(o, "event", "")), deps);
@@ -43,12 +62,17 @@ export async function liveCommand(it, deps) {
       case "following": return await followingCmd(it, deps);
       case "feed": return await feedCmd(it, o, deps);
       case "unfeed": return await unfeedCmd(it, o, deps);
+      case "team save": return await teamSaveCmd(it, o, deps);
+      case "team list": return await teamListCmd(it, deps);
+      case "team delete": return await teamDeleteCmd(it, o, deps);
+      case "team watch": return await teamWatchCmd(it, o, deps);
+      case "team unwatch": return await teamUnwatchCmd(it, o, deps);
     }
   } catch (e) {
     if (e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01")) return say("Live tracking isn't switched on for this bot yet.");
     throw e;
   }
-  return say("Pick event, follow, unfollow, following or feed.");
+  return say("Pick event, follow, unfollow, following, feed or team.");
 }
 
 const noEvent = (txt) => say(`I couldn't find an event from “${escMd(String(txt).slice(0, 60))}”. Paste the Ravensburger Play event link or its number (the digits at the end of the link).`);
@@ -87,7 +111,10 @@ async function followCmd(it, o, deps) {
   if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
   const ev = data.event;
   if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
+  const many = String(optVal(o, "players", "")).trim();
+  if (many) return pickerPayload({ kind: "f", ev, regs: data.regs || [], text: many });
   const q = String(optVal(o, "player", ""));
+  if (!q.trim()) return say("Give a `player` (type to search), or `players` — names or a team tag, separated by commas — to pick several at once.");
   const f = findPlayer(data.regs || [], q);
   if (!f.hit) {
     return say(f.near && f.near.length
@@ -163,6 +190,7 @@ async function feedCmd(it, o, deps) {
   const options = {
     round_summary: !!optVal(o, "round_summary", true), top_tables: !!optVal(o, "top_tables", true),
     cut_line: !!optVal(o, "cut_line", true), final: !!optVal(o, "final", true),
+    best_pairs: !!optVal(o, "best_pairs", false),
   };
   await deps.db.upsert(T.feeds, [{
     guild_id: String(it.guild_id), channel_id: String(it.channel_id), rph_event_id: Number(id), options,
@@ -182,12 +210,21 @@ async function unfeedCmd(it, o, deps) {
 
 // ── autocomplete ─────────────────────────────────────────────────────────
 // player: for follow, the event's roster (event: is the sibling option); for unfollow, who this channel follows.
+// team: the server's saved teams.
 export async function liveAutocomplete(it, deps) {
-  const sub = (it.data.options || [])[0] || {};
-  const focused = (sub.options || []).find((x) => x.focused);
-  if (!focused || focused.name !== "player") return [];
+  const sub = liveSub(it);
+  const top = (it.data.options || [])[0] || {};
+  const leaf = top.name === "team" ? ((top.options || [])[0] || {}) : top;
+  const focused = (leaf.options || []).find((x) => x.focused);
+  if (!focused || !["player", "team"].includes(focused.name)) return [];
   const q = String(focused.value || "").trim().toLowerCase();
   const rank = (name) => (name.toLowerCase().startsWith(q) ? 0 : 1);
+  if (focused.name === "team") {
+    if (!it.guild_id || !deps.db.hasService) return [];
+    const teams = await deps.db.getService(T.teams, { select: "id,name", guild_id: "eq." + it.guild_id, order: "id.asc", limit: 50 }).catch(() => []);
+    return teams.filter((t) => !q || t.name.toLowerCase().includes(q)).sort((a, b) => rank(a.name) - rank(b.name))
+      .slice(0, 25).map((t) => ({ name: t.name.slice(0, 100), value: t.name.slice(0, 100) }));
+  }
   if (sub.name === "unfollow") {
     if (!it.guild_id || !deps.db.hasService) return [];
     const rows = await deps.db.getService(T.follows, { select: "rph_event_id,player_uid,player_handle", channel_id: "eq." + it.channel_id, order: "id.asc", limit: 100 });
@@ -195,11 +232,216 @@ export async function liveAutocomplete(it, deps) {
       .sort((a, b) => rank(a.player_handle) - rank(b.player_handle)).slice(0, 25)
       .map((r) => ({ name: `${r.player_handle} · event ${r.rph_event_id}`.slice(0, 100), value: `${r.rph_event_id}:${r.player_uid}` }));
   }
-  const id = parseEventRef(optVal(sub.options, "event", ""));
+  const id = parseEventRef(optVal(leaf.options, "event", ""));
   if (!id) return [];
   const data = await apiFor(deps).event(id);
   if (!data) return [];
   return (data.regs || []).filter((r) => r[0] != null && r[1] && (!q || String(r[1]).toLowerCase().includes(q)))
     .sort((a, b) => rank(String(a[1])) - rank(String(b[1])) || (b[6] || 0) - (a[6] || 0) || String(a[1]).localeCompare(String(b[1])))
     .slice(0, 25).map((r) => ({ name: String(r[1]).slice(0, 100), value: String(r[0]) }));
+}
+
+// ── bulk follow: search, then tick the names ─────────────────────────────
+// Discord's select menu holds 25 options and cannot search, so the search is the command's
+// `players:` text (names or a team tag, separated by commas) and the menu lists what matched.
+const splitTerms = (text) => String(text || "").split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 40);
+
+/** The roster rows matching `text`: per term the exact handle if there is one, else every handle containing it. */
+export function matchPlayers(regs, text, max = MAX_TEAM_MEMBERS) {
+  const rows = (regs || []).filter((r) => r[0] != null && r[1]);
+  const picked = new Map(), unmatched = [];
+  for (const term of splitTerms(text)) {
+    const lc = term.toLowerCase();
+    const exact = rows.filter((r) => String(r[1]).toLowerCase() === lc || (/^\d+$/.test(term) && String(r[0]) === term));
+    const hits = exact.length ? exact : rows.filter((r) => String(r[1]).toLowerCase().includes(lc));
+    if (!hits.length) unmatched.push(term);
+    for (const r of hits) if (!picked.has(String(r[0]))) picked.set(String(r[0]), { r, exact: exact.length > 0 });
+  }
+  const all = [...picked.values()].sort((a, b) => (b.exact - a.exact) || ((b.r[6] || 0) - (a.r[6] || 0)) || String(a.r[1]).localeCompare(String(b.r[1]))).map((x) => x.r);
+  return { rows: all.slice(0, max), unmatched, more: Math.max(0, all.length - max) };
+}
+
+const PICK = "lv";
+/** custom_id of the picker: lv|f|<event> (follow) or lv|s|<event>|<team name> (save a team). */
+export const parseLiveId = (id) => {
+  const m = String(id || "").match(/^lv\|([fs])\|(\d{1,9})(?:\|(.{1,24}))?$/u);
+  return m ? { kind: m[1], eventId: m[2], team: m[3] || null } : null;
+};
+
+function pickerPayload({ kind, ev, regs, text, team = null }) {
+  const { rows, unmatched, more } = matchPlayers(regs, text);
+  if (!rows.length) {
+    return say(`No one in **${escMd(ev.name)}** matches “${escMd(String(text).slice(0, 80))}”. Names are the handles players show at the event; try part of a name, or a team tag.`);
+  }
+  const notes = [
+    more ? `${more} more matched than a menu holds — add more of each name to narrow it.` : "",
+    unmatched.length ? `No match for: ${unmatched.slice(0, 8).map((t) => escMd(t.slice(0, 30))).join(", ")}.` : "",
+  ].filter(Boolean);
+  const options = rows.map((r) => ({
+    label: String(r[1]).slice(0, 100), value: String(r[0]),
+    description: `${r[3] || 0}-${r[4] || 0}${r[5] ? `-${r[5]}` : ""} · ${r[6] || 0} pts${r[2] && r[2] !== "COMPLETE" ? ` · ${String(r[2]).toLowerCase()}` : ""}`.slice(0, 100),
+  }));
+  const what = kind === "f" ? "Tick who to follow (the menu sends your choice when you close it)." : `Tick who is on **${escMd(team)}** (the menu sends your choice when you close it).`;
+  return {
+    content: `Found ${rows.length} player${rows.length === 1 ? "" : "s"} in **${escMd(ev.name)}**. ${what}${notes.length ? "\n" + notes.join(" ") : ""}`,
+    embeds: [],
+    components: [{ type: 1, components: [{
+      type: 3, custom_id: `${PICK}|${kind}|${ev.id}${team ? "|" + team : ""}`, min_values: 1, max_values: options.length,
+      placeholder: kind === "f" ? "Players to follow" : "Players on the team", options,
+    }] }],
+  };
+}
+
+/** A pick submitted from the menu (interactions.js routes `lv|…` ids here). */
+export async function liveComponent(it, deps) {
+  const pk = parseLiveId(it.data.custom_id);
+  if (!pk) return say("That menu has expired.");
+  const no = liveRefusal({ ...it, data: { options: [{ name: pk.kind === "f" ? "follow" : "team", options: pk.kind === "f" ? [] : [{ name: "save" }] }] } }, deps);
+  if (no) return no;
+  const picked = new Set((it.data.values || []).map(String));
+  const data = await apiFor(deps).event(pk.eventId);
+  if (!data || !data.event) return say(`I couldn't read event ${pk.eventId} from Ravensburger Play just now — pick again in a moment.`);
+  const ev = data.event;
+  const rows = (data.regs || []).filter((r) => picked.has(String(r[0])) && r[1]).slice(0, MAX_TEAM_MEMBERS);
+  if (!rows.length) return say("None of those players are registered in that event any more.");
+  try {
+    return pk.kind === "f" ? await followMany(it, ev, rows, deps) : await saveTeam(it, pk.team, ev, rows, deps);
+  } catch (e) {
+    if (e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01")) return say("Live tracking isn't switched on for this bot yet.");
+    throw e;
+  }
+}
+
+async function followMany(it, ev, rows, deps) {
+  if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
+  const mine = await deps.db.getService(T.follows, { select: "player_uid", channel_id: "eq." + it.channel_id, rph_event_id: "eq." + ev.id, limit: 100 });
+  const have = new Set(mine.map((r) => String(r.player_uid)));
+  const add = [], over = [];
+  for (const r of rows) {
+    if (have.has(String(r[0]))) continue;
+    if (have.size + add.length >= MAX_FOLLOWS_PER_EVENT) over.push(String(r[1])); else add.push(r);
+  }
+  if (add.length) {
+    await deps.db.upsert(T.follows, add.map((r) => ({
+      discord_user_id: String(userOf(it).id || ""), guild_id: String(it.guild_id), channel_id: String(it.channel_id),
+      rph_event_id: Number(ev.id), player_uid: Number(r[0]), player_handle: String(r[1]).slice(0, 80),
+    })), "channel_id,rph_event_id,player_uid");
+  }
+  const names = (rs) => rs.map((r) => escMd(String(Array.isArray(r) ? r[1] : r))).slice(0, 25).join(", ");
+  return { content: "", embeds: [{
+    title: `Following ${add.length} player${add.length === 1 ? "" : "s"}`, url: liveUrl(ev.id), color: BRAND_COLOR,
+    description: `<#${it.channel_id}> will get ${add.length ? names(add) : "no new players"} — table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`
+      + (rows.length - add.length - over.length ? `\nAlready following: ${rows.length - add.length - over.length}.` : "")
+      + (over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(over)}.` : ""),
+    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/live" },
+  }], components: [] };
+}
+
+// ── saved teams (migration 214) ──────────────────────────────────────────
+const teamsOf = (it, deps) => deps.db.getService(T.teams, { select: "id,name,name_key,created_by", guild_id: "eq." + it.guild_id, order: "id.asc", limit: 50 });
+const findTeam = (teams, name) => teams.find((t) => t.name_key === String(name || "").trim().toLowerCase());
+
+async function saveTeam(it, name, ev, rows, deps) {
+  if (!name || !TEAM_NAME_RE.test(name)) return say("A team name is 1 to 24 letters, numbers, spaces or . _ ' -");
+  const teams = await teamsOf(it, deps);
+  const mine = findTeam(teams, name);
+  if (!mine && teams.length >= MAX_TEAMS_PER_GUILD) return say(`This server already has ${MAX_TEAMS_PER_GUILD} teams — \`/live team delete\` one first.`);
+  if (mine && String(mine.created_by) !== String(userOf(it).id) && !canManage(it)) return say(`**${escMd(mine.name)}** was saved by someone else; only they, or someone who can manage channels, can change it.`);
+  const saved = await deps.db.upsert(T.teams, [{ guild_id: String(it.guild_id), name: mine ? mine.name : name, name_key: name.toLowerCase(), created_by: mine ? mine.created_by : String(userOf(it).id || "") }], "guild_id,name_key");
+  const id = (saved && saved[0] && saved[0].id) || (mine && mine.id);
+  await deps.db.del(T.members, { team_id: "eq." + id });
+  await deps.db.upsert(T.members, rows.slice(0, MAX_TEAM_MEMBERS).map((r) => ({ team_id: id, player_uid: Number(r[0]), player_handle: String(r[1]).slice(0, 80) })), "team_id,player_uid");
+  return { content: "", embeds: [{
+    title: `${mine ? "Updated" : "Saved"} team ${name}`, color: BRAND_COLOR,
+    description: `${rows.length} player${rows.length === 1 ? "" : "s"}: ${rows.map((r) => escMd(String(r[1]))).join(", ").slice(0, 1500)}\n\nPut it on an event with \`/live team watch\`: every member registered there is followed in that channel, and members who register later are added as they appear.`,
+    footer: { text: "Teams belong to this server · /live team list · packs.ink/live" },
+  }], components: [] };
+}
+
+async function teamSaveCmd(it, o, deps) {
+  const name = String(optVal(o, "name", "")).trim();
+  if (!TEAM_NAME_RE.test(name)) return say("A team name is 1 to 24 letters, numbers, spaces or . _ ' -");
+  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const ev = data.event;
+  const text = String(optVal(o, "players", "")).trim();
+  if (text) return pickerPayload({ kind: "s", ev, regs: data.regs || [], text, team: name });
+  // No names: the team is who this channel follows in that event.
+  const mine = await deps.db.getService(T.follows, { select: "player_uid,player_handle", channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id, order: "id.asc", limit: 100 });
+  if (!mine.length) return say("Say who is on the team with `players` (names or a team tag, separated by commas), or follow them in this channel first and save the team from that.");
+  return saveTeam(it, name, ev, mine.slice(0, MAX_TEAM_MEMBERS).map((f) => [f.player_uid, f.player_handle]), deps);
+}
+
+async function teamListCmd(it, deps) {
+  const teams = await teamsOf(it, deps);
+  if (!teams.length) return say("No teams saved in this server yet. `/live team save` makes one.");
+  const [members, watches] = await Promise.all([
+    deps.db.getService(T.members, { select: "team_id,player_handle", team_id: `in.(${teams.map((t) => t.id).join(",")})`, limit: 1000 }),
+    deps.db.getService(T.watches, { select: "team_id,rph_event_id", channel_id: "eq." + it.channel_id, limit: 50 }),
+  ]);
+  const fields = teams.slice(0, 10).map((t) => {
+    const ms = members.filter((m) => String(m.team_id) === String(t.id)).map((m) => escMd(m.player_handle));
+    const ws = watches.filter((w) => String(w.team_id) === String(t.id)).map((w) => w.rph_event_id);
+    return { name: `${t.name} · ${ms.length}`.slice(0, 250), value: (ms.join(", ").slice(0, 900) || "no players") + (ws.length ? `\nWatching here: event ${ws.join(", ")}` : ""), inline: false };
+  });
+  return { content: "", embeds: [{ title: "Teams in this server", color: BRAND_COLOR, fields, footer: { text: "/live team watch puts one on an event · packs.ink/live" } }], components: [] };
+}
+
+async function teamDeleteCmd(it, o, deps) {
+  const teams = await teamsOf(it, deps);
+  const t = findTeam(teams, optVal(o, "team", ""));
+  if (!t) return say(`This server has no team called “${escMd(String(optVal(o, "team", "")).slice(0, 40))}”. \`/live team list\` shows them.`);
+  if (String(t.created_by) !== String(userOf(it).id) && !canManage(it)) return say("Only the person who saved the team, or someone who can manage channels, can delete it.");
+  await deps.db.del(T.watches, { team_id: "eq." + t.id });
+  await deps.db.del(T.follows, { team_id: "eq." + t.id });
+  await deps.db.del(T.teams, { id: "eq." + t.id });
+  return say(`Deleted team **${escMd(t.name)}**, with the follows it added.`);
+}
+
+async function teamWatchCmd(it, o, deps) {
+  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const ev = data.event;
+  if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
+  const t = findTeam(await teamsOf(it, deps), optVal(o, "team", ""));
+  if (!t) return say(`This server has no team called “${escMd(String(optVal(o, "team", "")).slice(0, 40))}”. \`/live team list\` shows them.`);
+  const mine = await deps.db.getService(T.watches, { select: "team_id,rph_event_id", channel_id: "eq." + it.channel_id, limit: 50 });
+  if (!mine.some((w) => String(w.rph_event_id) === id && String(w.team_id) === String(t.id)) && mine.length >= MAX_WATCHES_PER_CHANNEL) {
+    return say(`This channel already watches ${MAX_WATCHES_PER_CHANNEL} teams — \`/live team unwatch\` one first.`);
+  }
+  const recap = !!optVal(o, "recap", true);
+  await deps.db.upsert(T.watches, [{
+    team_id: t.id, guild_id: String(it.guild_id), channel_id: String(it.channel_id), rph_event_id: Number(id),
+    options: { recap }, created_by: String(userOf(it).id || ""),
+  }], "channel_id,rph_event_id,team_id");
+  const [members, follows] = await Promise.all([
+    deps.db.getService(T.members, { select: "player_uid,player_handle", team_id: "eq." + t.id, limit: 100 }),
+    deps.db.getService(T.follows, { select: "player_uid", channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id, limit: 100 }),
+  ]);
+  const a = teamFollowRows({
+    regs: data.regs, members, have: new Set(follows.map((f) => String(f.player_uid))), eventId: id, channelId: it.channel_id,
+    guildId: it.guild_id, userId: userOf(it).id, teamId: t.id,
+  });
+  if (a.rows.length) await deps.db.insertIgnore(T.follows, a.rows, "channel_id,rph_event_id,player_uid");
+  const names = (xs) => xs.slice(0, 20).map((x) => escMd(String(x))).join(", ") + (xs.length > 20 ? ` and ${xs.length - 20} more` : "");
+  return { content: "", embeds: [{
+    title: `Watching team ${t.name}`, url: liveUrl(id), color: BRAND_COLOR,
+    description: `<#${it.channel_id}> follows ${a.inEvent} of ${members.length} players of **${escMd(t.name)}** in **${escMd(ev.name)}**`
+      + (a.rows.length ? ` (new: ${names(a.rows.map((r) => r.player_handle))})` : "") + "."
+      + (a.missing.length ? `\nNot registered yet: ${names(a.missing)} — they are followed as soon as they appear.` : "")
+      + (a.over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(a.over)}.` : "")
+      + `\n${recap ? "After each round the channel gets a recap: each player's result, who they lost to, record and rank." : "Round recaps are off."}`,
+    footer: { text: "Stop with /live team unwatch · names are the handles shown at the event · packs.ink/live" },
+  }], components: [] };
+}
+
+async function teamUnwatchCmd(it, o, deps) {
+  const id = parseEventRef(optVal(o, "event", ""));
+  if (!id) return noEvent(optVal(o, "event", ""));
+  const t = findTeam(await teamsOf(it, deps), optVal(o, "team", ""));
+  if (!t) return say(`This server has no team called “${escMd(String(optVal(o, "team", "")).slice(0, 40))}”.`);
+  const gone = await deps.db.del(T.watches, { channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id, team_id: "eq." + t.id });
+  if (!gone || !gone.length) return say(`**${escMd(t.name)}** wasn't being watched in event ${id} here.`);
+  const unfollowed = await deps.db.del(T.follows, { channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id, team_id: "eq." + t.id });
+  return say(`Stopped watching **${escMd(t.name)}** in event ${id}; ${unfollowed.length} follow${unfollowed.length === 1 ? "" : "s"} it added removed (players someone followed by hand stay).`);
 }
