@@ -69,8 +69,14 @@ drafts piled up: "most of the stories are wayy too long", "most need images",
   result, an event with a date or a real price move is. Check the official page
   first (disneylorcana.com/en/news): the Core ban of November 3 and the World
   Championship were never drafted because only our own diffs were read.
-- **Short.** A promo is a headline and one or two sentences in the Summary, with
-  no body. An event or product is about 60 to 110 words. The loader warns over
+- **A qualifier getting a date or a venue is not a story** (Zaven, 2026-12-22:
+  "just ensure its on caldendar and all details there"). It goes on the calendar,
+  with format, seats, fee, times, rounds and cut, prizes and the real venue in
+  `notes`, which visitors read: write it for them, never "auto-published" or
+  "proposed by". An entry window players must act on can be one story.
+- **Short, but it answers the obvious questions.** A promo is a headline, a
+  one-sentence Summary and one or two lines: how it is handed out, its number,
+  what differs from the normal card. An event or product is about 60 to 110 words. The loader warns over
   130. Plain headline, no numbers dump.
 - **A picture on every story**, first in the body, from `Logos/` or a host the
   CSP allows (`IMG_HOSTS`; the loader refuses others). The front page uses the

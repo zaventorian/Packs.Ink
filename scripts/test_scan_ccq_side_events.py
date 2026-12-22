@@ -45,5 +45,10 @@ for name in SIDE:
 for name in REAL:
     if s.to_row(ev(name)) is None:
         print("FAIL: real qualifier dropped:", name); fails += 1
+# A row that publishes itself carries the listing's details, not a note to us.
+row = s.to_row({**ev("Shop CCQ", cap=128), "gameplay_format": "Core Constructed", "cost_cents": 3500,
+                "currency": "USD", "full_address": "1 Main St\nX"})
+if not row["confirmed"] or row["notes"] != "Core Constructed, 128 seats, 35 USD. 1 Main St, X.":
+    print("FAIL: public notes:", row["confirmed"], row["notes"]); fails += 1
 print(f"{len(SIDE) + len(REAL) - fails}/{len(SIDE) + len(REAL)} ok")
 sys.exit(1 if fails else 0)

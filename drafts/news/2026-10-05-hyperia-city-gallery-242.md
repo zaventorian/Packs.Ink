@@ -15,6 +15,15 @@ tags: products
 
 There are also 18 Enchanteds and 18 Epics, three of each per ink. Prerelease weekend is October 16 to 18, 2026, with wide retail on October 23.
 
+The Enchanteds by ink:
+
+- **Amber:** Aurora, Miguel Rivera, Remember Me
+- **Amethyst:** Rapunzel, Merlin, Un Poco Loco
+- **Emerald:** Max Goof, Belle, Shere Khan
+- **Ruby:** Héctor Rivera, Pepita, Mulan
+- **Sapphire:** Thomas O'Malley, Ariel, Baymax
+- **Steel:** Marie, Tiana, Raya
+
 Source: [Disney Lorcana card gallery](https://cards.disneylorcana.com)
 
 ## Sources and what is not confirmed

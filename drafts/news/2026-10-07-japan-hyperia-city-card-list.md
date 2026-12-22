@@ -13,6 +13,8 @@ tags: products
 
 Japan's Curator's Library line grew too. It now lists 101 Whispers in the Well cards and 109 Winterspell cards, two sets that never had their own release there.
 
+The Japanese release falls on the same day the English set reaches game stores. On Packs.Ink, the Japan Core filter on the Cards page shows which cards are legal there.
+
 ## Sources and what is not confirmed
 
 - Counts are from Takara Tomy's card search, read October 7. The release date came from Japanese gaming press.

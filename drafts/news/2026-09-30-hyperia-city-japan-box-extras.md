@@ -15,6 +15,8 @@ tags: products
 
 The Japanese Minnie is numbered 17/P4. The English buy-a-box version is a separate printing, 4/RPH.
 
+You remove an ink drop counter to pay 1 ink, and it does not count as a card. The Japanese set goes on sale October 16, 2026.
+
 ## Sources and what is not confirmed
 
 - Numbers are read off the cards; the box contents are from Takara Tomy's box-bonus graphic.

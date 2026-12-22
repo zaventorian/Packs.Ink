@@ -2,7 +2,7 @@
  "ja": {
   "kicker": "予選",
   "title": "東京予選の864席は抽選で決定",
-  "dek": "2027年1月11日（月）に東京で開催されるChallenge Championship Qualifierの参加は抽選制です。応募は12月13日に締め切られました。",
+  "dek": "2027年1月11日（月）に東京で開催されるChallenge Championship Qualifierの参加は抽選制です。応募は12月13日に締め切られ、当選発表は15日の予定でした。",
   "body": [
    {
     "alt": "2027年チャレンジシーズンの日程（1月～5月）",
@@ -19,6 +19,10 @@
     "type": "p"
    },
    {
+    "type": "p",
+    "text": "フォーマットはコアで、1本勝負、制限時間25分です。スイスドロー最大9回戦のあと、決勝トーナメント3回戦を行います。参加費は3,500円で、参加者全員に「Mother Knows Best」のプロモ（ノーマル）が配られます。"
+   },
+   {
     "text": "[Card Box（主催者、日本語）](https://cardbox.nextone-iga.co.jp/event/dlc2027-2/)",
     "type": "src"
    }
@@ -27,7 +31,7 @@
  "de": {
   "kicker": "Qualifier",
   "title": "Qualifier in Tokio verlost seine 864 Plätze",
-  "dek": "Die Plätze beim Challenge Championship Qualifier in Tokio am Montag, 11. Januar 2027, werden verlost. Die Anmeldefrist endete am 13. Dezember.",
+  "dek": "Die Plätze beim Challenge Championship Qualifier in Tokio am Montag, 11. Januar 2027, werden verlost. Die Anmeldefrist endete am 13. Dezember, die Ergebnisse waren für den 15. angekündigt.",
   "body": [
    {
     "alt": "Zeitplan der Challenge-Saison 2027, Januar bis Mai",
@@ -44,6 +48,10 @@
     "type": "p"
    },
    {
+    "type": "p",
+    "text": "Gespielt wird Core in Einzelspielen von 25 Minuten: bis zu neun Runden Schweizer System, dann drei K.-o.-Runden. Die Teilnahme kostet 3.500 Yen, und alle erhalten eine Promo von Mother Knows Best ohne Foil."
+   },
+   {
     "text": "[Card Box, der Veranstalter (Japanisch)](https://cardbox.nextone-iga.co.jp/event/dlc2027-2/)",
     "type": "src"
    }
@@ -52,7 +60,7 @@
  "fr": {
   "kicker": "Qualificatif",
   "title": "Le qualificatif de Tokyo attribue ses 864 places par tirage au sort",
-  "dek": "L'entrée au Challenge Championship Qualifier de Tokyo, le lundi 11 janvier 2027, se fait par tirage au sort. Les candidatures ont pris fin le 13 décembre.",
+  "dek": "L'entrée au Challenge Championship Qualifier de Tokyo, le lundi 11 janvier 2027, se fait par tirage au sort. Les candidatures ont pris fin le 13 décembre, et les résultats étaient prévus le 15.",
   "body": [
    {
     "alt": "Calendrier de la saison Challenge 2027, janvier à mai",
@@ -69,6 +77,10 @@
     "type": "p"
    },
    {
+    "type": "p",
+    "text": "Le format est Core, en parties uniques de 25 minutes : jusqu'à neuf rondes suisses, puis trois tours à élimination directe. L'inscription coûte 3 500 yens, et chaque joueur reçoit une promo Mother Knows Best non foil."
+   },
+   {
     "text": "[Card Box, l'organisateur (en japonais)](https://cardbox.nextone-iga.co.jp/event/dlc2027-2/)",
     "type": "src"
    }
@@ -77,7 +89,7 @@
  "it": {
   "kicker": "Qualificatore",
   "title": "Il qualificatore di Tokyo assegna 864 posti a sorteggio",
-  "dek": "L'ingresso al Challenge Championship Qualifier di Tokyo di lunedì 11 gennaio 2027 è a sorteggio. Le richieste si sono chiuse il 13 dicembre.",
+  "dek": "L'ingresso al Challenge Championship Qualifier di Tokyo di lunedì 11 gennaio 2027 è a sorteggio. Le richieste si sono chiuse il 13 dicembre, con i risultati previsti per il 15.",
   "body": [
    {
     "alt": "Calendario della stagione Challenge 2027, da gennaio a maggio",
@@ -92,6 +104,10 @@
    {
     "text": "Si gioca al Tokyo Metropolitan Industrial Trade Center di Hamamatsucho. Alla quarta sconfitta nei turni alla svizzera si viene ritirati automaticamente, e bisogna mostrare all'avversario gli inchiostri del proprio mazzo.",
     "type": "p"
+   },
+   {
+    "type": "p",
+    "text": "Il formato è Core, in partite singole da 25 minuti: fino a nove turni alla svizzera, poi tre turni a eliminazione diretta. L'iscrizione costa 3.500 yen e ogni giocatore riceve una promo Mother Knows Best non foil."
    },
    {
     "text": "[Card Box, l'organizzatore (in giapponese)](https://cardbox.nextone-iga.co.jp/event/dlc2027-2/)",
