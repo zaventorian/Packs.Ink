@@ -30,6 +30,20 @@ export async function search(q, limit = 20, sbRpc) {
     : [];
 }
 
+/** One DLC season: board and events, see supabase/219_rph_standings_and_find.sql. */
+export async function standings(n, sbRpc) {
+  const d = await sbRpc("circuit_standings", { p_season: n });
+  if (!d || !Array.isArray(d.leaders)) throw new Error("circuit_standings: no answer");
+  return d;
+}
+
+/** Players and events for the search box: {players: [...], events: [...]}. */
+export async function find(q, sbRpc) {
+  const d = await sbRpc("rph_find", { p_q: q });
+  if (!d || !Array.isArray(d.players)) throw new Error("rph_find: no answer");
+  return d;
+}
+
 /** Circuit season from..to (ISO dates): leaders + events, see supabase/215_rph_season.sql. */
 export async function season(from, to, sbRpc) {
   const d = await sbRpc("circuit_season", { p_from: from, p_to: to });

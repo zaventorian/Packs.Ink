@@ -144,7 +144,11 @@ export function buildModel(data) {
       if (c.pair) p.pair = c.pair;
       p.archetype = c.archetype;
     }
-    p.dropped = /DROP/i.test(p.status || "");
+    // The Play Hub marks people who leave after their last round as dropped too (the runner-up of
+    // Tampa's Main Event 1 was). Someone who sat down for the last Swiss round didn't drop.
+    const lastSwiss = swissRounds[swissRounds.length - 1];
+    const sawItOut = lastSwiss && lastSwiss.status === "COMPLETE" && swissRounds.length >= swissPlanned && p.hist.some(h => h.g === lastSwiss.g);
+    p.dropped = /DROP/i.test(p.status || "") && !sawItOut;
   }
   // Round-1 no-shows: lost round 1 and never paired again once round 2 exists (as refresh.py).
   // A PENDING later pairing counts as paired: filtering pending rows out flagged everyone who
@@ -447,9 +451,13 @@ export function recordBuckets(model) {
   return [0, 1, 2, 3, 4].map(k => ({ losses: k, label: k === 4 ? "X-4+" : `X-${k}`, n: b.get(k) || 0 }));
 }
 
-/** Players with no losses (draws allowed), in standings order. */
-export function undefeated(model) {
-  return model.standings.filter(s => s.l === 0 && s.played > 0 && !model.players.get(s.uid).dropped);
+/** Players with no losses (draws allowed) who played every finished Swiss round, in standings order. */
+export function undefeated(model, standings = model.standings) {
+  // `standings` can be an earlier round's, so never ask for more rounds than anyone in it has.
+  const done = model.lastCompleteSwiss ? model.swissRounds.indexOf(model.lastCompleteSwiss) + 1 : 0;
+  const rounds = Math.min(done, standings.reduce((n, s) => Math.max(n, s.played), 0));
+  // Without the round count, someone who drew round 1 and left stayed "undefeated" at 0-0-1.
+  return standings.filter(s => s.l === 0 && s.played > 0 && s.played >= rounds && !(model.players.get(s.uid) || {}).dropped);
 }
 
 /** Best Swiss finisher of each ink pair (the "best of" ink pair prize). */

@@ -2,9 +2,9 @@
 // (newest first: {id, date, name, city, state, country, players, tier, w, l, d, place}).
 // Pure, so the page, the dev server and the tests share one definition.
 //
-// Circuit = the events eLorcana tracks (Worlds, championships, DLCs, CCQs); Other = Set
-// Championships and other big events (see live/profile_tier.json for which events are on
-// profiles at all).
+// Circuit = the events eLorcana rates (categoryOf in live/circuit.mjs); Other = everything else on
+// profiles (see live/profile_tier.json for which events those are).
+import { categoryOf } from "./circuit.mjs";
 export const CIRCUIT = new Set(["worlds", "championship", "dlc", "ccq"]);
 export const TIER_LABEL = { worlds: "Worlds", championship: "Championship", dlc: "DLC", ccq: "CCQ", setchamp: "Set Championship", major: "Big event" };
 const TIER_ORDER = ["worlds", "championship", "dlc", "ccq", "setchamp", "major"];
@@ -74,13 +74,13 @@ function fillMonths(months) {
 
 /** Everything the profile page shows, from one player's event list (newest first). */
 export function profileStats(events) {
-  const circuitEv = events.filter(e => CIRCUIT.has(e.tier));
-  const otherEv = events.filter(e => !CIRCUIT.has(e.tier));
+  const circuitEv = events.filter(e => categoryOf(e) === "circuit");
+  const otherEv = events.filter(e => categoryOf(e) !== "circuit");
   const months = new Map();
   for (const e of events) {
     const ym = String(e.date).slice(0, 7);
     const m = months.get(ym) || { ym, events: 0, w: 0, l: 0, d: 0, circuit: 0 };
-    m.events++; m.w += e.w || 0; m.l += e.l || 0; m.d += e.d || 0; if (CIRCUIT.has(e.tier)) m.circuit++;
+    m.events++; m.w += e.w || 0; m.l += e.l || 0; m.d += e.d || 0; if (categoryOf(e) === "circuit") m.circuit++;
     months.set(ym, m);
   }
   const count = key => {
@@ -89,7 +89,7 @@ export function profileStats(events) {
     return [...c].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   };
   // Trophy case: every Top 8 at a circuit event, and every win anywhere on the profile.
-  const trophies = events.filter(e => e.place > 0 && (e.place === 1 || (CIRCUIT.has(e.tier) && e.place <= 8)))
+  const trophies = events.filter(e => e.place > 0 && (e.place === 1 || (categoryOf(e) === "circuit" && e.place <= 8)))
     .sort((a, b) => a.place - b.place || (a.date < b.date ? 1 : -1));
   // Longest run of consecutive circuit events finishing in the top quarter of the field.
   let run = 0, bestRun = 0;

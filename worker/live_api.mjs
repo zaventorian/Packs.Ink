@@ -9,9 +9,11 @@
 // Player profiles (/live-api/player/<uid>, /live-api/players?q=) read Supabase through
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
-// gates /live-api/season?from=&to= (the Season hub), cached an hour per (from, to).
+// gates /live-api/standings?season=N (one DLC season) and /live-api/find?q= (players + events).
+// /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h, season } from "./live_profiles.mjs";
+import { profile, search, h2h, season, standings, find } from "./live_profiles.mjs";
+import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
 import { pklistsRoute, loadPkLists } from "../live/pklists.mjs";
@@ -43,7 +45,7 @@ function reply(body, status, ttl, keep = ttl) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${keep}`,
-      "X-Live-Fresh-Until": String(Date.now() + ttl * 1000) },
+      "X-Live-Fresh-Until": String(Date.now() + ttl * 1000), ...(keep > ttl ? { "X-Live-Swr": "1" } : {}) },
   });
 }
 
@@ -52,14 +54,20 @@ function toClient(res) {
   const out = new Response(res.body, res);
   out.headers.set("Cache-Control", "no-cache");
   out.headers.set("X-Live-Fresh-Until", "");
+  out.headers.delete("X-Live-Swr");
   return out;
 }
 
 // The hub's lists walk many Play Hub pages (6-10 s cold on 12/20). Past their TTL the edge
 // keeps answering with the last copy, for up to `keep`, while one background fetch replaces it,
 // so nobody waits on the walk once a colo has a copy. Event and round data are not in here: a
-// page polls those every 30 s and must not be handed a stale round twice.
+// page polls those every 30 s and must not be handed a stale round twice. The exception is what
+// rph.mjs calls finished (an hour's TTL): that is kept a week, or an old DLC took 2-4 s to open
+// for the first visitor of every hour.
+const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
+
+const isDb = p => /^\/live-api\/(season|standings|players|find)$/.test(p);
 
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
@@ -73,7 +81,9 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const kp = pklistsRoute(url.pathname, url.searchParams);
   const sm = url.pathname === "/live-api/season" ? seasonDates(url.searchParams.get("from"), url.searchParams.get("to")) : null;
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
-  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || sm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  const sn = url.pathname === "/live-api/standings" ? seasonByN(url.searchParams.get("season")) : null;
+  if (url.pathname === "/live-api/standings" && !sn) return toClient(reply({ error: 400 }, 400, 300));
+  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
@@ -82,14 +92,15 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
   if (kp) canon.searchParams.set("date", kp.date);
   if (sm) { canon.searchParams.set("from", sm.from); canon.searchParams.set("to", sm.to); }
-  if (url.pathname === "/live-api/players") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
+  if (sn) canon.searchParams.set("season", String(sn.n));
+  if (url.pathname === "/live-api/players" || url.pathname === "/live-api/find") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);
   if (hit) {
     // No stamp (if the edge ever dropped the header) counts as fresh: the safe way to fail is
     // plain TTL expiry, not a background refresh on every request.
     const fresh = Number(hit.headers.get("X-Live-Fresh-Until")) || Infinity;
-    if (!(r && STALE_OK[r.kind]) || Date.now() < fresh) return toClient(hit);
+    if (!hit.headers.get("X-Live-Swr") || Date.now() < fresh) return toClient(hit);
     // Stale but allowed: answer now, refresh behind it. The stale copy is re-stamped fresh for
     // a minute first, so a burst of visitors starts one refresh, not one each.
     const bump = new Response(hit.clone().body, hit);
@@ -121,11 +132,13 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
   }
-  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
+  if (pm || hm || isDb(url.pathname)) {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
       if (url.pathname === "/live-api/season") {
         res = reply(await season(canon.searchParams.get("from"), canon.searchParams.get("to"), sbRpc), 200, 3600);
+      } else if (url.pathname === "/live-api/standings") {
+        res = reply(await standings(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
       } else if (hm) {
         if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
         res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);
@@ -135,7 +148,8 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       } else {
         const q = canon.searchParams.get("q");
         if (q.length < 2 || q.length > 40) return reply({ error: 400 }, 400, 300);
-        res = reply({ v: 1, q, players: await search(q, 20, sbRpc) }, 200, 600);
+        res = url.pathname === "/live-api/find" ? reply({ v: 1, q, ...(await find(q, sbRpc)) }, 200, 3600)
+          : reply({ v: 1, q, players: await search(q, 20, sbRpc) }, 200, 600);
       }
     } catch {
       return reply({ error: 502 }, 502, 0);
@@ -149,7 +163,7 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
     const status = out.body && out.body.error ? (out.body.error === 404 ? 404 : 502) : 200;
-    res = reply(out.body, status, out.ttl, status === 200 && STALE_OK[r.kind] ? STALE_OK[r.kind] : out.ttl);
+    res = reply(out.body, status, out.ttl, status !== 200 ? out.ttl : STALE_OK[r.kind] || ((r.kind === "event" || r.kind === "round") && out.ttl >= 3600 ? DONE_KEEP : out.ttl));
   }
   return res;
 }

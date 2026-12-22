@@ -1,4 +1,6 @@
-# Live events (`/live`) — built 2026-12-20 overnight, NOT shipped
+# Live events (`/live`)
+
+Live since v582 (2026-12-21). The v586 section below wins wherever an older section disagrees.
 
 Live coverage of ANY Ravensburger Play Hub Lorcana event: pairings, standings with the Play
 Hub's exact tiebreakers, cut and Day 2 odds with a what-if, meta by ink pair and by deck,
@@ -9,6 +11,24 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
+
+## v586: part of the site, not its own page (2026-12-21)
+
+Zaven's review of v585: "lots of data but no good way to use it". What changed, and the rules to keep:
+
+- **It is a view of the app.** `LiveView` in Index.html (Decks > Events & Players) imports `live/app.mjs` on first use and calls `mount(el, {sb, user})`; `unmount()` stops polling, the odds worker, listeners, toasts and any open card. `live.html` is gone. CSS is `live/live.css`, every class `lv-`, every colour a styles.css token. Text inside app.mjs is English only; the tab, title and error state are translated.
+- **`live/circuit.mjs` is the one place that says what an event is.** Circuit = what eLorcana rates (Worlds, championships, DLCs, CCQs; not last chance qualifiers). Set Championships are their own category. Everything else is folded away. Also: season (DLC Season 2 or 3, never "last 12 months"), real place and title for tour stops (the Play Hub gives the ORGANISER's address), and the score. **Add each new DLC's event ids to `STOPS`** or it shows its Play Hub name and the organiser's city. No Season 1 data exists. ASSUMPTION: Worlds 2026 closes Season 2.
+- **Score, not Top 8 counts.** One finish = log2(players / place), doubled when everyone had to qualify; a season = the best five. Same rule in `supabase/219` and circuit.mjs; `live/tools/check_219_pglite.mjs <pglite folder>` diffs the two on every event and result (about 40 s). Run it after touching either.
+- **219 must be applied before the deploy**: `circuit_standings` (home + season) and `rph_find` (search box). Without them those parts show an error line.
+- **Home** leads with big live events only (64+ players or a tour stop), you, the season's stops, the last stop's Top 8s, leaders. Store events sit behind a link (`?v=now`).
+- **"This is me"** is a default display, not an edit right: `packsink:live:me` on the device, `live_me` in the account's own metadata when signed in.
+- **First paint**: `/event` alone draws the header and final places; rounds fill in after. Finished events are kept a week at the edge and refreshed behind the answer.
+- **Cards** live inside the page's element and `render()` drops one whenever the URL no longer asks for it. Before, the Profile link left a card that could not be closed.
+- **Undefeated** needs every finished Swiss round played (0-0-1 and gone used to count). **Dropped** ignores the Play Hub's flag when the player sat down for the last Swiss round.
+- **Season data expires** (`keep()` in app.mjs: 1 min for what's live, 30 for standings and profiles) and refreshes behind what is on screen. A round that fails to load shows a line and retries; it never passes as complete standings.
+- **China and Japan stops aren't on the Play Hub.** A finished stop with nothing there links to its Tournaments page when we have one (Nanjing), else says "No results here" (Kobe).
+- Phones: no `.lv-tw` table may scroll sideways except the matchup grid. Check with decklists loaded: junk lists with five or six inks once pushed Share and Win % off screen.
+- Tests: `scripts/test_live_circuit.mjs` plus the four older live ones.
 
 ## Test it locally (no deploy, no database)
 
@@ -46,7 +66,7 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 |---|---|---|
 | Play Hub → slim JSON, routes, TTLs | `live/rph.mjs` | Shared by the Worker, the dev server and the bot. Account names (`user.best_identifier`) are dropped here; only the event handle leaves. |
 | Standings / odds / meta engine | `live/engine.mjs` | Pure. Tiebreakers checked exact against the Play Hub on 7 events (floor 0.33, byes, "no opponent" = played loss). Top 32 identical in order on all 7. |
-| Page | `live.html` + `live/app.mjs` | Standalone like /swiss (no React, no i18n yet). Every view is a query on `/live`, so it works as a Workers Assets pretty URL with no route. |
+| Page | `live/app.mjs` + `live/live.css`, mounted by `LiveView` in Index.html | No React inside. Every view is a query on `/live`, so it works as a Workers Assets pretty URL with no route. |
 | Cut odds off the main thread | `live/odds_worker.mjs` | ~1 s per 400 runs for 1,500 players on a laptop; 250 runs above 800 players. |
 | Edge-cached API | `worker/live_api.mjs` | `/live-api/*` in `worker/index.js`. One RPH fetch per canonical URL per TTL per colo: running round 15 s, event 30 s, finished round 1 h, decklist 7 d. Keys are rebuilt from what the route reads, so junk query strings can't bust the cache. Errors are not cached, and a round or roster with a failed page is an error (502), never a short "complete" answer. Hub lists (`now`, `upcoming`, `recent`, `search`) are served stale-while-revalidate: past their TTL the last copy answers and one background fetch replaces it. The stored copy carries `Cache-Control: public, max-age=<keep>` plus `X-Live-Fresh-Until`; browsers get `no-cache`. |
 | "Live now" | `isRunning()` in `live/rph.mjs` | RPH's `inProgress` is not "running": stores leave events open for days (two thirds of the list on 12/20). Running = started in the last 4 days AND (started in the last 4 h, or round clock / update stamp in the last 4 h, or between phases, e.g. a DLC overnight before Day 2, within 2 days of the start). RPH carries no Day 2 date (`day_2_start_datetime` null, `number_of_days` 1 even for DLCs). |
@@ -82,7 +102,7 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    is deleted by hand. Read "Decisions" first: **applying 213
    and loading is what publishes the data**, not the flag (see there).
 6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
-   over all of them): `/live` pretty URL with a `live/` folder beside `live.html`; `.mjs`
+   over all of them): `/live` pretty URL with a `live/` folder beside `live.html` (gone since v586: `/live` is now an app route like `/decks`); `.mjs`
    served as JavaScript under `nosniff`; `_headers` applying on `/live`; `/live-api/*` reaching
    the Worker; `/rph-img/<sha1>.webp`. And whether the bot Worker can fetch
    `packs.ink/live-api` (same-zone Worker-to-Worker fetches can be refused; a service binding
@@ -106,7 +126,7 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
 
 Work split three ways, all local, nothing pushed or applied:
 - **`live/events`** (this branch): emoji out of /live (`scripts/test_no_emoji.mjs` now covers
-  `live.html` and `live/*.mjs`; inline glyphs are the site's own paths via `glyph()` in app.mjs);
+  `live/*.mjs`; inline glyphs are the site's own paths via `glyph()` in app.mjs);
   a compact hero on every tab but Event; bye rows show no table; QF/SF/F in narrow columns;
   Tournaments page links to `/live` and `/live?v=season` (ja/de/fr/it); the Season hub (below);
   **Packs.Ink lists in /live** (`live/pklists.mjs`, `/live-api/pklists?date=`): the event is
@@ -180,7 +200,7 @@ on prod: profile of the busiest player 0.18 s, head-to-head 0.02 s, search "ma" 
 
 | Their feature | Ours |
 |---|---|
-| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; "Live now", "Coming up", "Recent big events"; "Same weekend at <store>" lists every other event of a DLC weekend automatically |
+| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; search (tour stops answer by their real names, "tampa main event"), the season's stops on the home page; chips for the weekend's other events |
 | Round clock, reported x/y, Live/Paused | Same, plus a progress bar, round label with Day 1/Day 2 |
 | Pairings with search, your tables first | Same, plus feature-match ★, records before the round, every round of the bracket |
 | Standings from the Play Hub (lag) | Our own standings from each reported result with the Play Hub's tiebreakers (OMW/GW/OGW shown), ahead of the Play Hub's page; Day 2 and cut lines drawn; CSV download |
@@ -198,15 +218,6 @@ on prod: profile of the busiest player 0.18 s, head-to-head 0.02 s, search "ma" 
 | Side-event list per weekend | "Side events · N" chip → the whole weekend by day, with live / final state and players by format |
 | Beacons with player names, no consent | None |
 | Known bugs there (dead deck card, Top 8 games in Swiss stats, three loss rules, name collisions, `players: 1`) | Not present; each has a guard in the code or a test |
-
-## Layout (12/20 restyle)
-
-- Open sections instead of boxed cards: gold small-caps headings on a hairline, subtitle on the right (`.lv-hs`). A gradient hero holds status, the event-type pill, the short title, date/store/format, the round clock, weekend chips (Main 1 / Main 2 / CCQ / Side events) and a progress bar.
-- Navigation: a bottom bar on phones (Event, Pairings, a raised Following orb with a count badge, Standings, Meta, Top cut), a left rail from 900px. Hidden on the hub, profiles and while loading. Top cut appears once there are cut rounds or the Swiss is over with a known cut size.
-- Pairings and Standings share a round stepper (Swiss rounds, a "Day 2" marker, QF/SF/F). Standings after a past round: `r=`. Once a cut starts, Standings and the Event mini table use the final order (`finalOrder`): cut wins, then still alive, then Swiss seed; the Play Hub's own places when the event is finished.
-- Meta is one tab with Field / Matchups / Cards. Old links still work: `t=matchups` → Meta · Matchups, `t=decks` → Meta · Cards.
-- Initials avatars tinted by the player's two inks. No photos or flags (person-level data stays out).
-- Engine additions, tested in `scripts/test_live_engine.mjs`: `finalOrder` (the computed Top 8 equals the Play Hub's places on the Tampa CCQ), `titleOdds` (coin flips per remaining cut round; 1/2, 1/4, 1/4 mid-semis), `deckSummary`.
 
 ## Going in (paper meta), 12/21
 
@@ -306,7 +317,7 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
 - **Refresh**: refresh the sqlite (`python Duels/meta/rph_db/rph_db.py list` then `fetch`), then `python scripts/load_rph_profiles.py` (dry run: counts and masked samples), then `--commit` (service key from `scripts/.env`). First time: apply `supabase/213_rph_profiles.sql` first. Not scheduled.
 - **Test**: `node scripts/test_live_profiles.mjs` (real-data checks skip with a note when the sqlite is absent).
 
-## Season hub
+## Season hub (before v586: date windows. The page now uses `/live-api/standings?season=N`; `/season` stays for old tabs)
 
 `/live?v=season` (`&s=12m|<year>|all`, default 12m): the "go back and analyse" view, next to the live one; a Live / Season switch sits at the top of the hub and of this page (no bottom nav).
 
