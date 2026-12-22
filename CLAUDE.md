@@ -88,6 +88,7 @@ Guards: `scripts/test_live_circuit.mjs`, `scripts/test_live_engine.mjs`, `script
 - `/rph-img/` proxies Play Hub card art in ONE exact shape (`RPH_IMG_RE`); never widen it to a prefix match, or it proxies any Google Cloud Storage bucket.
 - `sw.js` must keep bypassing `/live-api/` (its same-origin branch is cache-first).
 - Profiles stay off unless `LIVE_PROFILES = "1"`: turning them on is Zaven's privacy call.
+- `/live?v=qualified` reads a hand-kept event list, `live/qualify.mjs`: add each new CCQ / DLC there.
 
 ## Native app (Capacitor) — groundwork 2026-07-17
 

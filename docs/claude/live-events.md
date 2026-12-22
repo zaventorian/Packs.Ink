@@ -12,7 +12,19 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v591: the hub (2026-12-21, built, not shipped)
+## v592: "Compete" (2026-12-22, built, not shipped)
+
+Zaven's review of v591: the button was huge, the name wrong, too much text, and he couldn't find qualified players, decklists or Live. Where this disagrees with a section below, this wins.
+
+- **Name and nav**: an ordinary nav chip, **Compete**, in row 1 after Decks. No big button, no phone bar, no subtext. The path stays `/live`. Row 1 has five chips, so they are narrower on phones (styles.css, `.tabs-row:first-child`).
+- **Tabs**: Home / Live (`?v=now`, green dot while a big event is on) / Meta / Decks (`?v=decks`) / Events / Players. Players has two views: Standings (`?v=season`) and Qualified players (`?v=qualified`).
+- **Decks**: one tile per archetype. A deck page has a tab per version (`&a=Songs`): the standard list as the site's deck image, card by card (Core 90%+, Flex, Also played), then its Top 8 lists. Counts come from `archetype_card_counts` (**220 must be applied**). A deck needs 20 lists.
+- **Meta chart**: popularity against win rate. Marks that would overlap step apart; a dot keeps the true spot.
+- **Qualified, Season 2** is who PLAYED each championship (the event's own roster), not an invite list. Season 3 is `/live-api/qualified` (**221 must be applied**).
+- **Calendar links**: `calendarEventId(ev)` in `live/qualify.mjs` turns a calendar row into its Play Hub event (own `event_id`, else `STOPS` / `EVENTS` by date and place). The calendar's event window then shows "Results and standings" or "Event page". No match (Kobe, Osaka, Nanjing, Beijing) means no button. **A new DLC in `STOPS` or CCQ in `EVENTS` gets its link by itself.**
+- **Timeline** on Events is the calendar's own `CalendarTimelineView` (`LiveTimeline` in Index.html, slot `#lvTimeline`), DLCs only until "Show CCQs" is ticked. An event opens its page here, or the calendar window when it has none.
+
+## v591: the hub (2026-12-21, live since 12/22)
 
 Four parts: **Home**, **Meta** (`?v=meta`), **Events** (`?v=events&s=N`: the tour, circuit events), **Players** (`?v=season&s=N`: standings), plus My page. An ink pair's own page is `?v=deck&k=amber-emerald`; every pair name in the section links to it (`deckLink`), and search finds it by ink, colour or deck name.
 
@@ -352,3 +364,13 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
 - `SEQ` = the players in the list the window was opened from; previous/next and the arrow keys step through it with `replaceState`, so one Back still closes.
 - A deck with no named archetype shows its ink pair, nothing else (no ", other"). "Most played" on the overview is always the ink pair.
 - Lists kept as "Real Name (Handle)" (Indianapolis) match on either part; two entrants on one handle: the list goes to the one whose finish it names (`matchPlayers`). Known gap: Dortmund's 16 lists carry real names only, so 14 stay unmatched; never guess a person from a place.
+
+## Qualified players (2026-12-21)
+
+`/live?v=qualified` (`&rg=worlds|na|eu|asia|oce|jp|cn`): who earned a championship invite in the 2026-27 season, and where. Also gold "Qualified: <region>" pills on player profiles.
+
+- **`live/qualify.mjs` is the list**: every event that hands out invites, its region and rule. It is hand-kept on purpose. Tier + date would let in side events (Sevilla's "PARALELO", 35 players; "Saturday Afternoon CCQ") and get regions wrong (the Play Hub's country is the organiser's: DLC London says BE).
+- **⚠ After each CCQ / DLC, add its line there and move `UPDATED`.** Nothing does it automatically. No Play Hub results (Japan, China, Paisley, Mexico City, Ridgecrest, Taipei)? Give the tracker's winners as the 6th entry; they show by name only and are never matched to a profile. Once the Play Hub has results for an id, those win over the 6th entry.
+- **Rules are unofficial.** No official page was found (12/21); they follow Lorcana Player's season tracker. ME1 = Top 32 + everyone level on points with 32nd (Tampa 52, London 38); ME2 = Top 8, no ties; CCQ = winner, but some invite both finalists (rule `final2`: Iconic Tour, Lorca-Breizh), so check the tracker's row for "also invited" and the Play Hub description when adding one; Bangkok = Top 16; Brisbane = Top 8; Osaka = 4 block winners; an ME1 / Asian DLC winner also goes to Worlds. Nanjing's and Kobe's cut goes deeper than the one name we have ("winner only").
+- **Pass-downs are not tracked**, so the numbers are invites earned, not seats.
+- **Data**: `circuit_invites(p_events)` (`supabase/221`) returns the finishers inside each cut; `buildQualified()` turns them into players. Local twin: `qualified()` in `live/profiles_local.mjs`. Route `/live-api/qualified`, behind `LIVE_PROFILES`, no parameters, 1 h at the edge. Until 221 is applied it answers 502 and the page says it couldn't load.

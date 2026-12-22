@@ -447,27 +447,6 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
   border-color:var(--accent);}
 .nav-tab-icon{display:inline-flex;align-items:center;justify-content:center;
   width:20px;height:20px;line-height:0;}
-/* Competitive (/live): one big button beside both rows, as tall as the two of them. ≤860px it is a
-   full-width bar under the nav instead (App's liveAsBar). */
-.nav-live{align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  min-width:122px;box-sizing:border-box;padding:8px 14px;text-decoration:none;color:var(--accent);
-  background:var(--accent-glow);border:1px solid var(--border-accent);border-radius:10px;transition:border-color 0.12s;}
-.nav-live:hover,.nav-live.active{border-color:var(--accent);}
-.nav-live.active{box-shadow:inset 0 0 0 1px var(--accent);}
-.nav-live-icon{display:inline-flex;line-height:0;}
-.nav-live-icon svg{width:30px;height:30px;}
-.nav-live-text{display:flex;flex-direction:column;align-items:center;gap:3px;}
-.nav-live-text b{font:700 16px/1 'Cinzel',serif;}
-.nav-live-text span{font:600 11px/1.15 'Nunito Sans',sans-serif;color:var(--text-dim);max-width:112px;text-align:center;}
-.nav-live--bar{flex-direction:row;gap:10px;min-height:46px;margin:0 0 1rem;padding:6px 14px;}
-.nav-live--bar .nav-live-icon svg{width:24px;height:24px;}
-.nav-live--bar .nav-live-text{flex-direction:row;align-items:baseline;gap:9px;min-width:0;}
-.nav-live--bar .nav-live-text span{font-size:13px;max-width:none;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;}
-@media (min-width:861px){
-  /* The button sits against the chips, so the slack goes after it, not inside .tabs. */
-  .tabs{flex:0 1 auto;}
-  .top-nav-right{margin-left:auto;}
-}
 .nav-tab-icon svg{display:block;}
 /* BETA flag on the Scan tab. Absolutely positioned over the icon so it adds
    no layout width: .tabs is a horizontal scroller on mobile, where an inline
@@ -718,6 +697,7 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
      line at this width and stay on one line. Tab heights even out via
      align-items:stretch on .tabs-grid. */
   .nav-tab{min-width:46px;padding:3px 4px 2px;gap:1px;}
+  .tabs-row:first-child .nav-tab{min-width:38px;padding-left:2px;padding-right:2px;} /* five chips here: Scan was cut off at 375px */
   .nav-tab-icon{width:16px;height:16px;}
   .nav-tab-icon svg{width:14px;height:14px;}
   /* max-width:66px is wide enough that single-word 10-char labels like
@@ -6714,6 +6694,23 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 .tmeta-bar i{display:block;height:100%;background:var(--accent);min-width:2px;}
 .tmeta-pct{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;}
 .tmeta-n,.tmeta-best{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Average lists: the panel under an archetype's row. */
+.tmeta-row.active{border-color:var(--accent);}
+.tavg-panel{padding:10px 12px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);margin:0 0 6px;}
+.tavg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;margin:0 0 6px;}
+.tavg-bar .muted{flex:1 1 220px;}
+.tavg-bar button{font-size:12px;padding:6px 12px;}
+.tavg-cols{columns:270px 3;column-gap:22px;}
+.tavg-cols section{margin:0 0 8px;}
+.tavg-cols h4{margin:8px 0 3px;font-size:12px;break-after:avoid;}
+.tavg-cols ul{list-style:none;margin:0;padding:0;}
+.tavg-cols li{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.55;break-inside:avoid;}
+.tavg-qty{flex:0 0 12px;text-align:right;font-variant-numeric:tabular-nums;}
+.tavg-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tavg-num{flex:0 0 34px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;}
+.tavg-num + .tavg-num{flex-basis:24px;}
+.tavg-foot{font-size:12px;margin-top:4px;}
+@media (max-width:640px){.tavg-bar .muted{flex-basis:100%;}}
 .tcards{display:flex;flex-direction:column;gap:4px;}
 .tcards-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;}
 .tcards-q{flex:1 1 180px;max-width:280px;padding:6px 10px;font-size:13px;}

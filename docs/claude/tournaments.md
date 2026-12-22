@@ -27,3 +27,15 @@ Admin-gated bulk-upload. N player rows → N public decks linked to tournament. 
 - **Home Tournament Results banner.** Top 8 decks for each of the 4 most-recent non-empty events, newest first. **ONE mount site as of 2026-08-04** — it's a configurable home panel (`tournaments`, default column `left`) like every other, so there is no breakpoint-dependent mount and no `useMaxWidth` / `isNarrow` gate any more. Always rendered `collapsible`, so the `home-feed-collapse-btn` chevron works on desktop too; state persists in `packsink:home:tourneyCollapsed`. List caps at `max-height:560px`, dropping to 340px at ≤1100px where the panel is half a column wide.
   - The dead `.home-tourney-col` / `.home-tourney-col--desktop` wrapper classes and the `chaseStyleTitle` mobile styling are gone; the modifier class is now `.home-feed--tourney` (was `--tourney-mobile`, which stopped being true once the desktop mount used it too).
   - **Two earlier side-by-side attempts were ripped out** (`ChaseRowWithTourney`, pairing it with Rare–Legendary in a 2-col mobile grid height-locked via `position:absolute;inset:0`). The current pairing is NOT that: it's a plain `grid-template-columns:repeat(2,minmax(0,1fr))` with `align-items:start` on `.home-left-col` at ≤1100px, so Following and Tournament Results sit at their natural heights with nothing absolutely positioned. Falls back to one panel per row at ≤360px. If you touch it, keep it height-lock-free — that's what broke both predecessors.
+
+## Average lists (2026-12-21)
+
+Decks > Tournaments > **Average lists**: one 60-card list per archetype, built from our own tournament lists.
+
+- **Method** = Karsten's aggregate deck (`averageDeck`): each copy is its own slot, scored by how many decks run at least that many copies; the best 60 slots are the list. Always 60 cards, never over a copy limit. Do not replace it with rounded averages: those don't add up to 60.
+- **Counting is server-side**: `archetype_card_counts(p_rules, p_from, p_to)` (`supabase/220`, ~0.3 s on 2,052 lists; anon has 3 s). The page passes `TOURNEY_ARCHETYPES.rules`, so the rules still live in one place. It returns ONE jsonb value on purpose: as rows it would be cut at PostgREST's 1,000-row cap.
+- **Window** opens on the newest Core ban (`BANNED_CARDS.core`) or the archetype rules' `since`, whichever is later, and closes at the rules' `until`. A new ban therefore restarts the lists, and a new set needs new rules before anything shows.
+- **Unlabelled decks get no list.** Never average by ink pair: Amethyst/Steel, Amber/Steel and Amber/Ruby hold several different decks.
+- **Share** counts only events where we hold 75%+ of the lists; top-8 imports would skew it. It is mostly DLC Tampa ME1 for now (1,388 of 1,768).
+- Rows need 20 decks (`AVG_LIST_MIN_DECKS`).
+- **Guard**: `scripts/test_average_lists.mjs`; `--live` recounts every real list with the page's own classifier and compares it with the RPC (3 s). Run it after changing the rules or 220.

@@ -11,9 +11,10 @@
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
 // gates /live-api/standings?season=N (one DLC season) and /live-api/find?q= (players + events).
 // /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
+// /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h, season, standings, find } from "./live_profiles.mjs";
+import { profile, search, h2h, season, standings, find, qualified } from "./live_profiles.mjs";
 import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
@@ -69,7 +70,7 @@ const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
 const isMeta = p => p === "/live-api/meta";
-const isDb = p => /^\/live-api\/(season|standings|players|find)$/.test(p);
+const isDb = p => /^\/live-api\/(season|standings|players|find|qualified)$/.test(p);
 
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
@@ -149,6 +150,8 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
         res = reply(await season(canon.searchParams.get("from"), canon.searchParams.get("to"), sbRpc), 200, 3600);
       } else if (url.pathname === "/live-api/standings") {
         res = reply(await standings(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
+      } else if (url.pathname === "/live-api/qualified") {
+        res = reply(await qualified(sbRpc), 200, 3600);
       } else if (hm) {
         if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
         res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);
