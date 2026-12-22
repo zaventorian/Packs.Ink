@@ -55,7 +55,6 @@
 .lv-back:hover{color:var(--accent) !important;}
 .lv-grid{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
 .lv-grid.wide-l{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);}
-.lv-grid.lv-nums{grid-template-columns:minmax(0,1.8fr) minmax(350px,1fr);} .lv-nums > :last-child .lv-t :is(th,td){padding-left:4px;padding-right:4px;}
 .lv-row{display:flex;gap:8px;align-items:center;}
 .lv-row > .lv-input{flex:1;min-width:0;}
 .lv-sp{flex:1;min-width:0;}
@@ -216,6 +215,18 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 .lv-rings{display:flex;gap:14px;margin-top:8px;align-items:center;flex-wrap:wrap;}
 .lv-ring{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-dim);}
 
+/* the meta: events and the ladder side by side, never one number */
+.lv-line{margin:0 0 14px;color:var(--text-dim);} .lv-line b{color:var(--text);}
+.lv-app a.lv-pair{text-decoration:none;font-weight:600;vertical-align:middle;} .lv-app a.lv-pair:hover{color:var(--accent);}
+.lv-app .lv-meta .grp th{text-align:left;border-bottom:0;color:var(--text);padding-bottom:0;} .lv-app .lv-meta :is(th,td).sep{border-left:1px solid var(--border);}
+.lv-thin{opacity:.5;}
+.lv-brought td{padding-top:5px;padding-bottom:6px;} .lv-brought .lv-bar{height:4px;margin-top:4px;}
+.lv-vs{display:flex !important;align-items:center;gap:6px;} .lv-vs ~ .lv-sub .lv-ink img{width:13px;height:13px;}
+.lv-spark{vertical-align:middle;} .lv-spark polyline{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;}
+.lv-ctl{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;} .lv-ctl label{font-size:12px;color:var(--text-muted);flex:0 1 330px;min-width:0;} .lv-ctl .lv-sub{display:block;margin-bottom:4px;}
+.lv-ctl .lv-select{margin-top:4px;} .lv-mx a{text-decoration:none;display:inline-flex;gap:6px;align-items:center;}
+.lv-app .lv-mx th{text-transform:none;letter-spacing:0;} .lv-app .lv-mx th.r{width:1%;font-size:12.5px;}
+
 /* matchup grid */
 .lv-mx{border-collapse:separate;border-spacing:2px;font-size:12px;}
 .lv-mx th{font-weight:600;color:var(--text-dim);padding:2px 4px;white-space:nowrap;}
@@ -257,9 +268,7 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 details.lv-card > summary{cursor:pointer;font-weight:600;}
 
 @media(max-width:900px){
-  .lv-grid,.lv-grid.wide-l,.lv-grid.lv-nums{grid-template-columns:minmax(0,1fr);}
-  /* stacked, the meta goes first and short, or it sits under 25 rows of standings */
-  .lv-nums > :last-child{order:-1;} .lv-nums > :last-child tbody tr:nth-child(n+7){display:none;}
+  .lv-grid,.lv-grid.wide-l{grid-template-columns:minmax(0,1fr);}
 }
 @media(max-width:640px){
   .lv-hide-s{display:none !important;}
@@ -268,6 +277,7 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-head h1{font-size:18px;}
   .lv-bar-top{gap:8px;} .lv-parts{flex:1 1 100%;} .lv-parts a{flex:1 1 auto;padding:8px 6px;font-size:14px;}
   .lv-lead > h2{font-size:19px;}
+  .lv-big .lv-list li:nth-child(n+5){display:none;} /* the button under it has the rest */
   .lv-search{flex:1 1 100%;min-width:0;max-width:none;} .lv-bar-top .lv-input{padding:8px 10px;text-overflow:ellipsis;}
   /* one line each, scrolling sideways, so the page under the header starts on the first screen */
   .lv-head .lv-tabs,.lv-head > .lv-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;}

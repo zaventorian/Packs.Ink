@@ -12,6 +12,17 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v591: the hub (2026-12-21, built, not shipped)
+
+Four parts: **Home**, **Meta** (`?v=meta`), **Events** (`?v=events&s=N`: the tour, circuit events), **Players** (`?v=season&s=N`: standings), plus My page. An ink pair's own page is `?v=deck&k=amber-emerald`; every pair name in the section links to it (`deckLink`), and search finds it by ink, colour or deck name.
+
+- **Feed**: `node live/tools/build_meta.mjs` (local files only) writes `Duels/meta/rph_db/live_meta.json`; `python scripts/load_live_meta.py --commit` publishes it to `live_meta` (migration 223); the Worker serves it at `/live-api/meta`. The dev server reads the JSON. `live/meta.mjs` turns it into rows.
+- **Two sources, never one number.** `ev` = Core circuit events since `ARCHETYPES.since` with 80%+ of decks known, counted as `engine.metaTable` does (checked equal on both Main Event 2s). `ld` = duels.ink's last whole week (matchups: last 4), by queue and rank.
+- **duels.ink deck ids get re-issued**: only ids in its own `profiles` count, and the builder stops if a pair's decks add up to more than the pair.
+- **No feed, no harm**: 404 or an error hides every meta block and shows "What's winning now". `build_meta.mjs --no-ladder` drops duels.ink everywhere.
+- **Before publishing the ladder half**: duels.ink's robots.txt disallows `/api/` and names AI crawlers. Zaven decides whether we have its OK to republish.
+- A decklist opened from here is one history step (`deckJump` in Index.html), so Back returns here.
+
 ## v586: part of the site, not its own page (2026-12-21)
 
 Zaven's review of v585: "lots of data but no good way to use it". What changed, and the rules to keep:
@@ -20,7 +31,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **`live/circuit.mjs` is the one place that says what an event is.** Circuit = what eLorcana rates (Worlds, championships, DLCs, CCQs; not last chance qualifiers). Set Championships are their own category. Everything else is folded away. Also: season (DLC Season 2 or 3, never "last 12 months"), real place and title for tour stops (the Play Hub gives the ORGANISER's address), and the score. **Add each new DLC's event ids to `STOPS`** or it shows its Play Hub name and the organiser's city. No Season 1 data exists. ASSUMPTION: Worlds 2026 closes Season 2.
 - **Score, not Top 8 counts.** One finish = log2(players / place), doubled when everyone had to qualify; a season = the best five. Same rule in `supabase/219` and circuit.mjs; `live/tools/check_219_pglite.mjs <pglite folder>` diffs the two on every event and result (about 40 s). Run it after touching either.
 - **219 must be applied before the deploy**: `circuit_standings` (home + season) and `rph_find` (search box). Without them those parts show an error line.
-- **Two parts (v587, Zaven): Events and Players & Stats**, plus My page once "This is me" is set.
+- **Two parts (v587, Zaven; four since v591): Events and Players & Stats**, plus My page once "This is me" is set.
   - **Events** (`/live`): live tracking first and always there (the big events on now, 64+ players or a tour stop; else one line with what is next), the last major event with every main event's Top 8, recent CCQs, coming up. Store events sit behind a link (`?v=now`). No player tables here.
   - **Players & Stats** (`?v=season`): you, standings with what's winning beside them (above them on a phone), circuit events, the tour. Player pages belong to it.
 - **"Last major" and "recent CCQs" are rules in circuit.mjs** (`lastMajor`, `recentCcqs`, `ccqName`, `awaited`, `needsLastSeason`), shared with the homepage's Majors & CCQs panel (`HomeEventsPanel`). A stop that has begun but has no published Top 8 leads as "On this weekend" / "Just played" from `STOPS`, so **add a DLC to `STOPS` before it starts**. The homepage asks `/live-api/now` only on days the calendar has a DLC or CCQ.

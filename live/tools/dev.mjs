@@ -169,6 +169,12 @@ createServer(async (req, res) => {
     if (url.pathname === "/live-api/find") return send(200, { v: 1, q, ...(await P.find(q)) });
     return send(200, { v: 1, q, players: await P.search(q, 20) });
   }
+  // The meta feed as build_meta.mjs last wrote it (production reads it from Supabase).
+  if (url.pathname === "/live-api/meta") {
+    const { metaPath } = await import("./build_meta.mjs"), have = existsSync(metaPath()) && !args.includes("--no-meta");
+    res.writeHead(have ? 200 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(have ? readFileSync(metaPath()) : '{"error":404}');
+  }
   // Paper meta: Packs.Ink's own tournament results, read with the site's public key.
   const pp = paperRoute(url.pathname, url.searchParams);
   const kp = pklistsRoute(url.pathname, url.searchParams);

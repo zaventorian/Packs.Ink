@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=590">
+<link rel="stylesheet" href="styles.css?v=591">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -61217,7 +61217,8 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
       // Everything else (token refinement, leaving a sub-page) still replaces.
       const enteringDeck    = deckId    && cur.searchParams.get("deck") !== deckId;
       const enteringProfile = profileId && cur.searchParams.get("user") !== profileId;
-      if(enteringDeck || enteringProfile) window.history.pushState({deck: deckId || null}, "", url);
+      if(enteringDeck && window.history.state?.deckJump) window.history.replaceState({deck: deckId}, "", url); // LiveView pushed it
+      else if(enteringDeck || enteringProfile) window.history.pushState({deck: deckId || null}, "", url);
       else                                window.history.replaceState(deckId ? (window.history.state || {}) : {}, "", url);
     } catch {/* SSR / blocked storage / no-op */}
   }, [selectedDeckId, externalDeck, creatorProfile, decks]);
@@ -65841,7 +65842,9 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
       fullPoster: (deck) => setFullPoster(deck),
       openCard: (id) => { index(); const g = rows.has(id) && groupCards(rows.get(id))[0]; if(g) setCard(g); },
-      openDeck: (id, token) => now.current.openDeckById(id, token),
+      // The one history entry this jump gets: the deck then replaces it (deckJump, DecksView), so
+      // Back returns here and not to the deck list in between.
+      openDeck: (id, token) => { try { window.history.pushState({deckJump: true}, "", "/decks"); } catch {} now.current.openDeckById(id, token); },
       // [[name, version], ...] -> [{id, img, price}|null], by the deck importer's own matching.
       find: (cards) => {
         if(!ready()) return null;
