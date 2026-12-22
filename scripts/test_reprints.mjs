@@ -51,13 +51,14 @@ const fromRows = grab("const printingsFromRows = (rows) => {", "\n};");
 const printFn  = grab("const cardPrintingsFor = (catalog, productName) => {", "\n};");
 const spansFn  = grab("const spansTwoReleases = (printings) =>", ";");
 const spansMain = grab("const spansTwoMainlineReleases = (printings) =>", ";");
-const deckFn   = grab("const deckReprintNotes = (catalog, deckCards, cardById) => {", "\n};");
+const deckFn   = grab("const deckReprintNotes = (catalog, deckCards, cardById, ownedByCard) => {", "\n};");
+const ownFn    = grab("const deckOwnedIndex = (collection, cardById) => {", "\n  return out;\n};");
 const verdictFn = grab("const reprintVerdict = (printings, curSetId) => {", "\n};");
 
-const { setSetReleaseDates, cardPrintingsFor, reprintVerdict, deckReprintNotes } =
+const { setSetReleaseDates, cardPrintingsFor, reprintVerdict, deckReprintNotes, deckOwnedIndex, deckOwnership } =
   await import("data:text/javascript," + encodeURIComponent(
-    [mainline, parents, parentsFixture, display, maps, famKey, fromRows, printFn, spansFn, spansMain, deckFn, verdictFn,
-     "export {setSetReleaseDates, cardPrintingsFor, reprintVerdict, deckReprintNotes};"].join("\n")));
+    [mainline, parents, parentsFixture, display, maps, famKey, fromRows, printFn, spansFn, spansMain, deckFn, ownFn, verdictFn,
+     "export {setSetReleaseDates, cardPrintingsFor, reprintVerdict, deckReprintNotes, deckOwnedIndex, deckOwnership};"].join("\n")));
 
 // The real sets table, trimmed to the rows these cases exercise. Dates are the
 // live released_at values — note the three deliberate ties.
@@ -244,8 +245,48 @@ const verdictFor = (rows, setId) => {
      notes([{card_id: "ariel_promo", quantity: 4}]), []);
   ok("an unknown card_id is skipped, not thrown on",
      notes([{card_id: "nope", quantity: 4}]), []);
+  const owning = (cards, own) => deckReprintNotes(catalog, cards, cardById, new Map(Object.entries(own)))
+    .map(n => [n.name, n.printings.map(p => p.card_id + "=" + p.owned)]);
+  ok("signed in, each printing carries how many you own",
+     owning([{card_id: "elsa_fab", quantity: 4}], {elsa_tfc: 5}),
+     [["Elsa", ["elsa_tfc=5", "elsa_fab=0"]]]);
+  ok("a promo you OWN is listed: it can fill a slot, so its * needs a row",
+     owning([{card_id: "ariel_tfc", quantity: 4}], {ariel_promo: 1}),
+     [["Ariel", ["ariel_tfc=0", "ariel_promo=1"]]]);
+  ok("...but owning only the printing the deck uses adds nothing",
+     owning([{card_id: "ariel_tfc", quantity: 4}], {ariel_tfc: 4}), []);
   ok("empty deck", deckReprintNotes(catalog, [], cardById), []);
   ok("no catalog", deckReprintNotes(null, [{card_id: "elsa_fab", quantity: 4}], cardById), []);
+}
+
+// ── 12. Owned copies: any printing fills a slot, and no copy counts twice ──
+{
+  const cardById = {};
+  for (const [id, name] of [["ink", "Strike a Good Match"], ["win", "Strike A Good Match"],
+    ["elsa_a", "Elsa"], ["elsa_b", "Elsa"], ["belle", "Belle"]])
+    cardById[id] = [{card_id: id, "Product Name": name}];
+  const own = (cards, collection) => Object.fromEntries(Object.entries(
+    deckOwnership(cards, cardById, deckOwnedIndex(collection, cardById)))
+    .map(([k, r]) => [k, `${r.have}/${r.have + r.short}` + (r.other ? "*" + r.other : "")]));
+  const c = (card_id, quantity, printing = "Normal") => ({card_id, printing, quantity});
+
+  ok("the reported deck: 1 of this printing + 5 of another (spelled differently) is a playset",
+     own([c("win", 4)], {"win:Normal": 1, "ink:Normal": 4, "ink:Cold Foil": 1}), {"win:Normal": "4/4*3"});
+  ok("a full set of the deck's own printing gets no *",
+     own([c("win", 4)], {"win:Normal": 4, "ink:Normal": 4}), {"win:Normal": "4/4"});
+  ok("foils of the deck's own printing are not 'another printing'",
+     own([c("ink", 4)], {"ink:Normal": 2, "ink:Cold Foil": 2}), {"ink:Normal": "4/4"});
+  ok("still short after every printing",
+     own([c("win", 4)], {"win:Normal": 1, "ink:Normal": 1}), {"win:Normal": "2/4*1"});
+  ok("two printings in one deck share the pool instead of each claiming it",
+     own([c("elsa_a", 2), c("elsa_b", 2)], {"elsa_a:Normal": 3}), {"elsa_a:Normal": "2/2", "elsa_b:Normal": "1/2*1"});
+  ok("...and a later row's own copies are not borrowed by an earlier one",
+     own([c("elsa_a", 2), c("elsa_b", 2)], {"elsa_b:Normal": 2}), {"elsa_a:Normal": "0/2", "elsa_b:Normal": "2/2"});
+  ok("one card under two finishes does not count its copies twice",
+     own([c("belle", 2), c("belle", 2, "Cold Foil")], {"belle:Normal": 2}), {"belle:Normal": "2/2", "belle:Cold Foil": "0/2"});
+  ok("cards the catalog can't name never cover each other",
+     own([c("x1", 1), c("x2", 1)], {"x1:Normal": 4}), {"x1:Normal": "1/1", "x2:Normal": "0/1"});
+  ok("empty collection", own([c("belle", 4)], {}), {"belle:Normal": "0/4"});
 }
 
 console.log("\n" + pass + " passed, " + fail + " failed");

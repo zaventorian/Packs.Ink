@@ -19,6 +19,9 @@ Two predicates, and picking the wrong one is the bug:
   Only `reprintVerdict` uses it, purely to decide whether to say anything.
 - **`spansTwoMainlineReleases`** — is there an actual reprint. This is what
   `deckReprintNotes` qualifies on and what picks `reprintVerdict`'s branch.
+  (Signed in, the deck's Reprints/Variants box ALSO admits a card you own in a
+  printing the deck doesn't use, promo or Enchanted included, because that copy
+  fills a slot. See HIGHLIGHT MISSING in `deck-view-edit-modes.md`.)
 
 Measured the day it landed: of 2,489 names, **315 span two families but only 177
 span two booster sets** — so 138 cards were being called reprints on the card page
@@ -42,4 +45,4 @@ promos"** now, not "Original print · Reprinted in…".
   **Verified a no-op across all 2,489 names on the day** — it closes the hole
   rather than changing today's answers.
 
-Guarded by `node scripts/test_reprints.mjs` (33 cases).
+Guarded by `node scripts/test_reprints.mjs` (45 cases).

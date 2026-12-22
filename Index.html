@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="33", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="34", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=593">
+<link rel="stylesheet" href="styles.css?v=594">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -2505,7 +2505,10 @@ const spansTwoMainlineReleases = (printings) =>
 // printings. Deck building happens at a table with a binder open — "I own this
 // one, but which set is it from?" — and the decklist itself only ever names the
 // one printing the deck happens to reference.
-const deckReprintNotes = (catalog, deckCards, cardById) => {
+// `ownedByCard` (card_id -> copies, signed in only) also lets in a card you own
+// in a printing the deck doesn't use: that copy can fill a slot (deckOwnership),
+// so the * it puts on the tile has to have a row here that explains it.
+const deckReprintNotes = (catalog, deckCards, cardById, ownedByCard) => {
   if(!catalog || !catalog.length || !deckCards || !deckCards.length) return [];
   // Product Name -> the card_ids of it this deck actually uses. Keyed by NAME
   // because that is what a player reads off a card in hand; a deck may also
@@ -2535,10 +2538,12 @@ const deckReprintNotes = (catalog, deckCards, cardById) => {
   for(const [key, ids] of want){
     const name = shownName.get(key);
     const printings = printingsFromRows(rowsByName.get(key));
+    const own = (e) => (ownedByCard && ownedByCard.get(e.card_id)) || 0;
     // Booster printings only — a promo does not make a card a reprint, and
     // listing all 155 of them here buries the handful that are.
-    if(!spansTwoMainlineReleases(printings)) continue;
-    out.push({name, printings: printings.map(e => ({...e, inDeck: ids.has(e.card_id)}))});
+    if(!spansTwoMainlineReleases(printings)
+      && !printings.some(e => !ids.has(e.card_id) && own(e) > 0)) continue;
+    out.push({name, printings: printings.map(e => ({...e, inDeck: ids.has(e.card_id), owned: own(e)}))});
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 };
@@ -57753,6 +57758,53 @@ const getDeckLimitForUI = (productName) => {
   const lim = getDeckLimit(productName);
   return lim === Infinity ? SPECIAL_LIMIT_UI_CAP : lim;
 };
+// ── What of this deck do I own? ──
+// ANY printing of a card fills a deck slot: a Set 3 copy, a foil, a promo or an
+// Enchanted all play as the card the decklist names. Counting only the exact
+// card_id told someone with a full playset they had 1/4 (2026-12-22, Zaven).
+// deckOwnedIndex runs once per collection; deckOwnership once per deck.
+const deckOwnedIndex = (collection, cardById) => {
+  const byCard = new Map(), byFamily = new Map();
+  for(const k of Object.keys(collection || {})){
+    const q = collection[k];
+    const i = k.lastIndexOf(":");
+    if(!(q > 0) || i <= 0) continue;
+    const id = k.slice(0, i);
+    byCard.set(id, (byCard.get(id) || 0) + q);
+    const fam = deckFamilyOf(id, cardById);
+    byFamily.set(fam, (byFamily.get(fam) || 0) + q);
+  }
+  return {byCard, byFamily};
+};
+// A card the catalog can't name is only ever itself.
+const deckFamilyOf = (cardId, cardById) => {
+  const meta = ((cardById || {})[cardId] || [])[0];
+  return (meta && !meta.isCoconut && cardFamilyKey(meta["Product Name"])) || "id:" + cardId;
+};
+// "card_id:printing" -> {have, short, other}. `have` is capped at the row's
+// quantity; `other` is how much of it came from a different printing (the *).
+// Two passes over one shrinking pool, so a deck holding two printings of a card
+// takes each row's own copies first and never counts a copy twice.
+const deckOwnership = (deckCards, cardById, idx) => {
+  const cards = deckCards || [], out = {}, usedCard = new Map(), usedFam = new Map();
+  const take = (want, pool, used, k) => {
+    const n = Math.max(0, Math.min(want, (pool.get(k) || 0) - (used.get(k) || 0)));
+    used.set(k, (used.get(k) || 0) + n);
+    return n;
+  };
+  for(const c of cards){
+    const n = take(c.quantity || 0, idx.byCard, usedCard, c.card_id);
+    const fam = deckFamilyOf(c.card_id, cardById);
+    usedFam.set(fam, (usedFam.get(fam) || 0) + n);
+    out[c.card_id+":"+c.printing] = {have: n, short: (c.quantity || 0) - n, other: 0};
+  }
+  for(const c of cards){
+    const r = out[c.card_id+":"+c.printing];
+    const n = take(r.short, idx.byFamily, usedFam, deckFamilyOf(c.card_id, cardById));
+    r.have += n; r.other += n; r.short -= n;
+  }
+  return out;
+};
 
 // A handful of cards grant "you can have OTHER <Classification> characters
 // in your deck regardless of ink type" — Christopher Robin - Hunny Sage's
@@ -60683,6 +60735,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
     }
     return m;
   }, [raw]);
+  const ownedIndex = useMemo(() => deckOwnedIndex(collection, cardById), [collection, cardById]);
 
   // The Discover fetch stamps each deck's format with whatever the catalog
   // held at fetch time. On a cold load the decks usually arrive FIRST, every
@@ -61440,8 +61493,9 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   // inkable / uninkable counts. Returned object is consumed by both card
   // renderers + the deck-card meta line.
   const summarizeDeck = (d) => {
-    let total = 0, value = 0, owned = 0, inkable = 0, uninkable = 0;
+    let total = 0, value = 0, inkable = 0, uninkable = 0;
     const inks = new Set();
+    const owned = Object.values(deckOwnership(d.cards, cardById, ownedIndex)).reduce((s, r) => s + r.have, 0);
     for(const c of (d.cards||[])){
       const meta = (cardById[c.card_id]||[])[0];
       total += c.quantity;
@@ -61452,11 +61506,6 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
       for(const ik of ((meta?.inks && meta.inks.length) ? meta.inks : (meta?.ink ? [meta.ink] : []))) inks.add(ik);
       if(meta?.inkable === true)  inkable   += c.quantity;
       else if(meta?.inkable === false) uninkable += c.quantity;
-      const have = (collection[c.card_id+":Normal"] || 0)
-                 + (collection[c.card_id+":Cold Foil"] || 0)
-                 + (collection[c.card_id+":Foil"] || 0)
-                 + (collection[c.card_id+":Holofoil"] || 0);
-      owned += Math.min(c.quantity, have);
     }
     return {total, value, owned, inks: Array.from(inks), inkable, uninkable};
   };
@@ -64529,8 +64578,9 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
       // Coconut leaders share their names with real cards, so without this
       // they'd be offered as a swappable printing of a legal deck card.
       if(r.isCoconut) continue;
-      let m = byName.get(name);
-      if(!m){ m = new Map(); byName.set(name, m); }
+      const key = cardFamilyKey(name);
+      let m = byName.get(key);
+      if(!m){ m = new Map(); byName.set(key, m); }
       const existing = m.get(r.card_id);
       if(!existing){
         m.set(r.card_id, {
@@ -64956,37 +65006,18 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
     const rows = cardById[c.card_id] || [];
     return s + (cheapestCardPrice(rows) || 0) * c.quantity;
   }, 0);
-  const ownedCount = (deck.cards||[]).reduce((s,c) => {
-    const have = (collection[c.card_id+":Normal"] || 0)
-               + (collection[c.card_id+":Cold Foil"] || 0)
-               + (collection[c.card_id+":Foil"] || 0)
-               + (collection[c.card_id+":Holofoil"] || 0);
-    return s + Math.min(c.quantity, have);
-  }, 0);
+  // Per-row owned/missing counts, any printing. The one source for the owned
+  // stat, the missing cost, the highlight and the mass-entry affiliate URL.
+  const ownedIndex = useMemo(() => deckOwnedIndex(collection, cardById), [collection, cardById]);
+  const ownedShortByKey = useMemo(() => deckOwnership(deck.cards, cardById, ownedIndex),
+    [deck.cards, cardById, ownedIndex]);
+  const ownedCount = Object.values(ownedShortByKey).reduce((s, r) => s + r.have, 0);
   const missingValue = (deck.cards||[]).reduce((s,c) => {
-    const have = (collection[c.card_id+":Normal"] || 0)
-               + (collection[c.card_id+":Cold Foil"] || 0)
-               + (collection[c.card_id+":Foil"] || 0)
-               + (collection[c.card_id+":Holofoil"] || 0);
-    const short = Math.max(0, c.quantity - have);
+    const short = ownedShortByKey[c.card_id+":"+c.printing]?.short || 0;
     const rows = cardById[c.card_id] || [];
     return s + (cheapestCardPrice(rows) || 0) * short;
   }, 0);
   const ownedPct = totalCount ? (ownedCount/totalCount*100) : 0;
-
-  // Per-row owned/missing counts. Used by the highlight toggle, the missing
-  // tile, and the mass-entry affiliate URL.
-  const ownedShortByKey = useMemo(() => {
-    const out = {};
-    for(const c of deck.cards||[]){
-      const have = (collection[c.card_id+":Normal"] || 0)
-                 + (collection[c.card_id+":Cold Foil"] || 0)
-                 + (collection[c.card_id+":Foil"] || 0)
-                 + (collection[c.card_id+":Holofoil"] || 0);
-      out[c.card_id+":"+c.printing] = {have, short: Math.max(0, c.quantity - have)};
-    }
-    return out;
-  }, [deck.cards, collection]);
 
   // Sort comparator for items inside each section.
   // ── [Format Coconut] deck-editor derivations ───────────────────────
@@ -65119,8 +65150,8 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
   // Footnote: which cards here exist in more than one set. On-site only — the
   // poster export and the proxy PDF build their own DOM and never see this,
   // which is the point: it's for the person sitting with their binder open.
-  const reprintNotes = useMemo(() => deckReprintNotes(raw, deck.cards, cardById),
-    [raw, deck.cards, cardById]);
+  const reprintNotes = useMemo(() => deckReprintNotes(raw, deck.cards, cardById, user ? ownedIndex.byCard : null),
+    [raw, deck.cards, cardById, user, ownedIndex]);
 
   const tcgNames = useTcgNames();
   // TCGPlayer mass-entry affiliate URL pre-filled with missing cards.
@@ -65530,32 +65561,46 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
         if(groups[0]) setSelectedGroup(groups[0]);
       };
 
-      // The reprint footnote. Every chip opens THAT printing, so "which set is
-      // my copy from" ends on the card, not on a name you have to go search.
-      const reprintBlock = reprintNotes.length === 0 ? null : html`<div class="deck-reprints">
+      // Reprints/Variants. Every line opens THAT printing, so "which set is my
+      // copy from" ends on the card, not on a name you have to go search.
+      const anyOther = !!user && Object.values(ownedShortByKey).some(r => r.other > 0);
+      const reprintBlock = reprintNotes.length === 0 ? null : html`<section class="deck-reprints">
         <div class="deck-reprints-head">
-          <span class="deck-reprints-star" aria-hidden="true">*</span>
-          <span>${_tRich(reprintNotes.length === 1 ? "**Reprints** — 1 card in this deck is printed in more than one booster set. Any printing is legal — check the sets you already own." : "**Reprints** — {n} cards in this deck are printed in more than one booster set. Any printing is legal — check the sets you already own.", {n: reprintNotes.length})}</span>
+          <h3 class="deck-reprints-title">${_t("Reprints/Variants")}</h3>
+          <p>${user
+            ? _t("Cards printed in more than one booster set, plus any other printings you own. Every printing is legal and counts toward this deck.")
+            : _t("Cards printed in more than one booster set. Every printing is legal.")}</p>
+          ${anyOther && html`<p><span class="deck-reprints-star">*</span> ${_t("Filled with copies you own from another printing.")}</p>`}
         </div>
         <ul class="deck-reprints-list">
-          ${reprintNotes.map(n => html`<li key=${n.name} class="deck-reprints-row">
-            <span class="deck-reprints-name">${n.name}</span>
-            <span class="deck-reprints-sets">
+          ${reprintNotes.map(n => {
+            const ids = new Set(n.printings.filter(pr => pr.inDeck).map(pr => pr.card_id));
+            let need = 0, have = 0, other = 0;
+            for(const c of deck.cards || []) if(ids.has(c.card_id)){
+              const o = ownedShortByKey[c.card_id+":"+c.printing] || {have: 0, other: 0};
+              need += c.quantity; have += o.have; other += o.other;
+            }
+            return html`<li key=${n.name} class="deck-reprints-card">
+              <div class="deck-reprints-name">
+                <span>${n.name}</span>
+                ${user && html`<span class=${"deck-reprints-frac"+(have >= need ? " complete" : " incomplete")}
+                  title=${other > 0 ? _t("{n} from another printing you own", {n: other}) : null}>${have}/${need}${other > 0 ? "*" : ""}</span>`}
+              </div>
               ${n.printings.map(pr => {
                 const num = pr.number ? String(pr.number).split("/")[0] : "";
+                const kind = pr.variant || (GRADED_CHASE_RARITIES.has(pr.rarity) && pr.rarity !== "Promo" ? _term("rarity", pr.rarity) : "");
                 return html`<button key=${pr.card_id} type="button"
-                  class=${"deck-reprint-set" + (pr.inDeck ? " in-deck" : "")}
-                  title=${[pr.set, num && "#" + num, pr.rarity, pr.variant,
-                           pr.inDeck && "in this deck"].filter(Boolean).join(" \u00b7 ")}
+                  class=${"deck-reprint-line" + (user && !pr.owned ? " none" : "")}
                   onClick=${() => openCardModal(pr.card_id)}>
-                  ${pr.inDeck && html`<span class="deck-reprint-check" aria-hidden="true">\u2713</span>`}
-                  ${pr.set}${num ? " #" + num : ""}
+                  <span class="deck-reprint-set">${_term("set", pr.set)}${num ? " #" + num : ""}${kind ? " · " + kind : ""}</span>
+                  ${pr.inDeck && html`<span class="deck-reprint-tag">${_t("in deck")}</span>`}
+                  ${user && html`<span class="deck-reprint-owned">${_t("{n} owned", {n: pr.owned})}</span>`}
                 </button>`;
               })}
-            </span>
-          </li>`)}
+            </li>`;
+          })}
         </ul>
-      </div>`;
+      </section>`;
       // Counter shared across all three layouts. e.preventDefault prevents
       // any browser-default click behavior (which was scrolling the page
       // when the row re-rendered); stopPropagation keeps the parent tile's
@@ -65577,7 +65622,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
       // read-only mode (visitors can't modify the deck).
       const buildVariantChevron = (item, meta, extraClass) => {
         if(readOnly || !onSwapVariant) return null;
-        const variants = variantsByName.get(meta["Product Name"]) || [];
+        const variants = variantsByName.get(cardFamilyKey(meta["Product Name"])) || [];
         if(variants.length <= 1) return null;
         const openPicker = (e) => {
           e.preventDefault();
@@ -65626,11 +65671,12 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
         const gridCocoLimit = coconutLimitFor(meta);
         const gridOverLimit = gridCocoLimit != null && item.quantity > gridCocoLimit;
         const have = ownedShortByKey[k]?.have || 0;
-        const haveCapped = Math.min(have, item.quantity);
+        const other = ownedShortByKey[k]?.other || 0;
+        const otherTitle = other > 0 ? _t("{n} from another printing you own", {n: other}) : null;
         // X/Y badge: green when fully owned, red when missing copies. Keeps
         // the same "always shown when highlightMissing is on" gate.
         const ownedFracBadge = highlightOn
-          ? html`<span class=${"deck-tile-owned-frac"+(haveCapped>=item.quantity?" complete":" incomplete")}>${haveCapped}/${item.quantity}</span>`
+          ? html`<span class=${"deck-tile-owned-frac"+(short<=0?" complete":" incomplete")} title=${otherTitle}>${have}/${item.quantity}${other > 0 ? "*" : ""}</span>`
           : null;
         // Deck tiles render at ~150-200px wide so img_small (200w) looks
         // soft when upscaled. Use img_normal (400w) as primary; large is
@@ -65734,6 +65780,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
             ${tileOpen((meta["Product Name"] ? cardDisplayName(meta) : null) || _t("(unknown card)"))}
             ${inkSwatch}
             <span class="deck-row-name-text">${(meta["Product Name"] ? cardDisplayName(meta) : null) || _t("(unknown card)")}</span>
+            ${highlightOn && other > 0 && html`<span class="deck-row-other" title=${otherTitle}>*</span>`}
             ${buildVariantChevron(item, meta, "deck-variant-btn--row")}
           </span>
           ${price!=null && aff
