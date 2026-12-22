@@ -53,7 +53,7 @@ export const STOPS = [
   { k: "brazil-ch-26", name: "Brazil Championship", s: 2, from: "2026-09-19", to: "2026-09-20", city: "São Paulo", cc: "BR", ev: { 943122: "" } },
   { k: "europe-ch-26", name: "European Championship", s: 2, from: "2026-09-11", to: "2026-09-13", city: "Disneyland Paris", cc: "FR", org: /fanfinity|nazareth/i,
     ev: { 924487: "", 924485: "Last Chance Qualifier 1", 924486: "Last Chance Qualifier 2" } },
-  { k: "asia-ch-26", name: "Asia Championship", s: 2, from: "2026-09-05", to: "2026-09-05", city: "", cc: "", ev: { 903021: "" } },
+  { k: "asia-ch-26", name: "Asia Championship", s: 2, from: "2026-09-05", to: "2026-09-05", city: "Hong Kong", cc: "HK", ev: { 903021: "" } },
   { k: "na-ch-26", name: "North American Championship", s: 2, from: "2026-08-28", to: "2026-08-30", city: "Anaheim, CA", cc: "US", org: /fanfinity|nazareth/i,
     ev: { 886104: "", 886050: "Last Chance Qualifier 1", 886069: "Last Chance Qualifier 2" } },
   { k: "manila-26", name: "DLC Manila", s: 2, from: "2026-07-10", to: "2026-07-12", city: "Manila", cc: "PH", ev: { 749761: "" } },
@@ -96,7 +96,7 @@ export function stopOf(e) {
 }
 
 const regionNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
-export const countryName = cc => { if (cc === "GB") return "UK"; if (cc === "US") return "USA"; if (!cc) return ""; try { return (/^[A-Z]{2}$/.test(cc) && regionNames && regionNames.of(cc)) || cc; } catch { return cc; } };
+export const countryName = cc => { if (cc === "GB") return "UK"; if (cc === "US") return "USA"; if (cc === "HK") return "Hong Kong"; if (!cc) return ""; try { return (/^[A-Z]{2}$/.test(cc) && regionNames && regionNames.of(cc)) || cc; } catch { return cc; } };
 
 /** Where it was really played: {city, cc, text}. The organiser's address only when it is the venue. */
 export function placeOf(e) {
@@ -106,7 +106,7 @@ export function placeOf(e) {
   const cc = s ? s.cc : p ? p[1] : st.country || "";
   // "Tampa, FL" already says where; "Bangkok" gets its country; city-states don't repeat.
   const c = countryName(cc);
-  return { city, cc, text: !city ? c : cc === "US" || !c || c === city || /SAR/.test(c) ? city : `${city}, ${c}` };
+  return { city, cc, text: !city ? c : cc === "US" || !c || c === city ? city : `${city}, ${c}` };
 }
 
 /** A title that stands on its own: {stop, title, full}. */

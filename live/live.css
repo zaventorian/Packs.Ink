@@ -246,6 +246,7 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-head h1{font-size:18px;}
   .lv-bar-top{flex-wrap:nowrap;gap:6px;} .lv-bar-top .lv-tabs{flex-wrap:nowrap;}
   .lv-search{flex:1 1 0;min-width:0;max-width:none;} .lv-bar-top .lv-input{padding:8px 10px;text-overflow:ellipsis;}
+  .lv-bar-top:has(#lvMain > :nth-child(3)){flex-wrap:wrap;} .lv-bar-top:has(#lvMain > :nth-child(3)) .lv-search{flex-basis:100%;} /* My page makes three */
   .lv-drop{left:auto;width:calc(100vw - 28px);}
   /* one line each, scrolling sideways, so the page under the header starts on the first screen */
   .lv-head .lv-tabs,.lv-head > .lv-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;}
@@ -261,8 +262,9 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-kpi-v{font-size:18px;}
   .lv-two{grid-template-columns:minmax(0,1fr);}
   .lv-stops{grid-template-columns:repeat(2,minmax(0,1fr));}
-  .lv-t th,.lv-t td{padding-left:5px;padding-right:5px;}
-  .lv-t .lv-pl{max-width:44vw;}
+  .lv-t th,.lv-t td{padding-left:4px;padding-right:4px;} .lv-t th{white-space:normal;}
+  .lv-t .lv-pl{max-width:38vw;}
+  .lv-t .lv-pair{max-width:44vw;white-space:normal;overflow-wrap:anywhere;}
   .lv-pr{grid-template-columns:28px minmax(0,1fr) 46px minmax(0,1fr);gap:6px;}
   .lv-pr .lv-ink img{width:13px;height:13px;}
   .lv-br{grid-auto-flow:row;} .lv-br-c{height:auto;}

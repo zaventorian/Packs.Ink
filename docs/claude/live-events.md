@@ -25,6 +25,9 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **First paint**: `/event` alone draws the header and final places; rounds fill in after. Finished events are kept a week at the edge and refreshed behind the answer.
 - **Cards** live inside the page's element and `render()` drops one whenever the URL no longer asks for it. Before, the Profile link left a card that could not be closed.
 - **Undefeated** needs every finished Swiss round played (0-0-1 and gone used to count). **Dropped** ignores the Play Hub's flag when the player sat down for the last Swiss round.
+- **Season data expires** (`keep()` in app.mjs: 1 min for what's live, 30 for standings and profiles) and refreshes behind what is on screen. A round that fails to load shows a line and retries; it never passes as complete standings.
+- **China and Japan stops aren't on the Play Hub.** A finished stop with nothing there links to its Tournaments page when we have one (Nanjing), else says "No results here" (Kobe).
+- Phones: no `.lv-tw` table may scroll sideways except the matchup grid. Check with decklists loaded: junk lists with five or six inks once pushed Share and Win % off screen.
 - Tests: `scripts/test_live_circuit.mjs` plus the four older live ones.
 
 ## Test it locally (no deploy, no database)
@@ -99,7 +102,7 @@ image proxy shape, archetype rules equal to Index.html), `node scripts/test_live
    is deleted by hand. Read "Decisions" first: **applying 213
    and loading is what publishes the data**, not the flag (see there).
 6. **Check prod-only paths with `npx wrangler@4 dev` before deploying** (the dev server papers
-   over all of them): `/live` pretty URL with a `live/` folder beside `live.html`; `.mjs`
+   over all of them): `/live` pretty URL with a `live/` folder beside `live.html` (gone since v586: `/live` is now an app route like `/decks`); `.mjs`
    served as JavaScript under `nosniff`; `_headers` applying on `/live`; `/live-api/*` reaching
    the Worker; `/rph-img/<sha1>.webp`. And whether the bot Worker can fetch
    `packs.ink/live-api` (same-zone Worker-to-Worker fetches can be refused; a service binding
@@ -197,7 +200,7 @@ on prod: profile of the busiest player 0.18 s, head-to-head 0.02 s, search "ma" 
 
 | Their feature | Ours |
 |---|---|
-| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; "Live now", "Coming up", "Recent big events"; "Same weekend at <store>" lists every other event of a DLC weekend automatically |
+| Main 1 / Main 2 / CCQ / Side tabs, Tampa only | Any event by link, id or name search; search (tour stops answer by their real names, "tampa main event"), the season's stops on the home page; chips for the weekend's other events |
 | Round clock, reported x/y, Live/Paused | Same, plus a progress bar, round label with Day 1/Day 2 |
 | Pairings with search, your tables first | Same, plus feature-match ★, records before the round, every round of the bracket |
 | Standings from the Play Hub (lag) | Our own standings from each reported result with the Play Hub's tiebreakers (OMW/GW/OGW shown), ahead of the Play Hub's page; Day 2 and cut lines drawn; CSV download |

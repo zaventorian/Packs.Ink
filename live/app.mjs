@@ -252,6 +252,7 @@ async function onClick(e) {
   const a = t.closest("a[href^='/live']");
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && !a.target) {
     e.preventDefault();
+    if (a.closest(".lv-drop")) $("#lvQ").value = SQ.q = ""; // picked: the box is free for the next search
     closeSearch();
     history.pushState(null, "", a.getAttribute("href"));
     render();
@@ -373,11 +374,18 @@ function onSearchInput() {
 async function searchPlayHub() {
   const s = SQ.q.trim();
   SQ.hub = "busy"; renderDrop();
-  let evs; try { evs = (await getJSON(`/search?q=${encodeURIComponent(s)}`)).events; } catch { evs = []; }
+  let evs; try { evs = (await getJSON(`/search?q=${encodeURIComponent(s)}`)).events; } catch { evs = "failed"; }
   if (SQ.q.trim() !== s) return;
   SQ.hub = evs; renderDrop();
 }
 const evLine = e => [fmtDate(String(e.date || e.start || "").slice(0, 10)), C.placeOf(e).text, e.players > 1 ? `${fmtN(e.players)} players` : ""].filter(Boolean).join(" · ");
+// Tour stops by their real names: the Play Hub files Tampa's events under an Illinois address, so
+// the server can't match "tampa main event". Needs no request either.
+function stopEvents(low) {
+  const words = low.split(/\s+/).filter(Boolean);
+  return C.STOPS.flatMap(x => Object.keys(x.ev).map(id => ({ x, e: { id: Number(id), date: x.from } })))
+    .filter(({ x, e }) => { const t = `${C.titleOf(e).full} ${C.placeOf(e).text} ${x.from.slice(0, 4)} ${/^worlds/.test(x.k) ? "worlds" : ""}`.toLowerCase(); return words.every(w => t.includes(w)); }).slice(0, 6);
+}
 function renderDrop() {
   const box = $("#lvDrop"), inp = $("#lvQ");
   if (!box) return;
@@ -392,18 +400,20 @@ function renderDrop() {
   if (eid && EV.model && !id) {
     const here = [...EV.model.players.values()].filter(p => String(p.name || "").toLowerCase().includes(low))
       .map(p => ({ p, s: playerStats(EV.model, p.uid) })).sort((a, b) => (a.s ? a.s.rank : 1e9) - (b.s ? b.s.rank : 1e9)).slice(0, 6);
-    if (here.length) h += `<h3>In this event</h3>${here.map(({ p, s: x }) => pl(p, x ? `#${x.rank} · ${E.recordStr(x)}${p.pair ? " · " + E.pairLabel(p.pair) : ""}` : "Registered", href({ ...cur(), p: p.uid, k: null, kb: null })).replace("<a ", "<a data-keep ")).join("")}`;
+    if (here.length) h += `<h3>In this event</h3>${here.map(({ p, s: x }) => pl(p, x ? `#${x.rank} · ${E.recordStr(x)}${p.pair ? " · " + E.pairLabel(p.pair) : ""}` : EV.partial ? "" : "Registered", href({ ...cur(), p: p.uid, k: null, kb: null })).replace("<a ", "<a data-keep ")).join("")}`;
   }
   if (!id) {
-    const r = SQ.res;
+    const r = SQ.res, stops = s.length >= 3 ? stopEvents(low) : [], evs = r ? r.events.filter(e => !stops.some(x => x.e.id === e.id)) : [];
+    if (stops.length) h += `<h3>DLCs and championships</h3>${stops.map(({ x, e }) => pl({ name: C.titleOf(e).full }, [fmtRange(x.from, x.to), C.placeOf(e).text].filter(Boolean).join(" · "), href({ e: e.id }))).join("")}`;
     if (SQ.busy) h += `<div class="lv-load" style="padding:10px 8px">Searching…</div>`;
     else if (r) {
       if (r.players.length) h += `<h3>Players</h3>${r.players.slice(0, 8).map(p => pl({ name: p.handle }, [p.aka ? `also ${p.aka}` : "", p.circuit ? plural(p.circuit, "circuit event") : plural(p.events, "event"), `last ${fmtDate(p.last_seen)}`].filter(Boolean).join(" · "), href({ player: p.uid }))).join("")}`;
-      if (r.events.length) h += `<h3>Events</h3>${r.events.slice(0, 8).map(e => `<a href="${href({ e: e.id })}" role="option"><span class="grow"><b>${esc(C.titleOf(e).full)}</b><span class="lv-sub">${esc(evLine(e))}</span></span>${kindPill(e)}</a>`).join("")}`;
+      if (evs.length) h += `<h3>Events</h3>${evs.slice(0, 8).map(e => `<a href="${href({ e: e.id })}" role="option"><span class="grow"><b>${esc(C.titleOf(e).full)}</b><span class="lv-sub">${esc(evLine(e))}</span></span>${kindPill(e)}</a>`).join("")}`;
       if (r.failed) h += `<div class="lv-err" style="padding:8px">Search didn't answer just now. Try again in a moment.</div>`;
-      else if (!r.players.length && !r.events.length) h += `<div class="lv-empty" style="padding:8px">No player or bigger event matches “${esc(s)}”.</div>`;
+      else if (!r.players.length && !evs.length && !stops.length && !h) h += `<div class="lv-empty" style="padding:8px">No player or bigger event matches “${esc(s)}”.</div>`;
     }
     if (s.length >= 3 && !SQ.busy) h += SQ.hub === "busy" ? `<div class="lv-load" style="padding:10px 8px">Searching the Play Hub…</div>`
+      : SQ.hub === "failed" ? `<div class="lv-err" style="padding:8px">The Play Hub didn't answer just now. Try again in a moment.</div>`
       : Array.isArray(SQ.hub) ? `<h3>Every Play Hub event</h3>${SQ.hub.slice(0, 20).map(e => `<a href="${href({ e: e.id })}" role="option"><span class="grow"><b>${esc(e.name)}</b><span class="lv-sub">${esc([fmtDate(e.start), e.store, e.city].filter(Boolean).join(" · "))}</span></span></a>`).join("") || `<div class="lv-empty" style="padding:8px">None there either. You can also paste an event's link.</div>`}`
       : `<button data-act="phsearch" role="option"><span class="lv-sub">Search every Play Hub event for “${esc(s)}”, locals included</span></button>`;
   }
@@ -527,7 +537,9 @@ async function refreshEvent(first = false) {
       if (status.get(rid) === "COMPLETE" && r.total > 0 && r.reported === r.total) EV.done.add(rid);
     });
     EV.data = data;
-    EV.error = null;
+    // A round that didn't answer leaves holes in every record: say so and ask again.
+    const lost = got.filter(x => !x).length;
+    EV.error = lost ? `${plural(lost, "round")} didn't load, so records and standings are incomplete. Trying again.` : null;
     rememberEvent(d.event);
     const before = EV.partial ? null : EV.model;
     EV.partial = false;
@@ -544,7 +556,10 @@ async function refreshEvent(first = false) {
   } finally {
     if (EV.loading === id) EV.loading = false;
   }
-  if (EV.id === id) rerender();
+  if (EV.id !== id) return;
+  // Finished events aren't polled, so a failed load needs its own second try.
+  if (EV.error && EV.data && finished(EV.data.event)) setTimeout(() => { if (EV.id === id && onPage()) refreshEvent(); }, 6000);
+  rerender();
 }
 
 function finished(ev) { return !!ev && (ev.lifecycle ? ev.lifecycle === "EVENT_FINISHED" : ev.display_status === "complete"); }
@@ -786,38 +801,50 @@ function handleFollowLink(q) {
 
 // ---------------------------------------------------------------------------------------
 // season data, shared by the home page, the season page and profiles
-const LOADED = new Map(); // path -> "loading" | data | {error}
-/** One answer per visit for `path`; re-renders when it lands. */
-function load(path, get = () => getJSON(path)) {
-  const got = LOADED.get(path);
-  if (got) return got;
-  LOADED.set(path, "loading");
-  get().then(d => LOADED.set(path, d), e => {
-    LOADED.set(path, { error: e.status || true });
-    setTimeout(() => LOADED.delete(path), 20_000); // ask again on a later render, not in a loop
-  }).then(rerender);
-  return "loading";
+const LOADED = new Map(); // key -> {d: "loading" | data | {error}, until, busy}
+/** Keep an answer for `mins`, then fetch it again behind the one on screen: people leave the site
+    open for a whole DLC weekend. A failure is retried after 20 s, and never replaces good data. */
+function keep(key, mins, get, done = rerender) {
+  let x = LOADED.get(key);
+  if (!x) LOADED.set(key, x = { d: "loading", until: 0, busy: false });
+  if (!x.busy && Date.now() > x.until) {
+    x.busy = true;
+    get().then(d => { x.d = d; x.until = Date.now() + mins * 60_000; }, e => {
+      if (!ready(x.d)) x.d = { error: e.status || true };
+      x.until = Date.now() + 20_000;
+    }).then(() => { x.busy = false; done(); });
+  }
+  return x.d;
 }
+const load = (path, mins = 30, get = () => getJSON(path)) => keep(path, mins, get);
 const ready = d => d && d !== "loading" && !d.error;
 const NOW_SEASON = () => { const d = today(); return (C.SEASONS.find(s => d >= s.from && d <= s.to) || C.SEASONS[0]).n; };
 const standingsOf = n => load(`/standings?season=${n}`);
 // The tour's dates come from the site's own calendar; results come from the archive.
-const calendar = () => (SB ? load("calendar", async () => {
+const calendar = () => (SB ? load("calendar", 60, async () => {
   const { data, error } = await SB.from("calendar_events").select("title,starts_on,ends_on,location,country").eq("confirmed", true).eq("kind", "dlc").order("starts_on").limit(200);
   if (error) throw error;
   return data || [];
 }) : []);
 const stopsOf = n => { const s = standingsOf(n), c = calendar(); return C.seasonStops(n, Array.isArray(c) ? c : [], ready(s) ? s.events : [], today()); };
+// China and Japan don't report to the Play Hub. The Tournaments tab has some of those stops.
+const paperStops = () => (SB ? load("paperStops", 60, async () => {
+  const { data, error } = await SB.from("tournaments").select("id,name,event_date,num_players").ilike("name", "%DLC%").gte("event_date", "2025-09-01").order("num_players", { ascending: false }).limit(200);
+  if (error) throw error;
+  return data || [];
+}) : []);
+const paperOf = x => { const t = paperStops(), city = x.name.replace(/^DLC /, "").toLowerCase(); return Array.isArray(t) ? t.find(p => p.event_date >= x.from && p.event_date <= x.to && p.name.toLowerCase().includes(city)) : null; };
 const winnerOf = e => (e.top || []).find(t => t.place === 1) || null;
 const playerLink = (t, cls = "") => `<a class="${cls}" href="${href({ player: t.uid })}">${esc(t.handle || "Player " + t.uid)}</a>`;
 
 function stopCard(x, next) {
-  const main = x.events.filter(e => e.tier !== "ccq");
+  const main = x.events.filter(e => e.tier !== "ccq"), tab = x.state === "done" && !x.events.length ? paperOf(x) : null;
   const cls = x.state === "done" ? "" : x === next ? "next" : "later";
   const body = `<b>${esc(x.name.replace(/^DLC /, ""))}</b><span class="lv-sub">${esc(fmtRange(x.from, x.to))}</span>
     ${main.map(winnerOf).filter(Boolean).map(w => `<span class="win"><span class="lv-star">${glyph("trophy")}</span><span>${esc(w.handle)}</span></span>`).join("")
-      || (x.state === "now" ? `<span class="win"><span class="lv-dot"></span><span>On now</span></span>` : x === next ? `<span class="win"><span class="lv-star">Next, ${esc(inDays(x.from))}</span></span>` : x.state === "done" ? `<span class="win lv-sub"><span>Not on the Play Hub</span></span>` : "")}`;
+      || (x.state === "now" ? `<span class="win"><span class="lv-dot"></span><span>On now</span></span>` : x === next ? `<span class="win"><span class="lv-star">Next, ${esc(inDays(x.from))}</span></span>` : tab ? `<span class="win lv-sub"><span>${plural(tab.num_players, "player")}, see results</span></span>` : x.state === "done" && !main.length ? `<span class="win lv-sub"><span>No results here</span></span>` : "")}`;
   const e = main[0] || x.events[0], id = e ? e.id : x.k && x.state !== "next" ? Number(Object.keys(C.STOPS.find(s => s.k === x.k).ev)[0]) : null;
+  if (tab) return `<a class="lv-stop ${cls}" href="/decks?tourney=${encodeURIComponent(tab.id)}">${body}</a>`;
   return id ? `<a class="lv-stop ${cls}" href="${href({ e: id })}">${body}</a>` : `<div class="lv-stop ${cls}">${body}</div>`;
 }
 const nextStop = stops => stops.find(s => s.state === "next") || null;
@@ -839,7 +866,7 @@ function youCard() {
       <button class="lv-b on" data-act="find">Find my name</button></div></section>`;
   const p = profileOf(ME.uid), n = NOW_SEASON(), s = standingsOf(n);
   if (p === "loading") return `<section class="lv-card"><h2>${esc(ME.name)}</h2><div class="lv-load">Loading your results…</div></section>`;
-  if (p.error) return `<section class="lv-card"><h2>${esc(ME.name)}<span class="lv-hs"><a href="${href({ player: ME.uid })}">Your page ›</a></span></h2><div class="lv-empty">${p.error === "notfound" ? "No circuit events or Set Championships on record for you yet. They show here once you've played one." : "Your results didn't load just now."}</div></section>`;
+  if (p.error) return `<section class="lv-card"><h2>${esc(ME.name)}<span class="lv-hs"><a href="${href({ player: ME.uid })}">Your page ›</a></span></h2><div class="lv-empty">${p.error === 404 ? "No circuit events or Set Championships on record for you yet. They show here once you've played one." : "Your results didn't load just now."}</div></section>`;
   const evs = playedEvents(p.events);
   return `<section class="lv-card"><h2><a href="${href({ player: ME.uid })}" style="text-decoration:none">${esc(ME.name)}</a><span class="lv-hs"><a href="${href({ player: ME.uid })}">Your page ›</a></span></h2>
     ${headline(ME.uid, evs, s, n)}
@@ -862,7 +889,7 @@ function bigEventCard(stops) {
     ${q.length ? `<p class="lv-note">${q.map(e => `<a href="${href({ e: e.id })}">${esc(C.titleOf(e).title)}</a> (${plural(e.players, "player")}): won by ${playerLink(winnerOf(e))}`).join(" · ")}</p>` : ""}</section>`;
 }
 const isBigLive = e => e.players >= 64 || !!C.stopOf(e);
-const nowEvents = () => { const d = load("/now"); return ready(d) ? d.events : null; };
+const nowEvents = () => { const d = load("/now", 1); return ready(d) ? d.events : null; };
 function liveCard() {
   const now = nowEvents(), big = (now || []).filter(isBigLive);
   if (!big.length) return "";
@@ -899,7 +926,7 @@ function renderHub(app) {
 }
 // Everything running on the Play Hub, store events included: only for those who ask for it.
 function renderNow(app) {
-  const d = load("/now");
+  const d = load("/now", 1);
   app.innerHTML = `<a class="lv-back" href="/live">‹ Home</a><section class="lv-card"><h2>Everything running now<span class="lv-hs">8 or more players</span></h2>
     ${d === "loading" ? `<div class="lv-load">Asking the Play Hub…</div>` : d.error ? `<div class="lv-err">The Play Hub didn't answer just now.</div>` : d.events.length ? `<ul class="lv-list">${d.events.map(liveLi).join("")}</ul>` : `<div class="lv-empty">Nothing is running right now.</div>`}</section>`;
 }
@@ -1098,12 +1125,12 @@ function goingIn(m, t) {
   const rows = d.pairs.slice(0, 12);
   const max = Math.max(...rows.map(r => r.share));
   return `<div class="lv-card"><h2>What was winning before this event<span class="lv-hs">results from ${esc(fmtRange(d.from, d.before))}</span></h2>
-    <div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:80px">Top 8 share</th><th class="n" title="Change in Top 8 share, last 3 weeks vs the 3 before (points)">Trend</th><th class="n">Wins</th><th class="n lv-hide-s" title="Top 8 share ÷ field share, from the events that list their whole field">Conversion</th><th class="n">Here</th></tr></thead>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:60px">Top 8 share</th><th class="n" title="Change in Top 8 share, last 3 weeks vs the 3 before (points)">Trend</th><th class="n lv-hide-s">Wins</th><th class="n lv-hide-s" title="Top 8 share ÷ field share, from the events that list their whole field">Conversion</th><th class="n">Here</th></tr></thead>
     <tbody>${rows.map(r => {
       const h = here.get(r.key) || 0;
       return `<tr${h ? ` class="tap" data-deck="${esc(r.key)}" data-by="pair"` : ""}><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
         <td><div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${r.top8}</span></td>
-        <td class="n">${trendArrow(r.trend)}</td><td class="n">${r.wins || ""}</td>
+        <td class="n">${trendArrow(r.trend)}</td><td class="n lv-hide-s">${r.wins || ""}</td>
         <td class="n lv-hide-s ${r.conv == null ? "lv-muted" : r.conv >= 1.15 ? "lv-w" : r.conv < 0.85 ? "lv-l" : ""}">${r.conv == null ? "–" : r.conv.toFixed(2) + "×"}</td>
         <td class="n">${h ? pct(h / field, 1) : "–"}</td></tr>`;
     }).join("")}</tbody></table></div>
@@ -1239,16 +1266,16 @@ function overview(m) {
     ${kpi("Played", fmtN(field), noShows ? plural(noShows, "no-show") : "")}
     ${fin ? kpi("Rounds", `${m.swissRounds.length} <small>Swiss</small>`, m.cutSize ? `then a Top ${m.cutSize}` : "") : kpi("Round", now ? esc(roundLabel(m, now.g).replace("Round ", "")) : "–", m.swissPlanned ? `${m.swissPlanned} Swiss${m.cutSize ? `, then a Top ${m.cutSize}` : ""}` : "")}
     ${d2 && (day2 || fin) ? kpi("Made Day 2", fmtN(day2), `${pct(day2 / Math.max(1, field), 1)} of the field`) : ""}
-    ${fin ? "" : kpi("Undefeated", fmtN(und.length), "draws allowed")}
+    ${fin ? "" : kpi("Undefeated", fmtN(und.length), swissDone ? "in Swiss, draws allowed" : "draws allowed")}
     ${top ? kpi("Most played", `<span class="lv-pair">${inks(top.key, true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   <div class="lv-grid">
-    <div><section class="lv-card"><h2>${m.cutRounds.some(r => r.matches && r.matches.length) ? "Final standings" : fin ? "Standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${miniStandings(m, fin ? 16 : 10)}</section>
+    <div><section class="lv-card"><h2>${fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${miniStandings(m, fin ? 16 : 10)}</section>
       ${race}</div>
     <div>${pairs.length ? `<section class="lv-card"><h2>Ink pairs<span class="lv-hs"><a href="${href({ e: m.event.id, t: "meta" })}">Meta and matchups ›</a></span></h2><table class="lv-t"><thead><tr><th>Ink pair</th><th>Share</th><th class="n">Win %</th></tr></thead><tbody>${pairs.map(r => `<tr class="tap" data-deck="${esc(r.key)}" data-by="pair"><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
         <td style="width:34%"><div class="lv-bar"><i style="width:${(r.share / pmax * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${fmtN(r.players)}</span></td><td class="n">${r.n ? pct(r.wr, 1) : "–"}</td></tr>`).join("")}</tbody></table></section>` : ""}
       ${invites}
       ${!fin && d2 ? day2Card(m, d2, od) : ""}
-      ${!fin && und.length ? (und.length <= 24 ? `<section class="lv-card"><h2>Undefeated<span class="lv-hs">${und.length}, draws allowed</span></h2><ul class="lv-list">${und.map(s => { const p = m.players.get(s.uid); return `<li class="tap" data-player="${s.uid}">${who(s.uid, p.name, p.pair)}<b>${esc(E.recordStr(s))}</b></li>`; }).join("")}</ul></section>` : undefeatedPairs(m, und)) : ""}
+      ${!fin && und.length ? (und.length <= 24 ? `<section class="lv-card"><h2>Undefeated${swissDone ? " in Swiss" : ""}<span class="lv-hs">${und.length}, draws allowed</span></h2><ul class="lv-list">${und.map(s => { const p = m.players.get(s.uid); return `<li class="tap" data-player="${s.uid}">${who(s.uid, p.name, p.pair)}<b>${esc(E.recordStr(s))}</b></li>`; }).join("")}</ul></section>` : undefeatedPairs(m, und)) : ""}
       ${st.length ? `<section class="lv-card"><h2>Records${fin || !now ? "" : " so far"}</h2><div class="lv-hist">${buckets.map(b => `<div><em>${fmtN(b.n)}</em><i style="height:${(b.n / bmax * 100).toFixed(1)}%"></i><span>${b.losses === 4 ? "4+ losses" : plural(b.losses, "loss", "losses")}</span></div>`).join("")}</div>
         <p class="lv-note">Draws don't count as losses here. Players who dropped are left out.</p></section>` : ""}</div>
   </div>`;
@@ -1386,7 +1413,7 @@ function pairings(m, q) {
   const pl = uid => m.players.get(uid);
   let rows = r.matches.map(mm => ({ mm, mine: isMine(mm[1]) || isMine(mm[4]) }));
   if (qq) rows = rows.filter(({ mm }) => String(mm[0]) === qq || (mm[2] || "").toLowerCase().includes(qq) || (mm[5] || "").toLowerCase().includes(qq));
-  rows.sort((a, b) => (b.mine - a.mine) || ((b.mm[12] === "f") - (a.mm[12] === "f")) || ((a.mm[0] || 1e9) - (b.mm[0] || 1e9))); // byes have no table: last
+  rows.sort((a, b) => (b.mine - a.mine) || ((b.mm[12] === "f") - (a.mm[12] === "f")) || ((a.mm[0] > 0 ? a.mm[0] : 1e9) - (b.mm[0] > 0 ? b.mm[0] : 1e9))); // byes have no table: last
   const shown = rows.slice(0, STATE.prShow);
   const recOf = uid => { const s = rec.get(uid); return s ? E.recordStr(s) : r.type === "swiss" && r.g === 1 ? "" : "0-0"; };
   const side = (uid, name, pair, won, cls) => uid == null ? `<span class="${cls} lv-muted">–</span>` :
@@ -1440,7 +1467,7 @@ function standingsTab(m, q) {
   let lastD2 = null;
   if (d2 && !qq && !finalView) { const idx = st.findIndex(s => s.l + s.d > d2.maxLosses); if (idx > 0) lastD2 = st[idx - 1].uid; }
   const selRound = selR ? m.rounds.find(r => r.g === selR) : m.lastCompleteSwiss;
-  const title = finalView ? "Final standings" : selR ? `After ${roundLabel(m, selR).toLowerCase()}` : m.current && m.current.status !== "COMPLETE" ? `Standings now, ${roundLabel(m, m.current.g).toLowerCase()} reporting` : `After ${roundLabel(m, (selRound || m.current || {}).g).toLowerCase()}`;
+  const title = finalView ? (finished(m.event) || E.champion(m) != null ? "Final standings" : "Standings so far, top cut still playing") : selR ? `After ${roundLabel(m, selR).toLowerCase()}` : m.current && m.current.status !== "COMPLETE" ? `Standings now, ${roundLabel(m, m.current.g).toLowerCase()} reporting` : `After ${roundLabel(m, (selRound || m.current || {}).g).toLowerCase()}`;
   const cols = 7 + (showOdds ? 1 : 0) + (d1Open && od && od.day2 ? 1 : 0);
   let body = "";
   shown.forEach(({ s, place, seed }, i) => {
@@ -1452,7 +1479,7 @@ function standingsTab(m, q) {
     const run = runs && runs.get(s.uid);
     const sub = [run ? run.text : "", finalView && seed ? `seed ${seed}` : "", p.archetype ? p.archetype : ""].filter(Boolean).join(" · ");
     body += `<tr class="${cls}" data-player="${s.uid}"><td class="n rk">${place}</td><td class="lv-pl">${who(s.uid, p.name, p.pair, esc([sub, p.dropped ? "dropped" : ""].filter(Boolean).join(" · ")))}</td>
-      <td class="n">${esc(E.recordStr(s))}</td><td class="n"><b>${s.pts}</b></td>
+      <td class="n">${esc(E.recordStr(s))}</td><td class="n ${showOdds ? "lv-hide-s" : ""}"><b>${s.pts}</b></td>
       <td class="n lv-hide-s">${pct(s.omw, 1)}</td><td class="n lv-hide-s">${pct(s.gwp, 1)}</td><td class="n lv-hide-s">${pct(s.ogw, 1)}</td>
       ${showOdds ? `<td class="n">${pctOdds(od.odds.get(s.uid) ?? 0)}</td>` : ""}${d1Open && od && od.day2 ? `<td class="n">${pctOdds(od.day2.get(s.uid) ?? 0)}</td>` : ""}</tr>`;
   });
@@ -1461,7 +1488,7 @@ function standingsTab(m, q) {
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="stQ" type="search" placeholder="Find a player, ink pair or deck" value="${esc(STATE.stQ)}" aria-label="Search standings">
       ${!finalView && !past && cutTargets(m).list.length ? `<span class="lv-chips lv-hide-s">${cutTargets(m).list.map(c => `<button class="lv-b ${c === target ? "on" : ""}" data-cut="${c}">Top ${c}</button>`).join("")}</span>` : ""}</div>
     <div class="lv-tw"><table class="lv-t">
-      <thead><tr><th class="n">#</th><th>Player</th><th class="n">Record</th><th class="n">Pts</th><th class="n lv-hide-s"><span data-tip="Opponents' match win %">OMW</span></th><th class="n lv-hide-s"><span data-tip="Game win %">GW</span></th><th class="n lv-hide-s"><span data-tip="Opponents' game win %">OGW</span></th>${showOdds ? `<th class="n">Top ${od.cut}</th>` : ""}${d1Open && od && od.day2 ? `<th class="n">Day 2</th>` : ""}</tr></thead>
+      <thead><tr><th class="n">#</th><th>Player</th><th class="n">Record</th><th class="n ${showOdds ? "lv-hide-s" : ""}">Pts</th><th class="n lv-hide-s"><span data-tip="Opponents' match win %">OMW</span></th><th class="n lv-hide-s"><span data-tip="Game win %">GW</span></th><th class="n lv-hide-s"><span data-tip="Opponents' game win %">OGW</span></th>${showOdds ? `<th class="n">Top ${od.cut}</th>` : ""}${d1Open && od && od.day2 ? `<th class="n">Day 2</th>` : ""}</tr></thead>
       <tbody>${body}</tbody></table></div>
     ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="stShow=${STATE.stShow + 300}">Show more (${rows.length - shown.length} left)</button>` : ""}
     <div class="lv-note">${finalView ? `Final order: the top cut by how far each player got (ties broken by Swiss seed), then everyone else by Swiss standing. Record and tiebreakers are the Swiss numbers. Tap a round above for the standings after it.`
@@ -1495,7 +1522,7 @@ function roundRecap(m, ps) {
       const s = playerStats(m, p.uid);
       const a = after && after.get(p.uid), b = before && before.get(p.uid);
       const mv = a && b ? b - a : 0;
-      return `<li class="tap" data-player="${p.uid}">${who(p.uid, p.name, p.pair, esc(`${GROUPS[groupOf(p.uid)]}${s ? ` · ${E.recordStr(s)}` : ""}`))}<span class="grow"></span>
+      return `<li class="tap" data-player="${p.uid}">${who(p.uid, p.name, p.pair, esc(`${isMe(p.uid) ? "" : GROUPS[groupOf(p.uid)] + " · "}${s ? E.recordStr(s) : ""}`))}
         <span class="lv-sub lv-hide-s" style="max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h && h.oppName ? "vs " + esc(h.oppName) : ""}</span>
         <b class="${h ? resClass(h.res) : "lv-muted"}" style="min-width:70px;text-align:right">${h ? esc(resText(h)) : "–"}</b>
         <span class="lv-sub" style="min-width:64px;text-align:right">${a ? `#${a}` : ""}${mv ? ` <span class="${mv > 0 ? "lv-w" : "lv-l"}">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</span>` : ""}</span></li>`;
@@ -1539,7 +1566,7 @@ function meta(m) {
   const archAvail = [...m.players.values()].some(p => p.archetype);
   const by = archAvail ? STATE.metaBy : "pair";
   const t = E.metaTable(m, by === "arch" ? "arch" : "pair");
-  if (!t.rows.length) return `<div class="lv-card"><div class="lv-empty">Ink pairs show once round 1 is paired. ${m.event.phases.some(p => p.pairs_shown) ? "" : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>${goingIn(m, t)}`;
+  if (!t.rows.length) return `<div class="lv-card"><div class="lv-empty">${m.event.phases.some(p => p.pairs_shown) ? "Ink pairs show once round 1 is paired." : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>${goingIn(m, t)}`;
   const inkShare = new Map();
   for (const r of t.rows) for (const i of r.key.split("|")[0].split("-")) if (i) inkShare.set(i, (inkShare.get(i) || 0) + r.players / 2);
   const totInk = [...inkShare.values()].reduce((a, b) => a + b, 0) || 1;
@@ -1548,7 +1575,7 @@ function meta(m) {
   return `<div class="lv-card"><h2>Field by ${by === "arch" ? "deck" : "ink pair"}<span class="lv-sp"></span>
       ${archAvail ? `<span class="lv-chips"><button class="lv-b ${by === "pair" ? "on" : ""}" data-set="metaBy=pair">Ink pairs</button><button class="lv-b ${by === "arch" ? "on" : ""}" data-set="metaBy=arch">Decks</button></span>`
         : hasLists(m) ? `<a class="lv-b" href="${href({ e: m.event.id, t: "meta", v: "cards" })}" data-keep>Split by deck ›</a>` : ""}</h2>
-    <div class="lv-tw"><table class="lv-t"><thead><tr><th>${by === "arch" ? "Deck" : "Ink pair"}</th><th class="n lv-hide-s">Players</th><th style="min-width:64px">Share</th><th class="n">Win %</th><th class="lv-hide-s" title="95% range">Range</th><th class="n lv-hide-s">W-L-D</th>${anyDay2 ? `<th class="n">Day 2</th>` : ""}${anyCut ? `<th class="n">Top cut</th>` : ""}<th class="lv-hide-s">Best</th></tr></thead>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th>${by === "arch" ? "Deck" : "Ink pair"}</th><th class="n lv-hide-s">Players</th><th style="min-width:64px">Share</th><th class="n">Win %</th><th class="lv-hide-s" title="95% range">Range</th><th class="n lv-hide-s">W-L-D</th>${anyDay2 ? `<th class="n lv-hide-s">Day 2</th>` : ""}${anyCut ? `<th class="n lv-hide-s">Top cut</th>` : ""}<th class="lv-hide-s">Best</th></tr></thead>
     <tbody>${t.rows.map(r => {
       const pair = r.key.split("|")[0];
       const wrCls = r.n >= 20 ? (r.wr >= 0.52 ? "lv-w" : r.wr < 0.48 ? "lv-l" : "") : "lv-muted";
@@ -1557,7 +1584,7 @@ function meta(m) {
         <td class="n ${wrCls}">${r.n ? pct(r.wr, 1) : "–"}</td>
         <td class="lv-hide-s">${r.n >= 10 ? ciBar(r) : ""}</td>
         <td class="n lv-hide-s lv-sub">${r.w}-${r.l}-${r.d}</td>
-        ${anyDay2 ? `<td class="n">${r.day2} <span class="lv-sub">${pct(r.day2 / r.players)}</span></td>` : ""}${anyCut ? `<td class="n">${r.cut || ""}</td>` : ""}
+        ${anyDay2 ? `<td class="n lv-hide-s">${r.day2} <span class="lv-sub">${pct(r.day2 / r.players)}</span></td>` : ""}${anyCut ? `<td class="n lv-hide-s">${r.cut || ""}</td>` : ""}
         <td class="lv-hide-s">${r.best ? `<span data-player="${r.best.uid}" style="cursor:pointer">#${r.best.rank} ${esc(r.best.name)}</span>` : ""}</td></tr>`;
     }).join("")}</tbody></table></div>
     <div class="lv-note">${fmtN(t.known)} of ${fmtN(t.field)} players with a known ${by === "arch" ? "deck" : "ink pair"}. Win % leaves out mirror matches, byes and round-1 no-shows; draws count as half a win. The range bar is the 95% interval: wide bars are small samples, so read them loosely.${by === "arch" ? " Decks are named from the published lists by Packs.Ink's archetype rules (the same ones as the Tournaments tab)." : ""}</div>
@@ -1630,12 +1657,12 @@ function decks(m) {
   <div class="lv-card"><h2>Cards · ${fmtN(cs.lists)} lists<span class="lv-sp"></span>
     <span class="lv-chips"><button class="lv-b ${STATE.cdSort === "decks" ? "on" : ""}" data-set="cdSort=decks">Most played</button><button class="lv-b ${STATE.cdSort === "avg" ? "on" : ""}" data-set="cdSort=avg">Copies</button><button class="lv-b ${STATE.cdSort === "wr" ? "on" : ""}" data-set="cdSort=wr">Win % lift</button></span></h2>
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="cdQ" type="search" placeholder="Find a card" aria-label="Find a card" value="${esc(STATE.cdQ)}"></div>
-    <div class="lv-tw"><table class="lv-t"><thead><tr><th></th><th>Card</th><th class="n">In decks</th><th class="n">Avg</th><th class="n">Win % with</th><th class="n">without</th><th class="lv-hide-s">Main pairs</th></tr></thead>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th></th><th>Card</th><th class="n">In decks</th><th class="n lv-hide-s">Avg</th><th class="n"><span class="lv-hide-s">Win % with</span><span class="lv-only-s">With</span></th><th class="n">without</th><th class="lv-hide-s">Main pairs</th></tr></thead>
     <tbody>${shown.map(r => {
       const lift = r.wr != null && r.wrWithout != null ? r.wr - r.wrWithout : null;
       const img = imgOf.get(r.key);
       return `<tr><td style="width:34px">${img ? `<img src="${esc(img)}" alt="" loading="lazy" style="width:30px;border-radius:3px;display:block">` : ""}</td>
-        <td><b>${esc(r.name)}</b>${r.version ? `<div class="lv-sub">${esc(r.version)}</div>` : ""}</td><td class="n">${fmtN(r.decks)} <span class="lv-sub">${pct(r.play)}</span></td><td class="n">${r.avg.toFixed(1)}</td>
+        <td><b>${esc(r.name)}</b>${r.version ? `<div class="lv-sub">${esc(r.version)}</div>` : ""}</td><td class="n">${fmtN(r.decks)} <span class="lv-sub">${pct(r.play)}</span></td><td class="n lv-hide-s">${r.avg.toFixed(1)}</td>
         <td class="n ${r.n >= 30 && lift != null ? (lift > 0.02 ? "lv-w" : lift < -0.02 ? "lv-l" : "") : "lv-muted"}">${pct(r.wr, 1)}</td><td class="n lv-muted">${pct(r.wrWithout, 1)}</td>
         <td class="lv-hide-s">${r.pairs.slice(0, 3).map(([k, n]) => `<span class="lv-pair" title="${n} decks">${inks(k)}</span>`).join(" ")}</td></tr>`;
     }).join("")}</tbody></table></div>
@@ -1928,17 +1955,7 @@ function deckView(deck) {
 
 // ---------------------------------------------------------------------------------------
 // a player's page: circuit first, then Set Championships, then everything else (folded).
-const PROFILES = new Map();
-function profileOf(uid, onReady = rerender) {
-  const got = PROFILES.get(uid);
-  if (got) return got;
-  PROFILES.set(uid, "loading");
-  getJSON(`/player/${uid}`).then(d => PROFILES.set(uid, d), e => {
-    PROFILES.set(uid, { error: e.status === 404 ? "notfound" : e.status === 501 ? "off" : "err" });
-    if (e.status !== 404 && e.status !== 501) setTimeout(() => PROFILES.delete(uid), 20_000);
-  }).then(() => onReady());
-  return "loading";
-}
+const profileOf = (uid, onReady) => keep(`/player/${uid}`, 30, () => getJSON(`/player/${uid}`), onReady);
 const recW = s => `${s.w}-${s.l}${s.d ? "-" + s.d : ""}`;
 const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(0);
 const moveCls = v => (v > 0 ? "lv-w" : v < 0 ? "lv-l" : "lv-muted");
@@ -2066,7 +2083,7 @@ function compareCard(a, b) {
 function careerStrip(uid) {
   const got = profileOf(uid, () => { if (Number(Q().get("p")) === uid) rerender(); });
   if (got === "loading") return `<div class="lv-load">Loading their history…</div>`;
-  if (got.error) return got.error === "notfound" ? `<p class="lv-note">No other circuit events or Set Championships on record.</p>` : "";
+  if (got.error) return got.error === 404 ? `<p class="lv-note">No other circuit events or Set Championships on record.</p>` : "";
   // Only what came before this event (opening an older event must not count later ones).
   const ev = EV.model.event, day = String(ev.start || "").slice(0, 10);
   const cir = inCat(playedEvents(got.events), "circuit").filter(e => e.id !== ev.id && (!day || e.date <= day)), s = PS.sectionStats(cir);
@@ -2090,8 +2107,8 @@ function renderProfile(app, uid) {
   const got = profileOf(uid), f = follows.find(x => x.uid === uid);
   if (got === "loading") { app.innerHTML = `<div class="lv-load">Loading player…</div>`; return; }
   if (got.error) {
-    app.innerHTML = `<section class="lv-card"><h2>${esc(f ? f.name : "Player")}</h2><div class="lv-empty">${got.error === "off" ? "Player pages aren't switched on."
-      : got.error === "notfound" ? "No circuit events or Set Championships on record for this player yet." : "This player didn't load just now. Try again in a moment."}</div></section>`;
+    app.innerHTML = `<section class="lv-card"><h2>${esc(f ? f.name : "Player")}</h2><div class="lv-empty">${got.error === 501 ? "Player pages aren't switched on."
+      : got.error === 404 ? "No circuit events or Set Championships on record for this player yet." : "This player didn't load just now. Try again in a moment."}</div></section>`;
     return;
   }
   const { player } = got, evs = playedEvents(got.events), name = player.handle || `Player ${uid}`, n = NOW_SEASON();
