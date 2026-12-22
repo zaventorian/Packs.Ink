@@ -2,7 +2,7 @@
 //   node scripts/test_live_pklists.mjs
 // Cases come from the real 12/18-12/20 weekend (Tampa ME1/ME2/CCQ, Conflux), checked on 12/21:
 // ME1 matched 1,372 of 1,388 imported lists, ME2 21/21, Conflux 119/120, the CCQ (not imported) none.
-import { pklistsRoute, pickTournament, matchPlayers, handleKey, pkDeckUrl } from "../live/pklists.mjs";
+import { pklistsRoute, loadPkLists, pickTournament, matchPlayers, handleKey, pkDeckUrl } from "../live/pklists.mjs";
 
 let passed = 0, failed = 0;
 const check = (ok, msg) => { if (ok) passed++; else { failed++; console.log("FAIL  " + msg); } };
@@ -33,6 +33,20 @@ check(pick("Saturday Weekly", "2026-12-19T13:00:00Z", 64) === null, "a 64-player
 check(pick("Whatever", "2026-12-20T09:00:00Z", 120) === "cf", "no shared word: exact size on the day still matches");
 check(pickTournament([], { name: "x", start: "2026-12-19", players: 10 }) === null, "no candidates");
 
+// DLC London 2026: Main Event 1 started on the Friday and is stored under Sunday, its finals day.
+const L = [
+  { id: "l1", name: "DLC London 2026 - Main Event 1", date: "2026-11-15", players: 1633, rows: [] },
+  { id: "ursula", name: "DLC London 2026 - Villain Challenge: Ursula", date: "2026-11-15", players: 348, rows: [] },
+  { id: "nosize", name: "DLC London 2026 - Side Event", date: "2026-11-15", players: null, rows: [] },
+];
+const pickL = (name, players, T2 = L) => (pickTournament(T2, { name, start: "2026-11-13T09:00:00+00:00", players }) || {}).id || null;
+check(pickL("DLC London: Main Event 1", 1633) === "l1", "London ME1 is found under its finals day");
+check(pickL("DLC London: Friday Side Event", 330) === null, "two days out, a shared city and a similar size are not enough");
+check(pickL("Weekly 2026", 128, [{ id: "y", name: "Store Open 2026", date: "2026-11-14", players: 128, rows: [] }]) === null, "a shared year is not a shared word");
+let asked = "";
+await loadPkLists({ date: "2026-11-13" }, async q => { asked = q; return []; });
+check(/event_date=gte\.2026-11-12&event_date=lte\.2026-11-15/.test(asked), "the lists of the day before to two days after are read");
+
 // Player matching
 check(handleKey("[OB] Chee-Hoo") === "cheehoo", "team tag and punctuation stripped");
 check(handleKey("Kyle S (Villain)") === "kyles", "bracketed suffix stripped");
@@ -46,6 +60,12 @@ check(m.get(1)?.deck === "d1", "tagged handle matches the untagged Play Hub name
 check(!m.has(2), "two rows on one handle: ambiguous, neither used");
 check(m.has(3) && m.get(3).deck === null, "a row without a deck still matches (inks only)");
 check(!m.has(4), "unknown player unmatched");
+// A changed or missing team prefix (London ME2's runner-up): only when the finish agrees.
+const tag = (rows2, ps) => JSON.stringify([...matchPlayers(ps, rows2)].map(([u, r]) => [u, r.deck]));
+const NAIJUL = [{ name: "HLC_Naijul", rank: 2, place: "2nd", deck: "n" }];
+check(tag(NAIJUL, [{ uid: 1, name: "IKO_Naijul", place: 2 }]) === '[[1,"n"]]', "a player who changed teams keeps their list");
+check(tag(NAIJUL, [{ uid: 1, name: "IKO_Naijul", place: 40 }]) === "[]", "same handle, another finish: not them");
+check(tag(NAIJUL, [{ uid: 1, name: "IKO_Naijul", place: 2 }, { uid: 2, name: "Naijul", place: 90 }]) === "[]", "two players on one bare handle: neither");
 check(pkDeckUrl({ deck: "abc", token: "t 1" }) === "/decks?deck=abc&token=t%201", "deck url with token");
 check(pkDeckUrl({ deck: null }) === null, "no deck, no url");
 

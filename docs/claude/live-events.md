@@ -166,6 +166,10 @@ Work split three ways, all local, nothing pushed or applied:
   ambiguous handles skipped. The player card then shows the pair and "list on Packs.Ink" when the
   Play Hub hid the list. Real weekend: Tampa ME1 1,372 of 1,388, ME2 21/21, Conflux 119/120, the
   CCQ (never imported) no match. Tests: `scripts/test_live_pklists.mjs`.
+  A stored date up to two days after the start counts too (v593): DLC London ME1 started Friday
+  and is stored under Sunday, so its 16 lists were never read. That far out the size must match
+  within 2%. A changed or missing team prefix (`HLC_Naijul` / `IKO_Naijul`) matches when one row
+  and one player share the bare handle and the finish agrees. Real names (Dortmund) stay unmatched.
   `live/tools/check_215_pglite.mjs` runs 213 + 215 on PGlite over all 112 circuit events and
   matches `season()` on four windows (it reports anon-readable tables until the RPC-only 213 from
   `live/data-pipeline` is merged).
