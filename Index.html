@@ -12653,16 +12653,20 @@ const displayUrl = (url) => String(url || "").replace(/^https?:\/\//, "");
 // is not tainted.
 const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentContext, onClose,
                           visibility, onChangeVisibility, isOwner,
-                          autoCopy, onAutoCopyDone, viewOnly}) => {
+                          autoCopy, onAutoCopyDone, viewOnly, embed}) => {
   // The headless copy poster is invisible, so Esc is never meant for it — and
   // closing it mid-render unmounted it before onAutoCopyDone, leaving the
   // caller's clipboard promise pending forever with a "Copying image…" toast.
-  useEscToClose(autoCopy ? null : onClose);
+  // Embedded in a page there is nothing to close either.
+  useEscToClose(autoCopy || embed ? null : onClose);
   // Card list: one entry per card_id with quantity, sorted into Lorcana's
   // standard section order (chars / actions / songs / items / locations).
   // Order and grouping: posterDeckCards (shared with the Discord bot).
-  const cards = useMemo(() => posterDeckCards(deck.cards, cardById, deck.coconut_card),
-    [deck.cards, cardById, deck.coconut_card]);
+  // On screen inside a page the ~480px art is plenty; the full-size art is for the export.
+  const cards = useMemo(() => {
+    const l = posterDeckCards(deck.cards, cardById, deck.coconut_card);
+    return embed ? l.map(c => ({...c, img: c.meta.img_normal || c.img})) : l;
+  }, [deck.cards, cardById, deck.coconut_card, !!embed]);
 
   // Landscape cards, grouped into RUNS. Locations sort last, so in practice a
   // deck's Locations arrive as one contiguous run — and a run gets ONE grid
@@ -12699,7 +12703,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   // Primary ink(s) for the background gradient.
   const deckInks = useMemo(() => posterDeckInks(cards), [cards]);
 
-  const [cols, setCols] = useState(7);
+  // embed.compact: a phone's width. Four bigger cards a row, and no numbers too small to read.
+  const compact = !!(embed && embed.compact);
+  const [cols, setCols] = useState(compact ? 4 : 7);
   const [bgStyle, setBgStyle] = useState("ink");      // ink | dark | light
   const [showQr, setShowQr] = useState(!!shareUrl);
   // The locked QR chip on a Private deck makes it Unlisted; the share link then
@@ -12711,9 +12717,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     hadShareUrl.current = !!shareUrl;
   }, [shareUrl]);
   const [showUrl, setShowUrl] = useState(true);
-  const [showStats, setShowStats] = useState(true);
+  const [showStats, setShowStats] = useState(!compact);
   const [showCurve, setShowCurve] = useState(true);
-  const [showCost, setShowCost] = useState({nonFoil:true, foil:true, maxRarity:true});
+  const [showCost, setShowCost] = useState({nonFoil:!compact, foil:!compact, maxRarity:!compact});
   const [error, setError] = useState(null);
 
   // The numbers: shared with the Discord bot (see posterDeckCosts and friends).
@@ -13481,6 +13487,22 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     const stop = setTimeout(() => clearInterval(iv), 6000);
     return () => { if(ro) ro.disconnect(); clearInterval(iv); clearTimeout(stop); };
   }, [previewing, catalogPending, cols, showStats, showCurve, bgStyle]);
+
+  // Embedded (Competitive's player window): the live poster at the page's width, and every card
+  // opens. The cards are plain <img>s inside the shared layout, so they are found by their alt.
+  const embedRef = useRef(null);
+  const cardOf = (t) => t && t.tagName === "IMG" && cards.find(c => c.meta["Product Name"] === t.alt);
+  useEffect(() => {
+    if(!embed) return;
+    for(const i of embedRef.current ? embedRef.current.querySelectorAll("img") : []){
+      if(cardOf(i)){ i.tabIndex = 0; i.setAttribute("role", "button"); i.loading = "lazy"; }
+    }
+  }, [cards]);
+  if(embed){
+    const open = (e) => { const c = cardOf(e.target); if(c){ e.preventDefault(); embed.onCard(c.card_id); } };
+    return html`<div ref=${embedRef} class=${"poster-embed" + (compact ? " is-compact" : "")} onClick=${open}
+      onKeyDown=${e=>{ if(e.key === "Enter" || e.key === " ") open(e); }}>${posterDom}</div>`;
+  }
 
   if(autoCopy){
     return html`<div aria-hidden="true" style=${{position:"fixed",left:"-100000px",top:"0",
@@ -65723,14 +65745,16 @@ const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","v
 function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById}){
   const ref = useRef(null);
   const [card, setCard] = useState(null);
+  const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
+  const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
-  Object.assign(now.current, {user, raw, onSignIn, openDeckById, card});
+  Object.assign(now.current, {user, raw, onSignIn, openDeckById, open: card || fullPoster});
   const site = useMemo(() => {
-    let of = null, rows = null, ids = new Map();
+    let of = null, rows = null, ids = new Map(), byId = null;
     const index = () => {
       if(of === now.current.raw) return;
-      of = now.current.raw; ids = new Map(); rows = new Map();
+      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null;
       for(const r of of){ if(r.card_id){ const l = rows.get(r.card_id); if(l) l.push(r); else rows.set(r.card_id, [r]); } }
     };
     const ready = () => !!(now.current.raw && now.current.raw.length);
@@ -65738,7 +65762,10 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       ready,
       signedIn: () => !!now.current.user,
       signIn: () => now.current.onSignIn(),
-      cardOpen: () => !!now.current.card,
+      cardOpen: () => !!now.current.open,
+      cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
+      poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
+      fullPoster: (deck) => setFullPoster(deck),
       openCard: (id) => { index(); const g = rows.has(id) && groupCards(rows.get(id))[0]; if(g) setCard(g); },
       openDeck: (id, token) => now.current.openDeckById(id, token),
       // [[name, version], ...] -> [{id, img, price}|null], by the deck importer's own matching.
@@ -65751,7 +65778,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
           for(const l of ask) ids.set(l, null);
           for(const e of parseDeckText(ask.join("\n"), of).lines){
             const l = rows.get(e.card_id);
-            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, price: cheapestCardPrice(l)});
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null});
           }
         }
         return cards.map(c => ids.get(line(c)) || null);
@@ -65808,6 +65835,13 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       <button class="boot-error-retry" onClick=${()=>setAttempt(a=>a+1)}>${_t("Try again")}</button>
     </div>`}
     <div ref=${ref} class="lv-app"></div>
+    ${poster && ReactDOM.createPortal(html`<${DeckPosterModal} key=${poster.deck.id + (poster.compact ? "c" : "")}
+      deck=${poster.deck} cardById=${site.cardById()} tournamentContext=${poster.deck.ctx}
+      embed=${{compact: poster.compact, onCard: site.openCard}}/>`, poster.host)}
+    ${fullPoster && html`<${DeckPosterModal} viewOnly=${true}
+      deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
+      shareUrl=${fullPoster.page ? SITE_ORIGIN + "/?deck=" + fullPoster.page.id + "&token=" + fullPoster.page.token : null}
+      onClose=${()=>setFullPoster(null)}/>`}
     ${card && html`<${CardDetailModal} key=${cardNavKey(card)} group=${card} theme=${theme}
       onClose=${()=>setCard(null)} onNavigate=${(g)=>setCard(g)}
       user=${user} collection=${collection} updateQty=${updateQty} onSignIn=${onSignIn}/>`}

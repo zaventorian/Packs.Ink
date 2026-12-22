@@ -58,6 +58,12 @@ function autocomplete(it, deps) {
     return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
       .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
   }
+  // /decks tournament deck: — that event's decks, best finish first.
+  if (focused && focused.name === "deck") {
+    const ev = (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.name === "event");
+    return DK.deckChoices(deps, ev && ev.value, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
+      .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
+  }
   if (focused && focused.name === "set") {
     const choices = R.suggestSets(q, 25).map((si) => ({ name: setChoiceLabel(R.sets[si]).slice(0, 100), value: R.sets[si].n.slice(0, 100) }));
     return { type: R_.AUTOCOMPLETE, data: { choices } };
@@ -97,6 +103,14 @@ function command(it, deps) {
       const sub = o[0] || {};
       const f = deckFilter(sub, deps);
       if (typeof f === "string") return instant({ content: f }, true);
+      // A deck picked in the command is posted right away. The private reply is a whole one, not
+      // "thinking…": the message after a private "thinking…" would come out private too.
+      const deck = String(optVal(sub.options || [], "deck", ""));
+      if (DK.isUuid(deck)) {
+        deps.waitUntil(postDecks(it, deps, [deck]));
+        return instant({ content: "Posting that deck here. It takes a few seconds.", components: f.event ? [{ type: 1, components: [
+          { type: 2, style: 2, label: "More decks from this event", custom_id: DK.listId({ ...f, text: "" }, 0) }] }] : [] }, true);
+      }
       return deferred(it, deps, true, () => DK.decksList(deps, f, 0));
     }
     // event/following answer the asker (or the channel, without private); follow, unfollow and
@@ -404,6 +418,8 @@ function component(it, deps) {
   // /decks: a page of the list, or the decks picked from it.
   const dl = DK.parseListId(id);
   if (dl) return deferredUpdate(it, deps, () => DK.decksList(deps, dl, dl.page));
+  const di = DK.parseInkMenu(id, it.data.values);
+  if (di) return deferredUpdate(it, deps, () => DK.decksList(deps, di, 0));
   const dp = DK.parsePickId(id);
   if (dp) {
     const ids = (it.data.values || []).filter(DK.isUuid).slice(0, DK.MAX_PICK);
@@ -468,7 +484,9 @@ async function byKey(key, view, range, deps, grade) {
 // The subcommand's options -> the list's filter, or a sentence saying why not.
 function deckFilter(sub, deps) {
   const so = sub.options || [];
-  const f = { sub: sub.name === "public" ? "p" : "t", event: null, card: null, ...DK.parseSearch(optVal(so, "search", "")) };
+  // Words typed in the deck box without picking a suggestion filter the list instead.
+  const deck = String(optVal(so, "deck", "")), typed = deck === DK.ALL_DECKS || DK.isUuid(deck) ? "" : deck;
+  const f = { sub: sub.name === "public" ? "p" : "t", event: null, card: null, ...DK.parseSearch(optVal(so, "search", "") || typed) };
   const ev = String(optVal(so, "event", "")).trim();
   if (ev) {
     if (!DK.isUuid(ev)) return "Pick the event from the list that appears as you type.";

@@ -464,13 +464,17 @@ export function undefeated(model, standings = model.standings) {
   return standings.filter(s => s.l === 0 && s.played > 0 && s.played >= rounds && !(model.players.get(s.uid) || {}).dropped);
 }
 
-/** Best Swiss finisher of each ink pair (the "best of" ink pair prize). */
-export function bestOfPairs(model) {
-  const seen = new Map();
-  for (const s of model.standings) {
-    const p = model.players.get(s.uid);
+/**
+ * Best Ofs: the top finisher on each ink pair, by FINAL placement (Zaven, 12/21), so the top cut
+ * counts. Pass one round's standings to ask who led after that round; the cut must not leak into it.
+ */
+export function bestOfPairs(model, asOf = null) {
+  const seen = new Map(), stat = new Map(model.standings.map(s => [s.uid, s]));
+  const order = asOf ? asOf.map(s => ({ s, rank: s.rank })) : finalOrder(model).map(o => ({ s: stat.get(o.uid), rank: o.place }));
+  for (const { s, rank } of order) {
+    const p = s && model.players.get(s.uid);
     if (!p || !p.pair || seen.has(p.pair)) continue;
-    seen.set(p.pair, { pair: p.pair, uid: p.uid, name: p.name, rank: s.rank, record: recordStr(s), archetype: p.archetype });
+    seen.set(p.pair, { pair: p.pair, uid: p.uid, name: p.name, rank, record: recordStr(s), archetype: p.archetype });
   }
   return [...seen.values()].sort((a, b) => a.rank - b.rank);
 }

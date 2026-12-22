@@ -863,7 +863,7 @@ export function helpMessage(ids) {
           `${c("events")} \`near: 60614\` — Set Championships, prereleases and weekly play near you`,
           `${c("live event")} \`<event link>\` — a tournament as it's played: standings, the cut line · ${c("live follow")} — post friends' tables and results here each round (search and tick several; save a group with ${c("live team save")})`,
           `${c("meta")} — which ink pairs win, the most-played cards, the latest big events`,
-          `${c("decks tournament")} \`core red green\` — tournament decks as packs.ink deck pictures: pick up to 4 to post`,
+          `${c("decks tournament")} — pick an event, then a deck, and its packs.ink picture is posted · ${c("decks search")} \`core red green\` — across every event`,
         ].join("\n") },
         { name: "For fun", value: `${c("open")} — open a booster pack (or a box) at real prices` },
         { name: "Server managers", value: `${c("reports daily")} — the day's price moves that held, posted in a channel · ${c("reports send")} — post one now` },

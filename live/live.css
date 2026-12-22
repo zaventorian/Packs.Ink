@@ -132,6 +132,7 @@ table.lv-t{width:100%;border-collapse:collapse;font-size:13px;}
 .lv-t.lv-fit td{white-space:nowrap;}
 .lv-t.lv-fit td:nth-child(1){width:3.4em;}.lv-t.lv-fit td:nth-child(2){width:3em;}.lv-t.lv-fit td:last-child{width:5.8em;}
 .lv-t.lv-fit td.lv-pl{overflow:hidden;}
+.lv-t.lv-rds{table-layout:fixed;} .lv-t.lv-rds td{white-space:nowrap;} .lv-t.lv-rds td:first-child{width:3.2em;} .lv-t.lv-rds td:last-child{width:5.4em;} .lv-t.lv-rds .lv-pl{max-width:none;overflow:hidden;}
 .c-date{white-space:nowrap;}
 .c-ev a{font-weight:600;}
 
@@ -237,18 +238,19 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 /* player and deck cards. Above the site's sticky phone nav (50), under its toasts. */
 .lv-pop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;
   padding:max(20px,env(safe-area-inset-top)) 12px 20px;overflow-y:auto;overscroll-behavior:contain;}
-.lv-pop-b{background:var(--bg-modal);border:1px solid var(--border-accent);border-radius:12px;max-width:980px;width:100%;box-sizing:border-box;padding:16px 18px 20px;}
+.lv-pop-b{background:var(--bg-modal);border:1px solid var(--border-accent);border-radius:12px;max-width:1240px;width:100%;box-sizing:border-box;padding:16px 18px 20px;}
+/* The player window: the deck image leads, their run beside it; one column until both fit. */
+.lv-pw{display:grid;gap:0 14px;grid-template-columns:minmax(0,1fr);} .lv-pw > div{min-width:0;}
+@media(min-width:1180px){.lv-pw{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);}}
+.lv-seq{flex:none;display:flex;align-items:center;gap:6px;white-space:nowrap;} .lv-x:disabled{opacity:.35;cursor:default;}
+.lv-poster .deck-poster-wrap{margin-bottom:0!important;} .lv-poster .is-compact .deck-poster{min-width:460px;padding:14px!important;}
+.lv-poster img[role=button]{cursor:pointer;} .lv-poster img[role=button]:focus-visible{outline:4px solid var(--accent);}
+@media (hover:hover){.lv-poster img[role=button]:hover{outline:3px solid var(--accent);}}
 .lv-pop-h{position:sticky;top:calc(-1 * max(20px,env(safe-area-inset-top)));z-index:2;display:flex;gap:12px;align-items:flex-start;margin:-16px -18px 14px;padding:14px 18px 10px;background:var(--bg-modal);border-radius:12px 12px 0 0;border-bottom:1px solid var(--border);}
 .lv-pop-t{font:700 19px/1.25 'Cinzel',serif;color:var(--accent);overflow-wrap:anywhere;}
 .lv-x{flex:none;width:36px;height:36px;padding:0;justify-content:center;font-size:15px;}
 .lv-two{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr));}
-.lv-cards{display:grid;gap:7px;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));}
-.lv-cd{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;position:relative;display:block;text-align:left;min-width:0;} button.lv-cd{cursor:pointer;}
-@media (hover:hover){button.lv-cd:hover img{outline:2px solid var(--accent);}}
-.lv-cd-x{display:block;aspect-ratio:734/1024;border:1px solid var(--border);border-radius:5px;padding:4px;font-size:10px;box-sizing:border-box;overflow:hidden;}
-.lv-app ~ .card-detail-overlay{z-index:1150;} /* a card opens over the player window it was clicked in */
-.lv-cards img{width:100%;border-radius:5px;display:block;aspect-ratio:734/1024;object-fit:cover;background:var(--border);}
-.lv-cd .qty{position:absolute;right:4px;top:4px;background:rgba(0,0,0,.78);color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;}
+.lv-app ~ .card-detail-overlay,.lv-app ~ .poster-view-backdrop,.lv-app ~ .modal-backdrop{z-index:1150;} /* a card or the full deck image opens over the player window it was clicked in */
 
 .lv-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:1100;display:flex;flex-direction:column;gap:6px;width:min(94vw,440px);}
 .lv-toast{background:var(--bg-modal);border:1px solid var(--border-accent);border-radius:10px;padding:10px 13px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:8px;align-items:center;cursor:pointer;}
@@ -279,6 +281,8 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-step a{min-width:36px;height:36px;}
   .lv-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
   .lv-kpi-v{font-size:18px;}
+  .lv-pop-b > .lv-kpis{grid-template-columns:repeat(3,auto);justify-content:space-between;}
+  .lv-mini tr:nth-child(n+9){display:none;} /* the rest is one tap away; Best Ofs come next */
   .lv-two{grid-template-columns:minmax(0,1fr);}
   .lv-stops{grid-template-columns:repeat(2,minmax(0,1fr));}
   .lv-t th,.lv-t td{padding-left:4px;padding-right:4px;} .lv-t th{white-space:normal;}
@@ -290,5 +294,8 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-pop{padding:0;}
   .lv-pop-b{border-radius:0;border-width:0;min-height:100%;padding:12px 12px calc(24px + env(safe-area-inset-bottom));}
   .lv-pop-h{top:0;margin:-12px -12px 12px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;border-radius:0;}
+  /* previous / next sits under the thumb */
+  .lv-seq{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;padding:5px 8px;background:var(--bg-modal);border:1px solid var(--border-accent);border-radius:99px;box-shadow:0 4px 18px rgba(0,0,0,.45);}
+  .lv-seq .lv-x{width:44px;height:40px;font-size:20px;border-radius:99px;} .lv-pop-b:has(.lv-seq){padding-bottom:calc(76px + env(safe-area-inset-bottom));}
 }
 .lv-best .pl{min-width:2.6em;} .lv-best .nb{white-space:nowrap;}

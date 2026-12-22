@@ -1,7 +1,11 @@
 // decks.js — /decks: find decks, then post them as packs.ink deck posters.
 //
-//   /decks tournament   decks from tournaments: one event (autocomplete), or
-//                       every event at once, newest first
+//   /decks tournament   pick the event, then a deck from it: both boxes are
+//                       required, so Discord asks for each in turn and opens
+//                       its suggestions (Zaven, 12/21: "it wont even show you
+//                       the lists"). The deck picked is posted at once; "See
+//                       every deck" (or typed words) opens the list.
+//   /decks search       tournament decks across every event, newest first
 //   /decks public       decks people made public on packs.ink (not tournament
 //                       imports), newest first
 //
@@ -79,6 +83,12 @@ export function parseListId(id) {
     event: m[5] ? uuidOf(unb64(m[5])) : null, card: m[6] ? unpackCard(m[6]) : null, text: m[7] || "",
   };
 }
+// The list's ink menu: the same filter under its own prefix; what is ticked replaces its inks.
+export const inkMenuId = (f) => "di" + listId(f, 0).slice(2);
+export const parseInkMenu = (id, values) => {
+  const f = /^di\|/.test(String(id)) ? parseListId("dk" + String(id).slice(2)) : null;
+  return f && { ...f, page: 0, inks: S.INKS.filter((i) => (values || []).includes(i)) };
+};
 export const pickId = (sub) => `dp|${sub}`;
 export const parsePickId = (id) => { const m = /^dp\|([tp])$/.exec(String(id)); return m ? { sub: m[1] } : null; };
 
@@ -106,6 +116,12 @@ const ilike = (t) => `*${t.replace(/[*,()]/g, " ").trim()}*`;
 const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
 const inksParam = (inks) => (inks.length ? `cs.{${inks.join(",")}}` : undefined);
 
+// Words left over name a player, or a finish: "5th", "#5", "top 8".
+function whoParam(text) {
+  const m = /^(top ?)?(\d{1,4})(?:st|nd|rd|th)?$/i.exec(text);
+  return m ? { place_rank: `${m[1] ? "lte" : "eq"}.${m[2]}` } : { player_name: text ? "ilike." + ilike(text) : undefined };
+}
+
 async function tournamentRows(deps, f, page) {
   const card = f.card ? printingIdsOf(deps.index, f.card) : null;
   const params = {
@@ -113,7 +129,7 @@ async function tournamentRows(deps, f, page) {
     tournament_id: f.event ? "eq." + f.event : undefined,
     tournament_format: f.format && f.format !== "coconut" ? "eq." + f.format : undefined,
     deck_inks: inksParam(f.inks),
-    player_name: f.text ? "ilike." + ilike(f.text) : undefined,
+    ...whoParam(f.text),
     "deck_cards.card_id": card ? inList(card.ids) : undefined,
     // A whole-field event with no placings (Worlds Swiss: every rank is the
     // field size, place empty) reads best by ink pair, then player.
@@ -178,20 +194,25 @@ export async function decksList(deps, f, page = 0) {
   ]);
   const more = rows.length > PAGE;
   const shown = rows.slice(0, PAGE);
-  const what = summary(f, card, ev && ev.name);
-  const title = tourney ? "Tournament decks" : "Public decks";
+  // One event: its name is the title, not a line on every deck.
+  const what = summary(f, card, shown.length ? null : ev && ev.name);
+  const title = ev ? clip(ev.name, 250) : tourney ? "Tournament decks" : "Public decks";
+  const inkMenu = { type: 1, components: [{
+    type: 3, custom_id: inkMenuId(f), placeholder: "Filter by ink", min_values: 0, max_values: 2,
+    options: S.INKS.map((i) => ({ label: i, value: i, default: f.inks.slice(0, 2).includes(i) })),
+  }] };
   if (!shown.length) {
     return { content: page ? "No more decks." : `No ${tourney ? "tournament" : "public"} decks match${what ? " " + what : ""}.` +
       (f.card && !card ? " (That card isn't in the catalog.)" : "") +
       (!tourney && (f.format === "core" || f.format === "infinity" || f.format === "sealed") ? " Public decks can't be filtered by format yet." : ""),
-      embeds: [], components: [] };
+      embeds: [], components: f.event || f.inks.length ? [inkMenu] : [] };
   }
   const lines = shown.map((r, i) => {
     const n = page * PAGE + i + 1;
     if (tourney) {
       const place = r.place ? `**${escMd(r.place)}** · ` : "";
-      return `${n}. ${place}${inkText(r.deck_inks)} · ${escMd(r.player_name || "?")} — ${escMd(clip(r.tournament_name || "", 60))}` +
-        (f.event ? "" : ` · ${shortDate(r.event_date)}`);
+      return `${n}. ${place}${inkText(r.deck_inks)} · ${escMd(r.player_name || "?")}` +
+        (f.event ? "" : ` — ${escMd(clip(r.tournament_name || "", 60))} · ${shortDate(r.event_date)}`);
     }
     const lead = r.coconut_card ? S.coconutDisplayName(S.getCoconutCard(r.coconut_card)) : null;
     return `${n}. **${escMd(clip(r.name || "Untitled deck", 60))}** · ${inkText(r.inks)}` +
@@ -199,7 +220,7 @@ export async function decksList(deps, f, page = 0) {
   });
   const options = shown.map((r) => tourney ? {
     label: clip(`${r.place ? r.place + " · " : ""}${r.player_name || "Unknown player"}`, 100),
-    description: clip(`${inkText(r.deck_inks)} · ${r.tournament_name || ""}`, 100), value: r.deck_id,
+    description: clip(inkText(r.deck_inks) + (f.event ? "" : ` · ${r.tournament_name || ""}`), 100), value: r.deck_id,
   } : {
     label: clip(r.name || "Untitled deck", 100),
     description: clip(`${inkText(r.inks)}${r.creator ? " · by " + r.creator : ""}`, 100), value: r.id,
@@ -207,7 +228,7 @@ export async function decksList(deps, f, page = 0) {
   const components = [{ type: 1, components: [{
     type: 3, custom_id: pickId(f.sub), placeholder: `Pick up to ${MAX_PICK} to post here`,
     min_values: 1, max_values: Math.min(MAX_PICK, options.length), options,
-  }] }];
+  }] }, inkMenu];
   if (page > 0 || more) components.push({ type: 1, components: [
     { type: 2, style: 2, label: "◀ Newer", custom_id: listId(f, Math.max(0, page - 1)), disabled: page === 0 },
     { type: 2, style: 2, label: "Older ▶", custom_id: listId(f, page + 1), disabled: !more },
@@ -233,5 +254,16 @@ export async function eventChoices(db, q) {
   return (rows || []).map((r) => ({
     name: clip(`${r.name} · ${shortDate(r.event_date)}${r.num_players ? ` · ${r.num_players} players` : ""}`, 100), value: r.id,
   }));
+}
+// ── autocomplete: the deck box, for the event already picked beside it ───
+// Nothing typed: the top finishers. Typed: a player, a finish ("5th", "top 8") or inks.
+export const ALL_DECKS = "all";
+export async function deckChoices(deps, event, q) {
+  if (!isUuid(event)) return [{ name: "Pick the event first, then its decks show here", value: ALL_DECKS }];
+  const { rows } = await tournamentRows(deps, { ...parseSearch(q), format: null, event }, 0);
+  const all = { name: String(q || "").trim() ? "See every deck from this event" : "See every deck from this event (and post up to 4)", value: ALL_DECKS };
+  return [...rows.slice(0, 24).map((r) => ({
+    name: clip(`${r.place ? r.place + " · " : ""}${r.player_name || "Unknown player"} · ${inkText(r.deck_inks)}`, 100), value: r.deck_id,
+  })), all];
 }
 export const isUuid = (s) => UUID.test(String(s || ""));
