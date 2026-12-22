@@ -129,7 +129,13 @@ function cleanName(n) {
   return t.length >= 4 ? t : n;
 }
 
-export const winnerOf = e => (e.top || []).find(t => t.place === 1) || null;
+// Events that end with the Swiss: whoever is 1st topped the standings, nobody won a final, so no
+// page calls them a winner. This season's DLC Main Event 2 is always one; the ids are qualifiers
+// whose Play Hub phases hold no cut (checked 12/21; add new ones).
+const SWISS_ONLY = new Set([395902, 482832, 492133, 722684, 945682, 1250386]);
+export const isSwissOnly = e => { const s = STOP_OF_ID.get(Number(e.id)); return SWISS_ONLY.has(Number(e.id)) || (!!s && s.s >= 3 && s.ev[e.id] === "Main Event 2"); };
+const hasResults = e => (e.top || []).some(t => t.place === 1);
+export const winnerOf = e => (isSwissOnly(e) ? null : (e.top || []).find(t => t.place === 1) || null);
 /** Big enough to lead a page: a tour stop, or 64 players. Store events never are. */
 export const isBig = e => e.players >= 64 || !!stopOf(e);
 /** "Barcelona, Spain" says more in a list of qualifiers than "32 Manga ... Challenge Championship Qualifier". */
@@ -146,15 +152,15 @@ export function ccqName(e) {
  * {name, from, to, where, mains}. Null while there is none.
  */
 export function lastMajor(events) {
-  const big = (events || []).filter(e => e.tier !== "ccq" && categoryOf(e) === "circuit" && winnerOf(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
+  const big = (events || []).filter(e => e.tier !== "ccq" && categoryOf(e) === "circuit" && hasResults(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
   if (!big.length) return null;
   const s = stopOf(big[0]), mains = (s ? big.filter(e => stopOf(e) === s) : big.slice(0, 1)).sort((a, b) => a.id - b.id);
   return { name: s ? s.name : titleOf(big[0]).full, from: s ? s.from : dayOf(big[0]), to: s ? s.to : dayOf(big[0]), where: placeOf(big[0]).text, mains };
 }
 /** A stop that has begun and has no results yet: they are published on the Monday and Friday after. */
 export const awaited = (events, day) => STOPS.find(s => s.from <= day && s.to >= new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10)
-  && !(events || []).some(e => e.tier !== "ccq" && stopOf(e) === s && winnerOf(e))) || null;
-export const recentCcqs = events => (events || []).filter(e => e.tier === "ccq" && winnerOf(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
+  && !(events || []).some(e => e.tier !== "ccq" && stopOf(e) === s && hasResults(e))) || null;
+export const recentCcqs = events => (events || []).filter(e => e.tier === "ccq" && hasResults(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
 export const seasonNow = day => (SEASONS.find(s => day >= s.from && day <= s.to) || SEASONS[0]).n;
 /** The first weeks of a season still lead with the last one's championships and Worlds. */
 export const needsLastSeason = (n, events) => { const p = seasonByN(n - 1), m = lastMajor(events); return !!p && (!m || m.from <= p.to); };

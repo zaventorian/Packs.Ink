@@ -25,9 +25,9 @@ export const FLOOR = 0.33; // RPH floors at 0.33, not 1/3 (checked on 7 events)
 export const ARCHETYPES = {
   format: "core", since: "2026-10-25", until: "2027-02-05",
   rules: [
-    ["Amber/Emerald", "Circle", "circle of life"],
-    ["Amber/Emerald", "Aggro", "pocahontas - guiding the tribe"],
-    ["Amber/Emerald", "Songs", "malicious, mean, and scary"],
+    ["Amber/Emerald", "Songs", "circle of life"],
+    ["Amber/Emerald", "Yelinor", "pocahontas - guiding the tribe"],
+    ["Amber/Emerald", "Aggro Songs", "malicious, mean, and scary"],
     ["Amber/Amethyst", "Merida", "merida - wisp conjurer"],
     ["Amber/Amethyst", "Pocahontas", "pocahontas - following the wind"],
     ["Amber/Amethyst", "Midrange", "demona - scourge of the wyvern clan"],
@@ -47,6 +47,11 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 export const pairLabel = key => (key ? key.split("-").map(cap).join("/") : "");
 export const cardKey = (name, version) => (version ? `${name} - ${version}` : String(name || "")).toLowerCase().trim();
 
+/** Do the archetype rules cover this event at all? */
+export const rulesApply = (eventDate, format) => {
+  const date = String(eventDate || "").slice(0, 10);
+  return /core/i.test(format || "") && date >= ARCHETYPES.since && date < ARCHETYPES.until;
+};
 /** A slim deck (rph.mjs slimDeck) -> {pair, archetype|null}. */
 export function classifyDeck(deck, eventDate, format) {
   const inks = new Set();
@@ -56,11 +61,10 @@ export function classifyDeck(deck, eventDate, format) {
     const k = cardKey(name, version);
     qty.set(k, (qty.get(k) || 0) + (q || 0));
   }
-  const pair = INKS.filter(i => inks.has(i)).join("-");
-  const date = String(eventDate || "").slice(0, 10);
-  const fmt = /core/i.test(format || "") ? "core" : /infinity/i.test(format || "") ? "infinity" : "";
+  // More than two inks is a placeholder list (a few in every event), not a deck.
+  const pair = inks.size > 2 ? "" : INKS.filter(i => inks.has(i)).join("-");
   let archetype = null;
-  if (fmt === ARCHETYPES.format && date >= ARCHETYPES.since && date < ARCHETYPES.until) {
+  if (rulesApply(eventDate, format)) {
     const label = pairLabel(pair);
     const hit = ARCHETYPES.rules.find(([p, , k]) => p === label && (qty.get(k) || 0) >= 2);
     if (hit) archetype = hit[1];
@@ -381,7 +385,7 @@ export function metaTable(model, by = "pair") {
   const row = k => { let r = T.get(k); if (!r) T.set(k, r = { key: k, players: 0, w: 0, l: 0, d: 0, day2: 0, cut: 0, best: null, swissW: 0 }); return r; };
   const field = [...model.players.values()].filter(showed);
   const st = model.standings;
-  const rankOf = new Map(st.map(s => [s.uid, s.rank]));
+  const rankOf = new Map(finalOrder(model).map(o => [o.uid, o.place])); // "best" is the final place, not the seed
   let known = 0;
   for (const p of field) {
     const k = keyOf(p);

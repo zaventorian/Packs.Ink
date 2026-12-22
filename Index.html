@@ -49005,7 +49005,7 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
 // Big events on now, the last major and the newest CCQs, from the same data and the same
 // naming rules as /live (live/circuit.mjs, fetched with the panel). ⚠ /live-api/now walks many
 // Play Hub pages, so it is only asked for on days the calendar has a DLC or a CCQ.
-const HOME_EVENTS_CACHE = "packsink:home:events:v1";
+const HOME_EVENTS_CACHE = "packsink:home:events:v2";
 const HomeEventsPanel = ({panelNav, openView}) => {
   // What the panel draws, ready-made, so a return visit paints it at full height at once and
   // the calendar under it doesn't jump: {due, major, ccqs}. false = it couldn't load.
@@ -49023,7 +49023,7 @@ const HomeEventsPanel = ({panelNav, openView}) => {
       let evs = (await getJson("/standings?season=" + n)).events;
       if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
       const m = C.lastMajor(evs), due = C.awaited(evs, today);
-      const win = (e) => { const w = C.winnerOf(e); return {handle: w.handle, pair: w.pair}; };
+      const win = (e) => { const w = C.winnerOf(e); return w && {handle: w.handle, pair: w.pair}; }; // null: Swiss only, nobody won it
       const v = {
         due: due && {k: due.k, name: due.name, from: due.from, to: due.to, where: due.city,
                      mains: Object.entries(due.ev).map(([id, t]) => ({id, name: t || due.name}))},
@@ -49054,7 +49054,7 @@ const HomeEventsPanel = ({panelNav, openView}) => {
   const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString(SITE_LANG, {month: "short", day: "numeric", timeZone: "UTC"});
   const when = (x) => [x.from === x.to ? day(x.from) : day(x.from) + " \u2013 " + day(x.to), x.where].filter(Boolean).join(" \u00b7 ");
   const count = (n) => _t("{n} players", {n: n.toLocaleString(SITE_LANG)});
-  const won = (w) => html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
+  const won = (w) => w && html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
     ? html`<img src=${inkPairIcon(w.pair.split("-")) || INK_ICONS[w.pair.charAt(0).toUpperCase() + w.pair.slice(1)]} alt=${w.pair}/>` : null}</span>`;
   const row = (e, sub, end) => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
     <span class="hev-name">${e.name}${sub && html`<span class="muted">${sub}</span>`}</span>${end}</a>`;
@@ -58774,8 +58774,10 @@ const _tourneyViewMemo = new Map();
 // ── Archetypes (2026-12-15) ──────────────────────────────────────────────────
 // [ink pair, label, signature card]: a deck in that pair with 2+ copies of the
 // card (English cardFamilyKey name) is that archetype; first match wins, so
-// Circle sits above Songs (Circle lists run the songs too). Names follow
-// inkDecks' and stay English, as players say them. Checked deck by deck
+// Songs (the Circle of Life lists) sits above Aggro Songs (they share the songs).
+// Names follow inkDecks' and stay English, as players say them, except
+// Amber/Emerald, which carries Zaven's names (12/21): inkDecks' Circle = Songs,
+// Aggro = Yelinor (Elinor), Songs = Aggro Songs. Checked deck by deck
 // against inkDecks' own labels (12/15): of the decks a rule names, 481/485 at
 // DLC Bangkok and 100/101 at Ch'Nordcana Days 4 carry inkDecks' name; the
 // rest show their pair. A pair keeps a rule only where one card
@@ -58789,9 +58791,9 @@ const _tourneyViewMemo = new Map();
 const TOURNEY_ARCHETYPES = {
   format: "core", since: "2026-10-25", until: "2027-02-05",
   rules: [
-    ["Amber/Emerald", "Circle", "circle of life"],
-    ["Amber/Emerald", "Aggro", "pocahontas - guiding the tribe"],
-    ["Amber/Emerald", "Songs", "malicious, mean, and scary"],
+    ["Amber/Emerald", "Songs", "circle of life"],
+    ["Amber/Emerald", "Yelinor", "pocahontas - guiding the tribe"],
+    ["Amber/Emerald", "Aggro Songs", "malicious, mean, and scary"],
     ["Amber/Amethyst", "Merida", "merida - wisp conjurer"],
     ["Amber/Amethyst", "Pocahontas", "pocahontas - following the wind"],
     ["Amber/Amethyst", "Midrange", "demona - scourge of the wyvern clan"],
@@ -63379,7 +63381,7 @@ function parseDeckText(text, raw){
     const kept = f.cap - f.left;
     if(kept < f.asked) trimmed.push(`${f.asked}× ${f.name} → ${kept}`);
   }
-  return {entries: out, unmatched, trimmed, mismatched, coconut};
+  return {entries: out, unmatched, trimmed, mismatched, coconut, lines: entries};
 }
 
 // Tiny stacked-bar / pie helpers for the editor charts (no library).
@@ -65718,8 +65720,68 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
 const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q"];
-function LiveView({user, nonce}){
+function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById}){
   const ref = useRef(null);
+  const [card, setCard] = useState(null);
+  // The page is mounted once and outlives renders, so its bridge reads the latest props here.
+  const now = useRef({});
+  Object.assign(now.current, {user, raw, onSignIn, openDeckById, card});
+  const site = useMemo(() => {
+    let of = null, rows = null, ids = new Map();
+    const index = () => {
+      if(of === now.current.raw) return;
+      of = now.current.raw; ids = new Map(); rows = new Map();
+      for(const r of of){ if(r.card_id){ const l = rows.get(r.card_id); if(l) l.push(r); else rows.set(r.card_id, [r]); } }
+    };
+    const ready = () => !!(now.current.raw && now.current.raw.length);
+    return {
+      ready,
+      signedIn: () => !!now.current.user,
+      signIn: () => now.current.onSignIn(),
+      cardOpen: () => !!now.current.card,
+      openCard: (id) => { index(); const g = rows.has(id) && groupCards(rows.get(id))[0]; if(g) setCard(g); },
+      openDeck: (id) => now.current.openDeckById(id),
+      // [[name, version], ...] -> [{id, img, price}|null], by the deck importer's own matching.
+      find: (cards) => {
+        if(!ready()) return null;
+        index();
+        const line = c => "1 " + c[0] + (c[1] ? " - " + c[1] : "");
+        const ask = [...new Set(cards.map(line))].filter(l => !ids.has(l));
+        if(ask.length){
+          for(const l of ask) ids.set(l, null);
+          for(const e of parseDeckText(ask.join("\n"), of).lines){
+            const l = rows.get(e.card_id);
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, price: cheapestCardPrice(l)});
+          }
+        }
+        return cards.map(c => ids.get(line(c)) || null);
+      },
+      // Lists our Tournaments page holds ("pk:<deck id>"), in the shape live/rph.mjs slimDeck gives.
+      lists: async (keys) => {
+        if(!ready()) throw new Error("catalog");
+        index();
+        const out = {};
+        for(const c of await decDeckCards(await fetchDeckCardsFor(keys.map(k => k.slice(3)), "deck_id,card_id,quantity"))){
+          const r = (rows.get(c.card_id) || [])[0];
+          if(!r) continue;
+          const [name, ...v] = r["Product Name"].split(" - ");
+          const inks = r.inks && r.inks.length ? r.inks : r.ink ? [r.ink] : [];
+          const d = out["pk:" + c.deck_id] || (out["pk:" + c.deck_id] = {id: c.deck_id, name: "", format: "", cards: []});
+          d.cards.push([name, v.join(" - "), c.quantity, inks.map(i => i.toLowerCase()), r.cost, r.card_type || "", r.Set, r.Number, r.img_small || r.img_normal || null]);
+        }
+        return out;
+      },
+      save: async (name, text) => {
+        const got = parseDeckText(text, now.current.raw);
+        if(!got.entries.length) throw new Error("no cards matched");
+        const {data, error} = await sbClient.from("decks").insert({user_id: now.current.user.id, name: await encDeckRnd(name)}).select("id").single();
+        if(error) throw error;
+        const ins = await sbClient.from("deck_cards").insert(await encDeckCardRows(got.entries.map(e => ({deck_id: data.id, card_id: e.card_id, printing: "Normal", quantity: e.quantity}))));
+        if(ins.error){ await sbClient.from("decks").delete().eq("id", data.id); throw ins.error; } // no empty deck left behind
+        return {id: data.id, missing: [...got.unmatched, ...got.trimmed]};
+      },
+    };
+  }, []);
   const app = useRef(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -65727,11 +65789,12 @@ function LiveView({user, nonce}){
     let off = false;
     setFailed(false);
     import("/live/app.mjs" + (attempt ? "?retry=" + attempt : ""))
-      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null}); } })
+      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null, site}); } })
       .catch(() => { if(!off) setFailed(true); });
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
   useEffect(() => { if(app.current) app.current.setUser(user || null); }, [user]);
+  useEffect(() => { if(app.current && raw && raw.length) app.current.catalogReady(); }, [raw]);
   // A click on the nav button while already here goes to the front page.
   const seen = useRef(nonce);
   useEffect(() => {
@@ -65745,6 +65808,9 @@ function LiveView({user, nonce}){
       <button class="boot-error-retry" onClick=${()=>setAttempt(a=>a+1)}>${_t("Try again")}</button>
     </div>`}
     <div ref=${ref} class="lv-app"></div>
+    ${card && html`<${CardDetailModal} key=${cardNavKey(card)} group=${card} theme=${theme}
+      onClose=${()=>setCard(null)} onNavigate=${(g)=>setCard(g)}
+      user=${user} collection=${collection} updateQty=${updateQty} onSignIn=${onSignIn}/>`}
   </div>`;
 }
 
@@ -69882,7 +69948,8 @@ function App(){
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
       onSignIn=${signIn} theme=${theme}/>`}
-    ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce}/>`}
+    ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce} raw=${raw} theme=${theme}
+      collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

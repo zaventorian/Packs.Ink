@@ -242,10 +242,12 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 .lv-x{flex:none;width:36px;height:36px;padding:0;justify-content:center;font-size:15px;}
 .lv-two{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr));}
 .lv-cards{display:grid;gap:7px;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));}
-.lv-cards figure{margin:0;position:relative;}
+.lv-cd{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;position:relative;display:block;text-align:left;min-width:0;} button.lv-cd{cursor:pointer;}
+@media (hover:hover){button.lv-cd:hover img{outline:2px solid var(--accent);}}
+.lv-cd-x{display:block;aspect-ratio:734/1024;border:1px solid var(--border);border-radius:5px;padding:4px;font-size:10px;box-sizing:border-box;overflow:hidden;}
+.lv-app ~ .card-detail-overlay{z-index:1150;} /* a card opens over the player window it was clicked in */
 .lv-cards img{width:100%;border-radius:5px;display:block;aspect-ratio:734/1024;object-fit:cover;background:var(--border);}
-.lv-cards figcaption{position:absolute;right:4px;top:4px;background:rgba(0,0,0,.78);color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;}
-.lv-cards .nm{font-size:11px;color:var(--text-muted);margin-top:3px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lv-cd .qty{position:absolute;right:4px;top:4px;background:rgba(0,0,0,.78);color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;}
 
 .lv-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:1100;display:flex;flex-direction:column;gap:6px;width:min(94vw,440px);}
 .lv-toast{background:var(--bg-modal);border:1px solid var(--border-accent);border-radius:10px;padding:10px 13px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:8px;align-items:center;cursor:pointer;}
@@ -288,3 +290,4 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-pop-b{border-radius:0;border-width:0;min-height:100%;padding:12px 12px calc(24px + env(safe-area-inset-bottom));}
   .lv-pop-h{top:0;margin:-12px -12px 12px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;border-radius:0;}
 }
+.lv-best .pl{min-width:2.6em;} .lv-best .nb{white-space:nowrap;}

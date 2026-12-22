@@ -73,7 +73,7 @@ for (const f of ["ccq_1325866.json", "me2_1254365.json"]) {
     ok(v === ARCHETYPES[k], `ARCHETYPES.${k} differs from Index.html (${v} vs ${ARCHETYPES[k]})`);
   }
   const deck = { cards: [["Circle of Life", "", 2, ["amber"]], ["Tinker Bell", "Giant Fairy", 4, ["emerald"]]] };
-  ok(classifyDeck(deck, "2026-12-18", "Core Constructed").archetype === "Circle", "classifyDeck Circle");
+  ok(classifyDeck(deck, "2026-12-18", "Core Constructed").archetype === "Songs", "classifyDeck Songs (Circle of Life)");
   ok(classifyDeck(deck, "2026-10-01", "Core Constructed").archetype === null, "classifyDeck outside the rule window");
 }
 
