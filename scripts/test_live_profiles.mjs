@@ -109,6 +109,8 @@ ok(/'rivals', coalesce/.test(sql) && /having count\(\*\) >= 2/.test(sql) && /lim
   ok(S.circuit.best.id === 5 && S.other.best.id === 6, "best = smallest place / players");
   ok(S.circuit.tiers.map(t => t.tier).join() === "dlc,ccq", "tiers in order");
   ok(S.trophies.map(e => e.id).join() === "6,5", "trophy case: wins anywhere + circuit top 8s");
+  const nf = PS.profileStats([{ ...E(1325863, "2026-12-19", "dlc", 428, 1, 8, 0), pair: "amber-emerald" }, E(1323660, "2026-12-18", "dlc", 1516, 1, 15, 1)]).circuit;
+  ok(nf.wins === 1 && nf.tiers[0].wins === 1 && nf.decks[0].wins === 0 && nf.top8 === 2, "1st without a final is a Top 8, not a win");
   ok(S.topQuarterRun === 2, "top-quarter run counts consecutive circuit events: " + S.topQuarterRun);
   ok(S.months.length === 8 && S.months[0].ym === "2026-05" && S.months[7].ym === "2026-12", "months run first to last");
   ok(S.months.map(m => m.events).join() === "1,1,1,0,0,1,1,1", "month counts with gaps: " + S.months.map(m => m.events).join());

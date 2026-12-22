@@ -135,6 +135,18 @@ function cleanName(n) {
 const SWISS_ONLY = new Set([395902, 482832, 492133, 722684, 945682, 1250386]);
 export const isSwissOnly = e => { const s = STOP_OF_ID.get(Number(e.id)); return SWISS_ONLY.has(Number(e.id)) || (!!s && s.s >= 3 && s.ev[e.id] === "Main Event 2"); };
 const hasResults = e => (e.top || []).some(t => t.place === 1);
+/** Our Tournaments tab holds the same Main Event 2s under its own ids, so those go by name. */
+export const isSwissOnlyTab = (name, date) => /main event 2\s*$/i.test(name || "") && String(date) >= "2026-09-06";
+/** 1st place, at an event somebody could win. */
+export const isWin = e => e.place === 1 && !isSwissOnly(e);
+/** The season board as SQL counts it (every 1st is a win), minus the 1sts of events nobody won. */
+export function boardWins(d) {
+  const off = new Map();
+  for (const e of d.events) if (isSwissOnly(e)) for (const t of e.top) if (t.place === 1) off.set(t.uid, (off.get(t.uid) || 0) + 1);
+  const leaders = d.leaders.map(r => (off.has(r.uid) ? { ...r, wins: r.wins - off.get(r.uid) } : r))
+    .sort((a, b) => b.score - a.score || b.wins - a.wins || b.top8 - a.top8 || a.uid - b.uid);
+  return { ...d, leaders };
+}
 export const winnerOf = e => (isSwissOnly(e) ? null : (e.top || []).find(t => t.place === 1) || null);
 /** Big enough to lead a page: a tour stop, or 64 players. Store events never are. */
 export const isBig = e => e.players >= 64 || !!stopOf(e);

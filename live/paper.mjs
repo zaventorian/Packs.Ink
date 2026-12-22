@@ -9,6 +9,8 @@
 //   - share = a pair's share of Top 8 finishes (place_rank <= 8) across every event in the window;
 //   - conversion = Top 8 share / field share, from the full-field events only, and only when
 //     the pair had enough players there to mean something.
+import { isSwissOnlyTab } from "./circuit.mjs";
+
 export const PAPER_WEEKS = 6;
 export const PAPER_FORMATS = { core: "core", infinity: "infinity" };
 const DAY = 86400e3;
@@ -72,7 +74,7 @@ export function paperMeta(rows, { before, weeks = PAPER_WEEKS }) {
         const p = P(k);
         p.top8++; top8++;
         if (e.t >= mid) { p.late++; late++; } else { p.early++; early++; }
-        if (r.place_rank === 1) { p.wins++; wins++; }
+        if (r.place_rank === 1 && !isSwissOnlyTab(r.tournament_name, r.event_date)) { p.wins++; wins++; }
       }
       if (full) {
         const p = P(k);
@@ -104,7 +106,7 @@ export async function loadPaper({ f, before }, get, weeks = PAPER_WEEKS) {
   const from = new Date(Date.parse(before + "T00:00:00Z") - weeks * 7 * DAY).toISOString().slice(0, 10);
   const rows = [];
   for (let off = 0; off < 20000; off += 1000) {
-    const page = await get(`tournament_results_v?select=tournament_id,event_date,num_players,place_rank,deck_inks`
+    const page = await get(`tournament_results_v?select=tournament_id,tournament_name,event_date,num_players,place_rank,deck_inks`
       + `&tournament_format=eq.${f}&event_date=gte.${from}&event_date=lt.${before}&order=result_id&limit=1000&offset=${off}`);
     if (!Array.isArray(page)) throw new Error("paper: bad page");
     rows.push(...page);
