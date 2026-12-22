@@ -1,0 +1,122 @@
+{
+ "ja": {
+  "kicker": "Hyperia City",
+  "title": "Hyperia CityのIconicはMickey MouseとCinderella",
+  "dek": "公式ギャラリーに242枚のカードが掲載されました。最もレアな2枚はMickey Mouse - Best in TownとCinderella - Unintentional Iconです。",
+  "body": [
+   {
+    "alt": "Mickey Mouse - Best in Town, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_6d3607ca39714e16869a708fb3484460.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Ariel - Collector of Oddities, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_86d5ec9aed56412294093be47d5dd44e.avif",
+    "type": "img"
+   },
+   {
+    "text": "Enchantedは18枚、Epicも18枚あり、それぞれ各インク3枚ずつです。プレリリースは2026年10月16日～18日、一般発売は10月23日です。",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcanaカードギャラリー](https://cards.disneylorcana.com)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Hyperia City",
+  "title": "Mickey Mouse und Cinderella sind die Iconics von Hyperia City",
+  "dek": "Die offizielle Galerie zeigt jetzt 242 Karten. Mickey Mouse - Best in Town und Cinderella - Unintentional Icon sind die beiden seltensten.",
+  "body": [
+   {
+    "alt": "Mickey Mouse - Best in Town, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_6d3607ca39714e16869a708fb3484460.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Ariel - Collector of Oddities, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_86d5ec9aed56412294093be47d5dd44e.avif",
+    "type": "img"
+   },
+   {
+    "text": "Dazu kommen 18 Enchanteds und 18 Epics, jeweils drei pro Tinte. Das Prerelease-Wochenende ist vom 16. bis 18. Oktober 2026, der allgemeine Verkaufsstart am 23. Oktober.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana Kartengalerie](https://cards.disneylorcana.com)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Hyperia City",
+  "title": "Mickey Mouse et Cinderella sont les Iconic de Hyperia City",
+  "dek": "La galerie officielle affiche désormais 242 cartes. Mickey Mouse - Best in Town et Cinderella - Unintentional Icon sont les deux plus rares.",
+  "body": [
+   {
+    "alt": "Mickey Mouse - Best in Town, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_6d3607ca39714e16869a708fb3484460.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Ariel - Collector of Oddities, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_86d5ec9aed56412294093be47d5dd44e.avif",
+    "type": "img"
+   },
+   {
+    "text": "Il y a aussi 18 Enchanted et 18 Epic, trois de chaque par encre. Le week-end d'avant-première a lieu du 16 au 18 octobre 2026, et la sortie générale le 23 octobre.",
+    "type": "p"
+   },
+   {
+    "text": "[Galerie de cartes Disney Lorcana](https://cards.disneylorcana.com)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Hyperia City",
+  "title": "Mickey Mouse e Cinderella sono le Iconic di Hyperia City",
+  "dek": "La galleria ufficiale mostra ora 242 carte. Mickey Mouse - Best in Town e Cinderella - Unintentional Icon sono le due più rare.",
+  "body": [
+   {
+    "alt": "Mickey Mouse - Best in Town, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_6d3607ca39714e16869a708fb3484460.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Ariel - Collector of Oddities, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_86d5ec9aed56412294093be47d5dd44e.avif",
+    "type": "img"
+   },
+   {
+    "text": "Ci sono anche 18 Enchanted e 18 Epic, tre di ciascuna per inchiostro. Il weekend di prerelease è dal 16 al 18 ottobre 2026, l'uscita generale il 23 ottobre.",
+    "type": "p"
+   },
+   {
+    "text": "[Galleria delle carte Disney Lorcana](https://cards.disneylorcana.com)",
+    "type": "src"
+   }
+  ]
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "ja": {
+  "kicker": "日本",
+  "title": "日本でもHyperia Cityの全カードが10月16日に登場",
+  "dek": "2026年10月16日の発売を前に、Hyperia Cityの全242枚がタカラトミーの日本語カード検索に掲載されました。",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary、日本語版プロモ",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "text": "日本のCurator's Libraryのラインナップも増えました。日本では単独で発売されなかった2つのセット、Whispers in the Wellのカード101枚とWinterspellのカード109枚が掲載されています。",
+    "type": "p"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Japan",
+  "title": "Japan bekommt am 16. Oktober ganz Hyperia City",
+  "dek": "Alle 242 Karten von Hyperia City stehen vor dem Verkaufsstart am 16. Oktober 2026 in der japanischen Kartensuche von Takara Tomy.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, japanische Promo",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "text": "Auch Japans Reihe Curator's Library ist gewachsen. Sie führt jetzt 101 Karten aus Whispers in the Well und 109 aus Winterspell, zwei Sets, die dort nie einzeln erschienen sind.",
+    "type": "p"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Japon",
+  "title": "Le Japon reçoit tout Hyperia City le 16 octobre",
+  "dek": "Les 242 cartes de Hyperia City figurent dans la recherche de cartes japonaise de Takara Tomy avant la sortie du 16 octobre 2026.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, promo japonaise",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "text": "La gamme japonaise Curator's Library s'est aussi agrandie. Elle compte désormais 101 cartes de Whispers in the Well et 109 de Winterspell, deux sets qui n'y ont jamais eu leur propre sortie.",
+    "type": "p"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Giappone",
+  "title": "Il Giappone riceve tutta Hyperia City il 16 ottobre",
+  "dek": "Tutte le 242 carte di Hyperia City sono nella ricerca carte giapponese di Takara Tomy, prima dell'uscita del 16 ottobre 2026.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, promo giapponese",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "text": "È cresciuta anche la linea giapponese Curator's Library. Ora elenca 101 carte di Whispers in the Well e 109 di Winterspell, due set che lì non hanno mai avuto un'uscita propria.",
+    "type": "p"
+   }
+  ]
+ }
+}

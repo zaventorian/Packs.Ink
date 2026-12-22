@@ -527,9 +527,8 @@
       "why": "intake 2026-10-27: already LORCANA_PINS n:45 'Mike Wazowski' (Best Buddies Bundle); this page gives the version, Well-Rounded Entertainer"
     },
     "lp-sets:promo-set-5": {
-      "acked": "2026-11-20",
-      "why": "intake 2026-11-20: ack lapsed today, renewed. Promo Set 5 (Mickey Mouse - Brave Little Prince ink-pair promo, Challenge London/Tampa per lorcanaplayer) still has no TCGplayer group or single; the catalog watch catches it when one is listed",
-      "until": "2026-12-20"
+      "acked": "2026-12-22",
+      "why": "intake 2026-12-22: Promo Set 5 (P5) is a promo set, not a booster; its first card, Mickey Mouse - Brave Little Prince 1/P5, shipped in v590 (#300)"
     },
     "lp-counters:touch-the-sky-lore-counter": {
       "acked": "2026-10-27",
@@ -672,6 +671,10 @@
     "lp-counters:hyperia-city-trove-lore-counter": {
       "acked": "2026-12-15",
       "why": "intake 2026-12-15: prepared as n:27 Hyperia City (Illumineer's Trove, Oct 2026) on intake/2026-12-15; photo cut, upload waits for push"
+    },
+    "lp-sets:ravensburger-promo": {
+      "acked": "2026-12-22",
+      "why": "intake 2026-12-22: Ravensburger Promo (RAV) is a promo set, not a booster; its first card, Scrooge McDuck - Reformed Ebenezer 1/RAV, shipped in v590 (#300)"
     }
   }
 }

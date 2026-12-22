@@ -1,0 +1,106 @@
+{
+ "ja": {
+  "kicker": "価格",
+  "title": "Hyperia CityのEnchantedが下落、Cinderellaは上昇",
+  "dek": "2026年10月26日までの1週間で、Hyperia CityのEnchantedは標準的なカードで約12%下落しました。一方、IconicのCinderellaはTCG Playerで850ドルから1,138ドルに上昇しました。",
+  "body": [
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Remember Me, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_895addc0e0d640c8810e04aca1c0807e.avif",
+    "type": "img"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "**Remember Me：** 210ドル → 161ドル",
+     "**Marie - Caught in the Act：** 220ドル → 177ドル",
+     "**Ariel - Collector of Oddities：** 430ドル → 394ドル",
+     "**Mickey Mouse - Best in Town（Iconic）：** 2,401ドル（初めての市場価格）"
+    ]
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Preise",
+  "title": "Enchanteds aus Hyperia City geben nach, Cinderella steigt",
+  "dek": "Eine typische Enchanted aus Hyperia City verlor in der Woche bis zum 26. Oktober 2026 rund 12 %. Die Iconic Cinderella legte dagegen auf TCG Player von 850 $ auf 1.138 $ zu.",
+  "body": [
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Remember Me, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_895addc0e0d640c8810e04aca1c0807e.avif",
+    "type": "img"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "**Remember Me:** von 210 $ auf 161 $",
+     "**Marie - Caught in the Act:** von 220 $ auf 177 $",
+     "**Ariel - Collector of Oddities:** von 430 $ auf 394 $",
+     "**Mickey Mouse - Best in Town (Iconic):** 2.401 $, der erste Marktpreis der Karte"
+    ]
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Prix",
+  "title": "Les Enchanted de Hyperia City reculent, Cinderella grimpe",
+  "dek": "Une Enchanted typique de Hyperia City a perdu environ 12 % sur la semaine close le 26 octobre 2026. La Cinderella Iconic, elle, est passée de 850 $ à 1 138 $ sur TCG Player.",
+  "body": [
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Remember Me, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_895addc0e0d640c8810e04aca1c0807e.avif",
+    "type": "img"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "**Remember Me :** de 210 $ à 161 $",
+     "**Marie - Caught in the Act :** de 220 $ à 177 $",
+     "**Ariel - Collector of Oddities :** de 430 $ à 394 $",
+     "**Mickey Mouse - Best in Town (Iconic) :** 2 401 $, son premier prix de marché"
+    ]
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Prezzi",
+  "title": "Le Enchanted di Hyperia City calano, Cinderella sale",
+  "dek": "Una tipica Enchanted di Hyperia City ha perso circa il 12% nella settimana fino al 26 ottobre 2026. La Cinderella Iconic è invece salita da 850 $ a 1.138 $ su TCG Player.",
+  "body": [
+   {
+    "alt": "Cinderella - Unintentional Icon, Iconic",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Remember Me, Enchanted",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_895addc0e0d640c8810e04aca1c0807e.avif",
+    "type": "img"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "**Remember Me:** da 210 $ a 161 $",
+     "**Marie - Caught in the Act:** da 220 $ a 177 $",
+     "**Ariel - Collector of Oddities:** da 430 $ a 394 $",
+     "**Mickey Mouse - Best in Town (Iconic):** 2.401 $, il suo primo prezzo di mercato"
+    ]
+   }
+  ]
+ }
+}

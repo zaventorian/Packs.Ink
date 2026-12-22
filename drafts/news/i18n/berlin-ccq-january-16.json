@@ -1,0 +1,102 @@
+{
+ "ja": {
+  "kicker": "予選",
+  "title": "ベルリンで1月16日に予選を開催",
+  "dek": "FUNtainment Berlinが2027年1月16日（土）にChallenge Championship Qualifierを開催します。優勝者はヨーロッパチャンピオンシップの出場権を獲得します。",
+  "body": [
+   {
+    "alt": "Mother Knows Bestのフォイル版チャレンジプロモ",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "フォイル版のMother Knows Bestは上位32人に贈られます。"
+   },
+   {
+    "text": "定員は128人、参加費は1人50ユーロです。形式はCore Constructedで、スイスドロー7回戦の後にトップ8を行います。開始は8:30です。",
+    "type": "p"
+   },
+   {
+    "text": "参加者全員に、非フォイルのMother Knows Bestプロモとデッキケースが贈られます。上位8人はイベントのプレイマットとブースターの賞品も獲得します。",
+    "type": "p"
+   },
+   {
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1323466)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Qualifier",
+  "title": "Berlin richtet am 16. Januar einen Qualifier aus",
+  "dek": "FUNtainment Berlin veranstaltet am Samstag, 16. Januar 2027, einen Challenge Championship Qualifier. Der Sieger erhält eine Einladung zur European Championship.",
+  "body": [
+   {
+    "alt": "Foil-Challenge-Promo Mother Knows Best",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Die Foil-Version von Mother Knows Best geht an die Top 32."
+   },
+   {
+    "text": "Es gibt 128 Plätze zu je 50 €. Gespielt wird Core Constructed: sieben Runden Schweizer System, danach eine Top 8. Beginn ist um 8:30 Uhr.",
+    "type": "p"
+   },
+   {
+    "text": "Alle erhalten eine Mother-Knows-Best-Promo ohne Foil und eine Deckbox. Die Top 8 bekommen außerdem die Event-Spielmatte und Booster als Preise.",
+    "type": "p"
+   },
+   {
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1323466)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Qualificatif",
+  "title": "Berlin accueille un qualificatif le 16 janvier",
+  "dek": "FUNtainment Berlin organise un Challenge Championship Qualifier le samedi 16 janvier 2027. Le vainqueur décroche une invitation au championnat d'Europe.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best en foil",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "La version foil de Mother Knows Best revient au top 32."
+   },
+   {
+    "text": "Il y a 128 places à 50 € chacune. Le format est Core Constructed : sept rondes suisses, puis un top 8, à partir de 8:30.",
+    "type": "p"
+   },
+   {
+    "text": "Tout le monde reçoit une promo Mother Knows Best non foil et une deck box. Le top 8 repart aussi avec le tapis de jeu de l'événement et des boosters.",
+    "type": "p"
+   },
+   {
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1323466)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Qualificatore",
+  "title": "Berlino ospita un qualificatore il 16 gennaio",
+  "dek": "FUNtainment Berlin organizza un Challenge Championship Qualifier sabato 16 gennaio 2027. Il vincitore ottiene un invito al campionato europeo.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best foil",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "La versione foil di Mother Knows Best va ai primi 32."
+   },
+   {
+    "text": "Ci sono 128 posti a 50 € ciascuno. Il formato è Core Constructed: sette turni alla svizzera e poi una top 8, con inizio alle 8:30.",
+    "type": "p"
+   },
+   {
+    "text": "Tutti ricevono una promo Mother Knows Best non foil e un porta mazzo. I primi 8 portano a casa anche il tappetino dell'evento e buste in premio.",
+    "type": "p"
+   },
+   {
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1323466)",
+    "type": "src"
+   }
+  ]
+ }
+}

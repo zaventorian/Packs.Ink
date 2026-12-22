@@ -1,0 +1,86 @@
+{
+ "ja": {
+  "kicker": "予選",
+  "title": "Ravensburgerミュージアムで11月21日に予選を開催",
+  "dek": "2026年11月21日（土）、ドイツ・ラーフェンスブルクのMuseum RavensburgerでChallenge Championship Qualifierが開催されます。",
+  "body": [
+   {
+    "alt": "Mother Knows Bestのフォイル版チャレンジプロモ",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "今シーズンの予選プロモはMother Knows Bestです。"
+   },
+   {
+    "text": "開場は8:00、1回戦の開始は9:00です。",
+    "type": "p"
+   },
+   {
+    "text": "[Museum Ravensburger（ドイツ語）](https://museum-ravensburger.de/disney-lorcana-ccq-im-museum-ravensburger/)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Qualifier",
+  "title": "Das Museum Ravensburger richtet am 21. November einen Qualifier aus",
+  "dek": "Am Samstag, 21. November 2026, findet im Museum Ravensburger in Ravensburg ein Challenge Championship Qualifier statt.",
+  "body": [
+   {
+    "alt": "Foil-Challenge-Promo Mother Knows Best",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Mother Knows Best ist die Qualifier-Promo dieser Saison."
+   },
+   {
+    "text": "Einlass ist um 8:00 Uhr, die erste Runde beginnt um 9:00 Uhr.",
+    "type": "p"
+   },
+   {
+    "text": "[Museum Ravensburger](https://museum-ravensburger.de/disney-lorcana-ccq-im-museum-ravensburger/)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Qualificatif",
+  "title": "Le musée Ravensburger accueille un qualificatif le 21 novembre",
+  "dek": "Un Challenge Championship Qualifier a lieu au Museum Ravensburger, à Ravensburg en Allemagne, le samedi 21 novembre 2026.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best en foil",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Mother Knows Best est la promo des qualificatifs de cette saison."
+   },
+   {
+    "text": "Ouverture des portes à 8:00, première ronde à 9:00.",
+    "type": "p"
+   },
+   {
+    "text": "[Museum Ravensburger (en allemand)](https://museum-ravensburger.de/disney-lorcana-ccq-im-museum-ravensburger/)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Qualificatore",
+  "title": "Il museo Ravensburger ospita un qualificatore il 21 novembre",
+  "dek": "Un Challenge Championship Qualifier arriva al Museum Ravensburger di Ravensburg, in Germania, sabato 21 novembre 2026.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best foil",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Mother Knows Best è la promo dei qualificatori di questa stagione."
+   },
+   {
+    "text": "Le porte aprono alle 8:00 e il primo turno inizia alle 9:00.",
+    "type": "p"
+   },
+   {
+    "text": "[Museum Ravensburger (in tedesco)](https://museum-ravensburger.de/disney-lorcana-ccq-im-museum-ravensburger/)",
+    "type": "src"
+   }
+  ]
+ }
+}
