@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="32", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="33", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -2127,7 +2127,7 @@ const COLLECTION_SECTION_TABS = {
 const VIEW_SHARE_LABELS = {
   home: "the home page", screener: "the Screener", history: "Price Graphing",
   market: "Analytics", cards: "Cards", collection: "your Collection",
-  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Competitive",
+  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Compete",
   calendar: "the Lorcana Calendar", gear: "Lorcana on Amazon", news: "News",
 };
 // ⚠ Declared HERE, beside the label that reads it, rather than next to
@@ -3506,7 +3506,7 @@ const NAV_ICONS = {
     <rect x="6"  y="13" width="3" height="6" rx="0.4"/>
     <rect x="11" y="9"  width="3" height="10" rx="0.4"/>
     <rect x="16" y="5"  width="3" height="14" rx="0.4"/>`),
-  // Competitive (/live) — a trophy, the site's own `trophy` glyph
+  // Compete (/live) — a trophy, the site's own `trophy` glyph
   live: _navSvg(html`<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`),
   // ? help — question mark in a circle (paired with the icon tabs)
   calendar:  _navSvg(html`<rect x="3.4" y="5" width="17.2" height="15.6" rx="2.4"/><path d="M3.4 9.6h17.2"/><path d="M8 3v3.6"/><path d="M16 3v3.6"/><path d="M7.6 13.4h2"/><path d="M11 13.4h2"/><path d="M14.4 13.4h2"/><path d="M7.6 16.8h2"/><path d="M11 16.8h2"/>`),
@@ -13495,7 +13495,7 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     return () => { if(ro) ro.disconnect(); clearInterval(iv); clearTimeout(stop); };
   }, [previewing, catalogPending, cols, showStats, showCurve, bgStyle]);
 
-  // Embedded (Competitive's player window): the live poster at the page's width, and every card
+  // Embedded (Compete's player window and deck pages): the live poster at the page's width, and every card
   // opens. The cards are plain <img>s inside the shared layout, so they are found by their alt.
   const embedRef = useRef(null);
   const cardOf = (t) => t && t.tagName === "IMG" && cards.find(c => c.meta["Product Name"] === t.alt);
@@ -51586,6 +51586,15 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
   const scoutable = !!(canScout && ev && ev.event_id != null);
   const [tab, setTab] = useState("details");
   useEffect(() => { setTab("details"); }, [ev && ev.id]);
+  // A DLC or CCQ has a page on Compete (/live). Which one is live/qualify.mjs's to know.
+  const [liveId, setLiveId] = useState(null);
+  useEffect(() => {
+    let off = false;
+    setLiveId(null);
+    if(ev && (ev.kind === "dlc" || ev.kind === "ccq"))
+      import("/live/qualify.mjs").then(m => { if(!off) setLiveId(m.calendarEventId(ev)); }, () => {});
+    return () => { off = true; };
+  }, [ev && ev.id]);
   if(!ev) return null;
   const k = CALENDAR_KIND_BY_KEY.get(ev.kind);
   const end = calYmdParts(CAL_D(ev.ends_on)) && CAL_D(ev.ends_on) > CAL_D(ev.starts_on) ? CAL_D(ev.ends_on) : null;
@@ -51698,6 +51707,11 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
       </div>`}
 
       <div class="cal-modal-actions">
+        ${liveId && html`<a class="cal-modal-cta" href=${"/live?e=" + liveId} onClick=${navHandler(() => {
+          onClose();
+          window.history.pushState({}, "", "/live?e=" + liveId);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        })}>${uiIcon("trophy", 13)} ${CAL_D(ev.starts_on) > calTodayYmd() ? _t("Event page") : _t("Results and standings")}</a>`}
         ${link && html`<a class="cal-modal-cta" href=${link} target="_blank" rel="noopener noreferrer">
           ${_t("More details")} ${extIcon()}</a>`}
         ${/* A prerelease date is only useful once you know where to play it, and
@@ -65968,20 +65982,42 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
-const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q"];
+const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg"];
+// The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
+// the page had somewhere to go; an event with no page of its own opens the calendar's window.
+const LiveTimeline = ({onOpen}) => {
+  const {events} = useCalendarEvents();
+  const [ccqs, setCcqs] = useState(false); // ~50 qualifiers a year stack the chart five times as tall
+  const shown = useMemo(() => events.filter(e => e.kind === "dlc" || (ccqs && e.kind === "ccq")), [events, ccqs]);
+  const [month, setMonth] = useState(() => calShiftMonth(calMonthOf(calTodayYmd()), -2));
+  const [group, setGroup] = useState("packed");
+  const [sel, setSel] = useState(null);
+  // A phone sees three months of the twelve: start it at today.
+  const ref = useRef(null);
+  useEffect(() => {
+    const sc = ref.current.querySelector(".cal-tl-scroll"), now = ref.current.querySelector(".cal-tl-now");
+    if(sc && now) sc.scrollLeft += now.getBoundingClientRect().left - sc.getBoundingClientRect().left - sc.clientWidth * 0.55;
+  }, [shown.length > 0]);
+  return html`<div ref=${ref}><label class="lv-tl-ccq"><input type="checkbox" checked=${ccqs} onChange=${(e) => setCcqs(e.target.checked)}/> ${_t("Show CCQs")}</label>
+    <${CalendarTimelineView} fromMonth=${month} months=${CAL_TL_MONTHS} events=${shown}
+      today=${calTodayYmd()} onOpen=${(ev) => { if(!onOpen(ev)) setSel(ev); }} onMonth=${setMonth}
+      group=${group} onGroup=${setGroup}/></div>
+    ${sel && ReactDOM.createPortal(html`<${CalendarDetailModal} ev=${sel} onClose=${() => setSel(null)}/>`, document.body)}`;
+};
 function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById}){
   const ref = useRef(null);
   const [card, setCard] = useState(null);
   const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
+  const [timeline, setTimeline] = useState(null);     // the season timeline on the Events tab: {host, onOpen}
   const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
   Object.assign(now.current, {user, raw, onSignIn, openDeckById, open: card || fullPoster});
   const site = useMemo(() => {
-    let of = null, rows = null, ids = new Map(), byId = null;
+    let of = null, rows = null, ids = new Map(), byId = null, prints = null;
     const index = () => {
       if(of === now.current.raw) return;
-      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null;
+      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null; prints = null;
       for(const r of of){ if(r.card_id){ const l = rows.get(r.card_id); if(l) l.push(r); else rows.set(r.card_id, [r]); } }
     };
     const ready = () => !!(now.current.raw && now.current.raw.length);
@@ -65993,11 +66029,21 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
       fullPoster: (deck) => setFullPoster(deck),
+      timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
+      // The counts and the 60-card list behind Decks > Tournaments > Average lists.
+      averages: () => fetchArchetypeCounts(),
+      average: (counts) => {
+        index();
+        if(!prints) prints = avgListPrintings(of);
+        const slim = (e) => ({id: e.meta.card_id, name: e.meta["Product Name"], qty: e.qty, decks: e.decks, avg: e.avg, img: e.meta.img_small || e.meta.img_normal || null});
+        const {list, rest} = averageDeck(counts, k => prints.get(k));
+        return {list: list.map(slim), rest: rest.map(slim)};
+      },
       openCard: (id) => { index(); const g = rows.has(id) && groupCards(rows.get(id))[0]; if(g) setCard(g); },
       // The one history entry this jump gets: the deck then replaces it (deckJump, DecksView), so
       // Back returns here and not to the deck list in between.
       openDeck: (id, token) => { try { window.history.pushState({deckJump: true}, "", "/decks"); } catch {} now.current.openDeckById(id, token); },
-      // [[name, version], ...] -> [{id, img, price}|null], by the deck importer's own matching.
+      // [[name, version], ...] -> [{id, img, art}|null], by the deck importer's own matching.
       find: (cards) => {
         if(!ready()) return null;
         index();
@@ -66007,7 +66053,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
           for(const l of ask) ids.set(l, null);
           for(const e of parseDeckText(ask.join("\n"), of).lines){
             const l = rows.get(e.card_id);
-            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null});
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, art: l[0].img_normal || l[0].img_small || null});
           }
         }
         return cards.map(c => ids.get(line(c)) || null);
@@ -66067,6 +66113,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     ${poster && ReactDOM.createPortal(html`<${DeckPosterModal} key=${poster.deck.id + (poster.compact ? "c" : "")}
       deck=${poster.deck} cardById=${site.cardById()} tournamentContext=${poster.deck.ctx}
       embed=${{compact: poster.compact, onCard: site.openCard}}/>`, poster.host)}
+    ${timeline && ReactDOM.createPortal(html`<${LiveTimeline} onOpen=${timeline.onOpen}/>`, timeline.host)}
     ${fullPoster && html`<${DeckPosterModal} viewOnly=${true}
       deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
       shareUrl=${fullPoster.page ? SITE_ORIGIN + "/?deck=" + fullPoster.page.id + (fullPoster.page.token ? "&token=" + encodeURIComponent(fullPoster.page.token) : "") : null}
@@ -69680,8 +69727,8 @@ function App(){
   // long ones (PRICE GRAPHING, ANALYTICS) and a 4th chip there already pushed
   // ANALYTICS off the right edge on ≤420px phones once before.
   const TABS_TOP    = canScan
-    ? [["collection","Collection"],["cards","Cards"],["decks","Decks"],["scan","Scan"]]
-    : [["collection","Collection"],["cards","Cards"],["decks","Decks"]];
+    ? [["collection","Collection"],["cards","Cards"],["decks","Decks"],["live","Compete"],["scan","Scan"]]
+    : [["collection","Collection"],["cards","Cards"],["decks","Decks"],["live","Compete"]];
   // ⚠ A FOURTH chip on row 2 — and row 2 is the one with the long labels, so
   // it did not fit: measured at 375px the tabs box has 211px of usable width
   // and row 2 wanted 256, leaving CALENDAR hanging 53px past the edge. The row
@@ -69693,7 +69740,8 @@ function App(){
   // to come from the chrome instead — the right cluster is one bubble per row on
   // mobile now (see `.theme-toggle--install/--link/--help` below 640px in
   // styles.css), which takes it from 80px to 36 and leaves row 2 19px of SPARE at
-  // full 8.5px type. If a NINTH ever lands here, something has to leave the nav.
+  // full 8.5px type. The NINTH (Compete) rides in row 1, whose labels are short, and fits
+  // because that row's chips are narrower on a phone. A tenth would have to replace one.
   // The third element is a SHORT label for the chip only: "Price Graphing" is the
   // one label that wraps to two lines, and it is still the title, so hover and a
   // screen reader (as the description) say the full name (the SetHeading rule —
@@ -69722,17 +69770,6 @@ function App(){
       <span class="nav-tab-label">${_t(short || l)}</span>
     </a>`;
   };
-
-  // The big button: /live is a section of its own size, not a ninth chip. Beside the
-  // two rows it is as tall as both. A phone's rows have 19px to spare (see TABS_BOTTOM),
-  // so there it is a full-width bar under the nav, outside the sticky part, and on /live
-  // itself the page's own two big tabs take its place.
-  const liveAsBar = useMaxWidth(860);
-  const liveNav = html`<a class=${"nav-live"+(liveAsBar?" nav-live--bar":"")+(view==="live"?" active":"")}
-    href="/live" onClick=${navHandler(()=>onTabClick("live"))}>
-    <span class="nav-live-icon">${NAV_ICONS.live}</span>
-    <span class="nav-live-text"><b>${_t("Competitive")}</b><span>${_t("Live events, meta & players")}</span></span>
-  </a>`;
 
   // Render the app shell immediately. Empty views just render blank tables
   // while data is in flight; cache hits make this instantaneous after the
@@ -69798,7 +69835,6 @@ function App(){
         <div class="tabs-row">${TABS_BOTTOM.map(renderTab)}</div>
         ${err && !bootFailed && html`<span style=${{fontSize:11,color:"var(--red)",marginLeft:8,alignSelf:"center"}}>${err} <button onClick=${()=>loadFromSupabase({force:true})} style=${{fontSize:11,padding:"2px 8px",marginLeft:6}}>${_t("retry")}</button></span>`}
       </div>
-      ${!liveAsBar && liveNav}
       ${/* The reveal reel rides the empty middle of the nav — the slack between
             the tab grid and the right cluster, which on a wide desktop is ~900px
             of nothing. It is DESKTOP ONLY (hidden under 1100px in styles.css):
@@ -70043,7 +70079,6 @@ function App(){
         </div>
       </div>
     </div>
-    ${liveAsBar && view !== "live" && liveNav}
     ${installHelpOpen && html`<${InstallHelpModal}
       installEvent=${installEvent}
       clearInstallEvent=${()=>setInstallEvent(null)}

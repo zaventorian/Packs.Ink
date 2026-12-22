@@ -10,6 +10,8 @@
 // country is the organiser's, not the venue's (DLC London reads as Belgium).
 // Adding an event: [Play Hub event id, region, rule, date, short name]. When the Play Hub has no
 // results for it, add the tracker's winners as a 6th entry; they show without a profile link.
+import { STOPS, LCQ_IDS } from "./circuit.mjs";
+
 export const SOURCE = "https://lorcanaplayer.com/disney-lorcana-challenge-26-27-tracker/";
 export const UPDATED = "2026-12-21";
 export const REGIONS = [["worlds", "Worlds"], ["na", "North America"], ["eu", "Europe"], ["asia", "Asia"],
@@ -103,4 +105,24 @@ export function buildQualified(rows) {
   const out = [...players.values()];
   const counts = Object.fromEntries(REGIONS.map(([k]) => [k, out.filter(p => p.invites.some(i => i.region === k)).length]));
   return { v: 1, updated: UPDATED, source: SOURCE, players: out, events, counts };
+}
+
+const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g) || [];
+const COMMON = new Set(["ccq", "dlc", "tcg", "the", "usa", "disney", "lorcana", "challenge", "championship", "qualifier", "qualifiers", "season", "villainy", "2026", "2027", "wave", "cards", "games", "city", "store"]);
+/**
+ * The event page a DLC or CCQ on the site's calendar belongs to: its Play Hub id, or null. Rows
+ * typed in by hand carry no id, so a tour stop goes by its dates and name (first main event) and
+ * a qualifier by date plus a distinctive word shared with EVENTS.
+ */
+export function calendarEventId(ev) {
+  if (!ev || (ev.kind !== "dlc" && ev.kind !== "ccq")) return null;
+  if (ev.event_id) return Number(ev.event_id);
+  const day = String(ev.starts_on || "").slice(0, 10), w = words(ev.title + " " + (ev.location || "")).filter(x => !COMMON.has(x));
+  if (ev.kind === "dlc") {
+    const s = STOPS.find(s => day >= s.from && day <= s.to && (words(s.name + " " + s.city).some(x => !COMMON.has(x) && w.includes(x)) || /world championship/i.test(ev.title) && /world/i.test(s.name)));
+    return s ? Object.keys(s.ev).map(Number).find(id => !LCQ_IDS.has(id)) : null;
+  }
+  const near = d => Math.abs(Date.parse(d) - Date.parse(day)) <= 864e5;
+  const e = EVENTS.find(e => e[0] && (e[2] === "ccq" || e[2] === "final2" || e[2] === "top8") && near(e[3]) && words(e[4]).some(x => !COMMON.has(x) && w.includes(x)));
+  return e ? e[0] : null;
 }

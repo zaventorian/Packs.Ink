@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as C from "../live/circuit.mjs";
 import { buildModel, undefeated } from "../live/engine.mjs";
+import { calendarEventId } from "../live/qualify.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 let fails = 0;
@@ -64,6 +65,17 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   const name = (n, x = {}) => C.ccqName(ev(1, "ccq", "2026-10-01", { name: n, ...x }));
   eq([name("Sat - 1pm - Challenege Championship Qualifier"), name("Once Upon a CCQ at Last Stand"), name("The Collector Store - $5000 Challenge Championship Qualifier"), name("x", { city: "Utrecht", country: "NL" }), C.ccqName(q)],
     ["USA", "Once Upon a CCQ at Last Stand", "The Collector Store", "Utrecht, Netherlands", "DLC Tampa"], "short CCQ names");
+}
+
+// A calendar row finds its event page: by its own id, else by date and place; never a last chance qualifier.
+{
+  const id = (kind, title, starts_on, x) => calendarEventId({ kind, title, starts_on, ...x });
+  eq(id("dlc", "DLC Tampa", "2026-12-18"), 1323660, "calendar: DLC Tampa");
+  eq(id("dlc", "World Championship 2026", "2026-12-04"), 1294131, "calendar: Worlds, not its LCQ");
+  eq(id("ccq", "Anything", "2027-01-09", { event_id: "42" }), 42, "calendar: the row's own id wins");
+  eq(id("dlc", "DLC Kobe", "2026-09-06"), null, "calendar: no Play Hub event, no link");
+  eq(id("dlc", "DLC Tampa", "2027-12-18"), null, "calendar: same place, another year");
+  eq(id("set", "DLC Tampa", "2026-12-18"), null, "calendar: a set release is not an event");
 }
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }

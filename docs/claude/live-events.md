@@ -12,7 +12,19 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v591: the hub (2026-12-21, built, not shipped)
+## v592: "Compete" (2026-12-22, built, not shipped)
+
+Zaven's review of v591: the button was huge, the name wrong, too much text, and he couldn't find qualified players, decklists or Live. Where this disagrees with a section below, this wins.
+
+- **Name and nav**: an ordinary nav chip, **Compete**, in row 1 after Decks. No big button, no phone bar, no subtext. The path stays `/live`. Row 1 has five chips, so they are narrower on phones (styles.css, `.tabs-row:first-child`).
+- **Tabs**: Home / Live (`?v=now`, green dot while a big event is on) / Meta / Decks (`?v=decks`) / Events / Players. Players has two views: Standings (`?v=season`) and Qualified players (`?v=qualified`).
+- **Decks**: one tile per archetype. A deck page has a tab per version (`&a=Songs`): the standard list as the site's deck image, card by card (Core 90%+, Flex, Also played), then its Top 8 lists. Counts come from `archetype_card_counts` (**220 must be applied**). A deck needs 20 lists.
+- **Meta chart**: popularity against win rate. Marks that would overlap step apart; a dot keeps the true spot.
+- **Qualified, Season 2** is who PLAYED each championship (the event's own roster), not an invite list. Season 3 is `/live-api/qualified` (**221 must be applied**).
+- **Calendar links**: `calendarEventId(ev)` in `live/qualify.mjs` turns a calendar row into its Play Hub event (own `event_id`, else `STOPS` / `EVENTS` by date and place). The calendar's event window then shows "Results and standings" or "Event page". No match (Kobe, Osaka, Nanjing, Beijing) means no button. **A new DLC in `STOPS` or CCQ in `EVENTS` gets its link by itself.**
+- **Timeline** on Events is the calendar's own `CalendarTimelineView` (`LiveTimeline` in Index.html, slot `#lvTimeline`), DLCs only until "Show CCQs" is ticked. An event opens its page here, or the calendar window when it has none.
+
+## v591: the hub (2026-12-21, live since 12/22)
 
 Four parts: **Home**, **Meta** (`?v=meta`), **Events** (`?v=events&s=N`: the tour, circuit events), **Players** (`?v=season&s=N`: standings), plus My page. An ink pair's own page is `?v=deck&k=amber-emerald`; every pair name in the section links to it (`deckLink`), and search finds it by ink, colour or deck name.
 

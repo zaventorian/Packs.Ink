@@ -129,7 +129,7 @@ check("one tier list", at("/tierlist", "?tid=AbCdEf1234"), "this tier list");
 check("the tier list tab", at("/tierlist"), "Analytics · Tier List");
 check("gear", at("/gear"), "Lorcana on Amazon");
 check("news", at("/news"), "News");
-check("live hub", at("/live"), "Competitive");
+check("live hub", at("/live"), "Compete");
 // /live has its own ?t= (the open tab): never "this trade".
 check("live event tab", at("/live?e=1254365&t=standings"), "this event");
 check("live player", at("/live?player=7"), "this player");
