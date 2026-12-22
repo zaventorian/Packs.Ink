@@ -432,7 +432,13 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
 /* Two-row tab grid: row 1 = "my stuff" (Collection / Cards / Decks), row 2 =
    "market intel" (Screener / Price Graphing / Analytics) + Help. Each tab is
    an icon-over-label chip. The grid container stacks the rows vertically. */
-.tabs-grid{flex-direction:column;align-items:flex-start;gap:6px;}
+.tabs-grid{flex-wrap:nowrap;align-items:stretch;gap:4px;}
+.tabs-rows{display:flex;flex-direction:column;gap:6px;}
+/* Compete: one chip as tall as the two rows beside it. */
+.nav-tab--tall{min-width:86px;gap:8px;}
+.nav-tab--tall .nav-tab-icon{width:36px;height:36px;}
+.nav-tab--tall .nav-tab-icon svg{width:36px;height:36px;}
+.nav-tab--tall .nav-tab-label{font-size:12px;}
 .tabs-row{display:flex;gap:4px;align-items:stretch;flex-wrap:nowrap;}
 .nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:3px;min-width:74px;padding:6px 10px 5px;
@@ -672,13 +678,7 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
   .tabs{flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:visible;
     -webkit-overflow-scrolling:touch;scrollbar-width:none;}
   .tabs::-webkit-scrollbar{display:none;}
-  /* Trailing gutter so the last chip in a row (Scan, Analytics) isn't flush
-     against the scroller's right edge and reads as clipped once scrolled all
-     the way over. It goes on .tabs-grid, not .tabs: padding on the scroll
-     CONTAINER is dropped at the end of the scroll range in several engines,
-     whereas padding on the sole scrolled CHILD is part of scrollWidth and is
-     honored everywhere. */
-  .tabs-grid{align-items:stretch;padding-right:8px;}
+  .tabs-grid{gap:3px;}
   .tabs-row{flex-wrap:nowrap;}
   .tabs-row > .nav-tab{flex-shrink:0;}
   /* Keep the BETA flag INSIDE the chip at the tighter mobile padding — the
@@ -696,10 +696,13 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
      labels (COLLECTION ~55px, ANALYTICS ~50px, SCREENER ~45px) fit one
      line at this width and stay on one line. Tab heights even out via
      align-items:stretch on .tabs-grid. */
-  .nav-tab{min-width:46px;padding:3px 4px 2px;gap:1px;}
-  .tabs-row:first-child .nav-tab{min-width:38px;padding-left:2px;padding-right:2px;} /* five chips here: Scan was cut off at 375px */
+  .nav-tab{min-width:34px;padding:3px 2px 2px;gap:1px;} /* Compete beside both rows leaves them 205px at 375 */
+  .tabs-row > .nav-tab{flex-grow:1;} /* both rows end at the same edge */
+  .nav-tab--tall{gap:4px;flex-shrink:0;}
   .nav-tab-icon{width:16px;height:16px;}
   .nav-tab-icon svg{width:14px;height:14px;}
+  .nav-tab--tall .nav-tab-icon,.nav-tab--tall .nav-tab-icon svg{width:26px;height:26px;}
+  .nav-tab--tall .nav-tab-label{font-size:8.5px;max-width:none;white-space:nowrap;}
   /* max-width:66px is wide enough that single-word 10-char labels like
      "COLLECTION" stay on one line in Cinzel 8.5px (was clipping the final
      "N" to a 2nd line at 58px), while 14-char "PRICE GRAPHING" still
@@ -708,6 +711,7 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
   .nav-tab-label{font-size:8.5px;white-space:normal;line-height:1.05;
     max-width:66px;word-break:normal;overflow-wrap:break-word;hyphens:none;}
   .tabs-row{gap:3px;}
+  @media (max-width:374px){ .nav-tab{padding-left:1px;padding-right:1px;} .tabs-grid,.tabs-row{gap:2px;} }
   /* Mobile help bubble — slightly tighter SVG inside the 36×36 bubble so
      it visually balances the install + theme glyphs (which read smaller). */
   .top-nav-right .theme-toggle--help svg{width:18px;height:18px;}
@@ -2567,6 +2571,11 @@ body:has(.deck-quickadd):has(.offline-pill) .packsink-flash-toast{
   gap:8px;cursor:default;}
 .settings-popover .settings-lang-row .settings-row-label{display:inline-flex;align-items:center;gap:5px;
   white-space:nowrap;}
+.settings-popover .settings-me + .settings-action{width:auto;flex:none;}
+.settings-popover .settings-me{flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.settings-popover .settings-me-q{background:var(--bg-surface);color:var(--text);border:1px solid var(--border);border-radius:6px;width:100%;box-sizing:border-box;font-size:13px;padding:6px 9px;}
+.settings-popover .settings-me-hit{display:flex;justify-content:space-between;gap:8px;text-align:left;}
+.settings-popover .settings-me-hit span{color:var(--text-muted);flex:none;}
 .settings-popover .settings-lang-select{min-width:0;max-width:150px;font-size:12px;padding:4px 6px;}
 /* The English name under a localized card title in the detail modal: the
    price, the TCGplayer listing and every deck site still use it. */

@@ -10,11 +10,12 @@
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
 // gates /live-api/standings?season=N (one DLC season) and /live-api/find?q= (players + events).
+// /live-api/board?season=N is that season's standings for every player (supabase/224).
 // /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
 // /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h, season, standings, find, qualified } from "./live_profiles.mjs";
+import { profile, search, h2h, season, standings, board, find, qualified } from "./live_profiles.mjs";
 import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
@@ -70,7 +71,7 @@ const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
 const isMeta = p => p === "/live-api/meta";
-const isDb = p => /^\/live-api\/(season|standings|players|find|qualified)$/.test(p);
+const isDb = p => /^\/live-api\/(season|standings|board|players|find|qualified)$/.test(p);
 
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
@@ -84,8 +85,8 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const kp = pklistsRoute(url.pathname, url.searchParams);
   const sm = url.pathname === "/live-api/season" ? seasonDates(url.searchParams.get("from"), url.searchParams.get("to")) : null;
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
-  const sn = url.pathname === "/live-api/standings" ? seasonByN(url.searchParams.get("season")) : null;
-  if (url.pathname === "/live-api/standings" && !sn) return toClient(reply({ error: 400 }, 400, 300));
+  const bySeason = /^\/live-api\/(standings|board)$/.test(url.pathname), sn = bySeason ? seasonByN(url.searchParams.get("season")) : null;
+  if (bySeason && !sn) return toClient(reply({ error: 400 }, 400, 300));
   const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || isMeta(url.pathname) || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
@@ -150,6 +151,8 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
         res = reply(await season(canon.searchParams.get("from"), canon.searchParams.get("to"), sbRpc), 200, 3600);
       } else if (url.pathname === "/live-api/standings") {
         res = reply(await standings(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
+      } else if (url.pathname === "/live-api/board") {
+        res = reply(await board(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
       } else if (url.pathname === "/live-api/qualified") {
         res = reply(await qualified(sbRpc), 200, 3600);
       } else if (hm) {

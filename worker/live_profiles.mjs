@@ -39,6 +39,13 @@ export async function standings(n, sbRpc) {
   return boardWins(d);
 }
 
+/** The season's standings for every player, short rows: supabase/224. */
+export async function board(n, sbRpc) {
+  const d = await sbRpc("circuit_board", { p_season: n });
+  if (!d || !Array.isArray(d.rows)) throw new Error("circuit_board: no answer");
+  return d;
+}
+
 /** Players and events for the search box: {players: [...], events: [...]}. */
 export async function find(q, sbRpc) {
   const d = await sbRpc("rph_find", { p_q: q });

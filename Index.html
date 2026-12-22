@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="34", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="35", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=594">
+<link rel="stylesheet" href="styles.css?v=595">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -66030,7 +66030,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
-const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg"];
+const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev"];
 // The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
 // the page had somewhere to go; an event with no page of its own opens the calendar's window.
 const LiveTimeline = ({onOpen}) => {
@@ -66052,7 +66052,51 @@ const LiveTimeline = ({onOpen}) => {
       group=${group} onGroup=${setGroup}/></div>
     ${sel && ReactDOM.createPortal(html`<${CalendarDetailModal} ev=${sel} onClose=${() => setSel(null)}/>`, document.body)}`;
 };
-function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById}){
+// "Which player are you" on Compete, in the settings menu. The page itself owns the pick (setMe in
+// live/app.mjs saves it on the device and the account); this only searches and shows it.
+const CompetePlayer = ({focus}) => {
+  const read = () => { try { return JSON.parse(localStorage.getItem("packsink:live:me") || "null"); } catch { return null; } };
+  const [me, setMe] = useState(read);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState(null); // null | "busy" | "failed" | players
+  // Signed in, the account's pick wins, as syncMe has it on the page: this device may never have opened Compete.
+  useEffect(() => {
+    sbClient.auth.getSession().then(({data}) => {
+      const m = data && data.session && data.session.user.user_metadata && data.session.user.user_metadata.live_me;
+      if(m !== undefined) setMe(m && m.uid > 0 ? m : null);
+    }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const s = q.trim().toLowerCase();
+    if(s.length < 2){ setFound(null); return; }
+    let off = false;
+    setFound(f => Array.isArray(f) ? f : "busy");
+    const t = setTimeout(() => fetch("/live-api/find?q=" + encodeURIComponent(s.slice(0, 40)))
+      .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { if(!off) setFound(d.players.slice(0, 6)); }, () => { if(!off) setFound("failed"); }), 200);
+    return () => { off = true; clearTimeout(t); };
+  }, [q]);
+  const pick = async (p) => {
+    try { (await import("/live/app.mjs")).setMe(p && {uid: p.uid, name: p.handle}, sbClient); setMe(read()); setQ(""); }
+    catch { setFound("failed"); }
+  };
+  const ref = useRef(null);
+  useEffect(() => { if(focus && ref.current){ ref.current.scrollIntoView({block: "center"}); const i = ref.current.querySelector("input"); if(i) i.focus({preventScroll: true}); } }, []);
+  return html`<div class="settings-row settings-row--block" ref=${ref}>
+    <span class="settings-row-label">${_t("Your Compete player")}</span>
+    ${me ? html`<div class="settings-lang-row"><b class="settings-me">${me.name}</b>
+        <button class="settings-action link" onClick=${()=>pick(null)}>${_t("Remove")}</button></div>`
+      : html`<div class="settings-home-hint">${_t("Pick your Play Hub name and your season, rating and results lead the Compete pages.")}</div>
+        <input type="search" class="settings-me-q" value=${q} onInput=${e=>setQ(e.target.value)} autocomplete="off"
+          placeholder=${_t("Search your Play Hub name")} aria-label=${_t("Search your Play Hub name")}/>
+        ${found === "busy" ? html`<div class="settings-home-hint">${_t("Loading…")}</div>`
+          : found === "failed" ? html`<div class="settings-home-hint">${_t("Search didn't answer. Try again in a moment.")}</div>`
+          : found && (found.length ? found.map(p => html`<button key=${p.uid} class="settings-action settings-me-hit" onClick=${()=>pick(p)}>
+              <b>${p.handle}</b><span>${_t("{n} events", {n: p.events})}</span></button>`)
+            : html`<div class="settings-home-hint">${_t("No player by that name.")}</div>`)}`}
+  </div>`;
+};
+function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById, onSettings}){
   const ref = useRef(null);
   const [card, setCard] = useState(null);
   const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
@@ -66060,7 +66104,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
-  Object.assign(now.current, {user, raw, onSignIn, openDeckById, open: card || fullPoster});
+  Object.assign(now.current, {user, raw, onSignIn, openDeckById, onSettings, open: card || fullPoster});
   const site = useMemo(() => {
     let of = null, rows = null, ids = new Map(), byId = null, prints = null;
     const index = () => {
@@ -66073,6 +66117,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       ready,
       signedIn: () => !!now.current.user,
       signIn: () => now.current.onSignIn(),
+      settings: () => now.current.onSettings(), // the settings menu, at "Your Compete player"
       cardOpen: () => !!now.current.open,
       cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
@@ -69771,12 +69816,9 @@ function App(){
   // Two-row tab layout: "my stuff" on top (Collection / Cards / Decks),
   // "market intel" on bottom (Screener / Price Graphing / Analytics). Home
   // tab removed — the logo on the left is the home click target.
-  // "Scan" rides in row 1 (my stuff) rather than row 2 — row 2's labels are the
-  // long ones (PRICE GRAPHING, ANALYTICS) and a 4th chip there already pushed
-  // ANALYTICS off the right edge on ≤420px phones once before.
-  const TABS_TOP    = canScan
-    ? [["collection","Collection"],["cards","Cards"],["decks","Decks"],["live","Compete"],["scan","Scan"]]
-    : [["collection","Collection"],["cards","Cards"],["decks","Decks"],["live","Compete"]];
+  const TABS_BOTTOM = canScan
+    ? [["screener","Screener"],["history","Price Graphing","Graphs"],["market","Analytics"],["scan","Scan"]]
+    : [["screener","Screener"],["history","Price Graphing","Graphs"],["market","Analytics"]];
   // ⚠ A FOURTH chip on row 2 — and row 2 is the one with the long labels, so
   // it did not fit: measured at 375px the tabs box has 211px of usable width
   // and row 2 wanted 256, leaving CALENDAR hanging 53px past the edge. The row
@@ -69788,8 +69830,9 @@ function App(){
   // to come from the chrome instead — the right cluster is one bubble per row on
   // mobile now (see `.theme-toggle--install/--link/--help` below 640px in
   // styles.css), which takes it from 80px to 36 and leaves row 2 19px of SPARE at
-  // full 8.5px type. The NINTH (Compete) rides in row 1, whose labels are short, and fits
-  // because that row's chips are narrower on a phone. A tenth would have to replace one.
+  // full 8.5px type. The NINTH (Compete) stands left of both rows and is as tall as the two
+  // (Zaven, 12/22). That costs both rows its width, so they are balanced to the same length:
+  // Calendar rides in row 1 and Scan in row 2. A tenth chip would have to replace one.
   // The third element is a SHORT label for the chip only: "Price Graphing" is the
   // one label that wraps to two lines, and it is still the title, so hover and a
   // screen reader (as the description) say the full name (the SetHeading rule —
@@ -69797,7 +69840,7 @@ function App(){
   // shorter). ⚠ No aria-label on a tab: the visible label IS its name, so a voice
   // user saying "click Graphs" reaches it. An aria-label of "Price Graphing" over
   // "Graphs" (and "Scan a card (beta)" over "BETA Scan") broke that (WCAG 2.5.3).
-  const TABS_BOTTOM = [["screener","Screener"],["history","Price Graphing","Graphs"],["market","Analytics"],["calendar","Calendar"]];
+  const TABS_TOP    = [["collection","Collection"],["cards","Cards"],["decks","Decks"],["calendar","Calendar"]];
   const renderTab = ([v,l,short]) => {
     // The scanner is a modal, but /scan opens it (LANDED_ON_SCAN), so the tab
     // is an <a href> like every other: a modifier-click opens the scanner in a
@@ -69810,7 +69853,7 @@ function App(){
       <span class="nav-tab-icon">${NAV_ICONS.scan}<span class="nav-tab-beta" aria-hidden="true">${_t("BETA")}</span></span>
       <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
-    return html`<a key=${v} class=${"nav-tab"+(view===v?" active":"")}
+    return html`<a key=${v} class=${"nav-tab"+(v==="live"?" nav-tab--tall":"")+(view===v?" active":"")}
       href=${VIEW_PATHS[v] || "/"}
       onClick=${navHandler(()=>onTabClick(v))}
       title=${_t(l)}>
@@ -69879,8 +69922,11 @@ function App(){
           height="60" style=${{height:60,width:"auto",display:"block",pointerEvents:"none"}}/>
       </a>
       <div class="tabs tabs-grid">
-        <div class="tabs-row">${TABS_TOP.map(renderTab)}</div>
-        <div class="tabs-row">${TABS_BOTTOM.map(renderTab)}</div>
+        ${renderTab(["live","Compete"])}
+        <div class="tabs-rows">
+          <div class="tabs-row">${TABS_TOP.map(renderTab)}</div>
+          <div class="tabs-row">${TABS_BOTTOM.map(renderTab)}</div>
+        </div>
         ${err && !bootFailed && html`<span style=${{fontSize:11,color:"var(--red)",marginLeft:8,alignSelf:"center"}}>${err} <button onClick=${()=>loadFromSupabase({force:true})} style=${{fontSize:11,padding:"2px 8px",marginLeft:6}}>${_t("retry")}</button></span>`}
       </div>
       ${/* The reveal reel rides the empty middle of the nav — the slack between
@@ -69980,6 +70026,7 @@ function App(){
               </label>
               ${SITE_LANG !== "en" && html`<div class="settings-home-hint">${_t("Translation is in progress. Anything not yet translated shows in English; prices are TCGplayer's U.S. prices in dollars.")}</div>`}
             </div>
+            <${CompetePlayer} focus=${settingsOpen === "compete"}/>
             <label class="settings-row" title=${_t("When off, hover explanations across the site are suppressed.")}>
               <input type="checkbox" checked=${tipsEnabled}
                 onChange=${e=>setTipsEnabled(e.target.checked)}/>
@@ -70295,7 +70342,8 @@ function App(){
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
       onSignIn=${signIn} theme=${theme}/>`}
     ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce} raw=${raw} theme=${theme}
-      collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}/>`}
+      collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}
+      onSettings=${()=>setSettingsOpen("compete")}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

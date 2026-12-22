@@ -12,7 +12,21 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v592: "Compete" (2026-12-22, built, not shipped)
+## v595: Zaven's second round (2026-12-22, built, not shipped)
+
+Where this disagrees with a section below, this wins.
+
+- **Nav**: Compete is one chip as tall as both rows, left of them (`.nav-tab--tall`). Calendar moved to row 1 and Scan to row 2 so both rows are one length; the nav is no taller. At 375px there is 0px to spare in English.
+- **A list opens over the page** (`?l=<eventId>-<uid>` or `?l=<deck id>`, `showList`): Back, Esc or a click outside returns to the same scroll spot; arrows step through the list it came from. A row is a stretched link (`cover()`, `.lv-cv`) with the player's name as its own link on top (`playerLink`, `nameBtn`). **Every name of a player should be clickable**; use those two.
+- **Standings for everyone**: `/live-api/board?season=N` = `circuit_board` (**224 must be applied**), one short array per player. Only the standings page and a page that needs someone outside the 300 ask for it (`boardOf`, `placeIn`); without it they keep the 300. Top 8s and Wins are gone from the table (Zaven: bad metrics), so players on one score share a place (`C.ranked`, used by both). `check_219_pglite.mjs` compares every player of both seasons.
+- **"This is me" is in the settings menu** (`CompetePlayer` in Index.html, calling `setMe` in app.mjs), not on player pages. Cleared is saved to the account as uid 0, because the account drops a null key.
+- **Which set**: `CORE_SETS` in `live/meta.mjs` names the set the feed is about. `build_meta.mjs` moves to the newest set once it has a qualifying event. Per set, still by hand: the deck names (`ARCHETYPES`) and the duels.ink pull. `test_live_circuit.mjs` fails when the site has a dated set that `CORE_SETS` lacks.
+- **Breakdowns**: `?v=meta&ev=tampa-26` (a whole DLC, both main events) or `&ev=<event id>`: winner, Best Ofs with lists, then the same tables for that event alone. The DLC's CCQ is another format and stays out. Every section names what it counts, and Matchups says whether the event pick changes it (events yes, duels.ink no).
+- **Matchup grid** (`grid`): inks centred over a small name, Overall first; the event page uses the same one.
+- **Deck page** leads with Best lists (by finish, by the player's standing, or newest) and marks a Best Of. Deep runs come from events of 250+ players.
+- **Home**: three tiles in Cinzel capitals; decks stay in Decklists.
+
+## v592: "Compete" (2026-12-22, live)
 
 Zaven's review of v591: the button was huge, the name wrong, too much text, and he couldn't find qualified players, decklists or Live. Where this disagrees with a section below, this wins.
 
