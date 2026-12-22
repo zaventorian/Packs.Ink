@@ -20,10 +20,11 @@ export function pklistsRoute(pathname, params) {
   return { date };
 }
 
-/** Every Packs.Ink tournament dated the day before to the day after, with its results. */
+/** Every Packs.Ink tournament dated the day before to two days after, with its results: a
+ *  three-day main event is often stored under its finals day (DLC London 2026). */
 export async function loadPkLists({ date }, get) {
   const t = Date.parse(date + "T00:00:00Z");
-  const from = new Date(t - DAY).toISOString().slice(0, 10), to = new Date(t + DAY).toISOString().slice(0, 10);
+  const from = new Date(t - DAY).toISOString().slice(0, 10), to = new Date(t + 2 * DAY).toISOString().slice(0, 10);
   const rows = [];
   for (let off = 0; off < 20000; off += 1000) {
     const page = await get(`tournament_results_v?select=${COLS}&event_date=gte.${from}&event_date=lte.${to}&order=result_id&limit=1000&offset=${off}`);
@@ -44,13 +45,15 @@ export async function loadPkLists({ date }, get) {
 
 // Words every big event shares: they say nothing about WHICH event it is.
 const GENERIC = new Set("disney lorcana tcg challenge main event the and core constructed infinity format day tournament championship qualifier ccq dlc".split(" "));
-const words = s => new Set(String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length >= 2 && !GENERIC.has(w)));
+const words = s => new Set(String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length >= 2 && !GENERIC.has(w) && !/^20\d\d$/.test(w)));
 
 /**
  * The Packs.Ink tournament that is this Play Hub event, or null. Pure.
  * ev: {name, start, players}. A match needs the same day (±1) and either a shared
  * distinctive word (a city, a store's event name) with a size within 25%, or, when the names
- * share nothing, the exact same size on the same day.
+ * share nothing, the exact same size on the same day. Two days after the start (a main event
+ * stored under its finals day) the word must come with the same size, within 2%: a convention
+ * weekend runs several events under one city name.
  */
 export function pickTournament(tournaments, ev) {
   const ew = words(ev.name), n = Number(ev.players) || 0;
@@ -59,9 +62,10 @@ export function pickTournament(tournaments, ev) {
     const tw = words(t.name);
     const shared = [...ew].filter(w => tw.has(w)).length;
     const size = n && t.players ? Math.abs(t.players - n) / Math.max(n, t.players) : null;
-    const sameDay = ev.start && t.date === String(ev.start).slice(0, 10);
+    const gap = ev.start ? (Date.parse(t.date) - Date.parse(String(ev.start).slice(0, 10))) / DAY : 0;
+    const sameDay = ev.start && gap === 0;
     let score = 0;
-    if (shared && (size == null || size <= 0.25)) score = shared * 10 + (sameDay ? 3 : 0) + (size != null ? 5 * (1 - size) : 0);
+    if (shared && (gap > 1 ? size != null && size <= 0.02 : size == null || size <= 0.25)) score = shared * 10 + (sameDay ? 3 : 0) + (size != null ? 5 * (1 - size) : 0);
     else if (!shared && sameDay && n && t.players === n) score = 4;
     // "Main Event 1" vs "Main Event 2": a number in both names that differs rules it out.
     const num = s => (String(s).match(/\b(?:main event|me)\s*(\d)\b/i) || [])[1];
@@ -78,6 +82,11 @@ export const handleKey = s => String(s || "").toLowerCase().normalize("NFKD")
 // Some organisers' lists read "Real Name (Handle)": the handle alone is a key as well.
 const rowKeys = name => new Set([handleKey(name), ...[...String(name || "").matchAll(/\(([^)]+)\)/g)].map(m => handleKey(m[1]))].filter(Boolean));
 
+// The handle without its team prefix ("HLC_Naijul" -> "naijul"): players change teams, and some lists leave the tag off.
+const bareKey = name => handleKey(String(name || "").replace(/^\s*[a-z0-9&]{2,5}_+(?=.)/i, ""));
+// Does this player's finish agree with the row's? "Top 8" is a bracket, anything else an exact place.
+const placeFits = (p, r) => !!p.place && (p.place === r.rank || (/^top/i.test(r.place || "") && p.place <= r.rank));
+
 /** Map of Play Hub uid -> Packs.Ink row, for players whose handle matches exactly one row. players: {uid, name, place}. Pure. */
 export function matchPlayers(players, rows) {
   const byKey = new Map();
@@ -92,8 +101,16 @@ export function matchPlayers(players, rows) {
   const out = new Map();
   for (const [r, ps] of of) {
     // Two entrants with one handle: the list is the one whose finish it names, or nobody's.
-    const fit = ps.length < 2 ? ps : ps.filter(p => p.place && (p.place === r.rank || (/^top/i.test(r.place || "") && p.place <= r.rank)));
+    const fit = ps.length < 2 ? ps : ps.filter(p => placeFits(p, r));
     if (fit.length === 1) out.set(fit[0].uid, r);
+  }
+  // Whoever is left, without team prefixes: one row, one player, and the finish must agree.
+  const used = new Set(out.values()), left = new Map();
+  const at = k => left.get(k) || left.set(k, { rows: [], ps: [] }).get(k);
+  for (const r of rows || []) if (!used.has(r) && bareKey(r.name)) at(bareKey(r.name)).rows.push(r);
+  for (const p of players || []) if (!out.has(p.uid) && bareKey(p.name)) at(bareKey(p.name)).ps.push(p);
+  for (const { rows: rs, ps } of left.values()) {
+    if (rs.length === 1 && ps.length === 1 && placeFits(ps[0], rs[0])) out.set(ps[0].uid, rs[0]);
   }
   return out;
 }
