@@ -261,7 +261,7 @@ export const ALL_DECKS = "all";
 export async function deckChoices(deps, event, q) {
   if (!isUuid(event)) return [{ name: "Pick the event first, then its decks show here", value: ALL_DECKS }];
   const { rows } = await tournamentRows(deps, { ...parseSearch(q), format: null, event }, 0);
-  const all = { name: String(q || "").trim() ? "See every deck from this event" : "See every deck from this event (and post up to 4)", value: ALL_DECKS };
+  const all = { name: rows.length ? "See every deck from this event (and post up to 4)" : "No deck matches that. See every deck from this event", value: ALL_DECKS };
   return [...rows.slice(0, 24).map((r) => ({
     name: clip(`${r.place ? r.place + " · " : ""}${r.player_name || "Unknown player"} · ${inkText(r.deck_inks)}`, 100), value: r.deck_id,
   })), all];
