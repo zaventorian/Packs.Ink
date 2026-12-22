@@ -152,6 +152,8 @@ const SET_ORDER = [
   "Ravensburger Play Hub Promos",   // 2026-09-30: RPH, Play Hub / buy-a-box promos (4/RPH Minnie, 6-7 Honey Lemon)
   "PD1",                            // 2026-07-28 — Lorcast's rolling product-promo set (5/PD1, 16/PD1 …)
   "Curator's Collection: Beauty and the Beast", // 2026-10-01 — premium 6-card promo set (CC2)
+  "Promo Set 5",                    // 2026-11-13 — P5; our own set row (migration 222)
+  "Ravensburger Promos (RAV)",      // 2026-12-18 — RAV, sent to Play Hub stores; not RPH. Our own row (222)
   ...MAINLINE_SETS,
 ];
 // ---- site ----
@@ -175,8 +177,10 @@ const PROMO_RARITY_SETS = new Set([
   "Curator's Collection: Heroines",
   "Curator's Collection: Beauty and the Beast",
   "Promo Set 4",
+  "Promo Set 5",
   "PD1",
   "Ravensburger Play Hub Promos",
+  "Ravensburger Promos (RAV)",
 ]);
 // ---- site ----
 const SET_DISPLAY_NAMES = {

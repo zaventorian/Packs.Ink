@@ -145,8 +145,10 @@ PROMO_RARITY_SETS = {
     "Curator's Collection: Heroines",
     "Curator's Collection: Beauty and the Beast",
     "Promo Set 4",
+    "Promo Set 5",
     "PD1",
     "Ravensburger Play Hub Promos",
+    "Ravensburger Promos (RAV)",
 }
 
 # ── sections ────────────────────────────────────────────────────────────────

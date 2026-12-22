@@ -398,7 +398,16 @@ def main() -> None:
     DIS_SET = "set_cc126d2d050b406aa0bbbc18268fb119"
     C2_SET = "set_dacbe79496a14ffa99567e4ae8577e49"  # Lorcana Challenge Year 3
     C3_SET = "set_challenge_c3"  # our own row (migration 178); Lorcast has no C3 yet
+    P5_SET = "set_promo_p5"    # our own rows (migration 222); Lorcast has neither yet
+    RAV_SET = "set_promo_rav"
     REPRINT_PROMOS = [
+        # Printed 1/P5 (EN 9) and 1/RAV (EN 11), read off TCGplayer's photos
+        # 2026-12-21. Mickey is the Ink Pair Prizing promo of DLC London and
+        # Tampa, with new art (see REPRINT_ILLUSTRATORS); base is Fabled #111.
+        # Scrooge is the "2026"-stamped holiday promo sent to Play Hub stores;
+        # RAV is its own code, not RPH. Base is Winterspell #152.
+        (650047, P5_SET,  "1", "crd_p5_1_mickey_mouse_brave_little_prince",   735908),
+        (672433, RAV_SET, "1", "crd_rav_1_scrooge_mcduck_reformed_ebenezer", 739418),
         # C2 #11 / #12 / #14: the FOIL printings of C2 #15 / #16 / #18, which
         # Lorcast does not index. Printed 11/C2, 12/C2 and 14/C2 (read off
         # TCGplayer's photos 2026-09-30). Bases are the booster printings:
@@ -494,6 +503,10 @@ def main() -> None:
         # Hand-edit above the marker; don't hand-edit below it, or the next run
         # can't tell your line from one it owns and may overwrite it.
     ]
+    # A promo with new art prints a different artist than the base it is cloned from.
+    REPRINT_ILLUSTRATORS = {
+        "crd_p5_1_mickey_mouse_brave_little_prince": ["Jochem van Gool"],
+    }
     print("\nBuilding promo-reprint rows (clone base, carry promo pid + set/cn)...")
     try:
         rp_base_pids = sorted({b for b, *_ in REPRINT_PROMOS})
@@ -514,6 +527,8 @@ def main() -> None:
             row["collector_number"] = cn
             row["rarity"] = "Promo"
             row["tcgplayer_product_id"] = promo_pid
+            if new_id in REPRINT_ILLUSTRATORS:
+                row["illustrators"] = REPRINT_ILLUSTRATORS[new_id]
             if art:
                 row["image_small"] = row["image_normal"] = row["image_large"] = art
             elif promo_pid:
