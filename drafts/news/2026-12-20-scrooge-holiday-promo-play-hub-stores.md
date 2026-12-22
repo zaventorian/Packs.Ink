@@ -7,11 +7,11 @@ tags: promos
 
 # Scrooge McDuck gets a 2026 holiday promo
 
-**Summary.** Play Hub stores received a holiday Scrooge McDuck - Reformed Ebenezer this December, numbered 1/RAV, with a snowflake foil and a 2026 stamp.
+**Summary.** Scrooge McDuck - Reformed Ebenezer is back as a holiday promo, numbered 1/RAV, with a snowflake foil and a 2026 stamp.
 
 ![Scrooge McDuck - Reformed Ebenezer holiday promo, 1/RAV](https://tcgplayer-cdn.tcgplayer.com/product/739418_in_1000x1000.jpg)
 
 ## Sources and what is not confirmed
 
 - Number, stamp, foil and artist (Randy Bishop) read off the product photo, December 21.
-- That it went to Play Hub stores comes from a fan site only (Lorcana Player). No official page found.
+- Left out: that it went only to Play Hub stores. A fan site says so (Lorcana Player); no official page found.

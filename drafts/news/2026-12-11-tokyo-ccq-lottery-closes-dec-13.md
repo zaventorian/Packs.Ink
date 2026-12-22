@@ -7,9 +7,9 @@ tags: events
 
 # Tokyo qualifier fills its 864 seats by lottery
 
-**Summary.** Entry to the Tokyo Challenge Championship Qualifier on Monday, January 11, 2027 is by lottery. Applications ran December 7 to 13, with results due December 15.
+**Summary.** Entry to the Tokyo Challenge Championship Qualifier on Monday, January 11, 2027 is by lottery. Applications closed December 13.
 
-![2027 Challenge season timeline, January to May](Logos/news/season-2027-timeline-jan-may.jpg "Tokyo opens the 2027 Challenge calendar.")
+![2027 Challenge season timeline, January to May](Logos/news/season-2027-timeline-jan-may.jpg "The season as first announced. Las Vegas and Melbourne have moved since.")
 
 Up to four players earn an invite to the 2027 Japan Championship. The organiser says that number can drop if attendance is low.
 

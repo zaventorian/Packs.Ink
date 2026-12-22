@@ -7,7 +7,7 @@ tags: prices
 
 # Hyperia City Enchanteds dip, Cinderella climbs
 
-**Summary.** The typical Hyperia City Enchanted lost about 12% in the week to October 26, 2026. The Iconic Cinderella went the other way, from $850 to $1,138.
+**Summary.** The typical Hyperia City Enchanted lost about 12% in the week to October 26, 2026. The Iconic Cinderella went the other way, from $850 to $1,138 on TCG Player.
 
 ![Cinderella - Unintentional Icon, Iconic](https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif)
 ![Remember Me, Enchanted](https://cards.lorcast.io/card/digital/large/crd_895addc0e0d640c8810e04aca1c0807e.avif)

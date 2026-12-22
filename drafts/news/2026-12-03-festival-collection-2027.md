@@ -9,7 +9,7 @@ tags: products, promos
 
 **Summary.** Lorcana returns to the EPCOT International Festival of the Arts, January 15 to March 1, 2027, with a six-card Festival Collection sold only there.
 
-![Creative Inspiration festival promo with Figment](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/dis/19.jpg "Figment leads the Festival Collection.")
+![Creative Inspiration festival promo with Figment](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/dis/19.jpg "Creative Inspiration, a festival promo with Figment.")
 
 The set holds Mickey Mouse - Leader of the Band, Little John - Camp Cook, Powerline - Taking the Stage, Piglet - Cocoa Maker, Tiana - Diligent Waitress and a Figment card. A foil Figment playmat is on sale too.
 

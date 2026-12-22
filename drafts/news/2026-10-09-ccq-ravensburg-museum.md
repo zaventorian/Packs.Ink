@@ -11,7 +11,7 @@ tags: events
 
 ![Mother Knows Best foil Challenge promo](https://tcgplayer-cdn.tcgplayer.com/product/711520_in_1000x1000.jpg "Mother Knows Best is this season’s qualifier promo.")
 
-Doors open at 8:00 and round one starts at 9:00. Tickets go on sale October 12 at 10:00.
+Doors open at 8:00 and round one starts at 9:00.
 
 Source: [Museum Ravensburger (German)](https://museum-ravensburger.de/disney-lorcana-ccq-im-museum-ravensburger/)
 
