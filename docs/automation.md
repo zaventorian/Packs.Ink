@@ -51,8 +51,8 @@ the report says what is waiting. Nothing is pushed or deployed until Zaven says
 ## News
 
 Stories live in `public.news_articles` (migration 217) and show on `/news`
-(list, search, tag chips, one address per story at `/news?na=<slug>`) and as
-tiles in the home News box for 21 days. Since 2026-12-21.
+(a newspaper front page, search, section links, one address per story at
+`/news?na=<slug>`) and as tiles in the home News box for 21 days. Since 2026-12-21.
 
 The intake writes each story as Markdown in `drafts/news/<date>-<slug>.md` (the
 format is in the header of `scripts/news_draft.py`) and stages it with
@@ -60,6 +60,26 @@ format is in the header of `scripts/news_draft.py`) and stages it with
 see. Zaven reviews it in the queue at the top of `/news` (an admin also gets a
 "N news stories to review" tile in the home News box) and presses Approve,
 Request edits (with a note) or Deny. Nothing goes live without that click.
+
+What makes a story, and what it looks like (Zaven, 2026-12-21, after 26 long
+drafts piled up: "most of the stories are wayy too long", "most need images",
+"if a promo is announced, sure, but not just that tcg player added it"):
+
+- **A TCG Player listing is not a story.** An announcement, a release, a ban, a
+  result, an event with a date or a real price move is. Check the official page
+  first (disneylorcana.com/en/news): the Core ban of November 3 and the World
+  Championship were never drafted because only our own diffs were read.
+- **Short.** A promo is a headline and one or two sentences in the Summary, with
+  no body. An event or product is about 60 to 110 words. The loader warns over
+  130. Plain headline, no numbers dump.
+- **A picture on every story**, first in the body, from `Logos/` or a host the
+  CSP allows (`IMG_HOSTS`; the loader refuses others). The front page uses the
+  first one.
+- **A public source only when it is official** (Ravensburger, Disney Lorcana,
+  Ravensburger Play, the event's organiser), as one `Source: [name](url)` line,
+  which renders as a small footnote. Never Lorcana Player or another fan site:
+  what came from one goes in the reviewer notes, marked unconfirmed.
+- One story per event: later news about the same thing revises that draft.
 
 - A credit to a photo source in the public text is FLAGGED by the loader and
   the server will not approve it (`test_no_photo_credits.mjs`).

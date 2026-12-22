@@ -1,41 +1,28 @@
 ---
-status: draft
-date: 2026-12-03
+date: 2026-11-19
 slug: festival-collection-2027
-kicker: Curator's Collection
-tags: products
+kicker: EPCOT
+tags: products, promos
 ---
 
-# Curator's Collection: Festival Collection 2027 is listed for EPCOT, January 15
+# Six festival cards and three promos head to EPCOT in January
 
-**Summary.** Lorcana Player lists a third Curator's Collection box, the Festival Collection 2027: six foil glimmer cards sold only at the 2027 EPCOT International Festival of the Arts, from January 15 to March 1, 2027. A Creative Inspiration premium foil playmat with the same Figment art is listed for the festival too, price not announced.
+**Summary.** Lorcana returns to the EPCOT International Festival of the Arts, January 15 to March 1, 2027, with a six-card Festival Collection sold only there.
 
-## What is in the box
+![Creative Inspiration festival promo with Figment](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/dis/19.jpg "Figment leads the Festival Collection.")
 
-Lorcana Player names the six cards as:
+The set holds Mickey Mouse - Leader of the Band, Little John - Camp Cook, Powerline - Taking the Stage, Piglet - Cocoa Maker, Tiana - Diligent Waitress and a Figment card. A foil Figment playmat is on sale too.
 
-- Mickey Mouse - Leader of the Band
-- Little John - Camp Cook
-- Powerline - Taking the Stage
-- Piglet - Cocoa Maker
-- Tiana - Diligent Waitress
-- Creative Inspiration, which it says is the only version of the card to feature Figment
+Three promos can be picked up at the park:
 
-All six are existing cards; these are new printings. It is the third box in the Curator's Collection line, after the Heroines Edition and the Beauty and the Beast Edition.
+- **Minnie Mouse - Musical Artist:** finish the card-trading Collection Quest.
+- **Belle - Reflective Writer:** finish the Ink & Find Scavenger Hunt.
+- **Alice - Tea Alchemist:** buy a Hyperia City Illumineer's Trove at a festival shop, limit two.
 
-## Where and when
-
-Sold in limited quantities at the Festival of the Arts at Walt Disney World, January 15 to March 1, 2027, per the listing. No price is given for the box.
-
-## The playmat
-
-The Creative Inspiration Premium Foil Playmat uses the Figment art from the box's Creative Inspiration card, credited to Brian Weisz and Juan Diego León. It has stitched edges and foil accents, is sold only at the festival over the same dates, and the listing says its price has not been announced.
-
-## On Packs.Ink
-
-Our EPCOT Festival of the Arts set already holds a Creative Inspiration promo (19/DIS) with no TCGplayer price yet; whether it is this box's printing gets checked when TCGplayer lists the box. The other five printings, the box and the playmat will be added once TCGplayer lists them.
+Source: [Disney Lorcana](https://disneylorcana.com/en/news/2026/11/the-disney-lorcana-tcg-returns-to-the-epcot-international-festival-of-the-arts-in-2027/)
 
 ## Sources and what is not confirmed
 
-- Lorcana Player product pages for the Festival Collection 2027 and the Creative Inspiration Premium Foil Playmat (lorcanaplayer.com, read 2026-12-03). Lorcana Player is a fan site, so the card list, dates and the Figment detail are second-hand until Disney or Ravensburger publishes them.
-- Not confirmed: the box's price, the playmat's price, the collector numbers of the six printings, and whether either item will be sold anywhere other than the festival.
+- Everything is from the official article of November 19. It gives no prices.
+- It does not call the box a Curator's Collection, so neither does this.
+- The picture is our 19/DIS Creative Inspiration (Figment). That it is the same printing as the one in the box is our reading, not confirmed.
