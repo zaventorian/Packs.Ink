@@ -69,6 +69,10 @@ drafts piled up: "most of the stories are wayy too long", "most need images",
   result, an event with a date or a real price move is. Check the official page
   first (disneylorcana.com/en/news): the Core ban of November 3 and the World
   Championship were never drafted because only our own diffs were read.
+- **A finished big event is a story** (Zaven, 2026-12-22, after DLC Tampa had
+  none): one story for the weekend, with who won Main Event 1, who finished first
+  in Main Event 2 (no "winner": it has no top cut) and who won the qualifier held
+  there. Lead picture: the winning list's own Packs.Ink deck image.
 - **A qualifier getting a date or a venue is not a story** (Zaven, 2026-12-22:
   put it on the calendar with all the details). It goes on the calendar,
   with format, seats, fee, times, rounds and cut, prizes and the real venue in
