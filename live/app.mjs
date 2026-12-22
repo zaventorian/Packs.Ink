@@ -1174,7 +1174,7 @@ function loadPk(m) {
       if (EV.id !== id) return;
       const regs = EV.data.regs || [];
       const t = pickTournament(d && d.tournaments, { name: `${ev.name} ${(ev.store && ev.store.city) || ""}`, start: ev.start, players: ev.starting || regs.length });
-      EV.pk = t ? { t, byUid: matchPlayers(regs.map(r => ({ uid: r[0], name: r[1] })), t.rows) } : "none";
+      EV.pk = t ? { t, byUid: matchPlayers(regs.map(r => ({ uid: r[0], name: r[1], place: r[7] })), t.rows) } : "none";
       if (!t || !EV.pk.byUid.size) return;
       EV.model = build();
       if (EV.deckState === "done") EV.deckState = "idle"; // ours may add lists the first pass didn't know
