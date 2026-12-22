@@ -458,11 +458,11 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
 .nav-live-icon svg{width:30px;height:30px;}
 .nav-live-text{display:flex;flex-direction:column;align-items:center;gap:3px;}
 .nav-live-text b{font:700 16px/1 'Cinzel',serif;}
-.nav-live-text span{font:600 11px/1.1 'Nunito Sans',sans-serif;color:var(--text-dim);white-space:nowrap;}
+.nav-live-text span{font:600 11px/1.15 'Nunito Sans',sans-serif;color:var(--text-dim);max-width:112px;text-align:center;}
 .nav-live--bar{flex-direction:row;gap:10px;min-height:46px;margin:0 0 1rem;padding:6px 14px;}
 .nav-live--bar .nav-live-icon svg{width:24px;height:24px;}
 .nav-live--bar .nav-live-text{flex-direction:row;align-items:baseline;gap:9px;min-width:0;}
-.nav-live--bar .nav-live-text span{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.nav-live--bar .nav-live-text span{font-size:13px;max-width:none;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 @media (min-width:861px){
   /* The button sits against the chips, so the slack goes after it, not inside .tabs. */
   .tabs{flex:0 1 auto;}

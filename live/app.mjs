@@ -972,7 +972,7 @@ function seasonMeta() {
   if (d.error || !d.pairs || !d.top8) return `<div class="lv-empty">No Core results to show right now.</div>${links}`;
   const rows = d.pairs.slice(0, 10), max = Math.max(...rows.map(r => r.share));
   return `<div class="lv-tw"><table class="lv-t"><thead><tr><th>Ink pair</th><th style="min-width:80px">Top 8 share</th><th class="n">Trend</th><th class="n">Wins</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td><span class="lv-pair">${inks(r.key)} ${esc(E.pairLabel(r.key))}</span></td>
+    <tbody>${rows.map(r => `<tr><td><span class="lv-pair">${inks(r.key)} <span>${esc(E.pairLabel(r.key)).replace("/", "/<wbr>")}</span></span></td>
       <td><div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split("-")[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${r.top8}</span></td>
       <td class="n">${trendArrow(r.trend)}</td><td class="n">${r.wins || ""}</td></tr>`).join("")}</tbody></table></div>
     <p class="lv-note">Core, ${plural(d.top8, "Top 8 finish", "Top 8 finishes")} at ${plural(d.events, "event")} on the Tournaments tab, ${esc(fmtRange(d.from, d.before))}. Trend: the last 3 weeks against the 3 before, in points.</p>${links}`;
