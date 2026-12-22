@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="29", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="30", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -58927,6 +58927,147 @@ const TournamentCardStats = ({tid, results, onPick}) => {
   </div>`;
 };
 
+// ── Average lists (Decks > Tournaments > Average lists) ─────────────────────
+// One 60-card list per archetype, built from the tournament lists we hold. The
+// counting is server-side (archetype_card_counts, migration 219: ~2,000 lists
+// is far too much to download); this turns the counts into a deck.
+// The method is Frank Karsten's "aggregate deck": every copy is its own slot
+// (the 1st Belle, the 2nd Belle, ...), a slot scores the number of decks that
+// run at least that many copies, and the 60 best slots are the list. So it
+// always totals 60, never breaks a copy limit and never averages to 2.6.
+const AVG_LIST_MIN_DECKS = 20;
+// Lists from before a Core ban can hold the banned card, so the window opens on
+// the day of the newest ban. A ban of the future doesn't move it yet.
+const avgListsWindow = () => {
+  const today = new Date().toISOString().slice(0, 10);
+  return {from: [TOURNEY_ARCHETYPES.since, ...Object.values(BANNED_CARDS.core)].filter(d => d <= today).sort().pop(),
+          to: TOURNEY_ARCHETYPES.until};
+};
+let _avgListsP = null;
+const fetchArchetypeCounts = () => {
+  if(!_avgListsP){
+    const {from, to} = avgListsWindow();
+    _avgListsP = sbClient.rpc("archetype_card_counts", {p_rules: TOURNEY_ARCHETYPES.rules, p_from: from, p_to: to})
+      .then(({data, error}) => { if(error || !data) throw error || new Error("no data"); return data; });
+    _avgListsP.catch(() => { _avgListsP = null; });
+  }
+  return _avgListsP;
+};
+// `cards` is {card key: {copies: decks}}. metaOf(key) is the printing to list,
+// or null for a card that may not be played now (rotated, banned, unknown).
+// `rest` is what else the archetype plays, most played first.
+const averageDeck = (cards, metaOf, size = 60) => {
+  const all = [], slots = [];
+  for(const [key, m] of Object.entries(cards || {})){
+    const meta = metaOf(key);
+    if(!meta) continue;
+    const by = Object.entries(m).map(([q, n]) => [+q, n]);
+    const decks = by.reduce((a, [, n]) => a + n, 0);
+    all.push({key, meta, decks, avg: by.reduce((a, [q, n]) => a + q * n, 0) / decks, qty: 0});
+    const e = all[all.length - 1];
+    const max = Math.min(Math.max(...by.map(b => b[0])), getDeckLimit(meta["Product Name"]));
+    for(let k = 1; k <= max; k++) slots.push({e, k, n: by.reduce((a, [q, n]) => q >= k ? a + n : a, 0)});
+  }
+  slots.sort((a, b) => b.n - a.n || a.k - b.k || (a.e.key < b.e.key ? -1 : a.e.key > b.e.key ? 1 : 0));
+  for(const s of slots.slice(0, size)) s.e.qty++;
+  return {list: all.filter(e => e.qty), rest: all.filter(e => !e.qty).sort((a, b) => b.decks - a.decks || (a.key < b.key ? -1 : 1))};
+};
+// Card key -> the printing an average list shows: a Core-legal one, a regular
+// rarity before an Epic / Enchanted / Iconic / promo, the newest set first.
+const avgListPrintings = (raw) => {
+  const core = computeCoreSets(), score = new Map(), out = new Map();
+  for(const c of raw || []){
+    const i = c && c.card_id ? core.indexOf(c.Set) : -1;
+    if(i < 0 || isCardBanned("core", c["Product Name"])) continue;
+    const k = cardFamilyKey(c["Product Name"]), v = (GRADED_CHASE_RARITIES.has(c.Rarity) ? 0 : 100) + i;
+    if(!out.has(k) || v > score.get(k)){ out.set(k, c); score.set(k, v); }
+  }
+  return out;
+};
+const TournamentAverageLists = ({onCopyList, onViewImage}) => {
+  const raw = useContext(CatalogContext);
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [open, setOpen] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    fetchArchetypeCounts().then(d => { if(live) setData(d); }, e => {
+      console.warn("average lists:", e?.message || e);
+      if(live) setFailed(true);
+    });
+    return () => { live = false; };
+  }, [attempt]);
+  const printings = useMemo(() => avgListPrintings(raw), [raw]);
+  const rows = useMemo(() => (data?.archetypes || []).filter(a => a.decks >= AVG_LIST_MIN_DECKS), [data]);
+  const cur = rows.find(a => a.pair + "|" + a.label === open);
+  const built = useMemo(() => cur && printings.size ? averageDeck(cur.cards, k => printings.get(k)) : null, [cur, printings]);
+  if(failed) return html`<div class="load-fail">
+    <div>${_t("Couldn't load the average lists.")}</div>
+    <button type="button" class="load-fail-retry" onClick=${() => setAttempt(n => n + 1)}>${_t("Try again")}</button>
+  </div>`;
+  if(!data) return html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`;
+  const field = data.field || {decks: 0, events: 0};
+  const pctOf = (n, d) => d ? Math.round(1000 * n / d) / 10 : 0;
+  const since = fmtIsoDate(avgListsWindow().from);
+  const maxShare = Math.max(1, ...rows.map(a => a.field));
+  const panel = () => {
+    if(!built) return html`<div class="muted deck-feed-state">${_t("Loading decklists…")}</div>`;
+    const deck = {id: "average-list", name: cur.label + " " + cur.pair, visibility: "private",
+                  cards: built.list.map(e => ({card_id: e.meta.card_id, quantity: e.qty}))};
+    const line = (e, qty) => html`<li key=${e.key} title=${_t("{n} of {total} decks play it", {n: e.decks, total: cur.decks})}>
+      ${qty && html`<b class="tavg-qty">${e.qty}</b>`}
+      <span class="tavg-name">${cardDisplayName(e.meta) || e.meta["Product Name"]}</span>
+      <span class="muted tavg-num">${Math.round(100 * e.decks / cur.decks)}%</span>
+      <span class="muted tavg-num">${e.avg.toFixed(1)}</span>
+    </li>`;
+    const byCost = (a, b) => (a.meta.cost ?? 99) - (b.meta.cost ?? 99) || a.key.localeCompare(b.key);
+    const other = built.rest.filter(e => e.decks >= 0.1 * cur.decks).slice(0, 15);
+    return html`<div class="tavg-panel">
+      <div class="tavg-bar">
+        <span class="muted">${_t("Built from {n} lists at {m} events since {date}.", {n: cur.decks, m: cur.events, date: since})}</span>
+        <button type="button" onClick=${() => onCopyList(deck)}>${_t("Copy list")}</button>
+        <button type="button" onClick=${() => onViewImage(deck, null)}>${_t("View deck image")}</button>
+      </div>
+      <div class="tavg-cols">
+        ${DECK_SECTIONS.map(s => {
+          const items = built.list.filter(e => s.match(e.meta.card_type || "")).sort(byCost);
+          return items.length > 0 && html`<section key=${s.key}>
+            <h4>${_t(s.label)} <span class="muted">${items.reduce((n, e) => n + e.qty, 0)}</span></h4>
+            <ul>${items.map(e => line(e, true))}</ul>
+          </section>`;
+        })}
+        ${other.length > 0 && html`<section>
+          <h4>${_t("Also played")}</h4>
+          <ul>${other.map(e => line(e, false))}</ul>
+        </section>`}
+      </div>
+      <div class="muted tavg-foot">${_t("The two numbers: share of the decks that play the card, and the average copies in those decks.")}</div>
+    </div>`;
+  };
+  return html`<div class="tmeta">
+    <div class="muted tmeta-note">${_t("The 60 cards each archetype plays most, counted copy by copy over real tournament lists. A starting point, not a list somebody played.")}</div>
+    ${rows.length === 0 && html`<div class="muted deck-feed-state">${_t("Not enough lists yet. An archetype shows up here once we have {n} of its decks.", {n: AVG_LIST_MIN_DECKS})}</div>`}
+    ${rows.map(a => {
+      const key = a.pair + "|" + a.label, on = key === open;
+      return html`<${React.Fragment} key=${key}>
+        <button type="button" class=${"tmeta-row" + (on ? " active" : "")} aria-expanded=${on} onClick=${() => setOpen(on ? null : key)}>
+          <span class="tmeta-inks">${tourneyInkIcons(a.pair)}</span>
+          <span class="tmeta-name">${tourneyGroupLabel(key)}</span>
+          <span class="tmeta-bar"><i style=${{width: (100 * a.field / maxShare) + "%"}}></i></span>
+          <span class="tmeta-pct">${pctOf(a.field, field.decks)}%</span>
+          <span class="tmeta-n muted">${a.decks === 1 ? _t("1 deck") : _t("{n} decks", {n: a.decks})}</span>
+          <span class="tmeta-best muted">${a.top8 > 0 ? _t("Top 8s: {n}", {n: a.top8}) : ""}</span>
+        </button>
+        ${on && panel()}
+      </>`;
+    })}
+    ${rows.length > 0 && field.decks > 0 && html`<div class="muted tmeta-note" style=${{marginTop: 6}}>
+      ${_t("Core events since {date}. The share counts only the {n} decks from {m} events where we have nearly every list. Decks no archetype rule names are left out of the rows, not out of the share.", {date: since, n: field.decks, m: field.events})}</div>`}
+  </div>`;
+};
+
 // `complete` is false while only the event's top 8 is loaded (the Decks tab
 // fetches the full field on open); `total` is its real deck count meanwhile.
 const TournamentDetailView = ({tournament, results, total, complete, loadFailed, onRetryLoad, onBack, onOpenDeck, isAdmin, onEdit, onDelete, onAddDeck, onEditDeck, onDeleteDeck,
@@ -59905,7 +60046,8 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
   const [allDecksShown, setAllDecksShown] = useState(TOURNEY_TILE_PAGE);
   const [selectedTournamentId, setSelectedTournamentId] = useState(null);
   // Tournaments sub-view: "events" (the per-event grid, default) vs "alldecks"
-  // (one flat grid of every tournament deck, filterable by ink / format / event).
+  // (one flat grid of every tournament deck, filterable by ink / format / event)
+  // vs "average" (an average list per archetype).
   const [tourneyDeckView, setTourneyDeckView] = useState("events");
   const [tourneyFormat, setTourneyFormat] = useState("all"); // all | core | infinity
   const [tourneyEvent, setTourneyEvent] = useState("all");   // "all" | tournament id
@@ -62482,6 +62624,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
       ${!selectedTournamentId && html`<div style=${{display:"flex",gap:8,flexWrap:"wrap",margin:"0 0 12px"}}>
         <a class="chip" href="/live" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("clock", 13)}<span>${_t("Live event tracker")}</span></a>
         <a class="chip" href="/live?v=season" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("trophy", 13)}<span>${_t("Players and season")}</span></a>
+        <a class="chip" href="/live?v=qualified" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("trophy", 13)}<span>${_t("Qualified players")}</span></a>
       </div>`}
       ${isTournamentAdmin && html`<div style=${{display:"flex",justifyContent:"flex-end",marginBottom:10}}>
         <button class="active" onClick=${()=>setBulkUploadOpen(true)}
@@ -62526,6 +62669,14 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
             onCopyDeckLink=${copyDeckLinkFromResult}
             onViewDeckImage=${viewDeckImageFromResult}
             density=${tourneyDensity} onDensity=${setTourneyDensity}/>`
+        : tourneyDeckView === "average"
+          ? html`<div>
+              <div class="tournament-alldecks-bar">
+                <button onClick=${()=>setTourneyDeckView("events")}
+                  style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to events")}</button>
+              </div>
+              <${TournamentAverageLists} onCopyList=${copyDeckListToClipboard} onViewImage=${viewDeckImageFromTile}/>
+            </div>`
         : tourneyDeckView === "alldecks"
           ? html`<div>
               <div class="tournament-alldecks-bar">
@@ -62608,6 +62759,8 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
             <div class="tournament-alldecks-bar">
               <button class="active" onClick=${()=>setTourneyDeckView("alldecks")}
                 style=${{fontSize:13,padding:"7px 14px"}}>${_t("▦ View all decks")}</button>
+              <button onClick=${()=>setTourneyDeckView("average")}
+                style=${{fontSize:13,padding:"7px 14px"}}>${_t("Average lists")}</button>
               <span class="muted" style=${{fontSize:12}}>${_t("Browse every tournament deck in one grid — filter by ink, format, or event.")}</span>
             </div>
             <div class="tournament-list-tools">
