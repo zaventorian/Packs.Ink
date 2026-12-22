@@ -1008,8 +1008,8 @@ function liveCard(next) {
 const liveLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(C.titleOf(e).full)}</b><span class="lv-sub">${esc([C.stopOf(e) ? "" : e.store, C.placeOf(e).text].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${plural(e.players, "player")}</span></a></li>`;
 
 function eventLi(e) {
-  const w = winnerOf(e), t = C.titleOf(e);
-  return `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(t.full)}</b><span class="lv-sub">${esc(evLine(e))}</span></span>${w ? `<span class="r"><span class="lv-star">${glyph("trophy")}</span> ${esc(w.handle)} ${inks(w.pair)}</span>` : ""}</a></li>`;
+  const w = winnerOf(e), ccq = e.tier === "ccq";
+  return `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(evShort(e))}</b><span class="lv-sub">${esc(ccq ? ["CCQ", fmtDate(e.date), plural(e.players, "player")].join(" · ") : evLine(e))}</span></span>${w ? `<span class="r"><span class="lv-star">${glyph("trophy")}</span> ${esc(w.handle)} ${inks(w.pair)}</span>` : C.isSwissOnly(e) ? noCut : ""}</a></li>`;
 }
 const ccqLi = e => { const w = winnerOf(e); return `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(C.ccqName(e))}</b><span class="lv-sub">${esc([fmtDate(e.date), plural(e.players, "player")].join(" · "))}</span></span>${w ? `<span class="r"><span class="lv-star">${glyph("trophy")}</span> ${esc(w.handle)} ${inks(w.pair)}</span>` : noCut}</a></li>`; };
 // ---------- the meta: circuit events beside duels.ink's ranked games (live/meta.mjs) ----------
@@ -1035,7 +1035,7 @@ function broughtCol(mains) {
   if (!evs.length) return "";
   const rows = [...M.eventRows(evs).values()].sort((a, b) => b.players - a.players), top = rows.slice(0, 8), max = top[0].share, n = evs.reduce((a, e) => a + e.known, 0);
   return `<div><h3>What people brought <span class="lv-sub">${plural(n, "deck")}${evs.length > 1 ? ", both events" : ""}</span></h3>
-    <table class="lv-t lv-brought"><thead><tr><th>Deck</th><th class="n">Field</th><th class="n">Top 8s</th><th class="n">Win %</th></tr></thead><tbody>${top.map(r => `<tr><td>${deckLink(r.k)}<div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.k.split("-")[0]]}"></i></div></td><td class="n">${pct(r.share)}</td><td class="n">${r.top8 || "–"}</td><td class="n">${wrText(r, EV_THIN, 0)}</td></tr>`).join("")}</tbody></table></div>`;
+    <table class="lv-t lv-brought"><thead><tr><th>Deck</th><th class="n">Field</th><th class="n">Top 8s</th><th class="n">Win %</th></tr></thead><tbody>${top.map(r => `<tr><td>${deckLink(r.k)}<div class="lv-bar"><i style="width:${(r.share / max * 100).toFixed(1)}%;background:${INK_COLOR[r.k.split("-")[0]]}"></i></div></td><td class="n">${pct(r.share)}</td><td class="n">${r.top8 ? pct(r.top8Share) : "–"}</td><td class="n">${wrText(r, EV_THIN, 0)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function metaNowCard() {
   const d = metaOf();
@@ -1096,13 +1096,13 @@ function renderMeta(app) {
   const src = STATE.mSrc === "ld" && c ? "ld" : "ev", keys = M.metaRows(d, cut).map(r => r.k), min = src === "ld" ? LD_THIN : MU_THIN;
   const vs = src === "ld" ? (a, b) => M.ladderVs(c, a, b) : (a, b) => M.eventVs(d.events, a, b);
   const bg = wr => { const x = wr * 100; return x >= 50 ? `rgba(46,154,78,${Math.min(0.85, Math.max(0.14, (x - 45) / 22)).toFixed(2)})` : `rgba(211,38,59,${Math.min(0.85, Math.max(0.14, (55 - x) / 22)).toFixed(2)})`; };
-  const named = c ? c.decks.filter(x => x.arch || x.name).slice(0, 16) : [];
+  const named = c ? c.decks.slice(0, 16) : [];
   app.innerHTML = `<header class="lv-head"><h1>The meta</h1><p class="lv-lede">Core since ${esc(fmtDate(all.since))}: ${evSpan(all)}${c ? `, next to a week of ranked play on ${DUELS}` : ""}. Open any deck for its matchups, finishes and players.</p>
       <div class="lv-ctl"><label>Events <select class="lv-select" id="mEv"><option value="">All ${all.events.length} circuit events</option>${[...all.events].reverse().map(e => `<option value="${e.id}" ${e === one ? "selected" : ""}>${esc(`${evShort(e)} (${fmtN(e.players)})`)}</option>`).join("")}</select></label>${c ? `<div><span class="lv-sub">duels.ink queue</span>${cutChips(all)}</div>` : ""}</div></header>
     <section class="lv-card"><h2>Every deck${one ? `<span class="lv-hs"><a href="${href({ e: one.id, t: "meta" })}">Open this event ›</a></span>` : ""}</h2>
       <div class="lv-tw"><table class="lv-t lv-meta"><thead><tr class="grp"><th></th><th class="n" colspan="2">At events</th><th class="lv-hide-s" colspan="2"></th>${c ? `<th class="n sep" colspan="2">On duels.ink</th><th class="lv-hide-s" colspan="2"></th>` : ""}</tr>
         <tr><th>Deck</th>${th("ev", "Field")}${th("top8", "Top 8s", "lv-hide-s")}${th("evWr", "Win %")}<th class="n lv-hide-s">Matches</th>${c ? `${th("ld", "Played", "sep")}${th("ldWr", "Win %")}${th("delta", "Change", "lv-hide-s")}<th class="n lv-hide-s">${c.weeks.length} weeks</th>` : ""}</tr></thead>
-      <tbody>${rows.map(r => `<tr class="hov"><td>${deckLink(r.k)}</td><td class="n">${r.ev ? pct(r.ev.share, 1) : "–"}</td><td class="n lv-hide-s">${r.ev && r.ev.top8 ? `${r.ev.top8} <span class="lv-muted">${pct(r.ev.top8Share)}</span>` : "–"}</td><td class="n">${wrText(r.ev, EV_THIN)}</td><td class="n lv-hide-s lv-muted">${r.ev ? fmtN(r.ev.n) : "–"}</td>
+      <tbody>${rows.map(r => `<tr class="hov"><td>${deckLink(r.k)}</td><td class="n">${r.ev ? pct(r.ev.share, 1) : "–"}</td><td class="n lv-hide-s">${r.ev && r.ev.top8 ? `${pct(r.ev.top8Share)} <span class="lv-muted">(${r.ev.top8})</span>` : "–"}</td><td class="n">${wrText(r.ev, EV_THIN)}</td><td class="n lv-hide-s lv-muted">${r.ev ? fmtN(r.ev.n) : "–"}</td>
         ${c ? `<td class="n sep">${r.ld ? pct(r.ld.share, 1) : "–"}</td><td class="n">${wrText(r.ld, LD_THIN)}</td><td class="n lv-hide-s">${r.ld ? weekMove(r.ld.delta) : "–"}</td><td class="n lv-hide-s">${r.ld ? spark(r.ld.hist) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>
       <p class="lv-note">Events: decided matches from the Play Hub, mirrors left out, a draw counts half.${c ? ` Ladder: ${ldNote(c)} (${esc(M.CUTS[cut])}); its win rates include mirrors. Change: share against the week before, in points.` : ""} Green or red means the result is unlikely to be luck.</p></section>
     <section class="lv-card"><h2>Matchups<span class="lv-sp"></span>${c ? `<span class="lv-chips">${[["ev", one ? "This event" : "Events"], ["ld", "duels.ink"]].map(([k, l]) => `<button class="lv-b ${src === k ? "on" : ""}" aria-pressed="${src === k}" data-set="mSrc=${k}">${l}</button>`).join("")}</span>` : ""}</h2>
@@ -1115,8 +1115,8 @@ function renderMeta(app) {
         return `<td class="${x.n < min ? "thin" : ""}" style="background:${bg(x.wr)}" data-mu="${esc(note)}">${Math.round(x.wr * 100)}<small>${x.n > 9999 ? Math.round(x.n / 1000) + "k" : x.n}</small></td>`;
       }).join("")}</tr>`).join("")}</tbody></table></div>
       <p class="lv-note" id="muNote">The row deck's win % against the column deck, with the number played under it${src === "ld" ? `, over the weeks since ${esc(fmtDate(c.muFrom))}` : ""}. Faded cells have under ${min}. Tap a cell for the record.</p></section>
-    <div class="lv-grid">${named.length ? `<section class="lv-card"><h2>Named decks on duels.ink<span class="lv-hs">${esc(fmtRange(c.week.from, c.week.to))}</span></h2><table class="lv-t"><thead><tr><th>Deck</th><th class="n">Played</th><th class="n">Win %</th></tr></thead><tbody>${named.map(x => `<tr class="hov"><td>${deckRow(x)}</td><td class="n">${pct(x.g / (c.n * 2), 1)}</td><td class="n">${pct(x.w / x.g, 1)}</td></tr>`).join("")}</tbody></table>
-        <p class="lv-note">Lists duels.ink groups together. A deck with no name here goes by duels.ink's; unnamed groups are left out.</p></section>` : ""}
+    <div class="lv-grid">${named.length ? `<section class="lv-card"><h2>Decks on duels.ink<span class="lv-hs">${esc(fmtRange(c.week.from, c.week.to))}</span></h2><table class="lv-t"><thead><tr><th>Deck</th><th class="n">Played</th><th class="n">Win %</th></tr></thead><tbody>${named.map(x => `<tr class="hov"><td>${deckRow(x)}</td><td class="n">${pct(x.g / (c.n * 2), 1)}</td><td class="n">${pct(x.w / x.g, 1)}</td></tr>`).join("")}</tbody></table>
+        <p class="lv-note">Lists duels.ink groups together. A deck with no name here goes by duels.ink's, or by its ink pair.</p></section>` : ""}
       <section class="lv-card"><h2>Top 8s at every tournament</h2>${seasonMeta()}</section></div>`;
 }
 const deckRow = x => `<a class="lv-pair" href="${deckHref(x.k)}">${inks(x.k)} <span>${esc(E.pairLabel(x.k)).replace("/", "/<wbr>")} ${esc(x.arch || x.name || "")}</span></a>`;
@@ -1158,7 +1158,7 @@ function renderDeck(app, q) {
   const kpi = (l, v, n) => `<div class="lv-kpi"><div class="lv-kpi-l">${l}</div><div class="lv-kpi-v">${v}</div><div class="lv-kpi-n">${n}</div></div>`;
   const max = ld ? Math.max(...ld.hist, 0.001) : 1;
   app.innerHTML = `${back}<header class="lv-head"><h1>${inks(k, true)} ${esc(name)}</h1>
-      <div class="lv-kpis" style="margin-top:12px">${ev ? kpi("Field at events", pct(ev.share, 1), `${pos > 1 ? ord(pos) + " most played" : "Most played"}, ${plural(ev.players, "player")}`) + kpi("Win rate at events", wrText(ev, EV_THIN), recW(ev)) + kpi("Top 8s at events", fmtN(ev.top8), `${pct(ev.top8Share)} of them`) : kpi("At events", "–", "Nobody brought it")}
+      <div class="lv-kpis" style="margin-top:12px">${ev ? kpi("Field at events", pct(ev.share, 1), `${pos > 1 ? ord(pos) + " most played" : "Most played"}, ${plural(ev.players, "player")}`) + kpi("Win rate at events", wrText(ev, EV_THIN), recW(ev)) + kpi("Share of event Top 8s", pct(ev.top8Share, 1), `${plural(ev.top8, "Top 8")}, from ${pct(ev.share)} of the field`) : kpi("At events", "–", "Nobody brought it")}
         ${ld ? kpi("Played on duels.ink", pct(ld.share, 1), ld.delta == null ? "" : `${ld.delta >= 0 ? "up" : "down"} ${Math.abs(ld.delta * 100).toFixed(1)} points in a week`) + kpi("Win rate on duels.ink", wrText(ld, LD_THIN), `${fmtN(ld.n)} played`) : ""}</div>
       ${c ? `<div class="lv-ctl"><div><span class="lv-sub">duels.ink queue</span>${cutChips(d)}</div></div>` : ""}
       <nav class="lv-tabs lv-pairs" aria-label="Other decks">${rows.map(r => `<a class="${r.k === k ? "on" : ""}" href="${deckHref(r.k)}" ${r.k === k ? 'aria-current="page"' : ""} title="${esc(E.pairLabel(r.k))}" aria-label="${esc(E.pairLabel(r.k))}">${inks(r.k)}</a>`).join("")}</nav></header>
