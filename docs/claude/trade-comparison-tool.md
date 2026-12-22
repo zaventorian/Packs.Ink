@@ -55,6 +55,12 @@ so #7 there is five different cards.
   table for both C2 and C3; C3 is wired wherever C2 is, except `SET_DISPLAY_NAMES` (no rename needed).
 - **Promo Set 4 (P4)** — Lorcast indexed it 2026-09-18 with null pids; `TCG_PID_OVERRIDES` (both
   copies) links #9-16. #1-6 aren't indexed yet.
+- **P5 and RAV are OUR OWN set rows** (migration 222, code NULL like C3): `set_promo_p5` "Promo Set 5" and
+  `set_promo_rav` "Ravensburger Promos (RAV)". One card each, `REPRINT_PROMOS` clones: Mickey Mouse - Brave Little Prince
+  `1/P5` (735908, Fabled #111, Ink Pair Prizing at DLC London and Tampa) and Scrooge McDuck - Reformed
+  Ebenezer `1/RAV` (739418, Winterspell #152, the 2026 holiday card sent to Play Hub stores). **RAV is not
+  RPH**: both come from Play Hub stores, but the printed code decides. A clone with new art needs its artist
+  in `REPRINT_ILLUSTRATORS`, or it keeps the base card's.
 - **PD1** — product/prerelease promos: #1-8 printed `/PD1` (checked 2026-09-18), #15 Pegasus
   (Lorebook), #16 With a Few Good Friends (Q3), #17 The Beanstalk, **#18 Sulley - Protective
   Monster / #19 Violet Parr - Super Resilient** (Best Buddies Bundle, 2026-09-19; TCGplayer

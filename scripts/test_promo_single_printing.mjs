@@ -38,7 +38,7 @@ const row = (Set, card_id, tcg_printing, price) =>
 const printings = (rows, id) => collapsePromoPrintings(rows).filter(r => r.card_id === id).map(r => r.tcg_printing);
 
 // Every promo set the Collection shows as one "Promos" counter is covered.
-for (const s of ["Promo Set 1", "Promo Set 2", "Promo Set 3", "Promo Set 4", "PD1",
+for (const s of ["Promo Set 1", "Promo Set 2", "Promo Set 3", "Promo Set 4", "Promo Set 5", "PD1", "Ravensburger Promos (RAV)",
                  "D23 Collection", "Magical Places Promos", "Curator's Collection: Heroines"]) {
   ok(`${s} is a single-printing set`, UNIFIED_TILE_SETS.has(s), true);
 }
