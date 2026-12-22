@@ -27,7 +27,7 @@
 // Index.html still references both.
 import { tierPreview } from "./tierlist.mjs";
 import { langAliasTarget } from "./lang_alias.mjs";
-import { deckPreview, tournamentPreview, calendarPreview, isUnknownSpaPath } from "./previews.mjs";
+import { deckPreview, tournamentPreview, calendarPreview, competePreview, isUnknownSpaPath } from "./previews.mjs";
 import { liveApi } from "./live_api.mjs";
 
 // Content-addressed (the file name is the hash), so the 30-day immutable policy fits.
@@ -291,7 +291,7 @@ export default {
       });
     }
 
-    // Decklist card art on /live comes from the Play Hub's image bucket. Proxied (CSP stays
+    // Decklist card art on Compete comes from the Play Hub's image bucket. Proxied (CSP stays
     // as it is, and the edge caches it) but ONLY the exact shape of a card file: a bucket path
     // with ../ would otherwise reach any Google Cloud Storage bucket through us.
     if (url.pathname.startsWith(RPH_IMG_PREFIX)) {
@@ -302,7 +302,7 @@ export default {
       if (url.pathname.startsWith(prefix)) return proxyImage(request, prefix, origin);
     }
 
-    // Live event data for /live and the Discord bot: the Play Hub, slimmed and
+    // Live event data for Compete and the Discord bot: the Play Hub, slimmed and
     // edge-cached (worker/live_api.mjs, routes and shapes in live/rph.mjs).
     if (url.pathname.startsWith("/live-api/")) return liveApi(request, env, ctx, { sbRpc, sbGet });
 
@@ -360,6 +360,7 @@ export default {
       : (url.pathname === "/" || url.pathname === "/decks") && (sp.has("deck") || sp.has("d")) ? () => deckPreview(url, sbGet, sbRpc)
       : url.pathname === "/decks" && sp.has("tourney") ? () => tournamentPreview(url, sbGet)
       : url.pathname === "/calendar" && sp.has("ce") ? () => calendarPreview(url, sbGet)
+      : url.pathname === "/compete" || url.pathname === "/live" ? () => competePreview(url, sbGet, sbRpc)
       : null;
     if (otherPreview) {
       const plain = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));

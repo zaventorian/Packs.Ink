@@ -1,4 +1,4 @@
-# Live events (`/live`)
+# Compete (`/compete`; `/live` until v596)
 
 Live since v582 (2026-12-21). The v586 section below wins wherever an older section disagrees.
 
@@ -12,7 +12,15 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v595: Zaven's second round (2026-12-22, built, not shipped)
+## v596: /compete, one set of fonts (2026-12-22, built, not shipped)
+
+- **Address**: `/compete`. Every `/live` link still works: `PATH_TO_VIEW["/live"]` opens the same page and the view sync rewrites the address, query kept. The files (`/live/app.mjs`), the API (`/live-api/`), the view key (`live`) and the bot's `/live` command keep their names. `?t=` is a tab on BOTH addresses (`getTradeShareToken` asks which view the path is; checking only the new path sent old event links to Trade Compare). No redirect in the Worker: a cached 301 would outlive a rollback.
+- **Type**: Cinzel for the title of a page, box or tile (`h1`-`h3`, `.lv-stop b`, `.lv-dk-b b`, `.lv-champ .n`); Nunito Sans for everything else. Column heads are the site's own `th`; number labels follow `.stat-card-lbl` (10px capitals); buttons 12px. A `.lv-sub` inside a heading stays Nunito.
+- **Naming a CCQ**: `C.ccqTitle(e)` for a played one ("Barcelona CCQ" + town), `C.aheadOf(row)` for a calendar row. Zaven, 12/22: a row that shows only a town doesn't say what the event is. Another league's qualifier keeps its own words and is not called a CCQ.
+- **A CCQ's breakdown** has the winner, key numbers and Best Ofs a DLC has. Names come from the event's own roster by final place (`rosterOf`), so the meta feed still carries no players.
+- **Link previews** for bots: `competePreview` (worker/previews.mjs) names the page, event, player, finish or ink pair.
+
+## v595: Zaven's second round (2026-12-22, live)
 
 Where this disagrees with a section below, this wins.
 
@@ -30,7 +38,7 @@ Where this disagrees with a section below, this wins.
 
 Zaven's review of v591: the button was huge, the name wrong, too much text, and he couldn't find qualified players, decklists or Live. Where this disagrees with a section below, this wins.
 
-- **Name and nav**: an ordinary nav chip, **Compete**, in row 1 after Decks. No big button, no phone bar, no subtext. The path stays `/live`. Row 1 has five chips, so they are narrower on phones (styles.css, `.tabs-row:first-child`).
+- **Name and nav**: an ordinary nav chip, **Compete**, in row 1 after Decks. No big button, no phone bar, no subtext. The path was `/live` until v596. Row 1 has five chips, so they are narrower on phones (styles.css, `.tabs-row:first-child`).
 - **Tabs**: Home / Live (`?v=now`, green dot while a big event is on) / Meta / Decks (`?v=decks`) / Events / Players. Players has two views: Standings (`?v=season`) and Qualified players (`?v=qualified`).
 - **Decks**: one tile per archetype. A deck page has a tab per version (`&a=Songs`): the standard list as the site's deck image, card by card (Core 90%+, Flex, Also played), then its Top 8 lists. Counts come from `archetype_card_counts` (**220 must be applied**). A deck needs 20 lists.
 - **Meta chart**: popularity against win rate. Marks that would overlap step apart; a dot keeps the true spot.

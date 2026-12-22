@@ -133,7 +133,7 @@ async function followCmd(it, o, deps) {
   return { content: "", embeds: [{
     title: `Following ${String(handle).slice(0, 60)}`, url: liveUrl(id), color: BRAND_COLOR,
     description: `<#${it.channel_id}> will get **${escMd(String(handle))}**'s table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`,
-    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/live" },
+    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
 }
 
@@ -176,7 +176,7 @@ async function followingCmd(it, deps) {
   if (feeds.length) fields.push({ name: "Feeds", value: feeds.map((f) => `Round summaries for event ${f.rph_event_id}`).join("\n").slice(0, 1020), inline: false });
   return { content: "", embeds: [{
     title: "Followed in this channel", color: BRAND_COLOR, fields,
-    footer: { text: (more > 0 ? `+${more} more event(s) not shown · ` : "") + "names are the handles shown at the event · packs.ink/live" },
+    footer: { text: (more > 0 ? `+${more} more event(s) not shown · ` : "") + "names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
 }
 
@@ -333,7 +333,7 @@ async function followMany(it, ev, rows, deps) {
     description: `<#${it.channel_id}> will get ${add.length ? names(add) : "no new players"} — table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`
       + (rows.length - add.length - over.length ? `\nAlready following: ${rows.length - add.length - over.length}.` : "")
       + (over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(over)}.` : ""),
-    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/live" },
+    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
   // The picker is private, so the confirmation is posted to the channel as a follow-up
   // (interactions.js sends `_announce`), and the picker itself just says it is done.
@@ -358,7 +358,7 @@ async function saveTeam(it, name, ev, rows, deps) {
   return { content: "", embeds: [{
     title: `${mine ? "Updated" : "Saved"} team ${name}`, color: BRAND_COLOR,
     description: `${rows.length} player${rows.length === 1 ? "" : "s"}: ${rows.map((r) => escMd(String(r[1]))).join(", ").slice(0, 1500)}\n\nPut it on an event with \`/live team watch\`: every member registered there is followed in that channel, and members who register later are added as they appear.`,
-    footer: { text: "Teams belong to this server · /live team list · packs.ink/live" },
+    footer: { text: "Teams belong to this server · /live team list · packs.ink/compete" },
   }], components: [] };
 }
 
@@ -388,7 +388,7 @@ async function teamListCmd(it, deps) {
     const ws = watches.filter((w) => String(w.team_id) === String(t.id)).map((w) => w.rph_event_id);
     return { name: `${t.name} · ${ms.length}`.slice(0, 250), value: (ms.join(", ").slice(0, 900) || "no players") + (ws.length ? `\nWatching here: event ${ws.join(", ")}` : ""), inline: false };
   });
-  return { content: "", embeds: [{ title: "Teams in this server", color: BRAND_COLOR, fields, footer: { text: "/live team watch puts one on an event · packs.ink/live" } }], components: [] };
+  return { content: "", embeds: [{ title: "Teams in this server", color: BRAND_COLOR, fields, footer: { text: "/live team watch puts one on an event · packs.ink/compete" } }], components: [] };
 }
 
 async function teamDeleteCmd(it, o, deps) {
@@ -435,7 +435,7 @@ async function teamWatchCmd(it, o, deps) {
       + (a.missing.length ? `\nNot registered yet: ${names(a.missing)} — they are followed as soon as they appear.` : "")
       + (a.over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(a.over)}.` : "")
       + `\n${recap ? "After each round the channel gets a recap: each player's result, who they lost to, record and rank." : "Round recaps are off."}`,
-    footer: { text: "Stop with /live team unwatch · names are the handles shown at the event · packs.ink/live" },
+    footer: { text: "Stop with /live team unwatch · names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
 }
 

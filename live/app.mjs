@@ -1,4 +1,4 @@
-// /live: Lorcana events, players and seasons, inside the Packs.Ink app (LiveView in Index.html
+// /compete: Lorcana events, players and seasons, inside the Packs.Ink app (LiveView in Index.html
 // lazy-loads this file the first time the page opens).
 //
 // Everything about one event is computed here from four /live-api shapes (live/rph.mjs): the
@@ -8,17 +8,17 @@
 // live/circuit.mjs: never print an event's raw name or its store's town.
 //
 // URL (all state is in the query, so every view is a link):
-//   /live                         home: what is on, the last big event, the meta, CCQs, leaders
-//   /live?v=meta                  every deck and matchup, at events and on duels.ink   &ev=tampa-26 or an event id: that one's breakdown
-//   /live?...&l=<eventId>-<uid>   one finish and its list, in a window over any page here (or &l=<deck id>)
-//   /live?v=decks                 every named deck, with its standard list
-//   /live?v=deck&k=amber-emerald  one ink pair across everything   &a=<deck name> one version of it
-//   /live?v=qualified&s=3         who holds a championship invite   &rg=<region>
-//   /live?v=events&s=3            one DLC season: the tour and its circuit events
-//   /live?v=season&s=3            one DLC season: player standings
-//   /live?v=now                   the Live tab: what is running on the Play Hub, locals included
-//   /live?player=<uid>            a player's page   &vs=<uid> compares two
-//   /live?e=<eventId>             an event   &t=overview|pairings|standings|meta|top|follow|weekend
+//   /compete                         home: what is on, the last big event, the meta, CCQs, leaders
+//   /compete?v=meta                  every deck and matchup, at events and on duels.ink   &ev=tampa-26 or an event id: that one's breakdown
+//   /compete?...&l=<eventId>-<uid>   one finish and its list, in a window over any page here (or &l=<deck id>)
+//   /compete?v=decks                 every named deck, with its standard list
+//   /compete?v=deck&k=amber-emerald  one ink pair across everything   &a=<deck name> one version of it
+//   /compete?v=qualified&s=3         who holds a championship invite   &rg=<region>
+//   /compete?v=events&s=3            one DLC season: the tour and its circuit events
+//   /compete?v=season&s=3            one DLC season: player standings
+//   /compete?v=now                   the Live tab: what is running on the Play Hub, locals included
+//   /compete?player=<uid>            a player's page   &vs=<uid> compares two
+//   /compete?e=<eventId>             an event   &t=overview|pairings|standings|meta|top|follow|weekend
 //                                            &r=<round g>  &p=<uid> (player card)  &k=<deck>
 //   any page but an event's: &l=<eventId>-<uid> or &l=<deck id>   one finish and its list, in a window
 //   ...&follow=<uid>              share link: follows that player on open
@@ -249,7 +249,7 @@ function href(params) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null && v !== "") q.set(k, v);
   const s = q.toString();
-  return "/live" + (s ? "?" + s : "");
+  return "/compete" + (s ? "?" + s : "");
 }
 function go(params, { replace = false, keepScroll = false } = {}) {
   const url = href(params);
@@ -258,14 +258,14 @@ function go(params, { replace = false, keepScroll = false } = {}) {
   if (!keepScroll) window.scrollTo(0, 0);
 }
 const cur = () => Object.fromEntries(Q());
-const onPage = () => !!ROOT && location.pathname.replace(/\/$/, "") === "/live";
+const onPage = () => !!ROOT && /^\/(compete|live)\/?$/.test(location.pathname); // /live: Back to an entry from before the move
 const copyText = (text, msg) => navigator.clipboard.writeText(text).then(() => toast(`${glyph("link")} ${msg}`)).catch(() => prompt("Copy this link", text));
 
 async function onClick(e) {
   const t = e.target;
   if (t.closest("[data-tip]") && !matchMedia("(hover: hover)").matches) { showTip(t.closest("[data-tip]")); return; }
   hideTip();
-  const a = t.closest("a[href^='/live']");
+  const a = t.closest("a[href^='/compete']");
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && !a.target) {
     e.preventDefault();
     if (a.closest(".lv-drop")) $("#lvQ").value = SQ.q = ""; // picked: the box is free for the next search
@@ -304,7 +304,7 @@ async function onClick(e) {
   if ((v = at("[data-share-group]", "data-share-group"))) {
     const uids = follows.filter(x => (x.g || "watch") === v).map(x => x.uid).slice(0, 50);
     const eid = Q().get("e");
-    return copyText(`${location.origin}/live?${eid ? `e=${eid}&` : ""}follow=${uids.join(",")}&g=${v}`, `Link copied. Opening it follows your ${esc(GROUPS[v])} (${uids.length}) on another phone.`);
+    return copyText(`${location.origin}/compete?${eid ? `e=${eid}&` : ""}follow=${uids.join(",")}&g=${v}`, `Link copied. Opening it follows your ${esc(GROUPS[v])} (${uids.length}) on another phone.`);
   }
   if ((v = at("[data-follow]", "data-follow"))) {
     const uid = Number(v);
@@ -353,7 +353,7 @@ function act(name, el) {
   if (name === "copylist") return copyText(listText(EV.decks[EV.model.players.get(uid).deck]), "Decklist copied.");
   if (name === "share") {
     const eid = Q().get("e");
-    const url = `${location.origin}/live?${eid ? `e=${eid}&` : ""}follow=${uid}${pn ? `&n=${encodeURIComponent(pn)}` : ""}`;
+    const url = `${location.origin}/compete?${eid ? `e=${eid}&` : ""}follow=${uid}${pn ? `&n=${encodeURIComponent(pn)}` : ""}`;
     if (navigator.share && matchMedia("(pointer: coarse)").matches) return navigator.share({ title: `Follow ${pn} live`, url }).catch(() => {});
     return copyText(url, `Link copied. Opening it follows ${esc(pn)}.`);
   }
@@ -898,7 +898,7 @@ function render() {
       decks: "Lorcana Decklists by Deck — Packs.Ink", qualified: "Who Is Qualified: Lorcana Championship Invites — Packs.Ink", now: "Live Lorcana Events — Packs.Ink" }[v] || HOME_TITLE;
     ({ season: renderSeason, meta: renderMeta, deck: renderDeck, events: renderEvents, now: renderNow, decks: renderDecks, qualified: renderQualified }[v] || renderHub)(app, q);
   } else if (EV.id !== id) { app.innerHTML = `<div class="lv-load">Loading event…</div>`; openEvent(id).then(() => { if (EV.id === id) startPolling(); }); }
-  else if (!EV.data) app.innerHTML = EV.error ? `<div class="lv-card"><div class="lv-err">${esc(EV.error)}</div><a class="lv-b" href="/live">Back to Events</a></div>` : `<div class="lv-load">Loading event…</div>`;
+  else if (!EV.data) app.innerHTML = EV.error ? `<div class="lv-card"><div class="lv-err">${esc(EV.error)}</div><a class="lv-b" href="/compete">Back to Events</a></div>` : `<div class="lv-load">Loading event…</div>`;
   else renderEvent(app, q);
   for (const [k, reset] of Object.entries(FILTERS)) { const el = $("#" + k); if (el) el.addEventListener("input", () => { Object.assign(STATE, reset, { [k]: el.value }); rerenderSoonFast(); }); }
   placeTimeline();
@@ -911,7 +911,7 @@ function handleFollowLink(q) {
   const g = GROUPS[q.get("g")] ? q.get("g") : "watch";
   const n1 = q.get("n");
   for (const k of ["follow", "g", "n"]) q.delete(k);
-  history.replaceState(null, "", "/live" + (q.toString() ? "?" + q : ""));
+  history.replaceState(null, "", "/compete" + (q.toString() ? "?" + q : ""));
   const fresh = uids.filter(u => !isFollowed(u));
   if (!fresh.length) return;
   const nameOf = u => (EV.model && EV.model.players.get(u) || {}).name || (uids.length === 1 ? n1 : null) || null;
@@ -951,8 +951,8 @@ const calendar = () => (SB ? load("calendar", 60, async () => {
 const stopsOf = n => { const s = standingsOf(n), c = calendar(); return C.seasonStops(n, Array.isArray(c) ? c.filter(x => x.kind === "dlc") : [], ready(s) ? s.events : [], today()); };
 /** Qualifiers still to be played, soonest first. */
 const ccqsAhead = () => { const c = calendar(); return Array.isArray(c) ? c.filter(x => x.kind === "ccq" && x.starts_on >= today()) : []; };
-const aheadLi = x => { const loc = String(x.location || "").split("·").map(t => t.trim()), id = x.event_id;
-  const body = `<span class="lv-day"><b>${esc(fmtDay(x.starts_on)[1])}</b>${esc(fmtDay(x.starts_on)[0])}</span><span class="grow"><b>${esc(loc[loc.length - 1])}</b><span class="lv-sub">${esc(loc.length > 1 ? loc[0] : x.title)}</span></span><span class="lv-sub r">${esc(inDays(x.starts_on))}</span>`;
+const aheadLi = x => { const a = C.aheadOf(x), id = x.event_id;
+  const body = `<span class="lv-day"><b>${esc(fmtDay(x.starts_on)[1])}</b>${esc(fmtDay(x.starts_on)[0])}</span><span class="grow"><b>${esc(a.name)}</b><span class="lv-sub">${esc([a.town, a.venue].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${esc(inDays(x.starts_on))}</span>`;
   return `<li>${id ? `<a class="lv-li" href="${href({ e: id })}">${body}</a>` : `<span class="lv-li">${body}</span>`}</li>`; };
 const fmtDay = d => [new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }), String(Number(d.slice(8, 10)))];
 // China and Japan don't report to the Play Hub. The Tournaments tab has some of those stops.
@@ -1060,9 +1060,9 @@ const liveLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span clas
 const wonBy = w => `<span class="r"><span class="lv-star">${glyph("trophy")}</span> ${playerLink(w)} ${inks(w.pair)}</span>`;
 function eventLi(e) {
   const w = winnerOf(e), ccq = e.tier === "ccq";
-  return `<li class="lv-st">${cover(href({ e: e.id }), evShort(e))}<span class="grow"><b>${esc(evShort(e))}</b><span class="lv-sub">${esc(ccq ? ["CCQ", fmtDate(e.date), plural(e.players, "player")].join(" · ") : evLine(e))}</span></span>${w ? wonBy(w) : C.isSwissOnly(e) ? noCut : ""}</li>`;
+  return `<li class="lv-st">${cover(href({ e: e.id }), evShort(e))}<span class="grow"><b>${esc(evShort(e))}</b><span class="lv-sub">${esc(ccq ? [C.ccqTitle(e).town, fmtDate(e.date), plural(e.players, "player")].filter(Boolean).join(" · ") : evLine(e))}</span></span>${w ? wonBy(w) : C.isSwissOnly(e) ? noCut : ""}</li>`;
 }
-const ccqLi = e => { const w = winnerOf(e); return `<li class="lv-st">${cover(href({ e: e.id }), C.ccqName(e))}<span class="grow"><b>${esc(C.ccqName(e))}</b><span class="lv-sub">${esc([fmtDate(e.date), plural(e.players, "player")].join(" · "))}</span></span>${w ? wonBy(w) : noCut}</li>`; };
+const ccqLi = e => { const w = winnerOf(e), t = C.ccqTitle(e); return `<li class="lv-st">${cover(href({ e: e.id }), t.name)}<span class="grow"><b>${esc(t.name)}</b><span class="lv-sub">${esc([t.town, fmtDate(e.date), plural(e.players, "player")].filter(Boolean).join(" · "))}</span></span>${w ? wonBy(w) : noCut}</li>`; };
 // ---------- the meta: circuit events beside duels.ink's ranked games (live/meta.mjs) ----------
 const metaOf = () => load("/meta", 60);
 // The set the meta feed covers (it moves to a new set by itself, live/meta.mjs CORE_SETS): every list on a deck page keeps to it.
@@ -1076,7 +1076,7 @@ const wrText = (r, thin, dp = 1) => (!r || !r.n ? `<span class="lv-muted">–</s
 const EV_THIN = 100, LD_THIN = 200, MU_THIN = 20;
 const weekMove = x => (x == null || Math.abs(x) < 0.005 ? `<span class="lv-muted">–</span>` : `<span class="${x > 0 ? "lv-w" : "lv-l"}">${x > 0 ? "▲" : "▼"} ${Math.abs(x * 100).toFixed(1)}</span>`);
 const DUELS = `<a href="https://duels.ink" target="_blank" rel="noopener">duels.ink</a>`;
-const evShort = e => (e.tier === "ccq" ? C.ccqName(e) : C.titleOf(e).full);
+const evShort = e => (e.tier === "ccq" ? C.ccqTitle(e).name : C.titleOf(e).full);
 const evSpan = d => `${plural(d.events.length, "circuit event")} with decks known, ${esc(fmtRange(d.events[0].date, d.events[d.events.length - 1].date))}`;
 const ldNote = c => `${fmtN(c.n)} ranked ${c.unit === "match" ? "matches" : "games"} on ${DUELS}, ${esc(fmtRange(c.week.from, c.week.to))}`;
 
@@ -1109,7 +1109,7 @@ const stopEvs = (all, k) => { const s = C.STOPS.find(x => x.k === k); return s ?
 function metaPick(all, key) {
   const st = stopEvs(all, key), one = all.events.find(e => String(e.id) === key), events = st.length ? st : one ? [one] : all.events;
   return { d: { ...all, events }, events, key: st.length || one ? key : "", decks: events.reduce((a, e) => a + e.known, 0),
-    label: st.length ? C.stopOf(st[0]).name : one ? evShort(one) : `All ${all.events.length} circuit events`, dlc: st.length > 0 || (!!one && one.tier !== "ccq") };
+    label: st.length ? C.stopOf(st[0]).name : one ? evShort(one) : `All ${all.events.length} circuit events` };
 }
 /** The DLC or championship's key on the Meta tab, when its decks are known. */
 const stopMeta = x => { const d = metaOf(), s = ready(d) && x.mains && C.stopOf(x.mains[0]); return s && stopEvs(d, s.k).length ? s.k : null; };
@@ -1149,7 +1149,7 @@ function renderHub(app) {
         ${ccqs.length ? `<ul class="lv-list">${ccqs.slice(0, 6).map(ccqLi).join("")}</ul>` : `<div class="${evs === "loading" ? "lv-load" : "lv-empty"}">${evs === "loading" ? "Loading…" : "None yet this season."}</div>`}</section>
       ${raceCard()}
       <section class="lv-card"><h2>Coming up<span class="lv-hs"><a href="${href({ v: "events" })}">Timeline ›</a></span></h2>
-        ${ahead.length || next ? `<ul class="lv-list">${[...ahead.slice(0, 6), ...(next ? [{ title: next.name, starts_on: next.from, location: next.name }] : [])].sort((a, b) => (a.starts_on < b.starts_on ? -1 : 1)).slice(0, 6).map(aheadLi).join("")}</ul>` : `<div class="lv-empty">Nothing on the calendar yet.</div>`}</section></div>
+        ${ahead.length || next ? `<ul class="lv-list">${[...ahead.slice(0, 6), ...(next ? [{ kind: "dlc", title: next.name, starts_on: next.from, location: next.where, country: next.cc }] : [])].sort((a, b) => (a.starts_on < b.starts_on ? -1 : 1)).slice(0, 6).map(aheadLi).join("")}</ul>` : `<div class="lv-empty">Nothing on the calendar yet.</div>`}</section></div>
     ${follows.length || viewed.length ? `<div class="lv-grid">${follows.length ? `<section class="lv-card"><h2>Players you follow</h2><ul class="lv-list">${follows.map(f => `<li><span class="grow"><b><a href="${href({ player: f.uid })}" style="text-decoration:none">${esc(f.name)}</a></b></span>
         <button class="lv-b" data-act="share" data-uid="${f.uid}" data-name="${esc(f.name)}">Share</button><button class="lv-b" data-follow="${f.uid}" aria-label="Stop following ${esc(f.name)}">✕</button></li>`).join("")}</ul></section>` : ""}
       ${viewed.length ? `<section class="lv-card"><h2>You opened</h2><ul class="lv-list">${viewed.slice(0, 5).map(e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(e.name)}</b><span class="lv-sub">${esc(fmtDate(String(e.start || "").slice(0, 10)))}</span></span></a></li>`).join("")}</ul></section>` : ""}</div>` : ""}`;
@@ -1174,15 +1174,17 @@ function grid({ keys, vs, all, min, name = k => E.pairLabel(k), link = null }) {
     <tbody>${keys.map(a => `<tr>${h(a, "r", "row")}${cell(all(a), `<b>${esc(name(a))}</b> against the field`, "ov", min)}${keys.map(b => (a === b ? `<td class="mir"></td>` : cell(vs(a, b), `<b>${esc(name(a))}</b> against <b>${esc(name(b))}</b>`, "", min))).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 // The best finisher on every ink pair at one main event, with the list where we hold it.
+// Who finished where, off the event's own public roster: the season archive names a CCQ's winner only.
+const rosterOf = e => load(`/event/${e.id}`, 60);
 function bestOfsCard(e) {
   const r = circuitEvent(e.id), top = (ready(r) && r.top) || [], rows = rowsAt(e, 400), list = Array.isArray(rows) ? rows : [];
   const li = ([k, p]) => {
-    const t = top.find(x => x.place === p.best && x.pair === k), c = t ? [] : list.filter(x => pairOf(x.inks) === k && placeFits({ place: p.best }, x)), x = t ? listOf(r, t.uid) : c.length === 1 ? c[0] : null, l = t ? `${e.id}-${t.uid}` : x && x.deck;
-    const name = t ? playerLink(t) : x ? nameBtn({ player_name: x.name, event_date: x.date, num_players: e.players, place: x.place, place_rank: x.rank }) : `<span class="lv-muted">${rows === "loading" ? "…" : esc(E.pairLabel(k))}</span>`;
-    return `<li class="${l ? "lv-st" : ""}">${l ? cover(listHref(l), `Best ${E.pairLabel(k)}`, l) : ""}<span class="pl">#${p.best}</span>${inks(k, true)}<span class="grow"><b>${name}</b><span class="lv-sub">${t || x ? `${esc(E.pairLabel(k))} · ` : ""}best of ${fmtN(p.n)}</span></span>${x && x.deck ? `<span class="lv-sub lv-lt">List</span>` : ""}</li>`;
+    const t = top.find(x => x.place === p.best && x.pair === k), c = t ? [] : list.filter(x => pairOf(x.inks) === k && placeFits({ place: p.best }, x)), x = t ? listOf(r, t.uid) : c.length === 1 ? c[0] : null, reg = !t && !x && ready(rows) && rosterOf(e), at = ready(reg) ? reg.regs.filter(g => g[7] === p.best) : [], who = at.length === 1 ? { uid: at[0][0], handle: at[0][1] } : null, l = t ? `${e.id}-${t.uid}` : x && x.deck;
+    const name = t ? playerLink(t) : x ? nameBtn({ player_name: x.name, event_date: x.date, num_players: e.players, place: x.place, place_rank: x.rank }) : who ? playerLink(who) : `<span class="lv-muted">${rows === "loading" ? "…" : esc(E.pairLabel(k))}</span>`;
+    return `<li class="${l ? "lv-st" : ""}">${l ? cover(listHref(l), `Best ${E.pairLabel(k)}`, l) : ""}<span class="pl">#${p.best}</span>${inks(k, true)}<span class="grow"><b>${name}</b><span class="lv-sub">${t || x || who ? `${esc(E.pairLabel(k))} · ` : ""}best of ${fmtN(p.n)}</span></span>${x && x.deck ? `<span class="lv-sub lv-lt">List</span>` : ""}</li>`;
   };
   const ps = Object.entries(e.pairs).filter(([, p]) => p.best).sort((a, b) => a[1].best - b[1].best), n = STATE.boAll ? 99 : 8;
-  return `<section class="lv-card"><h2>Best Ofs<span class="lv-hs">${esc(C.titleOf(e).title)}, ${plural(e.players, "player")}</span></h2><ul class="lv-list lv-best">${ps.slice(0, n).map(li).join("")}</ul>${ps.length > n ? `<button class="lv-b" style="margin-top:10px" data-set="boAll=1">Show all ${ps.length} ink pairs</button>` : ""}</section>`;
+  return `<section class="lv-card"><h2>Best Ofs<span class="lv-hs">${e.tier === "ccq" ? "" : `${esc(C.titleOf(e).title)}, `}${plural(e.players, "player")}</span></h2><ul class="lv-list lv-best">${ps.slice(0, n).map(li).join("")}</ul>${ps.length > n ? `<button class="lv-b" style="margin-top:10px" data-set="boAll=1">Show all ${ps.length} ink pairs</button>` : ""}</section>`;
 }
 function renderMeta(app, q) {
   const all = metaOf(), set = setNow();
@@ -1195,15 +1197,15 @@ function renderMeta(app, q) {
   const vs = src === "ld" ? (a, b) => M.ladderVs(c, a, b) : (a, b) => M.eventVs(d.events, a, b);
   const named = c ? c.decks.slice(0, 16) : [], scope = `<span class="lv-hs">${esc(decksIn(pick))}</span>`;
   const stops = [...new Set(all.events.filter(e => e.tier !== "ccq").map(C.stopOf))].filter(Boolean).reverse(), opt = (v, l) => `<option value="${v}" ${v === pick.key ? "selected" : ""}>${esc(l)}</option>`;
-  const multi = stops.filter(s => stopEvs(all, s.k).length > 1), winner = pick.dlc && events.map(e => circuitEvent(e.id)).filter(ready).map(e => ({ e, w: winnerOf(e) })).filter(x => x.w);
+  const multi = stops.filter(s => stopEvs(all, s.k).length > 1), winner = pick.key && events.map(e => circuitEvent(e.id)).filter(ready).map(e => ({ e, w: winnerOf(e) })).filter(x => x.w);
   const most = [...rows].filter(r => r.ev).sort((a, b) => b.ev.share - a.ev.share)[0], hot = [...rows].filter(r => r.ev && r.ev.n >= EV_THIN).sort((a, b) => b.ev.wr - a.ev.wr)[0];
   app.innerHTML = `<header class="lv-head"><h1>${pick.key ? `${esc(pick.label)} breakdown` : `${esc(set.name)} meta`}</h1><p class="lv-lede">${pick.key ? `${esc(set.name)} Core, ${esc(fmtRange(events[0].date, events[events.length - 1].date))}: ${fmtN(pick.decks)} decks known of ${fmtN(events.reduce((a, e) => a + e.field, 0))} that played${events.length > 1 ? `, across ${events.map(e => C.titleOf(e).title).join(" and ")}` : ""}.`
       : `Core since ${esc(fmtDate(all.since))}: ${evSpan(all)}${c ? `, next to a week of ranked play on ${DUELS}` : ""}.`} Open any deck for its lists, matchups and players.</p>
-      <div class="lv-ctl"><label>Events shown <select class="lv-select" id="mEv">${opt("", `All ${all.events.length} circuit events`)}${multi.length ? `<optgroup label="A whole DLC">${multi.map(s => opt(s.k, `${s.name}, both main events`)).join("")}</optgroup>` : ""}<optgroup label="One event">${[...all.events].reverse().map(e => opt(String(e.id), `${evShort(e)}${e.tier === "ccq" ? " CCQ" : ""} (${fmtN(e.players)})`)).join("")}</optgroup></select></label>${c ? `<div><span class="lv-sub">duels.ink queue</span>${cutChips(all)}</div>` : ""}</div>
+      <div class="lv-ctl"><label>Events shown <select class="lv-select" id="mEv">${opt("", `All ${all.events.length} circuit events`)}${multi.length ? `<optgroup label="A whole DLC">${multi.map(s => opt(s.k, `${s.name}, both main events`)).join("")}</optgroup>` : ""}<optgroup label="One event">${[...all.events].reverse().map(e => opt(String(e.id), `${evShort(e)} (${fmtN(e.players)})`)).join("")}</optgroup></select></label>${c ? `<div><span class="lv-sub">duels.ink queue</span>${cutChips(all)}</div>` : ""}</div>
       ${pick.key ? "" : `<div class="lv-chips" style="margin-top:12px">${stops.map(s => `<a class="lv-b" href="${href({ v: "meta", ev: stopEvs(all, s.k).length > 1 ? s.k : stopEvs(all, s.k)[0].id })}">${esc(s.name)} breakdown ›</a>`).join("")}</div>`}
-      ${pick.dlc ? `<div class="lv-kpis" style="margin-top:14px">${winner && winner.length ? kpi("Winner", `${inks(winner[0].w.pair)} ${playerLink(winner[0].w)}`, esc(E.pairLabel(winner[0].w.pair))) : ""}${most ? kpi("Most played", `${inks(most.k)} ${pct(most.ev.share, 1)}`, esc(E.pairLabel(most.k))) : ""}${hot ? kpi("Best win rate", `${inks(hot.k)} ${pct(hot.ev.wr, 1)}`, `${esc(E.pairLabel(hot.k))}, ${fmtN(hot.ev.n)} matches`) : ""}</div>
-      <div class="lv-acts" style="margin-top:12px">${events.map(e => `<a class="lv-b" href="${href({ e: e.id })}">${esc(C.titleOf(e).title)} results ›</a>`).join("")}<a class="lv-b" href="${href({ v: "meta" })}">All events ›</a></div>` : ""}</header>
-    ${pick.dlc ? `<div class="${events.length > 1 ? "lv-grid" : ""}">${events.map(bestOfsCard).join("")}</div>` : ""}
+      ${pick.key ? `<div class="lv-kpis" style="margin-top:14px">${winner && winner.length ? kpi("Winner", `${inks(winner[0].w.pair)} ${playerLink(winner[0].w)}`, esc(E.pairLabel(winner[0].w.pair))) : ""}${most ? kpi("Most played", `${inks(most.k)} ${pct(most.ev.share, 1)}`, esc(E.pairLabel(most.k))) : ""}${hot ? kpi("Best win rate", `${inks(hot.k)} ${pct(hot.ev.wr, 1)}`, `${esc(E.pairLabel(hot.k))}, ${fmtN(hot.ev.n)} matches`) : ""}</div>
+      <div class="lv-acts" style="margin-top:12px">${events.map(e => `<a class="lv-b" href="${href({ e: e.id })}">${e.tier === "ccq" ? "Full" : esc(C.titleOf(e).title)} results ›</a>`).join("")}<a class="lv-b" href="${href({ v: "meta" })}">All events ›</a></div>` : ""}</header>
+    ${pick.key ? `<div class="${events.length > 1 ? "lv-grid" : ""}">${events.map(bestOfsCard).join("")}</div>` : ""}
     <section class="lv-card"><h2>Popularity and win rate${scope}</h2>${metaChart(d) || `<div class="lv-empty">Not enough matches here for a chart. The table has every deck.</div>`}</section>
     <section class="lv-card"><h2>Every deck${scope}</h2>
       <div class="lv-tw"><table class="lv-t lv-meta"><thead><tr class="grp"><th></th><th class="n" colspan="2">${pick.key ? esc(pick.label) : "At events"}</th><th class="lv-hide-s" colspan="2"></th>${c ? `<th class="n sep" colspan="2">On duels.ink</th><th class="lv-hide-s" colspan="2"></th>` : ""}</tr>
@@ -1522,7 +1524,7 @@ function renderQualified(app, q) {
   const rows = d.players.map(p => ({ ...p, inv: p.invites.filter(i => !rg || i.region === rg) })).filter(p => p.inv.length)
     .sort((a, b) => (a.inv[0].date < b.inv[0].date ? 1 : a.inv[0].date > b.inv[0].date ? -1 : 0) || a.inv[0].name.localeCompare(b.inv[0].name) || a.inv[0].place - b.inv[0].place);
   const hit = rows.filter(p => !sq || String(p.handle || "").toLowerCase().includes(sq)), evs = d.events.filter(e => !rg || (rg === "worlds" ? RULES[e.rule].worlds : e.region === rg));
-  const inv = (p, i) => `<div>${rg ? "" : `<span class="lv-pill ${i.region === "worlds" ? "gold" : ""}">${esc(regionName(i.region))}</span> `}${i.event_id ? `<a href="${href({ e: i.event_id, p: p.uid })}">${esc(i.name)}</a>` : esc(i.name)} <span class="lv-sub">${i.place === 1 ? "won" : ord(i.place)}, ${esc(fmtDate(i.date))}</span></div>`;
+  const inv = (p, i) => `<div>${rg ? "" : `<span class="lv-pill ${i.region === "worlds" ? "gold" : ""}">${esc(regionName(i.region))}</span> `}${i.event_id ? `<a href="${href({ e: i.event_id, p: p.uid })}">${esc(i.name)}</a>` : esc(i.name)} <span class="lv-sub">${i.place === 1 && !C.isSwissOnly({ id: i.event_id }) ? "won" : ord(i.place)}, ${esc(fmtDate(i.date))}</span></div>`;
   app.innerHTML = `${head("Everyone who has earned a championship or Worlds invite so far.", regionChips([[null, "All", d.players.length], ...REGIONS.map(([k, l]) => [k, l, d.counts[k]])].filter(c => c[2]), rg, null))}
     <div class="lv-grid wide-l"><section class="lv-card"><h2>${esc(rg ? regionName(rg) : "All invites")}<span class="lv-hs">newest first</span></h2>${qlBox("Is someone qualified? Type a name")}${esc(STATE.qlQ)}"></div>
       <table class="lv-t"><thead><tr><th>Player</th><th>Earned at</th></tr></thead><tbody>${hit.slice(0, STATE.qlShow).map(p => `<tr class="hov ${isMine(p.uid) ? "me" : ""}"><td class="lv-pl"><b>${p.uid ? playerLink(p) : esc(p.handle)}</b></td><td>${p.inv.map(i => inv(p, i)).join("")}</td></tr>`).join("") || `<tr><td colspan="2" class="lv-empty">Nobody by that name on this list.</td></tr>`}</tbody></table>${more(hit.length)}

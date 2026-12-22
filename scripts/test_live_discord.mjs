@@ -135,6 +135,7 @@ async function main() {
   eq(parseEventRef("https://packs.ink/live/1254365?x=1"), "1254365", "ref: packs.ink path link");
   eq(parseEventRef("https://packs.ink/live?e=1254365&t=standings"), "1254365", "ref: packs.ink page link");
   eq(parseEventRef("https://packs.ink/live?t=top&e=1254365"), "1254365", "ref: packs.ink page link, e later");
+  eq(parseEventRef("https://packs.ink/compete?t=top&e=1254365"), "1254365", "ref: the page's new address");
   eq(parseEventRef("https://example.com/foo"), null, "ref: junk");
   eq(parseEventRef("12345678901"), null, "ref: too long");
 
@@ -376,7 +377,7 @@ async function main() {
   let r = await liveCommand(it("event", opts({ event: `https://tcg.ravensburgerplay.com/events/${E1}/` })), deps);
   const ee = r.embeds[0];
   if (process.env.LIVE_DUMP) console.log(JSON.stringify(ee, null, 1));
-  ok(/London/.test(ee.title) && ee.url === `https://packs.ink/live?e=${E1}`, "F: /live event: title and link");
+  ok(/London/.test(ee.title) && ee.url === `https://packs.ink/compete?e=${E1}`, "F: /live event: title and link");
   eq(ee.fields.map((f) => f.name).slice(0, 3), ["Round", "Standings", "Undefeated"], "F: /live event fields");
   ok(/Round 6 of 11 — \d+\/\d+ tables reported/.test(ee.fields[0].value) || /Round 6 — \d+\/\d+/.test(ee.fields[0].value), `F: current round and reported x/y (${ee.fields[0].value})`);
   eq(ee.fields[1].value.split("\n").length, 8, "F: top 8 standings");

@@ -91,6 +91,26 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   for (const s of CORE_SETS.slice(1)) if (dates.has(s.name)) eq(s.since, dates.get(s.name), `${s.name} starts on its store date`);
   eq([setOn("2026-10-24").n, setOn("2027-02-04").n, setOn("2027-02-05").n], [14, 14, 15], "set on a day");
 }
+{
+  const t = (id, name, o = {}) => { const a = C.ccqTitle({ id, name, tier: "ccq", ...o }); return [a.name, a.town]; };
+  eq(t(1298039, "32 Manga Barcelona Challenge Championship Qualifier"), ["Barcelona CCQ", "Barcelona, Spain"], "ccq by town");
+  eq(t(980288, "The Collector Store - $5000 Challenge Championship Qualifier", { country: "US" }), ["The Collector Store CCQ", "USA"], "ccq by name");
+  eq(t(1225619, "Desert Valley Showdown CCQ 2 Day Event", { country: "US" })[0], "Desert Valley Showdown CCQ 2 Day Event", "ccq said once");
+}
+// "Coming up" names the event, not only its town. Real listings.
+{
+  const n = (title, location, country, subtitle) => { const a = C.aheadOf({ kind: "ccq", title, location, country, subtitle }); return [a.name, a.town, a.venue]; };
+  eq(n("Disney Lorcana TCG - CCQ - Berlin", "Gemeinde Frankfurter Allee, Frankfurter Allee 94 · Berlin, BE, DE", "DE"), ["Berlin CCQ", "Berlin, Germany", "Gemeinde Frankfurter Allee, Frankfurter Allee 94"], "ahead: town in the title");
+  eq(n("Coliseum Card Company CCQ", "Coliseum Card Company · Metairie, LA, US", "US"), ["Coliseum Card Company CCQ", "Metairie, LA", ""], "ahead: a shop isn't said twice");
+  eq(n("CCQ Wakefield", "The Shed, Wakefield Exchange · Wakefield, England, GB", "GB"), ["Wakefield CCQ", "Wakefield, UK", "The Shed, Wakefield Exchange"], "ahead: CCQ first");
+  eq(n("Tokyo CCQ", "Trade Center · Tokyo, Japan", "JP"), ["Tokyo CCQ", "Tokyo, Japan", "Trade Center"], "ahead: country already spelled");
+  eq(n("Disney Lorcana: Season of Villainy - Challenge Championship Qualifier CCQ - Core", "DuBischDra - Board Game Café · ZH, CH", "CH", "DuBischDra - Board Game Café"), ["DuBischDra - Board Game Café CCQ", "ZH, Switzerland", ""], "ahead: nothing left, the shop");
+  eq(n("Glimmer Showdown - Season of Villainy - CCQ", "Bruis, Markt 6 · Bladel, NB, NL", "NL")[0], "Glimmer Showdown CCQ", "ahead: own name");
+  eq(n("InkFest | 1st Edition - CCQ", "Lodelinsart (Charleroi), Région wallonne, BE", "BE"), ["InkFest | 1st Edition CCQ", "Lodelinsart (Charleroi), Belgium", ""], "ahead: no venue");
+  eq(n("Legendz League Championship Qualifier", "Spielewelt Amberg · Amberg, BY, DE", "DE")[0], "Legendz League Championship Qualifier", "ahead: another league's qualifier is not a CCQ");
+  const d = C.aheadOf({ kind: "dlc", title: "DLC Milwaukee", location: "Milwaukee, WI", country: "US" });
+  eq([d.name, d.town, d.venue], ["DLC Milwaukee", "Milwaukee, WI", ""], "ahead: a DLC");
+}
 // Everyone's place: one score, one place; the short board rows say what the 300 say.
 {
   const L = [{ uid: 1, score: 5, elo: 1500 }, { uid: 2, score: 9, elo: 1400 }, { uid: 3, score: 5, elo: 1600 }, { uid: 4, score: 1, elo: null }];
