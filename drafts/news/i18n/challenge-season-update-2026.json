@@ -1,237 +1,57 @@
 {
  "ja": {
   "kicker": "Disney Lorcana Challenge",
-  "title": "チャレンジシーズン最新情報：2つのメインイベントと変更点",
-  "dek": null,
+  "title": "チャレンジに2つ目のメインイベントが登場",
+  "dek": "2026-27シーズンのDisney Lorcana Challengeでは、2日間のメインイベント2が加わり、初日はインクの組み合わせが公開されます。開催地は4大陸にわたります。",
   "body": [
-   {
-    "type": "h2",
-    "text": "世界選手権2026 最新情報"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "2026年12月4日〜6日、ハワイ州コオリナのAulani, A Disney Resort & Spaにて。",
-     "プロモ：Minnie Mouse - Amethyst Champion（LCP C2 #20）。参加者にはフォイル、LGSではノンフォイル。"
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
-    "alt": "ミニーマウス - アメジスト・チャンピオンのプロモカード（LCP C2 #20）",
-    "caption": "Minnie Mouse - Amethyst Champion、LCP C2 #20、イラスト：Max Ulichney。"
-   },
-   {
-    "type": "h2",
-    "text": "メインイベント1：ほぼ変更なし、4,096人"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-main-event-1.jpg",
-    "alt": "メインイベント1の公式大会ルールのスライド"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "コア構築、Bo3、金〜日。",
-     "金：スイスドロー8回戦、18ポイントでカット。",
-     "土：スイスドロー7回戦、トップ8へカット。",
-     "日：トップ8シングルエリミネーション、Bo5。",
-     "トップ32と同点のプレイヤーが地域チャンピオンシップの出場権を獲得。",
-     "シリアルナンバー入りのGolden Hades - Dark Usurperプロモを授与。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "メインイベント2：新設、1,280人"
-   },
    {
     "type": "img",
     "src": "Logos/news/op-main-event-2.jpg",
-    "alt": "メインイベント2の公式大会ルールのスライド"
+    "alt": "メインイベント2のルールのスライド"
    },
    {
     "type": "ul",
     "items": [
-     "コア構築、Bo3、土日のみ（金曜なし）。",
-     "土：スイスドロー8回戦、18ポイントでカット。",
-     "日：スイスドローをさらに3回戦、トップカットなし。最終順位で決定。",
-     "出場権はトップ8のみで、同点者は含まれません（メインイベント1は同点者も含みますが、こちらは含みません）。",
-     "Golden Hades - Dark Usurperプロモはなし。トップ16までのプロモ／プレイマットはメインイベント1と同じ。",
-     "両方のメインイベントには参加できません。"
+     "**メインイベント1：** 4,096人、金曜から日曜まで。上位32人（同点を含む）が地域のチャンピオンシップの出場権を獲得します。",
+     "**メインイベント2：** 1,280人、土曜と日曜。トップカットはありません。上位8人が出場権を獲得し、同点による追加はありません。両方のイベントには参加できません。",
+     "**会場内の予選：** 216人、Infinity Constructed。出場権を得るのは優勝者のみです。",
+     "**情報公開：** 初日はインクの色、それ以降はデッキリスト全体が公開されます。"
     ]
-   },
-   {
-    "type": "h2",
-    "text": "インク公開マッチング"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "1日目（両メインイベント）：マッチング表に各プレイヤーのインク色が表示されます。",
-     "2〜3日目（メインイベント2は2日目）：デッキリスト公開。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "DLC週末の会場内CCQ（Revival Events）"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-ccq.jpg",
-    "alt": "CCQの公式大会ルールのスライド"
-   },
-   {
-    "type": "p",
-    "text": "これはRevival EventsがChallenge会場で運営する予選で、カレンダーにすでに載っている独立運営の地域CCQ（Essen、Raleigh、Sevillaなど）とは別物です。地域CCQはそれぞれ独自に参加人数と形式を決めています。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "216人、インフィニティ構築、Bo3、土〜日。",
-     "土：スイスドロー8回戦、トップ8へカット。",
-     "日：トップ8シングルエリミネーション。",
-     "Challengeの招待権を得るのは1位のみ。",
-     "「Mother Knows Best」の賞品。チケットは週末の他のサイドイベントと同時に発売されます。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "2027年カレンダー"
    },
    {
     "type": "img",
     "src": "Logos/news/season-2027-timeline-jan-may.jpg",
-    "alt": "2027年シーズンの日程（1月〜5月）"
+    "alt": "2027年シーズンの日程（1月～5月）"
    },
    {
     "type": "img",
     "src": "Logos/news/season-2027-timeline-jun-oct.jpg",
-    "alt": "2027年シーズンの日程（6月〜10月）"
+    "alt": "2027年シーズンの日程（6月～10月）"
    },
    {
-    "type": "ul",
-    "items": [
-     "1月9日〜11日：Tokyo CCQ",
-     "2月19日〜21日：DLC Milwaukee",
-     "2月26日〜28日：DLC Singapore",
-     "2月26〜28日：DLCメルボルン（10月15日に3月5〜7日へ変更。10月15日のLorecastの記事を参照）",
-     "3月5日〜7日：DLC Turin",
-     "3月27日〜28日：DLC Tokyo",
-     "4月3日〜4日：Sydney CCQ",
-     "4月9日〜11日：DLC Hong Kong",
-     "4月9日〜11日：DLC Las Vegas（10月8日に4月30日〜5月2日から変更。10月8日のLorecast記事を参照）",
-     "5月7日〜9日：DLC Lyon",
-     "5月28日〜30日：DLC Utrecht",
-     "6月11日〜13日：DLC Taipei",
-     "6月18日〜20日：DLC Portland",
-     "7月16日〜18日：DLC Toronto",
-     "7月23日〜25日：DLC Düsseldorf",
-     "7月31日〜8月1日：Auckland CCQ",
-     "9月/10月：オセアニアチャンピオンシップ2027、メルボルン（正確な日付は未発表）"
-    ]
+    "type": "p",
+    "text": "このスライドの後に日程が変わりました。ラスベガスは4月9日～11日、メルボルンは3月5日～7日です。すべての開催地はLorcanaカレンダーで確認できます。"
    }
   ]
  },
  "de": {
   "kicker": "Disney Lorcana Challenge",
-  "title": "Challenge-Saison-Update: zwei Main Events und was sich geändert hat",
-  "dek": null,
+  "title": "Challenge-Wochenenden bekommen ein zweites Main Event",
+  "dek": "Die Disney Lorcana Challenge-Saison 2026-27 bringt ein zweitägiges Main Event 2, offene Tintenpaarungen am ersten Tag und Stopps auf vier Kontinenten.",
   "body": [
-   {
-    "type": "h2",
-    "text": "Update zur Weltmeisterschaft 2026"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "4.–6. Dezember 2026 im Aulani, A Disney Resort & Spa in Ko Olina, Hawaii.",
-     "Promo: Minnie Mouse - Amethyst Champion (LCP C2 #20). Foil für Teilnehmende, Non-Foil im LGS."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
-    "alt": "Promokarte Minnie Maus - Amethyst-Champion, LCP C2 #20",
-    "caption": "Minnie Mouse - Amethyst Champion, LCP C2 #20, Illustration von Max Ulichney."
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 1: weitgehend unverändert, 4.096 Spieler"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-main-event-1.jpg",
-    "alt": "Folie mit den Organized-Play-Regeln für Main Event 1"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Core Constructed, Bo3, Fr.–So.",
-     "Fr.: 8 Runden Swiss, Cut bei 18 Punkten.",
-     "Sa.: 7 Runden Swiss, Cut auf Top 8.",
-     "So.: Top 8 im K.-o.-System, Bo5.",
-     "Top 32 + Punktgleiche qualifizieren sich für die Meisterschaft ihrer Region.",
-     "Vergibt die nummerierte Promo Golden Hades - Dark Usurper."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 2: neu, 1.280 Spieler"
-   },
    {
     "type": "img",
     "src": "Logos/news/op-main-event-2.jpg",
-    "alt": "Folie mit den Organized-Play-Regeln für Main Event 2"
+    "alt": "Folie mit den Regeln für Main Event 2"
    },
    {
     "type": "ul",
     "items": [
-     "Core Constructed, Bo3, nur Sa.–So., kein Freitag.",
-     "Sa.: 8 Runden Swiss, Cut bei 18 Punkten.",
-     "So.: 3 weitere Runden Swiss, kein Top Cut. Die Endplatzierung entscheidet.",
-     "Nur die Top 8 selbst qualifizieren sich, ohne Punktgleiche (Main Event 1 zählt sie mit, dieses nicht).",
-     "Keine Promo Golden Hades - Dark Usurper. Bis Top 16 dieselben Promos/Playmats wie bei Main Event 1.",
-     "Man kann nicht an beiden Main Events teilnehmen."
+     "**Main Event 1:** 4.096 Spieler, Freitag bis Sonntag. Die Top 32 qualifizieren sich für die Championship ihrer Region, Gleichstände inklusive.",
+     "**Main Event 2:** 1.280 Spieler, Samstag und Sonntag, kein Top Cut. Die Top 8 qualifizieren sich, ohne Gleichstände. An beiden kann man nicht teilnehmen.",
+     "**Qualifier vor Ort:** 216 Spieler, Infinity Constructed. Nur der Sieger qualifiziert sich.",
+     "**Offene Informationen:** Tintenfarben am ersten Tag, danach vollständige Decklisten."
     ]
-   },
-   {
-    "type": "h2",
-    "text": "Offene Farb-Paarungen"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Tag 1 (beide Main Events): Die Paarungen zeigen die Farben jedes Spielers.",
-     "Tag 2–3 (Tag 2 bei Main Event 2): offene Decklisten."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "CCQ vor Ort an DLC-Wochenenden (Revival Events)"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-ccq.jpg",
-    "alt": "Folie mit den Organized-Play-Regeln für CCQs"
-   },
-   {
-    "type": "p",
-    "text": "Das ist der Qualifier, den Revival Events direkt vor Ort beim Challenge ausrichtet – nicht die unabhängig organisierten regionalen CCQs, die schon im Kalender stehen (Essen, Raleigh, Sevilla usw.) und jeweils eigene Teilnehmerzahl und Struktur festlegen."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "216 Spieler, Infinity Constructed, Bo3, Sa.–So.",
-     "Sa.: 8 Runden Swiss, Cut auf Top 8.",
-     "So.: Top 8 im K.-o.-System.",
-     "Nur Platz 1 qualifiziert sich für die Challenge-Einladung.",
-     "„Mother Knows Best“-Preise. Tickets gibt es zusammen mit den anderen Side Events des Wochenendes."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Kalender 2027"
    },
    {
     "type": "img",
@@ -244,262 +64,64 @@
     "alt": "Zeitplan der Saison 2027, Juni bis Oktober"
    },
    {
-    "type": "ul",
-    "items": [
-     "9.–11. Jan.: Tokyo CCQ",
-     "19.–21. Feb.: DLC Milwaukee",
-     "26.–28. Feb.: DLC Singapore",
-     "26.–28. Feb: DLC Melbourne (am 15. Okt. auf den 5.–7. März verlegt, siehe den Lorecast-Artikel vom 15. Okt.)",
-     "5.–7. März: DLC Turin",
-     "27.–28. März: DLC Tokyo",
-     "3.–4. Apr.: Sydney CCQ",
-     "9.–11. Apr.: DLC Hong Kong",
-     "9.–11. Apr.: DLC Las Vegas (am 8. Okt. vom 30. Apr.–2. Mai verlegt, siehe Lorecast-Bericht vom 8. Okt.)",
-     "7.–9. Mai: DLC Lyon",
-     "28.–30. Mai: DLC Utrecht",
-     "11.–13. Juni: DLC Taipei",
-     "18.–20. Juni: DLC Portland",
-     "16.–18. Juli: DLC Toronto",
-     "23.–25. Juli: DLC Düsseldorf",
-     "31. Juli–1. Aug.: Auckland CCQ",
-     "Sep./Okt.: Ozeanien-Meisterschaft 2027, Melbourne (genaues Datum noch nicht bekannt)"
-    ]
+    "type": "p",
+    "text": "Seit diesen Folien haben sich Termine geändert: Las Vegas ist vom 9. bis 11. April, Melbourne vom 5. bis 7. März. Alle Stopps stehen im Lorcana-Kalender."
    }
   ]
  },
  "fr": {
   "kicker": "Disney Lorcana Challenge",
-  "title": "Point sur la saison Challenge : deux Main Events, et ce qui change",
-  "dek": null,
+  "title": "Un deuxième Main Event pour les week-ends Challenge",
+  "dek": "La saison 2026-27 du Disney Lorcana Challenge ajoute un Main Event 2 sur deux jours, des paires d'encres révélées le premier jour et des étapes sur quatre continents.",
   "body": [
-   {
-    "type": "h2",
-    "text": "Point sur le Championnat du monde 2026"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Du 4 au 6 décembre 2026, à l'Aulani, A Disney Resort & Spa de Ko Olina, Hawaï.",
-     "Promo : Minnie Mouse - Amethyst Champion (LCP C2 #20). Foil pour les compétiteurs, non-foil en boutique."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
-    "alt": "Carte promo Minnie Mouse - Championne d'Améthyste, LCP C2 n°20",
-    "caption": "Minnie Mouse - Amethyst Champion, LCP C2 #20, illustrée par Max Ulichney."
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 1 : en grande partie inchangé, 4 096 joueurs"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-main-event-1.jpg",
-    "alt": "Diapositive des règles de jeu organisé du Main Event 1"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Core Constructed, Bo3, ven.–dim.",
-     "Ven. : 8 rondes de Swiss, cut à 18 points.",
-     "Sam. : 7 rondes de Swiss, cut au Top 8.",
-     "Dim. : Top 8 en élimination directe, Bo5.",
-     "Le Top 32 + les ex aequo se qualifient pour le Championnat de leur région.",
-     "Attribue la promo numérotée Golden Hades - Dark Usurper."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 2 : nouveau, 1 280 joueurs"
-   },
    {
     "type": "img",
     "src": "Logos/news/op-main-event-2.jpg",
-    "alt": "Diapositive des règles de jeu organisé du Main Event 2"
+    "alt": "Diapositive des règles du Main Event 2"
    },
    {
     "type": "ul",
     "items": [
-     "Core Constructed, Bo3, sam.–dim. seulement, pas de vendredi.",
-     "Sam. : 8 rondes de Swiss, cut à 18 points.",
-     "Dim. : 3 rondes de Swiss de plus, pas de Top Cut. Le classement final décide.",
-     "Seul le Top 8 strict se qualifie, sans les ex aequo (le Main Event 1 les inclut, pas celui-ci).",
-     "Pas de promo Golden Hades - Dark Usurper. Mêmes promos/tapis jusqu'au Top 16 que le Main Event 1.",
-     "Impossible de s'inscrire aux deux Main Events."
+     "**Main Event 1 :** 4 096 joueurs, du vendredi au dimanche. Le top 32 se qualifie pour le championnat de sa région, ex æquo compris.",
+     "**Main Event 2 :** 1 280 joueurs, samedi et dimanche, sans top cut. Le top 8 se qualifie, sans ex æquo. Impossible de participer aux deux.",
+     "**Qualificatif sur place :** 216 joueurs, Infinity Constructed. Seul le vainqueur se qualifie.",
+     "**Informations publiques :** les couleurs d'encre le premier jour, puis les decklists complètes."
     ]
-   },
-   {
-    "type": "h2",
-    "text": "Appariements à encres visibles"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Jour 1 (les deux Main Events) : les appariements montrent les encres de chaque joueur.",
-     "Jours 2–3 (jour 2 pour le Main Event 2) : decklists ouvertes."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "CCQ sur place lors des week-ends DLC (Revival Events)"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-ccq.jpg",
-    "alt": "Diapositive des règles de jeu organisé des CCQ"
-   },
-   {
-    "type": "p",
-    "text": "C'est le qualificatif que Revival Events organise sur place pendant le Challenge, et non les CCQ régionaux indépendants déjà au calendrier (Essen, Raleigh, Séville, etc.), qui fixent chacun leur nombre de joueurs et leur structure."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "216 joueurs, Infinity Constructed, Bo3, sam.–dim.",
-     "Sam. : 8 rondes de Swiss, cut au Top 8.",
-     "Dim. : Top 8 en élimination directe.",
-     "Seule la 1re place se qualifie pour l'invitation au Challenge.",
-     "« Mother Knows Best » pour les lots. Les billets sont mis en vente avec les autres side events du week-end."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Calendrier 2027"
    },
    {
     "type": "img",
     "src": "Logos/news/season-2027-timeline-jan-may.jpg",
-    "alt": "Calendrier de la saison 2027, de janvier à mai"
+    "alt": "Calendrier de la saison 2027, janvier à mai"
    },
    {
     "type": "img",
     "src": "Logos/news/season-2027-timeline-jun-oct.jpg",
-    "alt": "Calendrier de la saison 2027, de juin à octobre"
+    "alt": "Calendrier de la saison 2027, juin à octobre"
    },
    {
-    "type": "ul",
-    "items": [
-     "9-11 janv. : Tokyo CCQ",
-     "19-21 févr. : DLC Milwaukee",
-     "26-28 févr. : DLC Singapore",
-     "26–28 fév. : DLC Melbourne (déplacé au 5–7 mars le 15 oct., voir l'article du Lorecast du 15 oct.)",
-     "5-7 mars : DLC Turin",
-     "27-28 mars : DLC Tokyo",
-     "3-4 avr. : Sydney CCQ",
-     "9-11 avr. : DLC Hong Kong",
-     "9-11 avr. : DLC Las Vegas (déplacé le 8 oct. depuis le 30 avr.-2 mai, voir l'article du Lorecast du 8 oct.)",
-     "7-9 mai : DLC Lyon",
-     "28-30 mai : DLC Utrecht",
-     "11-13 juin : DLC Taipei",
-     "18-20 juin : DLC Portland",
-     "16-18 juil. : DLC Toronto",
-     "23-25 juil. : DLC Düsseldorf",
-     "31 juil.-1er août : Auckland CCQ",
-     "Sept./oct. : Championnat d'Océanie 2027, Melbourne (date exacte pas encore annoncée)"
-    ]
+    "type": "p",
+    "text": "Des dates ont changé depuis ces diapositives : Las Vegas a lieu du 9 au 11 avril et Melbourne du 5 au 7 mars. Toutes les étapes sont dans le calendrier Lorcana."
    }
   ]
  },
  "it": {
   "kicker": "Disney Lorcana Challenge",
-  "title": "Aggiornamento stagione Challenge: due Main Event e cosa cambia",
-  "dek": null,
+  "title": "I weekend Challenge hanno un secondo Main Event",
+  "dek": "La stagione 2026-27 della Disney Lorcana Challenge aggiunge un Main Event 2 di due giorni, coppie di inchiostri visibili il primo giorno e tappe in quattro continenti.",
   "body": [
-   {
-    "type": "h2",
-    "text": "Aggiornamento sul Campionato mondiale 2026"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Dal 4 al 6 dicembre 2026 all'Aulani, A Disney Resort & Spa di Ko Olina, Hawaii.",
-     "Promo: Minnie Mouse - Amethyst Champion (LCP C2 #20). Foil per i partecipanti, non-foil negli LGS."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
-    "alt": "Carta promo Minni - Campionessa d'Ametista, LCP C2 n. 20",
-    "caption": "Minnie Mouse - Amethyst Champion, LCP C2 #20, illustrazione di Max Ulichney."
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 1: quasi invariato, 4.096 giocatori"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-main-event-1.jpg",
-    "alt": "Slide con le regole del gioco organizzato del Main Event 1"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Core Constructed, Bo3, ven–dom.",
-     "Ven: 8 turni di Swiss, taglio a 18 punti.",
-     "Sab: 7 turni di Swiss, taglio alla Top 8.",
-     "Dom: Top 8 a eliminazione diretta, Bo5.",
-     "Top 32 + i pari merito si qualificano al Campionato della loro regione.",
-     "Assegna la promo numerata Golden Hades - Dark Usurper."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Main Event 2: nuovo, 1.280 giocatori"
-   },
    {
     "type": "img",
     "src": "Logos/news/op-main-event-2.jpg",
-    "alt": "Slide con le regole del gioco organizzato del Main Event 2"
+    "alt": "Diapositiva con le regole del Main Event 2"
    },
    {
     "type": "ul",
     "items": [
-     "Core Constructed, Bo3, solo sab–dom, niente venerdì.",
-     "Sab: 8 turni di Swiss, taglio a 18 punti.",
-     "Dom: altri 3 turni di Swiss, niente Top Cut. Decide la classifica finale.",
-     "Si qualifica solo la Top 8 effettiva, senza pari merito (il Main Event 1 li include, questo no).",
-     "Nessuna promo Golden Hades - Dark Usurper. Stesse promo/playmat fino alla Top 16 del Main Event 1.",
-     "Non si può partecipare a entrambi i Main Event."
+     "**Main Event 1:** 4.096 giocatori, da venerdì a domenica. I primi 32 si qualificano per il Championship della propria regione, pari merito compresi.",
+     "**Main Event 2:** 1.280 giocatori, sabato e domenica, senza top cut. Si qualificano i primi 8, senza pari merito. Non si può partecipare a entrambi.",
+     "**Qualificatore in loco:** 216 giocatori, Infinity Constructed. Si qualifica solo il vincitore.",
+     "**Informazioni pubbliche:** i colori degli inchiostri il primo giorno, poi le liste complete dei mazzi."
     ]
-   },
-   {
-    "type": "h2",
-    "text": "Abbinamenti con inchiostri visibili"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Giorno 1 (entrambi i Main Event): gli abbinamenti mostrano i colori d'inchiostro di ogni giocatore.",
-     "Giorni 2–3 (giorno 2 per il Main Event 2): liste dei mazzi visibili."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "CCQ in loco nei weekend DLC (Revival Events)"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/op-ccq.jpg",
-    "alt": "Slide con le regole del gioco organizzato dei CCQ"
-   },
-   {
-    "type": "p",
-    "text": "È il qualificatore che Revival Events organizza in loco durante la Challenge, non i CCQ regionali indipendenti già in calendario (Essen, Raleigh, Siviglia, ecc.), che stabiliscono ciascuno numero di giocatori e struttura."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "216 giocatori, Infinity Constructed, Bo3, sab–dom.",
-     "Sab: 8 turni di Swiss, taglio alla Top 8.",
-     "Dom: Top 8 a eliminazione diretta.",
-     "Solo il 1° posto si qualifica per l'invito alla Challenge.",
-     "«Mother Knows Best» come premi. I biglietti escono insieme agli altri side event del weekend."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Calendario 2027"
    },
    {
     "type": "img",
@@ -512,26 +134,8 @@
     "alt": "Calendario della stagione 2027, da giugno a ottobre"
    },
    {
-    "type": "ul",
-    "items": [
-     "9-11 gen: Tokyo CCQ",
-     "19-21 feb: DLC Milwaukee",
-     "26-28 feb: DLC Singapore",
-     "26–28 feb: DLC Melbourne (spostato al 5–7 marzo il 15 ott, vedi l'articolo sul Lorecast del 15 ott)",
-     "5-7 mar: DLC Turin",
-     "27-28 mar: DLC Tokyo",
-     "3-4 apr: Sydney CCQ",
-     "9-11 apr: DLC Hong Kong",
-     "9-11 apr: DLC Las Vegas (spostato l'8 ott dal 30 apr-2 mag, vedi l'articolo sul Lorecast dell'8 ott)",
-     "7-9 mag: DLC Lyon",
-     "28-30 mag: DLC Utrecht",
-     "11-13 giu: DLC Taipei",
-     "18-20 giu: DLC Portland",
-     "16-18 lug: DLC Toronto",
-     "23-25 lug: DLC Düsseldorf",
-     "31 lug-1 ago: Auckland CCQ",
-     "Set/ott: Campionato di Oceania 2027, Melbourne (data esatta non ancora annunciata)"
-    ]
+    "type": "p",
+    "text": "Alcune date sono cambiate dopo queste diapositive: Las Vegas è dal 9 all'11 aprile e Melbourne dal 5 al 7 marzo. Tutte le tappe sono nel calendario Lorcana."
    }
   ]
  }

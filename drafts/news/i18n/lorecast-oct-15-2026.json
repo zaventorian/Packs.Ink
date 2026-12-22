@@ -1,721 +1,149 @@
 {
  "ja": {
   "kicker": "Lorecast",
-  "title": "ロンドンのヴィランチャレンジ、インクペア賞、プレミアム／VIPパッケージ、そしてメルボルンの日程変更",
-  "dek": "本日のLorecastで、DLCロンドンのヴィランチャレンジとサイドイベントの詳細、ロンドンとタンパでのインクペア賞のテスト実施、350ドルのプレミアムと800ドルのVIPパッケージの価格、DLCメルボルンの3月5〜7日への変更、そしてワールドチャンピオンシップの形式が発表されました。",
+  "title": "ロンドンでヴィランチャレンジ開催、メルボルンは3月に変更",
+  "dek": "10月15日のLorecastで、DLCロンドンの1日イベント2つ、すべてのインクペアへの賞、メルボルンの新しい日程が発表されました。",
   "body": [
-   {
-    "type": "h2",
-    "text": "DLCロンドン：2つのヴィランチャレンジ"
-   },
-   {
-    "type": "p",
-    "text": "ロンドンは11月13〜15日に開催されます。メインイベントに加えて、1日完結のヴィランチャレンジが2つ追加され、どちらもコア構築・2,400人・スイスドロー6回戦です。"
-   },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-gaston.jpg",
-    "alt": "公式大会チャレンジ最新情報のスライド：ロンドン、ヴィラン・チャレンジ ガストン、11月14日（土）、2,400人、コア構築、スイス式6回戦、賞品",
-    "caption": "ガストンのヴィランチャレンジのスライド。"
+    "alt": "ロンドンのヴィランチャレンジ（Gaston）のスライド"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-ursula.jpg",
-    "alt": "公式大会チャレンジ最新情報のスライド：ロンドン、ヴィラン・チャレンジ アースラ、11月15日（日）、2,400人、コア構築、スイス式6回戦、賞品",
-    "caption": "ウルスラのヴィランチャレンジのスライド。"
+    "alt": "ロンドンのヴィランチャレンジ（Ursula）のスライド"
    },
    {
     "type": "ul",
     "items": [
-     "ヴィランチャレンジ：ガストン、11月14日（土）。",
-     "ヴィランチャレンジ：ウルスラ、11月15日（日）。",
-     "どちらも：2,400人、コア構築、スイスドロー6回戦。",
-     "全プレイヤーが第2ラウンドでシーズナルプロモカードを受け取ります。",
-     "マッチ勝利ごとに3,000プライズチケット、マッチ敗北ごとに1,000プライズチケット。",
-     "5勝以上：ノンフォイルのGaston - Superior Archer、またはノンフォイルのUrsula - Deceiver。",
-     "6勝：Gaston - Superior Archerのプレイマット、またはUrsula - Deceiverのプレイマット。"
+     "**ヴィランチャレンジ：** Gastonは11月14日、Ursulaは11月15日。Core形式で6回戦、5勝でプロモ、6勝でプレイマットを獲得できます。",
+     "**インクペア賞：** ロンドンとTampaで、15のインクペアそれぞれの最上位プレイヤーがMickey Mouse - Brave Little Princeのプロモを獲得します。",
+     "**メルボルン：** 2027年3月5日～7日、Pullman Melbourne Albert Parkに変更されました。",
+     "**パッケージ：** Premiumは350ドル、VIPは800ドルです。",
+     "**世界選手権：** 12月4日～6日、Super Sealed、Core、Infinityの3形式で行われます。"
     ]
-   },
-   {
-    "type": "p",
-    "text": "どちらの賞品カードも、ブースターで既に存在する名前のカードです。Gaston - Superior Archerはヴァインズ・アタック!の15番、Ursula - Deceiverはインクランド探訪とFabledに収録されています。ここでの賞品はそのプロモ版です。"
-   },
-   {
-    "type": "h2",
-    "text": "ロンドンのサイドイベント"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-london-side-events.jpg",
-    "alt": "公式大会チャレンジ最新情報のスライド：ロンドンのサイドイベント（随時開催と予定制）",
-    "caption": "スライドに記載されたロンドンのサイドイベント。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "オンデマンド：フォーマット・ココナッツ、パックラッシュ、ブースタードラフト（ハイペリアシティのブースターパック4個）。",
-     "スケジュール制：コア構築、インフィニティ構築、スーパーシールド、フルボックスシールド、チームアップ・トリオ、そしてMadam Mim - Resourceful Tricksterのピンイベント。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "ロンドンとタンパでのインクペア賞"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-ink-pair-prizing.jpg",
-    "alt": "公式大会チャレンジ最新情報のスライド：チャレンジ・ロンドンとタンパのインクペア賞、ミッキーマウス - 勇敢な小さな王子のプロモカード付き",
-    "caption": "インクペア賞のスライド。Mickey Mouse - Brave Little Princeのプロモカードが載っています。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "チャレンジ・ロンドンとチャレンジ・タンパでは、各メインイベント（金曜のメインイベントと土曜のメインイベント）でインクペア賞を試験的に実施します。",
-     "各インクの組み合わせで最終順位が最も高いプレイヤーが受賞します。",
-     "受賞者は最大30人：各メインイベントにつき15組のインクペア。",
-     "単色インクのデッキはこの賞の対象外です。",
-     "賞品はノンフォイルのMickey Mouse - Brave Little Princeのプロモカードです。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "チャレンジのプレミアム／VIPパッケージ"
-   },
-   {
-    "type": "p",
-    "text": "配信で、チャレンジ週末向けの有料パッケージ2種の価格が発表されました。どのチャレンジで販売されるのか、いつ発売されるのかは、スライドには書かれていません。"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-premium-package.jpg",
-    "alt": "チャレンジ・プレミアムパッケージのスライド。350米ドル／249ポンド／299ユーロ。トートバッグ、プレミアムバッジ、プロモカード、ハデス - Dark Usurperのプレイマット、VaultXバインダー",
-    "caption": "プレミアムパッケージ：350ドル／249ポンド／299ユーロ。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "プレミアムパッケージ（350ドル／249ポンド／299ユーロ）：トートバッグ、プレミアムバッジ、チャレンジ'26-'27の各ノンフォイルチャレンジプロモカード1枚ずつ、コレクションクエスト1回分、イベントのアーティストごとのプレミアムライン1回分、Ravensburgerの販売ブースのプレミアムライン1回分、Hades - Dark Usurperのチャレンジプレイマット、VaultX VIPチャレンジバインダー。"
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-vip-package.jpg",
-    "alt": "チャレンジVIPパッケージのスライド。800米ドル／599ポンド／699ユーロ。トートバッグ、VIPバッジ、プロモカード2枚、Be Preparedのピン、バックパック、VIPラウンジ、ハデス - Dark Usurperのプレイマット、VaultXバインダー",
-    "caption": "VIPパッケージ：800ドル／599ポンド／699ユーロ。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "VIPパッケージ（800ドル／599ポンド／699ユーロ）：トートバッグ、VIPバッジ、チャレンジ'26-'27の各ノンフォイルチャレンジプロモカード2枚ずつ、Be Preparedチャレンジピン、チャレンジバックパック、コレクションクエスト1回分、イベントのアーティストごとのプレミアムライン1回分、VIPラウンジ（軽食とドリンク、VIP専用販売ブース）、Hades - Dark Usurperのチャレンジプレイマット、VaultX VIPチャレンジバインダー。",
-     "どちらのパッケージにも、ユースディビジョン、CCQ、ローカル予選のプロモカードは含まれません。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "DLCメルボルンが2027年3月5〜7日に変更"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-melbourne.jpg",
-    "alt": "公式大会チャレンジ最新情報のスライド：メルボルンの日程と会場が2027年3月5日〜7日、Pullman Melbourne Albert Parkに変更。スペシャルゲストはSteve Warner",
-    "caption": "メルボルンの発表。"
-   },
-   {
-    "type": "p",
-    "text": "Modern BrandsとTAK Gamesとの協議の結果、Ravensburgerはメルボルンのチャレンジの日程と会場の両方を変更しました。開催は2027年3月5〜7日、会場はPullman Melbourne Albert Parkです。以前の予定は2月26〜28日でした。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "スペシャルゲスト：Disney Lorcana TCGの共同開発者Steve Warner氏がオセアニア地域に初登場します。",
-     "DLCメルボルン2027ではユースディビジョンのイベントも開催されます。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "ワールドチャンピオンシップ：3つの形式、3日間"
+    "alt": "インクペア賞のスライド"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-worlds-format.jpg",
-    "alt": "世界選手権の最新情報のスライド：金・土・日にスーパーシールド、コア構築、インフィニティ構築。ミニーマウス - アメジスト・チャンピオンのプロモカード付き",
-    "caption": "ワールドチャンピオンシップの3日間の形式。"
-   },
-   {
-    "type": "p",
-    "text": "ワールドチャンピオンシップ（12月4〜6日、ハワイのアウラニ）では、インフィニティ構築、コア構築、スーパーシールドのすべてが使われます。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "金曜：スーパーシールドでスイスドロー3回戦、続いてコア構築でスイスドロー4回戦。",
-     "土曜：インフィニティ構築でスイスドロー4回戦、続いてコア構築でトップ8のシングルエリミネーション。",
-     "日曜（グランドファイナル）：3本勝負の試合形式。第1試合はスーパーシールド（Bo3）、第2試合はコア構築（Bo3）、必要な場合の第3試合はインフィニティ構築（Bo3）。"
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "スーパーシールドのルール"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-super-sealed.jpg",
-    "alt": "世界選手権の最新情報のスライド：スーパーシールドのルール。第12・13・14弾を各6パック、60分、3色までの50枚デッキ",
-    "caption": "スーパーシールドのルールのスライド。"
-   },
-   {
-    "type": "ul",
-    "items": [
-     "プレイヤーには会場で、セット12（未知なる彼方へ!）、セット13（ヴァインズ・アタック!）、セット14（ハイペリアシティ）のパックが各6個支給されます。",
-     "インク3色に制限された50枚のデッキを60分で構築します。",
-     "デュアルインクのカードは、選んだ3色の範囲内でのみ使えます。アンバー、エメラルド、スティールを選んだ場合、アンバー／エメラルドのデュアルインクは使えますが、アンバー／ルビーは使えません。",
-     "プレイヤーは、マッチ内のゲーム間でデッキのカードを入れ替える（サイドボード）ことができ、インクの色の変更も可能です。ゲーム間で変更できる色の数に制限はありませんが、最初のデッキ構築制限を満たしている必要があります。",
-     "各ラウンドの終了後、次のマッチの開始前に、最初に提出したデッキに戻す必要があります。"
-    ]
-   },
-   {
-    "type": "p",
-    "text": "スライドに写っているMinnie Mouse - Amethyst Championのプロモ（LCP C2 #20）は、すでにサイトに掲載されています。ワールドチャンピオンシップと上記のその他の変更は、ロルカナ・カレンダーに載っています。"
+    "alt": "世界選手権の形式のスライド"
    }
   ]
  },
  "de": {
   "kicker": "Lorecast",
-  "title": "Londons Villain Challenges, Ink Pair Prizing, die Premium- und VIP-Pakete und eine Verlegung in Melbourne",
-  "dek": "Der heutige Lorecast hat die Villain Challenges und Side Events des DLC London vorgestellt, Ink Pair Prizing für London und Tampa angekündigt, ein Premium-Paket für 350 $ und ein VIP-Paket für 800 $ vorgestellt, das DLC Melbourne auf den 5.–7. März verlegt und das Format der Weltmeisterschaft festgelegt.",
+  "title": "London bekommt Villain Challenges, Melbourne zieht in den März um",
+  "dek": "Der Lorecast vom 15. Oktober brachte zwei eintägige Events für die DLC London, einen Preis für jedes Tintenpaar und einen neuen Termin für Melbourne.",
   "body": [
-   {
-    "type": "h2",
-    "text": "DLC London: zwei Villain Challenges"
-   },
-   {
-    "type": "p",
-    "text": "London findet vom 13. bis 15. November statt. Zusätzlich zu den Main Events gibt es nun zwei eintägige Villain Challenges, jeweils Core Constructed mit 2.400 Spielern und 6 Swiss-Runden."
-   },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-gaston.jpg",
-    "alt": "Folie zum Organized-Play-Challenge-Update: London, Villain Challenge Gaston, Samstag, 14. November, 2.400 Spieler, Kernkonstruiert, 6 Schweizer Runden, Preise",
-    "caption": "Die Folie zur Gaston Villain Challenge."
+    "alt": "Folie zur Villain Challenge Gaston in London"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-ursula.jpg",
-    "alt": "Folie zum Organized-Play-Challenge-Update: London, Villain Challenge Ursula, Sonntag, 15. November, 2.400 Spieler, Kernkonstruiert, 6 Schweizer Runden, Preise",
-    "caption": "Die Folie zur Ursula Villain Challenge."
+    "alt": "Folie zur Villain Challenge Ursula in London"
    },
    {
     "type": "ul",
     "items": [
-     "Villain Challenge: Gaston, Samstag, 14. November.",
-     "Villain Challenge: Ursula, Sonntag, 15. November.",
-     "Beide: 2.400 Spieler, Core Constructed, 6 Swiss-Runden.",
-     "Jeder Spieler erhält in Runde 2 eine saisonale Promokarte.",
-     "Jeder Matchsieg bringt 3.000 Preistickets, jede Matchniederlage 1.000.",
-     "5 oder mehr Matchsiege: eine Nicht-Foil-Karte Gaston - Superior Archer bzw. Ursula - Deceiver.",
-     "6 Matchsiege: die Spielmatte Gaston - Superior Archer bzw. Ursula - Deceiver."
+     "**Villain Challenges:** Gaston am 14. November, Ursula am 15. November. Sechs Runden Core; fünf Siege bringen die Promo, sechs die Spielmatte.",
+     "**Preise für Tintenpaare:** In London und Tampa gewinnt der bestplatzierte Spieler mit jedem der 15 Tintenpaare eine Promo Mickey Mouse - Brave Little Prince.",
+     "**Melbourne:** jetzt vom 5. bis 7. März 2027 im Pullman Melbourne Albert Park.",
+     "**Pakete:** Premium kostet 350 $, VIP 800 $.",
+     "**Weltmeisterschaft:** Super Sealed, Core und Infinity zählen alle, 4. bis 6. Dezember."
     ]
-   },
-   {
-    "type": "p",
-    "text": "Beide Preiskarten tragen Namen, die es bereits als Booster-Karten gibt: Gaston - Superior Archer ist die Nr. 15 in Angriff der Ranke!, Ursula - Deceiver gibt es in Die Tintenlande und Mythen. Die Preise hier sind die Promo-Versionen."
-   },
-   {
-    "type": "h2",
-    "text": "Side Events in London"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-london-side-events.jpg",
-    "alt": "Folie zum Organized-Play-Challenge-Update: Nebenevents in London, auf Abruf und nach Zeitplan",
-    "caption": "Die Side Events in London laut Folie."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Auf Abruf: Format Coconut, Pack Rush, Booster Draft (4 Booster „Die Stadt Hyperia“).",
-     "Geplant: Core Constructed, Infinity Constructed, Super Sealed, Full Box Sealed, Team Up Trios und ein Pin-Event zu Madam Mim - Resourceful Trickster."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Ink Pair Prizing in London und Tampa"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-ink-pair-prizing.jpg",
-    "alt": "Folie zum Organized-Play-Challenge-Update: Tintenpaar-Preise bei Challenge London und Tampa, mit der Promokarte Micky Maus - Tapferer kleiner Prinz",
-    "caption": "Die Folie zum Ink Pair Prizing mit der Promokarte Mickey Mouse - Brave Little Prince."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Challenge London und Challenge Tampa testen Ink Pair Prizing bei jedem Main Event: dem Freitags-Main-Event und dem Samstags-Main-Event.",
-     "Gewinner ist jeweils die beste Endplatzierung pro Tintenkombination.",
-     "Das sind 30 mögliche Gewinner: 15 Tintenpaare pro Main Event bei zwei Main Events.",
-     "Einfarbige Decks sind für diesen Preis nicht teilnahmeberechtigt.",
-     "Der Preis ist eine Nicht-Foil-Promokarte Mickey Mouse - Brave Little Prince."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Challenge-Premium- und VIP-Pakete"
-   },
-   {
-    "type": "p",
-    "text": "In der Übertragung wurden zwei kostenpflichtige Pakete für die Challenge-Wochenenden mit Preisen vorgestellt. Die Folien sagen nicht, für welche Challenges sie verkauft werden oder wann der Verkauf startet."
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-premium-package.jpg",
-    "alt": "Folie zum Challenge-Premium-Paket, 350 USD, 249 GBP, 299 EUR: Tragetasche, Premium-Badge, Promokarten, Spielmatte Hades - Dark Usurper und VaultX-Ordner",
-    "caption": "Das Premium-Paket: 350 $ / 249 £ / 299 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Premium-Paket, 350 $ / 249 £ / 299 €: Tragetasche, Premium-Badge, je 1 Nicht-Foil-Challenge-Promokarte aus der Challenge '26-'27, 1 Collection Quest, 1 Premium-Linie pro Künstler beim Event, 1 Premium-Linie am Ravensburger-Verkaufsstand, eine Challenge-Spielmatte Hades - Dark Usurper und ein VaultX VIP Challenge-Binder."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-vip-package.jpg",
-    "alt": "Folie zum Challenge-VIP-Paket, 800 USD, 599 GBP, 699 EUR: Tragetasche, VIP-Badge, 2 Promokarten, Be-Prepared-Pin, Rucksack, VIP-Lounge, Spielmatte Hades - Dark Usurper und VaultX-Ordner",
-    "caption": "Das VIP-Paket: 800 $ / 599 £ / 699 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "VIP-Paket, 800 $ / 599 £ / 699 €: Tragetasche, VIP-Badge, je 2 Nicht-Foil-Challenge-Promokarten aus der Challenge '26-'27, ein Challenge-Pin Be Prepared, ein Challenge-Rucksack, 1 Collection Quest, 1 Premium-Linie pro Künstler beim Event, Zugang zur VIP-Lounge (kleine Snacks und Erfrischungen, VIP-Verkaufsstand), eine Challenge-Spielmatte Hades - Dark Usurper und ein VaultX VIP Challenge-Binder.",
-     "Beide Pakete enthalten keine Promokarten der Youth Division, der CCQs und der lokalen Qualifier."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "DLC Melbourne wird auf den 5.–7. März 2027 verlegt"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-melbourne.jpg",
-    "alt": "Folie zum Organized-Play-Challenge-Update: Melbourne zieht auf den 5. bis 7. März 2027 ins Pullman Melbourne Albert Park um, mit Steve Warner als Stargast",
-    "caption": "Die Ankündigung zu Melbourne."
-   },
-   {
-    "type": "p",
-    "text": "Nach Beratung mit Modern Brands und TAK Games hat Ravensburger sowohl Datum als auch Ort der Melbourne-Challenge geändert. Sie findet nun vom 5. bis 7. März 2027 im Pullman Melbourne Albert Park statt. Zuvor waren der 26.–28. Februar geplant."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Ehrengast: Steve Warner, Mitschöpfer von Disney Lorcana TCG, bei seinem ersten Auftritt in der Region Ozeanien.",
-     "Beim DLC Melbourne 2027 finden Youth-Division-Events statt."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Weltmeisterschaft: drei Formate, drei Tage"
+    "alt": "Folie zu den Preisen für Tintenpaare"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-worlds-format.jpg",
-    "alt": "Folie zum Weltmeisterschafts-Update: Super Sealed, Kernkonstruiert und Infinity Constructed von Freitag bis Sonntag, mit der Promokarte Minnie Maus - Amethyst-Champion",
-    "caption": "Das dreitägige Format der Weltmeisterschaft."
-   },
-   {
-    "type": "p",
-    "text": "Bei der Weltmeisterschaft (4.–6. Dezember im Aulani auf Hawaii) kommen Infinity Constructed, Core Constructed und Super Sealed alle zum Einsatz."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Freitag: 3 Swiss-Runden Super Sealed, danach 4 Swiss-Runden Core Constructed.",
-     "Samstag: 4 Swiss-Runden Infinity Constructed, danach ein Top-8-K.-o.-Turnier in Core Constructed.",
-     "Sonntag (Grand Finals): Best-of-three-Matches. Match 1 ist Super Sealed (Bo3), Match 2 Core Constructed (Bo3) und, falls nötig, Match 3 Infinity Constructed (Bo3)."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "So funktioniert Super Sealed"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-super-sealed.jpg",
-    "alt": "Folie zum Weltmeisterschafts-Update: Super-Sealed-Regeln, je 6 Packs aus den Sets 12, 13 und 14, 60 Minuten, 50-Karten-Deck mit höchstens drei Farben",
-    "caption": "Die Folie zu den Super-Sealed-Regeln."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Die Spieler erhalten vor Ort je 6 Booster aus Set 12 (Unbekannte Wildnis), Set 13 (Angriff der Ranke!) und Set 14 (Die Stadt Hyperia).",
-     "Sie haben 60 Minuten, um ein 50-Karten-Deck zu bauen, das auf drei Tintenfarben beschränkt ist.",
-     "Dual-Tinten-Karten sind nur innerhalb der drei gewählten Farben erlaubt. Mit Bernstein, Smaragd und Stahl ist eine Dual-Karte Bernstein/Smaragd legal, eine Bernstein/Rubin nicht.",
-     "Zwischen den Spielen eines Matches dürfen Spieler Karten austauschen (Sideboard), auch die Tintenfarben des Decks. Wie viele Farben zwischen den Spielen gewechselt werden, ist nicht begrenzt, solange das Deck die ursprünglichen Deckbau-Einschränkungen einhält.",
-     "Nach jeder Runde und vor Beginn des nächsten Matches müssen die Spieler zu ihrem ursprünglich eingereichten Deck zurückkehren."
-    ]
-   },
-   {
-    "type": "p",
-    "text": "Die auf der Folie gezeigte Promo Minnie Mouse - Amethyst Champion (LCP C2 #20) ist bereits auf der Seite. Die Weltmeisterschaft und die übrigen Änderungen oben stehen im Lorcana-Kalender."
+    "alt": "Folie zum Format der Weltmeisterschaft"
    }
   ]
  },
  "fr": {
   "kicker": "Lorecast",
-  "title": "Les Villain Challenges de Londres, les récompenses par paire d'encres, les packs Premium et VIP, et le report de Melbourne",
-  "dek": "Le Lorecast d'aujourd'hui a détaillé les Villain Challenges et les événements annexes du DLC Londres, annoncé les récompenses par paire d'encres pour Londres et Tampa, fixé le prix d'un pack Premium à 350 $ et d'un pack VIP à 800 $, déplacé le DLC Melbourne au 5–7 mars et précisé le format du Championnat du monde.",
+  "title": "Des Villain Challenges à Londres, et Melbourne déplacé en mars",
+  "dek": "Le Lorecast du 15 octobre a ajouté deux événements d'une journée au DLC Londres, un prix pour chaque paire d'encres et de nouvelles dates pour Melbourne.",
   "body": [
-   {
-    "type": "h2",
-    "text": "DLC Londres : deux Villain Challenges"
-   },
-   {
-    "type": "p",
-    "text": "Londres se tient du 13 au 15 novembre. En plus des Main Events, il y a désormais deux Villain Challenges d'une journée, chacun en Core Constructed avec 2 400 joueurs et 6 rondes suisses."
-   },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-gaston.jpg",
-    "alt": "Diapositive de mise à jour des Challenges : Londres, Villain Challenge Gaston, samedi 14 novembre, 2 400 joueurs, Construction de base, 6 rondes suisses, récompenses",
-    "caption": "La diapositive du Villain Challenge Gaston."
+    "alt": "Diapositive du Villain Challenge Gaston à Londres"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-ursula.jpg",
-    "alt": "Diapositive de mise à jour des Challenges : Londres, Villain Challenge Ursula, dimanche 15 novembre, 2 400 joueurs, Construction de base, 6 rondes suisses, récompenses",
-    "caption": "La diapositive du Villain Challenge Ursula."
+    "alt": "Diapositive du Villain Challenge Ursula à Londres"
    },
    {
     "type": "ul",
     "items": [
-     "Villain Challenge : Gaston, samedi 14 novembre.",
-     "Villain Challenge : Ursula, dimanche 15 novembre.",
-     "Les deux : 2 400 joueurs, Core Constructed, 6 rondes suisses.",
-     "Chaque joueur reçoit une carte promo saisonnière lors de la ronde 2.",
-     "Chaque match gagné vaut 3 000 tickets de prix, chaque match perdu 1 000.",
-     "5 victoires ou plus : une Gaston - Superior Archer ou une Ursula - Deceiver non foil.",
-     "6 victoires : le tapis de jeu Gaston - Superior Archer ou le tapis de jeu Ursula - Deceiver."
+     "**Villain Challenges :** Gaston le 14 novembre, Ursula le 15 novembre. Six rondes en Core ; cinq victoires donnent la promo, six le tapis de jeu.",
+     "**Prix par paire d'encres :** à Londres et à Tampa, le joueur le mieux classé avec chacune des 15 paires d'encres gagne une promo Mickey Mouse - Brave Little Prince.",
+     "**Melbourne :** désormais du 5 au 7 mars 2027 au Pullman Melbourne Albert Park.",
+     "**Packs :** le Premium est à 350 $, le VIP à 800 $.",
+     "**Championnat du monde :** Super Sealed, Core et Infinity comptent tous, du 4 au 6 décembre."
     ]
-   },
-   {
-    "type": "p",
-    "text": "Les deux cartes de récompense portent des noms qui existent déjà en boosters : Gaston - Superior Archer est la n° 15 de Invasion épineuse!, et Ursula - Deceiver figure dans Les Terres d'Encres et Fabuleux. Les récompenses ici sont les versions promo."
-   },
-   {
-    "type": "h2",
-    "text": "Événements annexes à Londres"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-london-side-events.jpg",
-    "alt": "Diapositive de mise à jour des Challenges : événements annexes de Londres, à la demande et programmés",
-    "caption": "Les événements annexes de Londres, tels qu'ils figurent sur la diapositive."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "À la demande : Format Coconut, Pack Rush, Booster Draft (4 boosters Hyperia City).",
-     "Programmés : Core Constructed, Infinity Constructed, Super Sealed, Full Box Sealed, Team Up Trios et un événement pin Madam Mim - Resourceful Trickster."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Récompenses par paire d'encres à Londres et Tampa"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-ink-pair-prizing.jpg",
-    "alt": "Diapositive de mise à jour des Challenges : récompenses par paire d'encres aux Challenges de Londres et Tampa, avec la carte promo Mickey Mouse - Brave petit prince",
-    "caption": "La diapositive des récompenses par paire d'encres, avec la promo Mickey Mouse - Brave Little Prince."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Challenge Londres et Challenge Tampa testeront les récompenses par paire d'encres à chaque Main Event : le Main Event du vendredi et celui du samedi.",
-     "La meilleure place finale pour chaque paire d'encres l'emporte.",
-     "Cela fait 30 gagnants potentiels : 15 paires d'encres pour chacun des deux Main Events.",
-     "Les decks monocolores ne sont pas éligibles à cette récompense.",
-     "La récompense est une carte promo Mickey Mouse - Brave Little Prince non foil."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Packs Challenge Premium et VIP"
-   },
-   {
-    "type": "p",
-    "text": "Deux packs payants pour les week-ends de Challenge ont été tarifés pendant le stream. Les diapositives ne précisent pas pour quels Challenges ils sont vendus ni quand ils seront en vente."
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-premium-package.jpg",
-    "alt": "Diapositive du pack Premium des Challenges, 350 USD, 249 GBP, 299 EUR : tote bag, badge premium, cartes promo, tapis Hadès - Dark Usurper et classeur VaultX",
-    "caption": "Le pack Premium : 350 $ / 249 £ / 299 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Pack Premium, 350 $ / 249 £ / 299 € : tote bag, badge Premium, 1 exemplaire de chaque carte promo Challenge non foil de la Challenge '26-'27, 1 Collection Quest, 1 file premium par artiste pour l'événement, 1 file premium pour le stand de vente Ravensburger, un tapis de jeu Challenge Hades - Dark Usurper et un classeur VaultX VIP Challenge."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-vip-package.jpg",
-    "alt": "Diapositive du pack VIP des Challenges, 800 USD, 599 GBP, 699 EUR : tote bag, badge VIP, 2 cartes promo, pin Be Prepared, sac à dos, salon VIP, tapis Hadès - Dark Usurper et classeur VaultX",
-    "caption": "Le pack VIP : 800 $ / 599 £ / 699 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Pack VIP, 800 $ / 599 £ / 699 € : tote bag, badge VIP, 2 exemplaires de chaque carte promo Challenge non foil de la Challenge '26-'27, un pin Challenge Be Prepared, un sac à dos Challenge, 1 Collection Quest, 1 file premium par artiste pour l'événement, accès au salon VIP (collations et rafraîchissements, stand de vente réservé aux VIP), un tapis de jeu Challenge Hades - Dark Usurper et un classeur VaultX VIP Challenge.",
-     "Aucun des deux packs ne comprend les cartes promo de la Youth Division, des CCQ et des qualifications locales."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Le DLC Melbourne passe au 5–7 mars 2027"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-melbourne.jpg",
-    "alt": "Diapositive de mise à jour des Challenges : Melbourne passe du 5 au 7 mars 2027 au Pullman Melbourne Albert Park, avec Steve Warner en invité spécial",
-    "caption": "L'annonce pour Melbourne."
-   },
-   {
-    "type": "p",
-    "text": "Après consultation de Modern Brands et de TAK Games, Ravensburger a modifié à la fois la date et le lieu du Challenge de Melbourne. Il aura désormais lieu du 5 au 7 mars 2027 au Pullman Melbourne Albert Park. Le calendrier précédent prévoyait les 26–28 février."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Invité spécial : Steve Warner, co-créateur de Disney Lorcana TCG, pour sa première apparition dans la région Océanie.",
-     "Des événements Youth Division auront lieu au DLC Melbourne 2027."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Championnat du monde : trois formats, trois jours"
+    "alt": "Diapositive des prix par paire d'encres"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-worlds-format.jpg",
-    "alt": "Diapositive de mise à jour du Championnat du monde : Super Sealed, Construction de base et Infinity Constructed du vendredi au dimanche, avec la carte promo Minnie Mouse - Championne d'Améthyste",
-    "caption": "Le format sur trois jours du Championnat du monde."
-   },
-   {
-    "type": "p",
-    "text": "Le Championnat du monde (4–6 décembre à l'Aulani, à Hawaï) utilise l'Infinity Constructed, le Core Constructed et le Super Sealed."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Vendredi : 3 rondes suisses en Super Sealed, puis 4 rondes suisses en Core Constructed.",
-     "Samedi : 4 rondes suisses en Infinity Constructed, puis un Top 8 en élimination directe en Core Constructed.",
-     "Dimanche (Grande Finale) : des matchs au meilleur des trois. Le match 1 est en Super Sealed (Bo3), le match 2 en Core Constructed (Bo3) et, si nécessaire, le match 3 en Infinity Constructed (Bo3)."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Comment fonctionne le Super Sealed"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-super-sealed.jpg",
-    "alt": "Diapositive de mise à jour du Championnat du monde : règles du Super Sealed, 6 boosters de chacun des sets 12, 13 et 14, 60 minutes, deck de 50 cartes limité à trois couleurs",
-    "caption": "La diapositive des règles du Super Sealed."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Les joueurs reçoivent sur place 6 boosters chacun des sets 12 (Contrées Inconnues), 13 (Invasion épineuse!) et 14 (Hyperia City).",
-     "Ils disposent de 60 minutes pour construire un deck de 50 cartes limité à trois couleurs d'encre.",
-     "Les cartes à double encre ne sont autorisées que dans les trois couleurs choisies. Avec Ambre, Émeraude et Acier, une carte double Ambre/Émeraude est légale, mais pas une Ambre/Rubis.",
-     "Entre les parties d'un match, les joueurs peuvent changer des cartes (sideboard), y compris les couleurs d'encre du deck. Le nombre de couleurs changées entre les parties n'est pas limité, tant que le deck respecte les restrictions de construction initiales.",
-     "Après chaque ronde, et avant le début du match suivant, les joueurs doivent revenir au deck qu'ils ont initialement soumis."
-    ]
-   },
-   {
-    "type": "p",
-    "text": "La promo Minnie Mouse - Amethyst Champion (LCP C2 n° 20) montrée sur la diapositive est déjà sur le site. Le Championnat du monde et les autres changements ci-dessus figurent dans le Calendrier Lorcana."
+    "alt": "Diapositive du format du championnat du monde"
    }
   ]
  },
  "it": {
   "kicker": "Lorecast",
-  "title": "Le Villain Challenge di Londra, i premi per coppia di inchiostri, i pacchetti Premium e VIP e lo spostamento di Melbourne",
-  "dek": "Il Lorecast di oggi ha dettagliato le Villain Challenge e gli eventi collaterali del DLC Londra, annunciato i premi per coppia di inchiostri a Londra e Tampa, fissato il prezzo del pacchetto Premium a 350 $ e del VIP a 800 $, spostato il DLC Melbourne al 5–7 marzo e definito il formato del Campionato del Mondo.",
+  "title": "Londra avrà le Villain Challenge, Melbourne passa a marzo",
+  "dek": "Il Lorecast del 15 ottobre ha aggiunto due eventi di un giorno al DLC Londra, un premio per ogni coppia di inchiostri e nuove date per Melbourne.",
   "body": [
-   {
-    "type": "h2",
-    "text": "DLC Londra: due Villain Challenge"
-   },
-   {
-    "type": "p",
-    "text": "Londra si svolge dal 13 al 15 novembre. Oltre ai Main Event ci sono ora due Villain Challenge di un giorno, ciascuna in Core Constructed con 2.400 giocatori e 6 turni svizzeri."
-   },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-gaston.jpg",
-    "alt": "Slide di aggiornamento delle Challenge: Londra, Villain Challenge Gaston, sabato 14 novembre, 2.400 giocatori, Costruzione base, 6 turni svizzeri, premi",
-    "caption": "La slide della Villain Challenge di Gaston."
+    "alt": "Diapositiva della Villain Challenge Gaston a Londra"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-london-ursula.jpg",
-    "alt": "Slide di aggiornamento delle Challenge: Londra, Villain Challenge Ursula, domenica 15 novembre, 2.400 giocatori, Costruzione base, 6 turni svizzeri, premi",
-    "caption": "La slide della Villain Challenge di Ursula."
+    "alt": "Diapositiva della Villain Challenge Ursula a Londra"
    },
    {
     "type": "ul",
     "items": [
-     "Villain Challenge: Gaston, sabato 14 novembre.",
-     "Villain Challenge: Ursula, domenica 15 novembre.",
-     "Entrambe: 2.400 giocatori, Core Constructed, 6 turni svizzeri.",
-     "Ogni giocatore riceve una carta promo stagionale al turno 2.",
-     "Ogni vittoria in un match vale 3.000 ticket premio, ogni sconfitta 1.000.",
-     "5 o più vittorie: una Gaston - Superior Archer o una Ursula - Deceiver non foil.",
-     "6 vittorie: il tappetino Gaston - Superior Archer o il tappetino Ursula - Deceiver."
+     "**Villain Challenge:** Gaston il 14 novembre, Ursula il 15 novembre. Sei turni in Core; cinque vittorie valgono la promo, sei il tappetino.",
+     "**Premi per coppia di inchiostri:** a Londra e a Tampa, il miglior piazzato con ciascuna delle 15 coppie di inchiostri vince una promo Mickey Mouse - Brave Little Prince.",
+     "**Melbourne:** ora dal 5 al 7 marzo 2027 al Pullman Melbourne Albert Park.",
+     "**Pacchetti:** Premium costa 350 $, VIP 800 $.",
+     "**Campionato mondiale:** contano Super Sealed, Core e Infinity, dal 4 al 6 dicembre."
     ]
-   },
-   {
-    "type": "p",
-    "text": "Entrambe le carte premio hanno nomi già esistenti nelle buste: Gaston - Superior Archer è la n. 15 di Viticcio all'Attacco!, mentre Ursula - Deceiver è in Nelle Terre d'Inchiostro e Leggende. I premi qui sono le versioni promo."
-   },
-   {
-    "type": "h2",
-    "text": "Eventi collaterali a Londra"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-london-side-events.jpg",
-    "alt": "Slide di aggiornamento delle Challenge: eventi collaterali di Londra, su richiesta e programmati",
-    "caption": "Gli eventi collaterali di Londra, come elencati nella slide."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "On demand: Format Coconut, Pack Rush, Booster Draft (4 buste Città di Hyperia).",
-     "In programma: Core Constructed, Infinity Constructed, Super Sealed, Full Box Sealed, Team Up Trios e un evento con spilla di Madam Mim - Resourceful Trickster."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Premi per coppia di inchiostri a Londra e Tampa"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-ink-pair-prizing.jpg",
-    "alt": "Slide di aggiornamento delle Challenge: premi per coppia di inchiostri alle Challenge di Londra e Tampa, con la carta promo Topolino - Piccolo principe coraggioso",
-    "caption": "La slide dei premi per coppia di inchiostri, con la promo Mickey Mouse - Brave Little Prince."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Challenge Londra e Challenge Tampa testeranno i premi per coppia di inchiostri a ogni Main Event: il Main Event del venerdì e quello del sabato.",
-     "Vince il miglior piazzamento finale per ogni coppia di inchiostri.",
-     "Sono 30 potenziali vincitori: 15 coppie di inchiostri per ciascuno dei due Main Event.",
-     "I mazzi monocolore non sono idonei a questo premio.",
-     "Il premio è una carta promo Mickey Mouse - Brave Little Prince non foil."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Pacchetti Challenge Premium e VIP"
-   },
-   {
-    "type": "p",
-    "text": "Durante la diretta sono stati presentati i prezzi di due pacchetti a pagamento per i weekend delle Challenge. Le slide non dicono per quali Challenge siano venduti né quando andranno in vendita."
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-premium-package.jpg",
-    "alt": "Slide del pacchetto Premium delle Challenge, 350 USD, 249 GBP, 299 EUR: borsa tote, badge premium, carte promo, tappetino Ade - Dark Usurper e raccoglitore VaultX",
-    "caption": "Il pacchetto Premium: 350 $ / 249 £ / 299 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Pacchetto Premium, 350 $ / 249 £ / 299 €: tote bag, badge Premium, 1 copia di ogni carta promo Challenge non foil della Challenge '26-'27, 1 Collection Quest, 1 coda premium per artista per l'evento, 1 coda premium per lo stand vendite Ravensburger, un tappetino Challenge Hades - Dark Usurper e un raccoglitore VaultX VIP Challenge."
-    ]
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-vip-package.jpg",
-    "alt": "Slide del pacchetto VIP delle Challenge, 800 USD, 599 GBP, 699 EUR: borsa tote, badge VIP, 2 carte promo, spilla Be Prepared, zaino, lounge VIP, tappetino Ade - Dark Usurper e raccoglitore VaultX",
-    "caption": "Il pacchetto VIP: 800 $ / 599 £ / 699 €."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Pacchetto VIP, 800 $ / 599 £ / 699 €: tote bag, badge VIP, 2 copie di ogni carta promo Challenge non foil della Challenge '26-'27, una spilla Challenge Be Prepared, uno zaino Challenge, 1 Collection Quest, 1 coda premium per artista per l'evento, accesso alla lounge VIP (snack leggeri e rinfreschi, stand vendite riservato ai VIP), un tappetino Challenge Hades - Dark Usurper e un raccoglitore VaultX VIP Challenge.",
-     "Nessuno dei due pacchetti include le carte promo della Youth Division, dei CCQ e dei qualificatori locali."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Il DLC Melbourne si sposta al 5–7 marzo 2027"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-melbourne.jpg",
-    "alt": "Slide di aggiornamento delle Challenge: Melbourne si sposta al 5-7 marzo 2027 al Pullman Melbourne Albert Park, con Steve Warner come ospite speciale",
-    "caption": "L'annuncio su Melbourne."
-   },
-   {
-    "type": "p",
-    "text": "Dopo essersi consultata con Modern Brands e TAK Games, Ravensburger ha cambiato sia la data sia la sede della Challenge di Melbourne. Ora si terrà dal 5 al 7 marzo 2027 al Pullman Melbourne Albert Park. Il programma precedente indicava il 26–28 febbraio."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Ospite speciale: Steve Warner, co-creatore di Disney Lorcana TCG, alla sua prima apparizione nella regione Oceania.",
-     "Al DLC Melbourne 2027 si terranno eventi della Youth Division."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Campionato del Mondo: tre formati, tre giorni"
+    "alt": "Diapositiva dei premi per coppia di inchiostri"
    },
    {
     "type": "img",
     "src": "Logos/news/lorecast-1015-worlds-format.jpg",
-    "alt": "Slide di aggiornamento del Campionato del mondo: Super Sealed, Costruzione base e Infinity Constructed da venerdì a domenica, con la carta promo Minni - Campionessa d'Ametista",
-    "caption": "Il formato su tre giorni del Campionato del Mondo."
-   },
-   {
-    "type": "p",
-    "text": "Al Campionato del Mondo (4–6 dicembre all'Aulani, alle Hawaii) vengono usati Infinity Constructed, Core Constructed e Super Sealed."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "Venerdì: 3 turni svizzeri in Super Sealed, poi 4 turni svizzeri in Core Constructed.",
-     "Sabato: 4 turni svizzeri in Infinity Constructed, poi un Top 8 a eliminazione diretta in Core Constructed.",
-     "Domenica (Grandi Finali): match al meglio delle tre. Il match 1 è in Super Sealed (Bo3), il match 2 in Core Constructed (Bo3) e, se necessario, il match 3 in Infinity Constructed (Bo3)."
-    ]
-   },
-   {
-    "type": "h2",
-    "text": "Come funziona il Super Sealed"
-   },
-   {
-    "type": "img",
-    "src": "Logos/news/lorecast-1015-super-sealed.jpg",
-    "alt": "Slide di aggiornamento del Campionato del mondo: regole del Super Sealed, 6 buste di ciascuno dei set 12, 13 e 14, 60 minuti, mazzo da 50 carte con al massimo tre colori",
-    "caption": "La slide con le regole del Super Sealed."
-   },
-   {
-    "type": "ul",
-    "items": [
-     "I giocatori ricevono sul posto 6 buste ciascuno dei set 12 (Lande Sconosciute), 13 (Viticcio all'Attacco!) e 14 (Città di Hyperia).",
-     "Hanno 60 minuti per costruire un mazzo di 50 carte limitato a tre colori di inchiostro.",
-     "Le carte a doppio inchiostro sono ammesse solo entro i tre colori scelti. Con Ambra, Smeraldo e Acciaio, una carta Ambra/Smeraldo è legale, una Ambra/Rubino no.",
-     "Tra una partita e l'altra di un match i giocatori possono cambiare carte (sideboard), compresi i colori di inchiostro del mazzo. Non c'è limite al numero di colori che si possono cambiare tra le partite, purché il mazzo rispetti le restrizioni di costruzione iniziali.",
-     "Dopo ogni turno, e prima dell'inizio del match successivo, i giocatori devono tornare al mazzo presentato inizialmente."
-    ]
-   },
-   {
-    "type": "p",
-    "text": "La promo Minnie Mouse - Amethyst Champion (LCP C2 n. 20) mostrata nella slide è già sul sito. Il Campionato del Mondo e le altre modifiche qui sopra sono nel Calendario Lorcana."
+    "alt": "Diapositiva del formato del campionato mondiale"
    }
   ]
  }
