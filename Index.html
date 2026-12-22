@@ -49005,60 +49005,73 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
 // Big events on now, the last major and the newest CCQs, from the same data and the same
 // naming rules as /live (live/circuit.mjs, fetched with the panel). ⚠ /live-api/now walks many
 // Play Hub pages, so it is only asked for on days the calendar has a DLC or a CCQ.
+const HOME_EVENTS_CACHE = "packsink:home:events:v1";
 const HomeEventsPanel = ({panelNav, openView}) => {
-  const [d, setD] = useState(null);  // {C, major, ccqs}
+  // What the panel draws, ready-made, so a return visit paints it at full height at once and
+  // the calendar under it doesn't jump: {due, major, ccqs}. false = it couldn't load.
+  const [d, setD] = useState(() => (readJsonCache(HOME_EVENTS_CACHE, 0) || {}).data || null);
   const [live, setLive] = useState([]);
   useEffect(() => {
     let off = false;
-    const CACHE_KEY = "packsink:home:events:v1", day = calTodayYmd();
+    const today = calTodayYmd();
     const getJson = async (p) => { const r = await fetch("/live-api" + p); if(!r.ok) throw new Error(String(r.status)); return r.json(); };
     (async () => {
+      const cached = readJsonCache(HOME_EVENTS_CACHE, 60 * 60 * 1000);
+      if(cached && !cached.stale) return;
       const C = await import("/live/circuit.mjs");
-      const show = (v) => { if(!off && v && v.major) setD({C, ...v}); };
-      const cached = readJsonCache(CACHE_KEY, 60 * 60 * 1000);
-      if(cached) show(cached.data);
-      if(!cached || cached.stale){
-        const n = C.seasonNow(day);
-        let evs = (await getJson("/standings?season=" + n)).events;
-        if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
-        const v = {major: C.lastMajor(evs), ccqs: C.recentCcqs(evs).slice(0, 4)};
-        writeJsonCache(CACHE_KEY, v);
-        show(v);
-      }
-    })().catch(() => {});
+      const n = C.seasonNow(today);
+      let evs = (await getJson("/standings?season=" + n)).events;
+      if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
+      const m = C.lastMajor(evs), due = C.awaited(evs, today);
+      const win = (e) => { const w = C.winnerOf(e); return {handle: w.handle, pair: w.pair}; };
+      const v = {
+        due: due && {k: due.k, name: due.name, from: due.from, to: due.to, where: due.city,
+                     mains: Object.entries(due.ev).map(([id, t]) => ({id, name: t || due.name}))},
+        major: m && {name: m.name, from: m.from, to: m.to, where: m.where,
+                     mains: m.mains.map(e => ({id: e.id, name: C.titleOf(e).title, players: e.players, win: win(e)}))},
+        ccqs: C.recentCcqs(evs).slice(0, 4).map(e => ({id: e.id, name: C.ccqName(e), date: e.date, win: win(e)})),
+      };
+      writeJsonCache(HOME_EVENTS_CACHE, v);
+      if(!off) setD(v);
+    })().catch(() => { if(!off) setD(x => x || false); });
     (async () => {
-      const from = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), yday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      const ago = (days) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
       const {data} = await sbClient.from("calendar_events").select("starts_on,ends_on")
-        .eq("confirmed", true).in("kind", ["dlc", "ccq"]).gte("starts_on", from).lte("starts_on", day);
-      if(!(data || []).some(e => (e.ends_on || e.starts_on) >= yday)) return;
+        .eq("confirmed", true).in("kind", ["dlc", "ccq"]).gte("starts_on", ago(5)).lte("starts_on", today);
+      if(!(data || []).some(e => (e.ends_on || e.starts_on) >= ago(1))) return;
       const C = await import("/live/circuit.mjs");
       const now = await getJson("/now");
-      if(!off) setLive(now.events.filter(C.isBig).slice(0, 3).map(e => ({...e, full: C.titleOf(e).full})));
+      if(!off) setLive(now.events.filter(C.isBig).slice(0, 3)
+        .map(e => ({id: e.id, players: e.players, full: C.titleOf(e).full, stop: (C.stopOf(e) || {}).k})));
     })().catch(() => {});
     return () => { off = true; };
   }, []);
-  if(!d && !live.length) return null;
+  if(d === false && !live.length) return null;
   const link = (id) => ({href: "/live?e=" + id, onClick: navHandler(() => {
     try { window.history.pushState({}, "", "/live?e=" + id); } catch {}
     openView && openView("live");
   })});
   const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString(SITE_LANG, {month: "short", day: "numeric", timeZone: "UTC"});
+  const when = (x) => [x.from === x.to ? day(x.from) : day(x.from) + " \u2013 " + day(x.to), x.where].filter(Boolean).join(" \u00b7 ");
+  const count = (n) => _t("{n} players", {n: n.toLocaleString(SITE_LANG)});
   const won = (w) => html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
     ? html`<img src=${inkPairIcon(w.pair.split("-")) || INK_ICONS[w.pair.charAt(0).toUpperCase() + w.pair.slice(1)]} alt=${w.pair}/>` : null}</span>`;
-  return html`<aside class="home-feed hev">
+  const row = (e, sub, end) => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
+    <span class="hev-name">${e.name}${sub && html`<span class="muted">${sub}</span>`}</span>${end}</a>`;
+  const due = d && d.due && !live.some(e => e.stop === d.due.k) ? d.due : null;
+  return html`<aside class=${"home-feed hev" + (d ? "" : " hev-wait")}>
     ${homePanelTitle({cls: "home-feed-title home-feed-title--chase", label: "Majors & CCQs", panelKey: "events", panelNav})}
-    ${live.length > 0 && html`<div class="hev-live"><div class="hev-h"><span class="hev-dot"></span>${_t("On now")}</div>
-      ${live.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}><span class="hev-name">${e.full}</span><span class="muted">${_t("{n} players", {n: e.players.toLocaleString(SITE_LANG)})}</span></a>`)}</div>`}
-    ${d && html`<div class="hev-major">
-      <div class="hev-name hev-big">${d.major.name}</div>
-      <div class="muted">${[d.major.from === d.major.to ? day(d.major.from) : day(d.major.from) + " – " + day(d.major.to), d.major.where].filter(Boolean).join(" · ")}</div>
-      ${d.major.mains.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
-        <span class="hev-name">${d.C.titleOf(e).title}<span class="muted">${_t("{n} players", {n: e.players.toLocaleString(SITE_LANG)})}</span></span>${won(d.C.winnerOf(e))}</a>`)}
-    </div>`}
+    ${d == null && html`<div class="home-feed-empty muted">${_t("Loading…")}</div>`}
+    ${live.length > 0 && html`<div><div class="hev-h"><span class="hev-dot"></span>${_t("On now")}</div>
+      ${live.map(e => row({id: e.id, name: e.full}, null, html`<span class="muted">${count(e.players)}</span>`))}</div>`}
+    ${due && html`<div><div class="hev-h">${due.to < calTodayYmd() ? _t("Just played") : _t("On this weekend")}</div>
+      <div class="hev-big">${due.name}</div><div class="muted">${when(due)}</div>
+      ${due.mains.map(e => row(e, null, html`<span class="muted" aria-hidden="true">›</span>`))}</div>`}
+    ${d && d.major && html`<div>
+      <div class="hev-big">${d.major.name}</div><div class="muted">${when(d.major)}</div>
+      ${d.major.mains.map(e => row(e, count(e.players), won(e.win)))}</div>`}
     ${d && d.ccqs.length > 0 && html`<div><div class="hev-h">${_t("Recent CCQs")}</div>
-      ${d.ccqs.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
-        <span class="hev-name">${d.C.ccqName(e)}<span class="muted">${day(e.date)}</span></span>${won(d.C.winnerOf(e))}</a>`)}
-    </div>`}
+      ${d.ccqs.map(e => row(e, day(e.date), won(e.win)))}</div>`}
     <a class="hev-all" href="/live" onClick=${navHandler(() => openView && openView("live"))}>${_t("All events, players and standings")} ›</a>
   </aside>`;
 };
@@ -59849,7 +59862,7 @@ const TournamentBulkEditModal = ({tournament, results, raw, onClose, onSaved}) =
   </div>`;
 };
 
-const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme, openView}) => {
+const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme}) => {
   // All hooks run unconditionally.
   const [decks, setDecks] = useState(null); // null = loading, [] = empty, [...] = loaded
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -69389,7 +69402,7 @@ function App(){
   const liveNav = html`<a class=${"nav-live"+(liveAsBar?" nav-live--bar":"")+(view==="live"?" active":"")}
     href="/live" onClick=${navHandler(()=>onTabClick("live"))}>
     <span class="nav-live-icon">${NAV_ICONS.live}</span>
-    <span class="nav-live-text"><b>${_t("Competitive")}</b><span>${_t("Events, meta & players")}</span></span>
+    <span class="nav-live-text"><b>${_t("Competitive")}</b><span>${_t("Live events, meta & players")}</span></span>
   </a>`;
 
   // Render the app shell immediately. Empty views just render blank tables
@@ -69868,7 +69881,7 @@ function App(){
       openDeckById=${openDeckById}
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
-      onSignIn=${signIn} theme=${theme} openView=${openView}/>`}
+      onSignIn=${signIn} theme=${theme}/>`}
     ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}

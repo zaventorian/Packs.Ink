@@ -55,6 +55,7 @@
 .lv-back:hover{color:var(--accent) !important;}
 .lv-grid{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
 .lv-grid.wide-l{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);}
+.lv-grid.lv-nums{grid-template-columns:minmax(0,1.8fr) minmax(350px,1fr);} .lv-nums > :last-child .lv-t :is(th,td){padding-left:4px;padding-right:4px;}
 .lv-row{display:flex;gap:8px;align-items:center;}
 .lv-row > .lv-input{flex:1;min-width:0;}
 .lv-sp{flex:1;min-width:0;}
@@ -251,7 +252,9 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 details.lv-card > summary{cursor:pointer;font-weight:600;}
 
 @media(max-width:900px){
-  .lv-grid,.lv-grid.wide-l{grid-template-columns:minmax(0,1fr);}
+  .lv-grid,.lv-grid.wide-l,.lv-grid.lv-nums{grid-template-columns:minmax(0,1fr);}
+  /* stacked, the meta goes first and short, or it sits under 25 rows of standings */
+  .lv-nums > :last-child{order:-1;} .lv-nums > :last-child tbody tr:nth-child(n+7){display:none;}
 }
 @media(max-width:640px){
   .lv-hide-s{display:none !important;}

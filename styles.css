@@ -4758,6 +4758,7 @@ a.home-news-event-link:hover{color:var(--accent);}
 .home-feed--tourney:has(.home-feed-collapse-btn.is-collapsed){padding-bottom:6px;}
 /* Majors & CCQs: on now, the last major, the newest qualifiers */
 .home-feed.hev{display:flex !important;flex-direction:column;gap:12px;}
+.hev-wait{min-height:384px;}
 .hev .muted{font-size:11.5px;}
 .hev-h{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:2px;}
 .hev-dot{width:8px;height:8px;border-radius:50%;background:var(--green);}

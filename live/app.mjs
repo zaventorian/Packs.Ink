@@ -891,7 +891,8 @@ function newestEvents() {
   return p === "loading" ? p : ready(p) ? [...s.events, ...p.events] : s.events;
 }
 function lastMajorCard(events) {
-  const x = C.lastMajor(events), due = C.awaited(events, today());
+  const x = C.lastMajor(events), on = nowEvents() || [], stop = C.awaited(events, today());
+  const due = stop && !on.some(e => C.stopOf(e) === stop) ? stop : null; // "On now" already has it
   const wait = due ? `<section class="lv-card lv-lead"><p class="lv-kick">${due.to < today() ? "Just played" : "On this weekend"}</p><h2>${esc(due.name)}<span class="lv-hs">${esc([fmtRange(due.from, due.to), due.city].filter(Boolean).join(" · "))}</span></h2>
     <div class="lv-chips">${Object.entries(due.ev).map(([id, t]) => `<a class="lv-b" href="${href({ e: id })}">${esc(t || due.name)} ›</a>`).join("")}</div>
     <p class="lv-note">Every round and the standings are in there. The final Top 8 shows here a day or two after.</p></section>` : "";
@@ -906,11 +907,16 @@ function lastMajorCard(events) {
     }).join("")}</div></section>`;
 }
 const nowEvents = () => { const d = load("/now", 1); return ready(d) ? d.events : null; };
-function liveCard() {
-  const now = nowEvents(), big = (now || []).filter(C.isBig);
-  if (!big.length) return "";
-  return `<section class="lv-card"><h2><span class="lv-dot"></span>On now<span class="lv-hs">${now.length > big.length ? `<a href="${href({ v: "now" })}">${now.length - big.length} smaller ›</a>` : ""}</span></h2>
+// Always here, so live tracking is never a hidden feature: the big events when there are any,
+// else one line saying what is next and that the smaller ones can be watched too.
+function liveCard(next) {
+  const now = nowEvents(), big = (now || []).filter(C.isBig), small = (now || []).length - big.length;
+  const rest = small ? `<a href="${href({ v: "now" })}">${plural(small, "smaller event")} running ›</a>` : "";
+  if (big.length) return `<section class="lv-card"><h2><span class="lv-dot"></span>On now<span class="lv-hs">${rest}</span></h2>
     <ul class="lv-list">${big.slice(0, 8).map(e => liveLi(e)).join("")}</ul></section>`;
+  const upNext = next ? ` Next up: ${esc(next.name)}, ${esc(fmtRange(next.from, next.to))}.` : "";
+  return `<section class="lv-card lv-quiet"><h2>Live tracking<span class="lv-hs">${rest}</span></h2>
+    <p class="lv-lede">${now ? "No big event is on right now." : "Checking what's on right now…"}${upNext} Pairings, standings and undefeated players update here while an event is running.</p></section>`;
 }
 const liveLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(C.titleOf(e).full)}</b><span class="lv-sub">${esc([C.stopOf(e) ? "" : e.store, C.placeOf(e).text].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${plural(e.players, "player")}</span></a></li>`;
 
@@ -922,9 +928,8 @@ const ccqLi = e => { const w = winnerOf(e); return `<li><a class="lv-li" href="$
 // Part one: what is on, what just happened, what is next. Standings and players are part two.
 function renderHub(app) {
   const evs = newestEvents(), stops = stopsOf(NOW_SEASON()), next = nextStop(stops), later = stops.filter(x => x.state === "next").slice(0, 4);
-  const viewed = store.get("recent", []), now = nowEvents(), ccqs = Array.isArray(evs) ? C.recentCcqs(evs) : [];
-  const small = now && now.length && !now.some(C.isBig) ? `<p class="lv-note">No big event is on right now. <a href="${href({ v: "now" })}">${plural(now.length, "smaller event")} running ›</a></p>` : "";
-  app.innerHTML = `${liveCard()}
+  const viewed = store.get("recent", []), ccqs = Array.isArray(evs) ? C.recentCcqs(evs) : [];
+  app.innerHTML = `${liveCard(next)}
     ${evs === "loading" ? `<section class="lv-card"><div class="lv-load">Loading results…</div></section>` : evs.error ? `<section class="lv-card"><div class="lv-err">The latest results didn't load. They'll be back on the next try.</div></section>` : lastMajorCard(evs)}
     <div class="lv-grid wide-l">
       <section class="lv-card"><h2>Recent CCQs<span class="lv-hs"><a href="${href({ v: "season" })}">Every circuit event ›</a></span></h2>
@@ -936,7 +941,7 @@ function renderHub(app) {
         <button class="lv-b" data-act="share" data-uid="${f.uid}" data-name="${esc(f.name)}">Share</button><button class="lv-b" data-follow="${f.uid}" aria-label="Stop following ${esc(f.name)}">✕</button></li>`).join("")}</ul>
         <p class="lv-note">They stand out in every event's pairings and standings. Saved on this device.</p></section>` : ""}
       ${viewed.length ? `<section class="lv-card"><h2>You opened</h2><ul class="lv-list">${viewed.slice(0, 5).map(e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="grow"><b>${esc(e.name)}</b><span class="lv-sub">${esc(fmtDate(String(e.start || "").slice(0, 10)))}</span></span></a></li>`).join("")}</ul></section>` : ""}
-      </div></div>${small}`;
+      </div></div>`;
 }
 // Everything running on the Play Hub, store events included: only for those who ask for it.
 function renderNow(app) {
@@ -981,12 +986,12 @@ function renderSeason(app, q) {
   app.innerHTML = `${youCard()}<header class="lv-head"><h1>${esc(sn.label)}</h1>
       <p class="lv-lede">${esc([sn.years, `${played} of ${stops.length} stops played`, ready(d) ? `${plural(d.events.length, "circuit event")} and ${plural(d.players, "player")} so far` : "", next ? `next: ${next.name.replace(/^DLC /, "")}, ${fmtRange(next.from, next.to)}` : ""].filter(Boolean).join(" · "))}</p>
       <nav class="lv-tabs" aria-label="Seasons">${chips}</nav></header>
-    <section class="lv-card"><h2>Standings<span class="lv-hs">Worlds, championships, DLCs and CCQs</span></h2>
+    <div class="${n === NOW_SEASON() ? "lv-grid lv-nums" : ""}"><section class="lv-card"><h2>Standings<span class="lv-hs">Worlds, championships, DLCs and CCQs</span></h2>
       ${d === "loading" ? `<div class="lv-load">Loading the standings…</div>` : d.error ? `<div class="lv-err">The standings didn't load just now.</div>` : seasonTable(d)}
       <p class="lv-note">${SCORE_NOTE} Elo is <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>'s, after the player's last rated event of the season.</p></section>
-    <div class="lv-grid wide-l"><section class="lv-card"><h2>Circuit events<span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
-      ${evs.length ? `<ul class="lv-list">${evs.slice(0, STATE.seasonEv).map(eventLi).join("")}</ul>${evs.length > STATE.seasonEv ? `<button class="lv-b" style="margin-top:12px" data-set="seasonEv=1000">Show all ${evs.length}</button>` : ""}` : `<div class="${d === "loading" ? "lv-load" : "lv-empty"}">${d === "loading" ? "Loading…" : "None yet."}</div>`}</section>
       ${n === NOW_SEASON() ? `<section class="lv-card"><h2>What's winning now</h2>${seasonMeta()}</section>` : ""}</div>
+    <section class="lv-card"><h2>Circuit events<span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
+      ${evs.length ? `<ul class="lv-list">${evs.slice(0, STATE.seasonEv).map(eventLi).join("")}</ul>${evs.length > STATE.seasonEv ? `<button class="lv-b" style="margin-top:12px" data-set="seasonEv=1000">Show all ${evs.length}</button>` : ""}` : `<div class="${d === "loading" ? "lv-load" : "lv-empty"}">${d === "loading" ? "Loading…" : "None yet."}</div>`}</section>
     <section class="lv-card"><h2>The tour</h2><div class="lv-stops">${stops.map(x => stopCard(x, next)).join("") || `<div class="lv-load">Loading…</div>`}</div></section>`;
 }
 
