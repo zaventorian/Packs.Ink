@@ -19,7 +19,7 @@ decides.**
 - **At or below 1100px the title still POPS THE PANEL OUT** at `/?panel=<key>`, over the dimmed
   page, where the Copy-link button lives. Down there the rails stack under the movers or ride a
   banner in a 32% column, and a box that cramped genuinely earns a whole screen.
-- **Majors & CCQs** (`events`, 2026-12-21): on now, the last major's winners, four CCQ winners. Right rail, seated above the calendar once (`HOME_LAYOUT_EVENTS_KEY`), so on a phone it is the first box under the movers. Title goes to `/live`; no pop-out. Naming and picking rules come from `live/circuit.mjs`.
+- **Majors & CCQs** (`events`, 2026-12-21): on now, the last major's winners (none for a main event without a top cut), four CCQ winners. Right rail, seated above the calendar once (`HOME_LAYOUT_EVENTS_KEY`), so on a phone it is the first box under the movers. Title goes to `/live`; no pop-out. Naming and picking rules come from `live/circuit.mjs`.
 - **News and the calendar go to their page at every width** (`HOME_ALWAYS_SECTION`). News got
   its own page on 2026-12-21 (Zaven: "if you click the News link, it should have a news page, not
   just a pop out"), so its title opens `/news` like Calendar's opens `/calendar`.

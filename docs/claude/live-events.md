@@ -31,6 +31,11 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **Season data expires** (`keep()` in app.mjs: 1 min for what's live, 30 for standings and profiles) and refreshes behind what is on screen. A round that fails to load shows a line and retries; it never passes as complete standings.
 - **China and Japan stops aren't on the Play Hub.** A finished stop with nothing there links to its Tournaments page when we have one (Nanjing), else says "No results here" (Kobe).
 - Phones: no `.lv-tw` table may scroll sideways except the matchup grid. Check with decklists loaded: junk lists with five or six inks once pushed Share and Win % off screen.
+- **No winner without a final.** `C.isSwissOnly` (this season's DLC Main Event 2, plus qualifiers listed by id in `SWISS_ONLY`): `winnerOf` is null there, so no page or home row names a winner. `hasResults` decides whether an event counts as played. A CCQ whose cut never reached the Play Hub is NOT Swiss-only: check its phases before adding an id. The Wins column and `rph_*` SQL still count place 1 there.
+- **Best Ofs** (`bestCard`) sit on every event overview: the top finisher on each ink pair by FINAL place. Meta's "Best" column uses the same order (`metaTable` ranks by `finalOrder`).
+- **Archetypes or ink pairs** is one choice (`STATE.by`, remembered). It needs 95% of the published lists loaded and lists for half the field (`deckCover`); one opened list used to turn everyone else into "other". Finished events load their lists quietly by themselves, also where nobody revealed ink pairs (Ghent). Amber/Emerald names are Zaven's: Songs = Circle of Life, Yelinor = Elinor, Aggro Songs.
+- **Lists belong to Packs.Ink.** `LiveView` passes `site` to `mount`: `find` (names to catalog cards, by `parseDeckText`), `openCard` (CardDetailModal over the player card), `save` (My Decks, encrypted; a line that didn't match is named, never dropped quietly), `lists` (`pk:<deck id>`: lists our Tournaments page holds when the Play Hub hides them, e.g. Tampa ME2's 21).
+- A finished event never says "Out": the round someone lost in is their finish (Top 4, Top 8).
 - Tests: `scripts/test_live_circuit.mjs` plus the four older live ones.
 
 ## Test it locally (no deploy, no database)
