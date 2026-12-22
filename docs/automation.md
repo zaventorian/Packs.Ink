@@ -70,7 +70,7 @@ drafts piled up: "most of the stories are wayy too long", "most need images",
   first (disneylorcana.com/en/news): the Core ban of November 3 and the World
   Championship were never drafted because only our own diffs were read.
 - **A qualifier getting a date or a venue is not a story** (Zaven, 2026-12-22:
-  "just ensure its on caldendar and all details there"). It goes on the calendar,
+  put it on the calendar with all the details). It goes on the calendar,
   with format, seats, fee, times, rounds and cut, prizes and the real venue in
   `notes`, which visitors read: write it for them, never "auto-published" or
   "proposed by". An entry window players must act on can be one story.
