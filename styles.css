@@ -6714,6 +6714,23 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 .tmeta-bar i{display:block;height:100%;background:var(--accent);min-width:2px;}
 .tmeta-pct{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;}
 .tmeta-n,.tmeta-best{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Average lists: the panel under an archetype's row. */
+.tmeta-row.active{border-color:var(--accent);}
+.tavg-panel{padding:10px 12px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);margin:0 0 6px;}
+.tavg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;margin:0 0 6px;}
+.tavg-bar .muted{flex:1 1 220px;}
+.tavg-bar button{font-size:12px;padding:6px 12px;}
+.tavg-cols{columns:270px 3;column-gap:22px;}
+.tavg-cols section{margin:0 0 8px;}
+.tavg-cols h4{margin:8px 0 3px;font-size:12px;break-after:avoid;}
+.tavg-cols ul{list-style:none;margin:0;padding:0;}
+.tavg-cols li{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.55;break-inside:avoid;}
+.tavg-qty{flex:0 0 12px;text-align:right;font-variant-numeric:tabular-nums;}
+.tavg-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tavg-num{flex:0 0 34px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;}
+.tavg-num + .tavg-num{flex-basis:24px;}
+.tavg-foot{font-size:12px;margin-top:4px;}
+@media (max-width:640px){.tavg-bar .muted{flex-basis:100%;}}
 .tcards{display:flex;flex-direction:column;gap:4px;}
 .tcards-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;}
 .tcards-q{flex:1 1 180px;max-width:280px;padding:6px 10px;font-size:13px;}

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, existsSync } from "node:fs";
 import { CIRCUIT } from "./profile_stats.mjs";
 import { categoryOf, seasonOf, finishScore, SEASON_BEST } from "./circuit.mjs";
+import { inviteQuery, buildQualified } from "./qualify.mjs";
 
 const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
 const EXCLUDE = new RegExp(RULES.exclude, "i");
@@ -218,6 +219,26 @@ export async function search(q, limit = 20) {
   }
   out.sort((a, b) => b.events - a.events || (a.last_seen < b.last_seen ? 1 : a.last_seen > b.last_seen ? -1 : a.uid - b.uid));
   return out.slice(0, limit);
+}
+
+/** This season's championship invites (SQL: circuit_invites, supabase/221). */
+export async function qualified() {
+  const { events, byUid } = load();
+  const want = new Map(inviteQuery().map(([id, cut, ties]) => [id, { cut, ties, all: [] }]));
+  for (const [uid, rows] of byUid) for (const r of rows) {
+    const w = want.get(r.ev.id);
+    if (w && r.place > 0 && CIRCUIT.has(r.ev.tier)) w.all.push({ uid, handle: r.handle, place: r.place, pts: 3 * r.w + r.d });
+  }
+  const out = [];
+  for (const [id, w] of want) {
+    if (!w.all.length) continue;
+    const at = w.all.filter((r) => r.place === w.cut).map((r) => r.pts);
+    const line = w.ties && at.length ? Math.min(...at) : Infinity;
+    const ev = events.get(id);
+    out.push({ id, date: ev.date, players: ev.players, rows: w.all.filter((r) => r.place <= w.cut || r.pts >= line)
+      .sort((a, b) => a.place - b.place || a.uid - b.uid).map(({ uid, handle, place }) => ({ uid, handle, place })) });
+  }
+  return buildQualified(out);
 }
 
 /** Circuit season from..to (ISO dates, inclusive; SQL: circuit_season). Leaders: 2+ circuit events, top 8s then titles then win %. */

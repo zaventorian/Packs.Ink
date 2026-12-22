@@ -352,3 +352,13 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
 - `SEQ` = the players in the list the window was opened from; previous/next and the arrow keys step through it with `replaceState`, so one Back still closes.
 - A deck with no named archetype shows its ink pair, nothing else (no ", other"). "Most played" on the overview is always the ink pair.
 - Lists kept as "Real Name (Handle)" (Indianapolis) match on either part; two entrants on one handle: the list goes to the one whose finish it names (`matchPlayers`). Known gap: Dortmund's 16 lists carry real names only, so 14 stay unmatched; never guess a person from a place.
+
+## Qualified players (2026-12-21)
+
+`/live?v=qualified` (`&rg=worlds|na|eu|asia|oce|jp|cn`): who earned a championship invite in the 2026-27 season, and where. Also gold "Qualified: <region>" pills on player profiles.
+
+- **`live/qualify.mjs` is the list**: every event that hands out invites, its region and rule. It is hand-kept on purpose. Tier + date would let in side events (Sevilla's "PARALELO", 35 players; "Saturday Afternoon CCQ") and get regions wrong (the Play Hub's country is the organiser's: DLC London says BE).
+- **⚠ After each CCQ / DLC, add its line there and move `UPDATED`.** Nothing does it automatically. No Play Hub results (Japan, China, Paisley, Mexico City, Ridgecrest, Taipei)? Give the tracker's winners as the 6th entry; they show by name only and are never matched to a profile. Once the Play Hub has results for an id, those win over the 6th entry.
+- **Rules are unofficial.** No official page was found (12/21); they follow Lorcana Player's season tracker. ME1 = Top 32 + everyone level on points with 32nd (Tampa 52, London 38); ME2 = Top 8, no ties; CCQ = winner, but some invite both finalists (rule `final2`: Iconic Tour, Lorca-Breizh), so check the tracker's row for "also invited" and the Play Hub description when adding one; Bangkok = Top 16; Brisbane = Top 8; Osaka = 4 block winners; an ME1 / Asian DLC winner also goes to Worlds. Nanjing's and Kobe's cut goes deeper than the one name we have ("winner only").
+- **Pass-downs are not tracked**, so the numbers are invites earned, not seats.
+- **Data**: `circuit_invites(p_events)` (`supabase/221`) returns the finishers inside each cut; `buildQualified()` turns them into players. Local twin: `qualified()` in `live/profiles_local.mjs`. Route `/live-api/qualified`, behind `LIVE_PROFILES`, no parameters, 1 h at the edge. Until 221 is applied it answers 502 and the page says it couldn't load.

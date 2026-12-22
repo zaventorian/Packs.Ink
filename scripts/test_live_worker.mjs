@@ -121,6 +121,25 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok((await get("/live-api/find?q=zz", on, async () => null)).status >= 500, "no answer is an error, not an empty list");
   ok(calls.length === 0, "neither touched the Play Hub");
 }
+// Qualified players: same switch, no parameters, one cache key; a failed RPC is not cached.
+{
+  stub(() => { throw new Error("network touched"); });
+  ok((await get("/live-api/qualified")).status === 501, "qualified off by default");
+  const seen = [];
+  ok((await get("/live-api/qualified", { LIVE_PROFILES: "1" }, async () => null)).status === 502, "qualified: RPC missing -> 502");
+  const rpc = async (fn, args) => { seen.push([fn, args]); return [
+    { id: 1254364, date: "2026-11-13", players: 1633, rows: [{ uid: 5, handle: "A", place: 1 }, { uid: 6, handle: "B", place: 33 }] },
+    { id: 1323660, date: "2026-12-18", players: 1516, rows: [{ uid: 9, handle: "C", place: 1 }, { uid: 5, handle: "A", place: 25 }] }]; };
+  const r = await get("/live-api/qualified?junk=1", { LIVE_PROFILES: "1" }, rpc), b = await r.json();
+  ok(r.status === 200 && seen[0][0] === "circuit_invites" && seen[0][1].p_events.some(e => e[0] === 1254364 && e[1] === 32 && e[2] === true), "qualified RPC args");
+  const A = b.players.find(p => p.uid === 5);
+  ok(A.invites.map(i => i.region).sort().join() === "eu,na,worlds", "a DLC winner is in for Worlds and the region; a second region adds: " + JSON.stringify(A));
+  ok(b.players.some(p => p.uid === null && p.handle === "Douham") && b.events.find(e => e.name === "DLC Nanjing").partial, "tracker-only winners stay name-only, marked partial");
+  ok(b.events.find(e => e.id === 943174).invites === 0, "an event with no results and no tracker winner shows none");
+  ok(seen[0][1].p_events.find(e => e[0] === 921312)[1] === 2 && seen[0][1].p_events.find(e => e[0] === 1007231)[1] === 2, "both finalists where the CCQ invited both");
+  await get("/live-api/qualified?junk=2", { LIVE_PROFILES: "1" }, rpc);
+  ok(seen.length === 1 && calls.length === 0, "junk params share the cache key, Play Hub untouched");
+}
 
 // An event: fetched once, then served from the edge cache.
 calls = [];

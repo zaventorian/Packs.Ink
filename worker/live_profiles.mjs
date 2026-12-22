@@ -3,6 +3,7 @@
 // publishable key); it is passed in so this module has no keys or fetch of its own.
 // Same output shapes as live/profiles_local.mjs.
 import { boardWins } from "../live/circuit.mjs";
+import { inviteQuery, buildQualified } from "../live/qualify.mjs";
 
 /** Profile for one RPH user id, or null when they have no competitive results. */
 export async function profile(uid, sbRpc) {
@@ -43,6 +44,13 @@ export async function find(q, sbRpc) {
   const d = await sbRpc("rph_find", { p_q: q });
   if (!d || !Array.isArray(d.players)) throw new Error("rph_find: no answer");
   return d;
+}
+
+/** Who earned a championship invite this season: rules + event list in live/qualify.mjs, finishers from supabase/221. */
+export async function qualified(sbRpc) {
+  const rows = await sbRpc("circuit_invites", { p_events: inviteQuery() });
+  if (!Array.isArray(rows)) throw new Error("circuit_invites");
+  return buildQualified(rows);
 }
 
 /** Circuit season from..to (ISO dates): leaders + events, see supabase/215_rph_season.sql. */
