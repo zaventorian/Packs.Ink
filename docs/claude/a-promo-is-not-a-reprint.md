@@ -45,4 +45,4 @@ promos"** now, not "Original print · Reprinted in…".
   **Verified a no-op across all 2,489 names on the day** — it closes the hole
   rather than changing today's answers.
 
-Guarded by `node scripts/test_reprints.mjs` (45 cases).
+Guarded by `node scripts/test_reprints.mjs` (46 cases).

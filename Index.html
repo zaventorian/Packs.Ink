@@ -2541,8 +2541,9 @@ const deckReprintNotes = (catalog, deckCards, cardById, ownedByCard) => {
     const own = (e) => (ownedByCard && ownedByCard.get(e.card_id)) || 0;
     // Booster printings only — a promo does not make a card a reprint, and
     // listing all 155 of them here buries the handful that are.
+    // (ids.size > 1: a base + Enchanted deck can borrow between its own two rows.)
     if(!spansTwoMainlineReleases(printings)
-      && !printings.some(e => !ids.has(e.card_id) && own(e) > 0)) continue;
+      && !printings.some(e => own(e) > 0 && (ids.size > 1 || !ids.has(e.card_id)))) continue;
     out.push({name, printings: printings.map(e => ({...e, inDeck: ids.has(e.card_id), owned: own(e)}))});
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

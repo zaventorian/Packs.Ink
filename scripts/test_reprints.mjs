@@ -255,6 +255,9 @@ const verdictFor = (rows, setId) => {
      [["Ariel", ["ariel_tfc=0", "ariel_promo=1"]]]);
   ok("...but owning only the printing the deck uses adds nothing",
      owning([{card_id: "ariel_tfc", quantity: 4}], {ariel_tfc: 4}), []);
+  ok("a deck running base AND Enchanted lists them: one can fill the other's slot",
+     owning([{card_id: "belle_witw", quantity: 2}, {card_id: "belle_ench", quantity: 2}], {belle_witw: 3}),
+     [["Belle", ["belle_witw=3", "belle_ench=0"]]]);
   ok("empty deck", deckReprintNotes(catalog, [], cardById), []);
   ok("no catalog", deckReprintNotes(null, [{card_id: "elsa_fab", quantity: 4}], cardById), []);
 }
