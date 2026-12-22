@@ -11,12 +11,14 @@
 //                                            &r=<round g> (pairings)  &p=<uid> (player card)
 //   /live?player=<uid>            a player profile (when /live-api/player is switched on)
 //   /live?v=season                the season hub: circuit leaderboard + events   &s=12m|<year>|all
+//   /live?v=qualified             who has a championship invite this season   &rg=<region>
 //   ...&follow=<uid>              share link: follows that player on open
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
 import { paperQueryFor } from "./paper.mjs";
 import { pickTournament, matchPlayers, pkDeckUrl } from "./pklists.mjs";
 import * as PS from "./profile_stats.mjs";
+import { REGIONS, RULES, regionName } from "./qualify.mjs";
 
 // ---------------------------------------------------------------------------------------
 // small helpers
@@ -544,7 +546,7 @@ function render(soft = false) {
   const navOff = () => { nav.classList.add("lv-hide"); document.body.classList.remove("lv-has-nav"); };
   if (q.get("player")) { stopPolling(); navOff(); return renderProfile(app, Number(q.get("player"))); }
   const id = Number(q.get("e"));
-  if (!id) { stopPolling(); EV.id = null; navOff(); return q.get("v") === "season" ? renderSeason(app, q) : renderHub(app, soft); }
+  if (!id) { stopPolling(); EV.id = null; navOff(); return q.get("v") === "season" ? renderSeason(app, q) : q.get("v") === "qualified" ? renderQualified(app, q) : renderHub(app, soft); }
   if (EV.id !== id) { navOff(); app.innerHTML = `<div class="lv-load">Loading event ${id}…</div>`; openEvent(id).then(() => startPolling()); return; }
   if (!EV.data) { app.innerHTML = EV.error ? eventError() : `<div class="lv-load">Loading event ${id}…</div>`; return; }
   renderEvent(app, q);
@@ -1946,6 +1948,7 @@ function renderProfile(app, uid) {
     <div class="lv-row" style="gap:16px;align-items:center;margin-top:10px">${av(player.handle, null, "xl")}
       <div style="min-width:0;flex:1"><h2 class="lv-ev-t">${esc(player.handle)}</h2>
         <div class="lv-ev-s">${esc([`${fmtN(events.length)} events on record`, S.all.first && `since ${fmtDate(S.all.first)}`, S.countries.slice(0, 4).map(c => c[0]).join(", ")].filter(Boolean).join(" · "))}</div>
+        ${invitePills(uid)}
         ${player.handles && player.handles.length > 1 ? `<div class="lv-sub">Also played as ${player.handles.slice(1, 6).map(h => esc(h.handle)).join(", ")}</div>` : ""}</div></div>
     <div class="lv-wk" style="margin-top:14px">
       <a class="${pv === "circuit" ? "on" : ""}" href="${href({ player: uid, pv: "circuit", vs: vsUid })}">Circuit · ${S.circuit.events}</a>
@@ -1985,7 +1988,7 @@ function renderProfile(app, uid) {
 // ---------------------------------------------------------------------------------------
 // season hub (/live?v=season): the "go back and analyse" view. Circuit events only (Worlds,
 // championships, DLCs, CCQs); /live-api/season for the window, /live-api/paper for the meta.
-const modeSwitch = on => `<nav class="lv-seg" aria-label="Live or season"><a href="${href({})}" class="${on === "live" ? "on" : ""}">Live</a><a href="${href({ v: "season" })}" class="${on === "season" ? "on" : ""}">Season</a></nav>`;
+const modeSwitch = on => `<nav class="lv-seg" aria-label="Live, season or qualified players"><a href="${href({})}" class="${on === "live" ? "on" : ""}">Live</a><a href="${href({ v: "season" })}" class="${on === "season" ? "on" : ""}">Season</a><a href="${href({ v: "qualified" })}" class="${on === "qualified" ? "on" : ""}">Qualified</a></nav>`;
 const SEASON = { data: new Map(), paper: null, sort: "rank", dir: 1, q: "", show: 50, evShow: 20 };
 // Top 8s and titles (what the board ranks by) sit beside the name, so a phone sees them unscrolled.
 const SEASON_COLS = [["rank", "#", 1], ["handle", "Player", 1], ["top8", "Top 8s", -1], ["wins", "Titles", -1], ["events", "Events", -1], ["w", "Record", -1], ["win_pct", "Win %", -1], ["best", "Best", 1], ["elo", "Elo", -1]];
@@ -2075,6 +2078,70 @@ function renderSeason(app, q) {
   const sq = $("#slQ"); if (sq) sq.addEventListener("input", () => { SEASON.q = sq.value; SEASON.show = 50; rerenderSoonFast(); });
   const sa = app.querySelector("[data-sshow]"); if (sa) sa.addEventListener("click", () => { SEASON.show = 1e6; rerender(); });
   const ea = app.querySelector("[data-evshow]"); if (ea) ea.addEventListener("click", () => { SEASON.evShow = 1e6; rerender(); });
+}
+
+// ---------------------------------------------------------------------------------------
+// qualified players (/live?v=qualified): who earned a championship invite this season. The event
+// list and the rules are live/qualify.mjs; /live-api/qualified adds the finishers.
+const QUAL = { data: null, q: "", show: 100, evShow: 15 };
+function qualLoad() {
+  if (QUAL.data) return QUAL.data;
+  QUAL.data = "loading";
+  const done = v => { QUAL.data = v; const q = Q(); if (q.get("player") || (q.get("v") === "qualified" && !q.get("e"))) rerender(); };
+  getJSON("/qualified").then(done).catch(e => done({ error: e.status === 501 ? "off" : "err" }));
+  return "loading";
+}
+// On a profile: one gold pill per region the player has an invite for, or nothing.
+function invitePills(uid) {
+  const d = qualLoad(), p = d.players && d.players.find(x => x.uid === uid);
+  if (!p) return "";
+  const by = new Map();
+  for (const i of p.invites) if (!by.has(i.region)) by.set(i.region, i);
+  return `<div class="lv-chips" style="margin-top:6px">${REGIONS.filter(([k]) => by.has(k)).map(([k, l]) =>
+    `<a class="lv-pill gold" style="text-decoration:none" href="${href({ v: "qualified", rg: k })}" title="Invite earned at ${esc(by.get(k).name)}">Qualified: ${esc(l)}</a>`).join("")}</div>`;
+}
+const ruleText = r => { const R = RULES[r]; return (R.cut === 1 ? "Winner" : `Top ${R.cut}${R.ties ? " plus ties on points" : ""}`) + (R.worlds ? " · winner to Worlds" : ""); };
+function renderQualified(app, q) {
+  const d = qualLoad();
+  const rg = REGIONS.some(([k]) => k === q.get("rg")) ? q.get("rg") : null;
+  const head = `${modeSwitch("qualified")}
+  <header class="lv-hero"><span class="lv-tag">2026-27 season</span>
+    <h2 class="lv-ev-t">Qualified players</h2>
+    <div class="lv-ev-s">Who has earned an invite to a regional championship or to Worlds, and where. Worked out from final standings, not an official list.</div>
+    ${d.players ? `<div class="lv-chips" style="margin-top:14px">${[[null, "All", d.players.length], ...REGIONS.map(([k, l]) => [k, l, d.counts[k]])].filter(c => c[2]).map(([k, l, n]) =>
+      `<a class="lv-b ${rg === k ? "on" : ""}" href="${href({ v: "qualified", rg: k })}" data-keep>${esc(l)} · ${fmtN(n)}</a>`).join("")}</div>` : ""}
+  </header>`;
+  if (!d.players) {
+    app.innerHTML = `${head}<section class="lv-card">${d === "loading" ? `<div class="lv-load">Loading the invites…</div>`
+      : `<div class="lv-empty">${d.error === "off" ? "Player histories aren't switched on yet, so there's no list." : "Couldn't load the list just now."}</div>`}</section>`;
+    return;
+  }
+  const sq = QUAL.q.trim().toLowerCase();
+  const rows = d.players.map(p => ({ ...p, inv: p.invites.filter(i => !rg || i.region === rg) })).filter(p => p.inv.length);
+  // Newest invite first (they come newest first), then by finish.
+  rows.sort((a, b) => (a.inv[0].date < b.inv[0].date ? 1 : a.inv[0].date > b.inv[0].date ? -1 : 0)
+    || a.inv[0].name.localeCompare(b.inv[0].name) || a.inv[0].place - b.inv[0].place);
+  const shown = rows.filter(p => !sq || String(p.handle || "").toLowerCase().includes(sq));
+  const vis = shown.slice(0, QUAL.show);
+  const invLine = (p, i) => `<div>${rg ? "" : `<span class="lv-pill ${i.region === "worlds" ? "gold" : ""}">${esc(regionName(i.region))}</span> `}${i.event_id
+    ? `<a href="${href({ e: i.event_id, p: p.uid })}">${esc(i.name)}</a>` : esc(i.name)} <span class="lv-sub">${i.place === 1 ? "won" : "#" + i.place} · ${esc(fmtDate(i.date))}</span></div>`;
+  const evs = d.events.filter(e => !rg || (rg === "worlds" ? RULES[e.rule].worlds : e.region === rg));
+  app.innerHTML = `${head}
+  <section class="lv-card"><h2>${esc(rg ? regionName(rg) : "All invites")}<span class="lv-hs">${fmtN(rows.length)} players · newest first</span></h2>
+    <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="qlQ" placeholder="Search a player" value="${esc(QUAL.q)}" aria-label="Search qualified players"></div>
+    <div class="lv-tw"><table class="lv-t"><thead><tr><th>Player</th><th>Invite earned at</th></tr></thead><tbody>${vis.map(p =>
+      `<tr><td class="lv-pl">${p.uid ? `<a href="${href({ player: p.uid })}"><b>${esc(p.handle || "Player " + p.uid)}</b></a>` : `<b>${esc(p.handle)}</b>`}</td><td style="white-space:normal">${p.inv.map(i => invLine(p, i)).join("")}</td></tr>`).join("")
+      || `<tr><td colspan="2" class="lv-empty">Nobody by that name on this list.</td></tr>`}</tbody></table></div>
+    ${shown.length > vis.length ? `<button class="lv-b" style="margin-top:12px" data-qshow="1">Show all ${fmtN(shown.length)}</button>` : ""}
+    <div class="lv-note">Unofficial. Invites earned, not seats: when someone earns a second invite it can pass down to another player, and that isn't tracked here. Rules and the winners without a profile link: <a href="${esc(d.source)}" target="_blank" rel="noopener">Lorcana Player's season tracker</a>. Events through ${esc(fmtDate(d.updated))}.</div></section>
+  <section class="lv-card"><h2>Events<span class="lv-hs">${fmtN(evs.length)} · newest first</span></h2>
+    <ul class="lv-list">${evs.slice(0, QUAL.evShow).map(e => { const body = `<span class="grow"><b>${esc(e.name)}</b><span class="lv-sub">${esc(fmtDate(e.date))} · ${esc(regionName(e.region))} · ${esc(ruleText(e.rule))}${e.players ? ` · ${fmtN(e.players)} players` : ""}</span></span>
+      <span class="lv-sub" style="text-align:right">${e.partial ? "winner only" : e.invites ? `${e.invites} ${e.invites === 1 ? "invite" : "invites"}` : "results pending"}</span>`;
+      return e.players ? `<li class="tap lv-evrow"><a href="${href({ e: e.id })}" style="display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;width:100%;min-width:0">${body}</a></li>` : `<li class="lv-evrow">${body}</li>`; }).join("")}</ul>
+    ${evs.length > QUAL.evShow ? `<button class="lv-b" style="margin-top:12px" data-qevshow="1">Show all ${evs.length}</button>` : ""}</section>`;
+  const inp = $("#qlQ"); inp.addEventListener("input", () => { QUAL.q = inp.value; QUAL.show = 100; rerenderSoonFast(); });
+  const a = app.querySelector("[data-qshow]"); if (a) a.addEventListener("click", () => { QUAL.show = 1e6; rerender(); });
+  const b = app.querySelector("[data-qevshow]"); if (b) b.addEventListener("click", () => { QUAL.evShow = 1e6; rerender(); });
 }
 
 // ---------------------------------------------------------------------------------------

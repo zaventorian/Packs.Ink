@@ -148,11 +148,12 @@ createServer(async (req, res) => {
   // 501 the way production does while the LIVE_PROFILES switch is off.
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
-  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
+  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/qualified" || url.pathname === "/live-api/players") {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
     if (!P.dbAvailable()) return send(501, { error: 501, why: "no local RPH database" });
+    if (url.pathname === "/live-api/qualified") return send(200, await P.qualified());
     if (url.pathname === "/live-api/season") {
       const sd = seasonDates(url.searchParams.get("from"), url.searchParams.get("to"));
       return sd ? send(200, await P.season(sd.from, sd.to)) : send(400, { error: 400 });

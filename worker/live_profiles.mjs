@@ -2,6 +2,7 @@
 // `sbRpc(fn, args)` is worker/index.js's helper (POST /rest/v1/rpc/<fn> with the
 // publishable key); it is passed in so this module has no keys or fetch of its own.
 // Same output shapes as live/profiles_local.mjs.
+import { inviteQuery, buildQualified } from "../live/qualify.mjs";
 
 /** Profile for one RPH user id, or null when they have no competitive results. */
 export async function profile(uid, sbRpc) {
@@ -28,6 +29,13 @@ export async function search(q, limit = 20, sbRpc) {
   return Array.isArray(rows)
     ? rows.map((r) => ({ uid: r.uid, handle: r.handle, events: r.events, last_seen: r.last_seen }))
     : [];
+}
+
+/** Who earned a championship invite this season: rules + event list in live/qualify.mjs, finishers from supabase/220. */
+export async function qualified(sbRpc) {
+  const rows = await sbRpc("circuit_invites", { p_events: inviteQuery() });
+  if (!Array.isArray(rows)) throw new Error("circuit_invites");
+  return buildQualified(rows);
 }
 
 /** Circuit season from..to (ISO dates): leaders + events, see supabase/215_rph_season.sql. */

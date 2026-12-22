@@ -64,6 +64,7 @@ const FILES = [
   "live/odds_worker.mjs",
   "live/paper.mjs",
   "live/profile_stats.mjs",
+  "live/qualify.mjs",
   "live/pklists.mjs",
   // Unlisted affiliate link page at /picks — noindex + robots-disallowed and
   // linked from nowhere, so it ships only because it must be reachable by

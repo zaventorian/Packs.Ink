@@ -9,9 +9,10 @@
 // Player profiles (/live-api/player/<uid>, /live-api/players?q=) read Supabase through
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
-// gates /live-api/season?from=&to= (the Season hub), cached an hour per (from, to).
+// gates /live-api/season?from=&to= (the Season hub), cached an hour per (from, to), and
+// /live-api/qualified (this season's championship invites), cached an hour.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h, season } from "./live_profiles.mjs";
+import { profile, search, h2h, season, qualified } from "./live_profiles.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
 import { pklistsRoute, loadPkLists } from "../live/pklists.mjs";
@@ -73,7 +74,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const kp = pklistsRoute(url.pathname, url.searchParams);
   const sm = url.pathname === "/live-api/season" ? seasonDates(url.searchParams.get("from"), url.searchParams.get("to")) : null;
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
-  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || sm || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || sm || url.pathname === "/live-api/qualified" || url.pathname === "/live-api/players" ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
@@ -121,11 +122,13 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
   }
-  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
+  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/qualified" || url.pathname === "/live-api/players") {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
       if (url.pathname === "/live-api/season") {
         res = reply(await season(canon.searchParams.get("from"), canon.searchParams.get("to"), sbRpc), 200, 3600);
+      } else if (url.pathname === "/live-api/qualified") {
+        res = reply(await qualified(sbRpc), 200, 3600);
       } else if (hm) {
         if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
         res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);
