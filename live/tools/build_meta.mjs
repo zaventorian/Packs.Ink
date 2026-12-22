@@ -7,27 +7,31 @@
 //
 //   node live/tools/build_meta.mjs                 # writes Duels/meta/rph_db/live_meta.json + a report
 //   node live/tools/build_meta.mjs --no-ladder     # events only
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as C from "../circuit.mjs";
 import { ARCHETYPES } from "../engine.mjs";
-import { normPair } from "../meta.mjs";
+import { CORE_SETS, normPair, setOn } from "../meta.mjs";
 import { circuitPath, dbPath, tierOf } from "../profiles_local.mjs";
 
-const SINCE = ARCHETYPES.since; // the current set's Core events, as on the Tournaments tab
 const MIN_KNOWN = 0.8, MIN_FIELD = 32;
 const WEEKS_SHOWN = 8, MU_WEEKS = 4;
 const RULES = JSON.parse(readFileSync(fileURLToPath(new URL("../profile_tier.json", import.meta.url)), "utf8"));
 export const metaPath = () => process.env.LIVE_META || join(dirname(dbPath()), "live_meta.json");
-const ladderPath = q => join(dirname(dbPath()), "..", "set14_ranked", q, `s14_ranked_${q}.db`);
+const ladderPath = (q, n) => join(dirname(dbPath()), "..", `set${n}_ranked`, q, `s${n}_ranked_${q}.db`);
 const must = (ok, msg) => { if (!ok) throw new Error("build_meta: " + msg); };
 
-export function buildEvents() {
+/** The newest set with a qualifying event, and those events: {set, events}. */
+export function buildSet() {
+  for (const s of [...CORE_SETS].reverse()) { const set = setOn(s.since), events = buildEvents(set.since, set.until); if (events.length) return { set, events }; }
+  throw new Error("build_meta: no events");
+}
+export function buildEvents(since, until = null) {
   const rph = new DatabaseSync(dbPath(), { readOnly: true }), cir = new DatabaseSync(circuitPath(), { readOnly: true });
   const out = [];
-  for (const e of rph.prepare(`select id,name,start,starting,n_regs,store_id,fmt from events where fetch_status='ok' and coalesce(is_test,0)=0 and start>=? order by start`).all(SINCE)) {
+  for (const e of rph.prepare(`select id,name,start,starting,n_regs,store_id,fmt from events where fetch_status='ok' and coalesce(is_test,0)=0 and start>=? and start<? order by start`).all(since, until || "2100")) {
     if (!/core/i.test(e.fmt || "") || RULES.test_store_ids.includes(e.store_id) || RULES.test_names.includes(e.name)) continue;
     const players = e.starting || e.n_regs || 0, ev = { id: e.id, name: e.name, date: String(e.start).slice(0, 10), players, tier: tierOf(e.name, players, e.id) };
     if (C.categoryOf(ev) !== "circuit") continue;
@@ -62,8 +66,8 @@ export function buildEvents() {
 }
 
 /** One duels.ink queue at one rank cut: pair shares and win rates by week, decks and matchups. */
-export function buildLadder(q, scope) {
-  const db = new DatabaseSync(ladderPath(q), { readOnly: true });
+export function buildLadder(q, scope, n) {
+  const db = new DatabaseSync(ladderPath(q, n), { readOnly: true });
   const { updated } = db.prepare("select max(updated_at) updated from scope_summary where scope=? and period='alltime'").get(scope);
   // A week's file stops on its last day, so only weeks that ended before the newest pull are whole.
   const weeks = db.prepare("select start_date s, end_date e from weeks where end_date<? order by s").all(updated.slice(0, 10)).slice(-WEEKS_SHOWN);
@@ -110,10 +114,13 @@ export function buildLadder(q, scope) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const events = buildEvents();
-  must(events.length, "no events");
-  const d = { v: 1, built: new Date().toISOString(), since: SINCE, events, ladder: null };
-  if (!process.argv.includes("--no-ladder")) d.ladder = Object.fromEntries(["bo3", "bo1"].flatMap(q => ["all", "lplus"].map(s => [`${q}-${s}`, buildLadder(q, s)])));
+  const { set, events } = buildSet();
+  const d = { v: 1, built: new Date().toISOString(), since: set.since, events, ladder: null };
+  console.log(`${set.name} (set ${set.n}), since ${set.since}`);
+  // Last set's ladder must not stand beside a new set's events: none until the new pull exists.
+  if (process.argv.includes("--no-ladder")) {}
+  else if (set.n > CORE_SETS[0].n && !existsSync(ladderPath("bo3", set.n))) console.log(`NO LADDER: ${ladderPath("bo3", set.n)} is missing`);
+  else d.ladder = Object.fromEntries(["bo3", "bo1"].flatMap(q => ["all", "lplus"].map(s => [`${q}-${s}`, buildLadder(q, s, set.n)])));
   const txt = JSON.stringify(d);
   must(!/handle|account|user_id/i.test(txt), "a player field got in");
   writeFileSync(metaPath(), txt);

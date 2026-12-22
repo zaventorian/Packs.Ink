@@ -7,6 +7,21 @@
 import { INKS } from "./rph.mjs";
 import { wilson } from "./engine.mjs";
 
+// Each set's Core window. The feed covers the newest set that has a qualifying event, so a new set
+// takes over by itself: until its first big event is in, the page still shows the last one, by name.
+// `since` = the first weekend counted (set 14: the weekend of its retail release; after that the
+// store release). Add the next set when its date is known: test_live_circuit fails while one is
+// missing or differs from Index.html. The deck NAMES (engine.mjs ARCHETYPES) are fitted by hand per set.
+export const CORE_SETS = [
+  { n: 14, name: "Hyperia City", since: "2026-10-25" },
+  { n: 15, name: "Into the Inkdark", since: "2027-02-05" },
+];
+/** The set in Core on a day: {n, name, since, until}; until = the next set's first day, or null. */
+export function setOn(day) {
+  const i = Math.max(0, CORE_SETS.findLastIndex(s => s.since <= String(day)));
+  return { ...CORE_SETS[i], until: (CORE_SETS[i + 1] || {}).since || null };
+}
+
 /** "steel-amber" -> "amber-steel"; null unless it is two different inks. */
 export function normPair(p) {
   const x = String(p || "").toLowerCase().split("-").filter(i => INKS.includes(i)).sort();

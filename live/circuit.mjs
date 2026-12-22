@@ -147,6 +147,13 @@ export function boardWins(d) {
     .sort((a, b) => b.score - a.score || b.wins - a.wins || b.top8 - a.top8 || a.uid - b.uid);
   return { ...d, leaders };
 }
+/** The board, best score first. Players on one score share its place (their rating orders them). */
+export function ranked(leaders) {
+  let at = 0;
+  return [...leaders].sort((a, b) => b.score - a.score || (b.elo ?? 0) - (a.elo ?? 0) || a.uid - b.uid).map((r, i, l) => ({ ...r, rank: (at = i && l[i - 1].score === r.score ? at : i + 1) }));
+}
+/** /live-api/board's short rows (supabase/224) as the leaders /standings gives. */
+export const boardRows = d => d.rows.map(([uid, handle, score, events, w, l, dr, place, ev, elo]) => ({ uid, handle, score, events, w, l, d: dr, elo, best: place ? { place, event_id: ev, players: d.fields[ev] } : null }));
 export const winnerOf = e => (isSwissOnly(e) ? null : (e.top || []).find(t => t.place === 1) || null);
 /** Big enough to lead a page: a tour stop, or 64 players. Store events never are. */
 export const isBig = e => e.players >= 64 || !!stopOf(e);

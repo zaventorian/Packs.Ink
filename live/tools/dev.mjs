@@ -3,7 +3,7 @@
 // page and the Discord poller can be tested without waiting for a real event).
 //
 //   node live/tools/dev.mjs                          # http://localhost:8790/live  (deep links: /live?e=<eventId>)
-//   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2] [--no-profiles]
+//   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2] [--no-profiles] [--no-board]
 //
 // Replay: the fixture's event is served under its real id. It starts at round 1 with nothing
 // reported and reports one table every --speed seconds (default 0.5), in the order RPH really
@@ -152,7 +152,7 @@ createServer(async (req, res) => {
   // 501 the way production does while the LIVE_PROFILES switch is off.
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
-  if (pm || hm || /^\/live-api\/(season|standings|players|find|qualified)$/.test(url.pathname)) {
+  if (pm || hm || /^\/live-api\/(season|standings|board|players|find|qualified)$/.test(url.pathname)) {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
@@ -163,6 +163,7 @@ createServer(async (req, res) => {
       return sd ? send(200, await P.season(sd.from, sd.to)) : send(400, { error: 400 });
     }
     if (url.pathname === "/live-api/standings") return seasonByN(url.searchParams.get("season")) ? send(200, boardWins(await P.standings(url.searchParams.get("season")))) : send(400, { error: 400 });
+    if (url.pathname === "/live-api/board") return args.includes("--no-board") ? send(502, { error: 502 }) : seasonByN(url.searchParams.get("season")) ? send(200, await P.board(url.searchParams.get("season"))) : send(400, { error: 400 });
     if (hm) return hm[1] === hm[2] ? send(404, { error: 404 }) : send(200, { v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await P.h2h(Number(hm[1]), Number(hm[2])) });
     if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
     const q = (url.searchParams.get("q") || "").trim();

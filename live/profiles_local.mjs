@@ -271,7 +271,14 @@ export async function season(from, to) {
 }
 
 /** One DLC season (SQL: circuit_standings, supabase/219): top 300 by their best five finishes, and its events. */
-export async function standings(n) {
+export async function standings(n) { const s = await seasonBoard(n); return { ...s, leaders: s.leaders.slice(0, 300) }; }
+/** The same season for every player, as short rows (SQL: circuit_board, supabase/224). */
+export async function board(n) {
+  const { season, leaders } = await seasonBoard(n), fields = {};
+  for (const r of leaders) if (r.best) fields[r.best.event_id] = r.best.players;
+  return { season, fields, rows: leaders.map((r) => [r.uid, r.handle, r.score, r.events, r.w, r.l, r.d, r.best && r.best.place, r.best && r.best.event_id, r.elo]).sort((a, b) => b[2] - a[2] || a[0] - b[0]) };
+}
+async function seasonBoard(n) {
   n = Number(n);
   const { events, byUid } = load();
   const inSeason = new Set([...events.values()].filter((e) => categoryOf(e) === "circuit" && seasonOf(e) === n).map((e) => e.id));
@@ -300,7 +307,7 @@ export async function standings(n) {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.players - a.players || b.id - a.id))
     .map((e) => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, players: e.players, city: e.city, state: e.state, country: e.country,
       top: (top.get(e.id) || []).sort((a, b) => a.place - b.place || a.uid - b.uid) }));
-  return { season: n, players: leaders.length, leaders: leaders.slice(0, 300), events: evs };
+  return { season: n, players: leaders.length, leaders, events: evs };
 }
 
 /** Players and events for the search box (SQL: rph_find, supabase/219). */

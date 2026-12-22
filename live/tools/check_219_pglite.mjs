@@ -1,7 +1,7 @@
-// Apply 213 + 219 on PGlite (Postgres in WASM), load EVERY profile event and result from the local
+// Apply 213 + 219 + 224 on PGlite (Postgres in WASM), load EVERY profile event and result from the local
 // archive, and diff against the page's own rules and live/profiles_local.mjs: rph_season and
-// rph_finish_score on every row, circuit_standings for both seasons, rph_find on a spread of
-// searches; then check anon can call them but not read the tables. Run before applying 219.
+// rph_finish_score on every row, circuit_standings and circuit_board (every player) for both seasons, rph_find on a spread of
+// searches; then check anon can call them but not read the tables. Run before applying either.
 //   node live/tools/check_219_pglite.mjs <folder with node_modules/@electric-sql/pglite>
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -47,9 +47,10 @@ const copy = (table, cols, rows) => db.query(`copy public.${table} (${cols}) fro
 await copy("rph_events", "id,name,start_date,store_name,city,state,country,players,tier", evs);
 await copy("rph_results", "event_id,uid,handle,w,l,d,place,pair,elo_before,elo_after", res);
 const sql = readFileSync(WT + "/supabase/219_rph_standings_and_find.sql", "utf8");
-await db.exec(sql); await db.exec(sql);
+const sql2 = readFileSync(WT + "/supabase/224_circuit_board.sql", "utf8");
+await db.exec(sql); await db.exec(sql); await db.exec(sql2); await db.exec(sql2);
 await db.exec("analyze");
-log(`loaded ${evs.length} events, ${res.length} results; 219 applied twice`);
+log(`loaded ${evs.length} events, ${res.length} results; 219 and 224 applied twice`);
 
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 const J = (o) => JSON.stringify(canon(JSON.parse(JSON.stringify(o))));
@@ -69,6 +70,9 @@ const board = async (n) => (await db.query("select public.circuit_standings($1) 
 for (const n of [3, 2]) {
   const want = await L.standings(n), t = Date.now(), got = await board(n), ms = Date.now() - t;
   diffRows(`season ${n} leaders (${ms} ms)`, got.leaders, want.leaders); diffRows(`season ${n} events`, got.events, want.events);
+  const wb = await L.board(n), t2 = Date.now(), gb = (await db.query("select public.circuit_board($1) s", [n])).rows[0].s;
+  diffRows(`season ${n} board (${Date.now() - t2} ms)`, gb.rows, wb.rows); if (J(gb.fields) !== J(wb.fields)) { fails++; console.log("DIFF board fields"); }
+  if (gb.rows.length !== want.players) { fails++; console.log("DIFF board length", gb.rows.length, want.players); }
   if (got.players !== want.players) { fails++; console.log("DIFF players", got.players, want.players); }
 }
 for (const q of ["justice", "ju", "RHS_", "50%", "o'b", "🦈", "tampa", "london main", "disney lorcana challenge", "2026-12", "zz_nobody", " kurt ", "a", "\\"]) {
@@ -78,9 +82,9 @@ for (const q of ["justice", "ju", "RHS_", "50%", "o'b", "🦈", "tampa", "london
 await db.exec("set role anon");
 let denied = false;
 try { await db.query("select count(*) from public.rph_results"); } catch { denied = true; }
-const a1 = await board(3), a2 = (await db.query("select public.rph_find('kurt') s")).rows[0].s;
+const a3 = (await db.query("select public.circuit_board(3) s")).rows[0].s, a1 = await board(3), a2 = (await db.query("select public.rph_find('kurt') s")).rows[0].s;
 await db.exec("reset role");
 if (!denied) { fails++; console.log("DIFF anon can read rph_results"); }
-if (!a1.leaders.length || !a2.players.length) { fails++; console.log("DIFF anon got nothing"); } else log("anon: both functions answer, tables denied");
-console.log(fails ? `${fails} difference(s)` : "219 on PGlite matches the local code");
+if (!a3.rows.length || !a1.leaders.length || !a2.players.length) { fails++; console.log("DIFF anon got nothing"); } else log("anon: the functions answer, tables denied");
+console.log(fails ? `${fails} difference(s)` : "219 and 224 on PGlite match the local code");
 process.exit(fails ? 1 : 0);

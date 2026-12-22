@@ -85,7 +85,7 @@ const rowKeys = name => new Set([handleKey(name), ...[...String(name || "").matc
 // The handle without its team prefix ("HLC_Naijul" -> "naijul"): players change teams, and some lists leave the tag off.
 const bareKey = name => handleKey(String(name || "").replace(/^\s*[a-z0-9&]{2,5}_+(?=.)/i, ""));
 // Does this player's finish agree with the row's? "Top 8" is a bracket, anything else an exact place.
-const placeFits = (p, r) => !!p.place && (p.place === r.rank || (/^top/i.test(r.place || "") && p.place <= r.rank));
+export const placeFits = (p, r) => !!p.place && (p.place === r.rank || (/^top/i.test(r.place || "") && p.place <= r.rank));
 
 /** Map of Play Hub uid -> Packs.Ink row, for players whose handle matches exactly one row. players: {uid, name, place}. Pure. */
 export function matchPlayers(players, rows) {

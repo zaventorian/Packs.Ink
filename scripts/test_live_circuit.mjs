@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as C from "../live/circuit.mjs";
-import { buildModel, undefeated } from "../live/engine.mjs";
+import { buildModel, undefeated, ARCHETYPES } from "../live/engine.mjs";
+import { CORE_SETS, setOn } from "../live/meta.mjs";
 import { calendarEventId } from "../live/qualify.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -76,6 +77,26 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   eq(id("dlc", "DLC Kobe", "2026-09-06"), null, "calendar: no Play Hub event, no link");
   eq(id("dlc", "DLC Tampa", "2027-12-18"), null, "calendar: same place, another year");
   eq(id("set", "DLC Tampa", "2026-12-18"), null, "calendar: a set release is not an event");
+}
+
+// The set the meta pages are about. The feed moves to a new set by itself, so the page's list has to
+// know it, on the same day the deck names and the site's release dates use.
+{
+  const site = readFileSync(root + "Index.html", "utf8"), block = site.slice(site.indexOf("const SET_RELEASE_DATES = {"));
+  const dates = new Map([...block.slice(0, block.indexOf("\n};")).matchAll(/^\s*"([^"]+)":\s*\{lgs:"([\d-]+)"/gm)].map(x => [x[1], x[2]]));
+  const last = CORE_SETS[CORE_SETS.length - 1];
+  eq(CORE_SETS.find(s => s.n === 14).since, ARCHETYPES.since, "Hyperia City starts where its deck names do");
+  eq(setOn(ARCHETYPES.since).until, ARCHETYPES.until, "and ends where they end");
+  eq([...dates].filter(([, d]) => d > last.since).map(x => x[0]), [], "a dated set is missing from CORE_SETS (live/meta.mjs)");
+  for (const s of CORE_SETS.slice(1)) if (dates.has(s.name)) eq(s.since, dates.get(s.name), `${s.name} starts on its store date`);
+  eq([setOn("2026-10-24").n, setOn("2027-02-04").n, setOn("2027-02-05").n], [14, 14, 15], "set on a day");
+}
+// Everyone's place: one score, one place; the short board rows say what the 300 say.
+{
+  const L = [{ uid: 1, score: 5, elo: 1500 }, { uid: 2, score: 9, elo: 1400 }, { uid: 3, score: 5, elo: 1600 }, { uid: 4, score: 1, elo: null }];
+  eq(C.ranked(L).map(r => [r.uid, r.rank]), [[2, 1], [3, 2], [1, 2], [4, 4]], "ties share a place");
+  eq(C.boardRows({ fields: { 7: 128 }, rows: [[9, "a", 7, 1, 8, 0, 1, 1, 7, 1700], [8, "b", 0, 1, 0, 3, 0, null, null, null]] }),
+    [{ uid: 9, handle: "a", score: 7, events: 1, w: 8, l: 0, d: 1, elo: 1700, best: { place: 1, event_id: 7, players: 128 } }, { uid: 8, handle: "b", score: 0, events: 1, w: 0, l: 3, d: 0, elo: null, best: null }], "board rows");
 }
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
