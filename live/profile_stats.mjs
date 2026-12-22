@@ -4,7 +4,7 @@
 //
 // Circuit = the events eLorcana rates (categoryOf in live/circuit.mjs); Other = everything else on
 // profiles (see live/profile_tier.json for which events those are).
-import { categoryOf } from "./circuit.mjs";
+import { categoryOf, isWin } from "./circuit.mjs";
 export const CIRCUIT = new Set(["worlds", "championship", "dlc", "ccq"]);
 export const TIER_LABEL = { worlds: "Worlds", championship: "Championship", dlc: "DLC", ccq: "CCQ", setchamp: "Set Championship", major: "Big event" };
 const TIER_ORDER = ["worlds", "championship", "dlc", "ccq", "setchamp", "major"];
@@ -25,7 +25,7 @@ export function sectionStats(events) {
     if (e.pair) {
       const k = decks.get(e.pair) || { pair: e.pair, events: 0, w: 0, l: 0, d: 0, top8: 0, wins: 0, best: null, last: e.date };
       k.events++; k.w += e.w || 0; k.l += e.l || 0; k.d += e.d || 0;
-      if (e.place > 0) { if (e.place <= 8) k.top8++; if (e.place === 1) k.wins++; if (!k.best || better(e, k.best)) k.best = e; }
+      if (e.place > 0) { if (e.place <= 8) k.top8++; if (isWin(e)) k.wins++; if (!k.best || better(e, k.best)) k.best = e; }
       decks.set(e.pair, k);
     }
     w += e.w || 0; l += e.l || 0; d += e.d || 0;
@@ -35,7 +35,7 @@ export function sectionStats(events) {
       placed++; shareSum += finishShare(e);
       if (e.place <= 8) { top8++; t.top8++; }
       if (e.place <= 32) top32++;
-      if (e.place === 1) { wins++; t.wins++; }
+      if (isWin(e)) { wins++; t.wins++; }
       if (!best || better(e, best)) best = e;
       if (!t.best || better(e, t.best)) t.best = e;
     }

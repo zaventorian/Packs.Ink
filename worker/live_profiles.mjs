@@ -2,6 +2,7 @@
 // `sbRpc(fn, args)` is worker/index.js's helper (POST /rest/v1/rpc/<fn> with the
 // publishable key); it is passed in so this module has no keys or fetch of its own.
 // Same output shapes as live/profiles_local.mjs.
+import { boardWins } from "../live/circuit.mjs";
 
 /** Profile for one RPH user id, or null when they have no competitive results. */
 export async function profile(uid, sbRpc) {
@@ -34,7 +35,7 @@ export async function search(q, limit = 20, sbRpc) {
 export async function standings(n, sbRpc) {
   const d = await sbRpc("circuit_standings", { p_season: n });
   if (!d || !Array.isArray(d.leaders)) throw new Error("circuit_standings: no answer");
-  return d;
+  return boardWins(d);
 }
 
 /** Players and events for the search box: {players: [...], events: [...]}. */

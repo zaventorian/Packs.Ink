@@ -8,6 +8,7 @@ import {
   PRODUCT_RELEASE_DATES, calTodayYmd, calAddDays, calRegionOf,
   scPostalCandidates, scNormalizePostal, scZippo, scRankPlaces,
 } from "./site.generated.js";
+import { isSwissOnlyTab } from "../../live/circuit.mjs";
 
 export const FIN_PRINTING = { N: "Normal", C: "Cold Foil", H: "Holofoil", F: "Foil" };
 export const RANGES = { "1m": { days: 30, label: "1M" }, "3m": { days: 90, label: "3M" },
@@ -265,7 +266,7 @@ export function buildMeta(rows, { sets, today }) {
     if (!p) pairs.set(key, p = { key, inks, n: 0, t4: 0, wins: 0 });
     p.n++; decks++;
     if (r.place_rank <= 4) p.t4++;
-    if (r.place_rank === 1) p.wins++;
+    if (r.place_rank === 1 && !isSwissOnlyTab(e.name, e.date)) p.wins++;
   }
   const breakdown = [...pairs.values()].sort((a, b) => b.n - a.n || b.wins - a.wins || (a.key < b.key ? -1 : 1));
 

@@ -12,6 +12,17 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v591: the hub (2026-12-21, built, not shipped)
+
+Four parts: **Home**, **Meta** (`?v=meta`), **Events** (`?v=events&s=N`: the tour, circuit events), **Players** (`?v=season&s=N`: standings), plus My page. An ink pair's own page is `?v=deck&k=amber-emerald`; every pair name in the section links to it (`deckLink`), and search finds it by ink, colour or deck name.
+
+- **Feed**: `node live/tools/build_meta.mjs` (local files only) writes `Duels/meta/rph_db/live_meta.json`; `python scripts/load_live_meta.py --commit` publishes it to `live_meta` (migration 223); the Worker serves it at `/live-api/meta`. The dev server reads the JSON. `live/meta.mjs` turns it into rows.
+- **Two sources, never one number.** `ev` = Core circuit events since `ARCHETYPES.since` with 80%+ of decks known, counted as `engine.metaTable` does (checked equal on both Main Event 2s). `ld` = duels.ink's last whole week (matchups: last 4), by queue and rank.
+- **duels.ink deck ids get re-issued**: only ids in its own `profiles` count, and the builder stops if a pair's decks add up to more than the pair.
+- **No feed, no harm**: 404 or an error hides every meta block and shows "What's winning now". `build_meta.mjs --no-ladder` drops duels.ink everywhere.
+- **Before publishing the ladder half**: duels.ink's robots.txt disallows `/api/` and names AI crawlers. Zaven decides whether we have its OK to republish.
+- A decklist opened from here is one history step (`deckJump` in Index.html), so Back returns here.
+
 ## v586: part of the site, not its own page (2026-12-21)
 
 Zaven's review of v585: "lots of data but no good way to use it". What changed, and the rules to keep:
@@ -20,7 +31,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **`live/circuit.mjs` is the one place that says what an event is.** Circuit = what eLorcana rates (Worlds, championships, DLCs, CCQs; not last chance qualifiers). Set Championships are their own category. Everything else is folded away. Also: season (DLC Season 2 or 3, never "last 12 months"), real place and title for tour stops (the Play Hub gives the ORGANISER's address), and the score. **Add each new DLC's event ids to `STOPS`** or it shows its Play Hub name and the organiser's city. No Season 1 data exists. ASSUMPTION: Worlds 2026 closes Season 2.
 - **Score, not Top 8 counts.** One finish = log2(players / place), doubled when everyone had to qualify; a season = the best five. Same rule in `supabase/219` and circuit.mjs; `live/tools/check_219_pglite.mjs <pglite folder>` diffs the two on every event and result (about 40 s). Run it after touching either.
 - **219 must be applied before the deploy**: `circuit_standings` (home + season) and `rph_find` (search box). Without them those parts show an error line.
-- **Two parts (v587, Zaven): Events and Players & Stats**, plus My page once "This is me" is set.
+- **Two parts (v587, Zaven; four since v591): Events and Players & Stats**, plus My page once "This is me" is set.
   - **Events** (`/live`): live tracking first and always there (the big events on now, 64+ players or a tour stop; else one line with what is next), the last major event with every main event's Top 8, recent CCQs, coming up. Store events sit behind a link (`?v=now`). No player tables here.
   - **Players & Stats** (`?v=season`): you, standings with what's winning beside them (above them on a phone), circuit events, the tour. Player pages belong to it.
 - **"Last major" and "recent CCQs" are rules in circuit.mjs** (`lastMajor`, `recentCcqs`, `ccqName`, `awaited`, `needsLastSeason`), shared with the homepage's Majors & CCQs panel (`HomeEventsPanel`). A stop that has begun but has no published Top 8 leads as "On this weekend" / "Just played" from `STOPS`, so **add a DLC to `STOPS` before it starts**. The homepage asks `/live-api/now` only on days the calendar has a DLC or CCQ.
@@ -31,7 +42,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **Season data expires** (`keep()` in app.mjs: 1 min for what's live, 30 for standings and profiles) and refreshes behind what is on screen. A round that fails to load shows a line and retries; it never passes as complete standings.
 - **China and Japan stops aren't on the Play Hub.** A finished stop with nothing there links to its Tournaments page when we have one (Nanjing), else says "No results here" (Kobe).
 - Phones: no `.lv-tw` table may scroll sideways except the matchup grid. Check with decklists loaded: junk lists with five or six inks once pushed Share and Win % off screen.
-- **No winner without a final.** `C.isSwissOnly` (this season's DLC Main Event 2, plus qualifiers listed by id in `SWISS_ONLY`): `winnerOf` is null there, so no page or home row names a winner. `hasResults` decides whether an event counts as played. A CCQ whose cut never reached the Play Hub is NOT Swiss-only: check its phases before adding an id. The Wins column and `rph_*` SQL still count place 1 there.
+- **No winner without a final.** `C.isSwissOnly` (this season's DLC Main Event 2, plus qualifiers listed by id in `SWISS_ONLY`): `winnerOf` is null there, so no page or home row names a winner. `hasResults` decides whether an event counts as played. A CCQ whose cut never reached the Play Hub is NOT Swiss-only: check its phases before adding an id. **Wins** follow the same list (`C.isWin`): profiles count in the page, and `C.boardWins` corrects the season board in the Worker, because `circuit_standings` (SQL) still counts every 1st. So a new id goes in `SWISS_ONLY` only, never in SQL. Ink-pair Wins (`paper.mjs`, the bot's `/meta`) go by the Tournaments tab's name, `C.isSwissOnlyTab`.
 - **Best Ofs** (`bestCard`) sit on every event overview: the top finisher on each ink pair by FINAL place (Zaven, 12/21; `E.bestOfPairs` too, and the bot's final post lists them; its mid-event alerts pass one round's standings). Meta's "Best" column uses the same order (`metaTable` ranks by `finalOrder`).
 - **Archetypes or ink pairs** is one choice (`STATE.by`, remembered). It needs 95% of the published lists loaded and lists for half the field (`deckCover`); with fewer, the Cards tab says "21 of 383" and drops its win rates; one opened list used to turn everyone else into "other". Finished events load their lists quietly by themselves, also where nobody revealed ink pairs (Ghent). Amber/Emerald names are Zaven's: Songs = Circle of Life, Yelinor = Elinor, Aggro Songs.
 - **Lists belong to Packs.Ink.** `LiveView` passes `site` to `mount`: `find` (names to catalog cards, by `parseDeckText`), `openCard` (CardDetailModal over the player card), `save` (My Decks, encrypted; a line that didn't match is named, never dropped quietly), `lists` (`pk:<deck id>`: lists our Tournaments page holds when the Play Hub hides them, e.g. Tampa ME2's 21).

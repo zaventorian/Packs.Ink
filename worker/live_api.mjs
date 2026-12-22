@@ -10,6 +10,7 @@
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
 // gates /live-api/standings?season=N (one DLC season) and /live-api/find?q= (players + events).
+// /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve } from "../live/rph.mjs";
 import { profile, search, h2h, season, standings, find } from "./live_profiles.mjs";
@@ -67,6 +68,7 @@ function toClient(res) {
 const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
+const isMeta = p => p === "/live-api/meta";
 const isDb = p => /^\/live-api\/(season|standings|players|find)$/.test(p);
 
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
@@ -83,7 +85,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
   const sn = url.pathname === "/live-api/standings" ? seasonByN(url.searchParams.get("season")) : null;
   if (url.pathname === "/live-api/standings" && !sn) return toClient(reply({ error: 400 }, 400, 300));
-  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || isMeta(url.pathname) || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
@@ -128,6 +130,14 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
   if (r && r.kind === "pklists") {
     try {
       return reply(await loadPkLists(r, sbGet), 200, 3600, STALE_OK.pklists);
+    } catch {
+      return reply({ error: 502 }, 502, 0);
+    }
+  }
+  if (isMeta(url.pathname)) {
+    try {
+      const rows = await sbGet("live_meta?select=data&id=eq.1");
+      return rows.length ? reply(rows[0].data, 200, 3600, 86400) : reply({ error: 404 }, 404, 600);
     } catch {
       return reply({ error: 502 }, 502, 0);
     }

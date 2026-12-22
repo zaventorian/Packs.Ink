@@ -55,6 +55,12 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   const top = [{ place: 1, handle: "A" }];
   eq([1325863, 1254365, 427780, 1323660].map(id => !!C.winnerOf(ev(id, "dlc", "2026-12-19", { top }))), [false, false, true, true], "no winner where the Swiss decides it");
   eq(C.lastMajor([ev(1325863, "dlc", "2026-12-19", { top })]).mains.length, 1, "a Swiss-only main event is still a result");
+  // Nobody won those, so their 1sts aren't wins either: not on the season board, not on a profile.
+  const lead = (uid, wins, top8 = 1) => ({ uid, score: 12.6, wins, top8 }), board = C.boardWins({ season: 3, leaders: [lead(1, 1), lead(2, 1), lead(3, 2), lead(4, 0, 2)],
+    events: [ev(1325863, "dlc", "2026-12-19", { top: [{ uid: 1, place: 1 }, { uid: 2, place: 2 }] }), ev(1323660, "dlc", "2026-12-18", { top: [{ uid: 2, place: 1 }] }), ev(1250386, "ccq", "2026-11-13", { top: [{ uid: 3, place: 1 }] })] });
+  eq(board.leaders.map(r => [r.uid, r.wins]), [[2, 1], [3, 1], [4, 0], [1, 0]], "season board: wins without a final don't count, ties re-ranked");
+  eq([1325863, 1254365, 1250386, 427780, 1323660].map(id => C.isWin({ id, place: 1 })), [false, false, false, true, true], "isWin");
+  eq([["DLC London 2026 - Main Event 2", "2026-11-14"], ["DLC Tampa 2026 - Main Event 1", "2026-12-18"], ["DLC Ghent - Main Event 2", "2026-03-07"]].map(a => C.isSwissOnlyTab(...a)), [true, false, false], "the Tournaments tab's own Main Event 2s");
   const name = (n, x = {}) => C.ccqName(ev(1, "ccq", "2026-10-01", { name: n, ...x }));
   eq([name("Sat - 1pm - Challenege Championship Qualifier"), name("Once Upon a CCQ at Last Stand"), name("The Collector Store - $5000 Challenge Championship Qualifier"), name("x", { city: "Utrecht", country: "NL" }), C.ccqName(q)],
     ["USA", "Once Upon a CCQ at Last Stand", "The Collector Store", "Utrecht, Netherlands", "DLC Tampa"], "short CCQ names");

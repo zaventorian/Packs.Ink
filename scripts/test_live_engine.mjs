@@ -234,6 +234,8 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(ae.top8 === 8 && Math.abs(ae.share - 0.5) < 1e-9 && ss.wins === 1 && ae.wins === 1, "paper Top 8 share and wins");
   ok(Math.abs(ae.trend - (2 / 8 - 6 / 8)) < 1e-9, `paper trend: ${ae.trend}`);
   ok(Math.abs(ss.conv - (6 / 8) / (20 / 40)) < 1e-9 && Math.abs(ae.conv - (2 / 8) / (20 / 40)) < 1e-9, "paper conversion from the full field only");
+  const nw = paperMeta([{ ...R("e", "2026-11-14", 345, 1, AE), tournament_name: "DLC London 2026 - Main Event 2" }], { before: "2026-12-18", weeks: 6 });
+  ok(nw.top8 === 1 && nw.wins === 0 && nw.pairs[0].wins === 0, "paper: 1st in a Swiss-only main event is a Top 8, not a win");
   ok(paperRoute("/live-api/paper", new URLSearchParams("f=core&before=2026-12-18")).f === "core", "paper route");
   for (const q of ["f=sealed&before=2026-12-18", "f=core&before=2026-13-45", "f=core&before=x", "f=core"]) ok(paperRoute("/live-api/paper", new URLSearchParams(q)) === null, `paper route refuses ${q}`);
   ok(paperQueryFor({ format: "Core Constructed", start: "2026-12-18T15:00:00Z" }).before === "2026-12-18" && paperQueryFor({ format: "Sealed", start: "2026-12-18" }) === null, "paper query from the event");

@@ -18,7 +18,7 @@ import { route, serve } from "../rph.mjs";
 import { paperRoute, loadPaper } from "../paper.mjs";
 import { pklistsRoute, loadPkLists } from "../pklists.mjs";
 import { seasonDates } from "../profile_stats.mjs";
-import { seasonByN } from "../circuit.mjs";
+import { boardWins, seasonByN } from "../circuit.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -161,13 +161,19 @@ createServer(async (req, res) => {
       const sd = seasonDates(url.searchParams.get("from"), url.searchParams.get("to"));
       return sd ? send(200, await P.season(sd.from, sd.to)) : send(400, { error: 400 });
     }
-    if (url.pathname === "/live-api/standings") return seasonByN(url.searchParams.get("season")) ? send(200, await P.standings(url.searchParams.get("season"))) : send(400, { error: 400 });
+    if (url.pathname === "/live-api/standings") return seasonByN(url.searchParams.get("season")) ? send(200, boardWins(await P.standings(url.searchParams.get("season")))) : send(400, { error: 400 });
     if (hm) return hm[1] === hm[2] ? send(404, { error: 404 }) : send(200, { v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await P.h2h(Number(hm[1]), Number(hm[2])) });
     if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
     const q = (url.searchParams.get("q") || "").trim();
     if (q.length < 2 || q.length > 40) return send(400, { error: 400 });
     if (url.pathname === "/live-api/find") return send(200, { v: 1, q, ...(await P.find(q)) });
     return send(200, { v: 1, q, players: await P.search(q, 20) });
+  }
+  // The meta feed as build_meta.mjs last wrote it (production reads it from Supabase).
+  if (url.pathname === "/live-api/meta") {
+    const { metaPath } = await import("./build_meta.mjs"), have = existsSync(metaPath()) && !args.includes("--no-meta");
+    res.writeHead(have ? 200 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(have ? readFileSync(metaPath()) : '{"error":404}');
   }
   // Paper meta: Packs.Ink's own tournament results, read with the site's public key.
   const pp = paperRoute(url.pathname, url.searchParams);
