@@ -76,7 +76,7 @@ node scripts/build_dist.mjs && npx wrangler@4 deploy
 - **Sealed catalog**: `scripts/load_sealed_products.py`.
 - **MCP**: Supabase, Sentry and Gmail are **claude.ai account connectors** (claude.ai → Customize → Connectors), so they reach desktop, cloud and phone sessions alike — direct DB query/mutation access without paste-back. **There is no project `.mcp.json`**: its `supabase` and `netlify` entries and a local-scope `sentry` were removed 2026-09-27. The CLI copies' sign-ins had lapsed, so every session opened with "need authorizing" (and signed in, they'd double every tool); Netlify never had a token and stopped building the site 2026-09-05. Don't re-add them — git history has the old file. ⚠ `claude mcp list` does not show the connectors even with the app's environment stripped, so their absence there proves nothing; per the docs a terminal session on the claude.ai login lists them under `/mcp`.
 
-## Events & Players (`/live`, under Decks)
+## Competitive (`/live`, its own big nav button): events, meta, players, live tracking
 
 Full notes: `docs/claude/live-events.md` (how to test with the replay dev server, ship steps, decisions).
 Profiles refresh / 213 privacy / loader prune: `docs/claude/live-data-pipeline.md`. Read before changing it.

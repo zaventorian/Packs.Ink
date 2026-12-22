@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="30", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="31", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=586">
+<link rel="stylesheet" href="styles.css?v=587">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -2127,7 +2127,7 @@ const COLLECTION_SECTION_TABS = {
 const VIEW_SHARE_LABELS = {
   home: "the home page", screener: "the Screener", history: "Price Graphing",
   market: "Analytics", cards: "Cards", collection: "your Collection",
-  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Events & Players",
+  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Competitive",
   calendar: "the Lorcana Calendar", gear: "Lorcana on Amazon", news: "News",
 };
 // ⚠ Declared HERE, beside the label that reads it, rather than next to
@@ -3501,6 +3501,8 @@ const NAV_ICONS = {
     <rect x="6"  y="13" width="3" height="6" rx="0.4"/>
     <rect x="11" y="9"  width="3" height="10" rx="0.4"/>
     <rect x="16" y="5"  width="3" height="14" rx="0.4"/>`),
+  // Competitive (/live) — a trophy, the site's own `trophy` glyph
+  live: _navSvg(html`<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`),
   // ? help — question mark in a circle (paired with the icon tabs)
   calendar:  _navSvg(html`<rect x="3.4" y="5" width="17.2" height="15.6" rx="2.4"/><path d="M3.4 9.6h17.2"/><path d="M8 3v3.6"/><path d="M16 3v3.6"/><path d="M7.6 13.4h2"/><path d="M11 13.4h2"/><path d="M14.4 13.4h2"/><path d="M7.6 16.8h2"/><path d="M11 16.8h2"/>`),
   faq: _navSvg(html`
@@ -47518,7 +47520,10 @@ const HOME_PANELS = [
   // countdown, a subtitle AND a title, and at 240px every one of them ellipsed.
   {key:"tools",       label:"Analytics toolbox",    col:"left"},
   {key:"setEv",       label:"Set EV",               col:"left"},
-  // "What's coming for the game", and FIRST in the right rail on purpose: a
+  // On now, the last major event and the newest CCQ winners; its title opens /live.
+  // Above the calendar: what just happened, then what is coming.
+  {key:"events",      label:"Majors & CCQs",        col:"right"},
+  // "What's coming for the game", and high in the right rail on purpose: a
   // dated list of what is about to happen is the thing you scan a home page
   // for. Its position here is what orders it for a browser with no stored
   // layout (defaultHomeLayout keeps this order); an existing browser is moved
@@ -47592,13 +47597,13 @@ const HOME_PANEL_LABELS = Object.fromEntries(HOME_PANELS.map(p => [p.key, p.labe
 // every width instead of only above 1100px.
 // ⚠ Keep this on ONE line — scripts/test_share_links.mjs extracts it with a
 // single-line grab, and splitting it truncated the const to a syntax error.
-const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
+const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "events" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
 // Panels whose title goes to their own section at EVERY width, because the
 // pop-out would show the same thing the panel already shows. News joined it
 // 2026-12-21 (Zaven: "if you click the News link, it should have a news page,
 // not just a pop out"): /news has every story, search and tags; the pop-out
 // only re-showed the few tiles. /?panel=news links still open the pop-out.
-const HOME_ALWAYS_SECTION = new Set(["calendar", "news"]);
+const HOME_ALWAYS_SECTION = new Set(["calendar", "news", "events"]);
 // A panel's TITLE is a link, and `panelNav` (see HomeView) decides where to.
 // Where the box summarises a section of the site, that is where it goes —
 // Tournament Results to Decks · Tournaments — because on a wide home page the
@@ -47656,6 +47661,9 @@ const HOME_RAIL_SWAP_TO_LEFT = ["tools", "setEv"];
 // the one place it was specifically asked not to be. Seat it directly after the
 // calendar. Stamped rather than coerced, so moving it afterwards sticks.
 const HOME_LAYOUT_REVEALS_KEY = "packsink:homeLayoutReveals";
+// One-shot stamp for the events panel (2026-12-21), same reason: seat it directly
+// above the calendar, wherever the calendar is.
+const HOME_LAYOUT_EVENTS_KEY = "packsink:homeLayoutEvents";
 // Movers-banner ordering (edit mode ▲▼). null = the built-in order, where
 // the newest-set banner floats top during release week and bottom after; a
 // stored order is explicit and retires that heuristic.
@@ -48991,6 +48999,67 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
     <button class="home-tourney-more" tabIndex=${-1} aria-hidden="true"
       onClick=${() => { const el = listRef.current; if(el) el.scrollBy({top: Math.round(el.clientHeight * 0.75), behavior: "smooth"}); }}>⌄</button>
     </div>`}
+  </aside>`;
+};
+
+// Big events on now, the last major and the newest CCQs, from the same data and the same
+// naming rules as /live (live/circuit.mjs, fetched with the panel). ⚠ /live-api/now walks many
+// Play Hub pages, so it is only asked for on days the calendar has a DLC or a CCQ.
+const HomeEventsPanel = ({panelNav, openView}) => {
+  const [d, setD] = useState(null);  // {C, major, ccqs}
+  const [live, setLive] = useState([]);
+  useEffect(() => {
+    let off = false;
+    const CACHE_KEY = "packsink:home:events:v1", day = calTodayYmd();
+    const getJson = async (p) => { const r = await fetch("/live-api" + p); if(!r.ok) throw new Error(String(r.status)); return r.json(); };
+    (async () => {
+      const C = await import("/live/circuit.mjs");
+      const show = (v) => { if(!off && v && v.major) setD({C, ...v}); };
+      const cached = readJsonCache(CACHE_KEY, 60 * 60 * 1000);
+      if(cached) show(cached.data);
+      if(!cached || cached.stale){
+        const n = C.seasonNow(day);
+        let evs = (await getJson("/standings?season=" + n)).events;
+        if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
+        const v = {major: C.lastMajor(evs), ccqs: C.recentCcqs(evs).slice(0, 4)};
+        writeJsonCache(CACHE_KEY, v);
+        show(v);
+      }
+    })().catch(() => {});
+    (async () => {
+      const from = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), yday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      const {data} = await sbClient.from("calendar_events").select("starts_on,ends_on")
+        .eq("confirmed", true).in("kind", ["dlc", "ccq"]).gte("starts_on", from).lte("starts_on", day);
+      if(!(data || []).some(e => (e.ends_on || e.starts_on) >= yday)) return;
+      const C = await import("/live/circuit.mjs");
+      const now = await getJson("/now");
+      if(!off) setLive(now.events.filter(C.isBig).slice(0, 3).map(e => ({...e, full: C.titleOf(e).full})));
+    })().catch(() => {});
+    return () => { off = true; };
+  }, []);
+  if(!d && !live.length) return null;
+  const link = (id) => ({href: "/live?e=" + id, onClick: navHandler(() => {
+    try { window.history.pushState({}, "", "/live?e=" + id); } catch {}
+    openView && openView("live");
+  })});
+  const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString(SITE_LANG, {month: "short", day: "numeric", timeZone: "UTC"});
+  const won = (w) => html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
+    ? html`<img src=${inkPairIcon(w.pair.split("-")) || INK_ICONS[w.pair.charAt(0).toUpperCase() + w.pair.slice(1)]} alt=${w.pair}/>` : null}</span>`;
+  return html`<aside class="home-feed hev">
+    ${homePanelTitle({cls: "home-feed-title home-feed-title--chase", label: "Majors & CCQs", panelKey: "events", panelNav})}
+    ${live.length > 0 && html`<div class="hev-live"><div class="hev-h"><span class="hev-dot"></span>${_t("On now")}</div>
+      ${live.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}><span class="hev-name">${e.full}</span><span class="muted">${_t("{n} players", {n: e.players.toLocaleString(SITE_LANG)})}</span></a>`)}</div>`}
+    ${d && html`<div class="hev-major">
+      <div class="hev-name hev-big">${d.major.name}</div>
+      <div class="muted">${[d.major.from === d.major.to ? day(d.major.from) : day(d.major.from) + " – " + day(d.major.to), d.major.where].filter(Boolean).join(" · ")}</div>
+      ${d.major.mains.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
+        <span class="hev-name">${d.C.titleOf(e).title}<span class="muted">${_t("{n} players", {n: e.players.toLocaleString(SITE_LANG)})}</span></span>${won(d.C.winnerOf(e))}</a>`)}
+    </div>`}
+    ${d && d.ccqs.length > 0 && html`<div><div class="hev-h">${_t("Recent CCQs")}</div>
+      ${d.ccqs.map(e => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
+        <span class="hev-name">${d.C.ccqName(e)}<span class="muted">${day(e.date)}</span></span>${won(d.C.winnerOf(e))}</a>`)}
+    </div>`}
+    <a class="hev-all" href="/live" onClick=${navHandler(() => openView && openView("live"))}>${_t("All events, players and standings")} ›</a>
   </aside>`;
 };
 
@@ -56995,6 +57064,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
                                  cta: "Open the calendar"},
     news:        openView && {href: "/news", go: () => openView("news"),
                                  cta: "See all news"},
+    events:      openView && {href: "/live", go: () => openView("live"),
+                                 cta: "See every event and player"},
   };
   const panelCta = Object.fromEntries(Object.entries(panelDest)
     .map(([k, d]) => [k, d ? {label: d.cta, go: d.go} : null]));
@@ -57047,6 +57118,7 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         panelNav=${panelTitleNav}/>`;
       case "tools":      return html`<${HomeToolboxPanel} key="tools" onOpenTool=${openAnalyticsTool}
         panelNav=${panelTitleNav}/>`;
+      case "events":     return html`<${HomeEventsPanel} key="events" panelNav=${panelTitleNav} openView=${openView}/>`;
       case "calendar":   return html`<${CalendarPanel} key="calendar" user=${user}
         panelNav=${panelTitleNav} onFindEvents=${openEventFinder} finderOpen=${finderOpen}
         sealedPrices=${sealedPrices}/>`;
@@ -62306,7 +62378,6 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         onClick=${navHandler(()=>setDeckSection(k))}>
         ${_t(l)}${n>0?html` <span class="deck-section-tab-count">${n}</span>`:""}
       </a>`)}
-      <a class="deck-section-tab" href="/live" onClick=${navHandler(()=>openView && openView("live"))}>${_t("Events & Players")}</a>
       ${deckSection==="yours" && html`<button class="active" onClick=${createDeck} disabled=${creatingDeck}
         style=${{marginLeft:"auto",padding:"7px 14px",fontSize:13}}>${_t(creatingDeck ? "Creating…" : "+ New Deck")}</button>`}
       ${err && html`<span style=${{color:"var(--red)",fontSize:12,marginLeft:"auto"}}>${err}</span>`}
@@ -65634,7 +65705,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
 const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q"];
-function LiveView({user, openDecksSectionTab, nonce}){
+function LiveView({user, nonce}){
   const ref = useRef(null);
   const app = useRef(null);
   const [failed, setFailed] = useState(false);
@@ -65648,19 +65719,13 @@ function LiveView({user, openDecksSectionTab, nonce}){
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
   useEffect(() => { if(app.current) app.current.setUser(user || null); }, [user]);
-  // A click on the tab or the nav chip while already here goes to the front page.
+  // A click on the nav button while already here goes to the front page.
   const seen = useRef(nonce);
   useEffect(() => {
     if(seen.current !== nonce && app.current) app.current.home();
     seen.current = nonce;
   }, [nonce]);
   return html`<div>
-    <div class="deck-section-tabs">
-      ${DECK_SECTION_KEYS.map(k => html`<a key=${k} class="deck-section-tab"
-        href=${"/decks?s=" + k} onClick=${navHandler(()=>openDecksSectionTab(k))}>${_t(DECK_SECTION_LABELS[k])}</a>`)}
-      <a class="deck-section-tab active" href="/live"
-        onClick=${navHandler(()=>app.current && app.current.home())}>${_t("Events & Players")}</a>
-    </div>
     ${failed && html`<div class="boot-error">
       <h2 class="title-font">${_t("This page didn't load")}</h2>
       <p class="muted">${_t("Check your connection and try again.")}</p>
@@ -65689,7 +65754,7 @@ const VIEW_PATHS = {
   gear:       "/gear",
   news:       "/news",
   calendar:   "/calendar",
-  live:       "/live",  // events, players and seasons; sits in the Decks tab strip
+  live:       "/live",  // events, players and seasons: the big nav button
   elo:        "/elo",   // hidden — Chicagoland Lorcana Elo leaderboard (no nav entry)
 };
 // Analytics sub-tabs normally live at /analytics?a=<sub>. These own a path
@@ -66321,9 +66386,6 @@ function App(){
     setView(v);
     setTabClickNonce(n => n + 1);
   }, []);
-  // The Decks strip spans two views: its five sections live in DecksView, its last
-  // tab is /live. Coming back from there lands on the section that was clicked.
-  const openDecksSectionTab = useCallback((k) => { setIncomingDeckSection(k); setView("decks"); }, []);
   // Read-only collection viewer state. When `viewedCollectionId` is set
   // we're looking at someone else's collection via ?collection=<uuid>.
   // `viewedCollectionToken` carries the optional unlisted-link token.
@@ -67283,7 +67345,7 @@ function App(){
   // deliberate re-pick of Top afterwards survives the next load.
   const [homeLayout, setHomeLayout] = useState(() => {
     let fixNews = false, hoistTools = false, onShortcuts = false, hoistCal = false, swapRails = false,
-        seatReveals = false;
+        seatReveals = false, seatEvents = false;
     try {
       fixNews = !localStorage.getItem(HOME_LAYOUT_NEWS_FIX_KEY);
       if(fixNews) localStorage.setItem(HOME_LAYOUT_NEWS_FIX_KEY, "1");
@@ -67297,6 +67359,8 @@ function App(){
       if(swapRails) localStorage.setItem(HOME_LAYOUT_RAIL_SWAP_KEY, "1");
       seatReveals = !localStorage.getItem(HOME_LAYOUT_REVEALS_KEY);
       if(seatReveals) localStorage.setItem(HOME_LAYOUT_REVEALS_KEY, "1");
+      seatEvents = !localStorage.getItem(HOME_LAYOUT_EVENTS_KEY);
+      if(seatEvents) localStorage.setItem(HOME_LAYOUT_EVENTS_KEY, "1");
     } catch {}
     try {
       const stored = localStorage.getItem(HOME_LAYOUT_KEY);
@@ -67372,6 +67436,12 @@ function App(){
             const at = list.findIndex(p => p.key === "calendar");
             list.splice(at + 1, 0, {...rev, col: list[at].col});
           }
+        }
+        if(seatEvents){
+          const ev = list.find(p => p.key === "events");
+          list = list.filter(p => p.key !== "events");
+          const at = list.findIndex(p => p.key === "calendar");
+          list.splice(at, 0, {...ev, col: list[at].col});
         }
         return list;
       }
@@ -69302,7 +69372,7 @@ function App(){
       <span class="nav-tab-icon">${NAV_ICONS.scan}<span class="nav-tab-beta" aria-hidden="true">${_t("BETA")}</span></span>
       <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
-    return html`<a key=${v} class=${"nav-tab"+(view===v||(v==="decks"&&view==="live")?" active":"")}
+    return html`<a key=${v} class=${"nav-tab"+(view===v?" active":"")}
       href=${VIEW_PATHS[v] || "/"}
       onClick=${navHandler(()=>onTabClick(v))}
       title=${_t(l)}>
@@ -69310,6 +69380,17 @@ function App(){
       <span class="nav-tab-label">${_t(short || l)}</span>
     </a>`;
   };
+
+  // The big button: /live is a section of its own size, not a ninth chip. Beside the
+  // two rows it is as tall as both. A phone's rows have 19px to spare (see TABS_BOTTOM),
+  // so there it is a full-width bar under the nav, outside the sticky part, and on /live
+  // itself the page's own two big tabs take its place.
+  const liveAsBar = useMaxWidth(860);
+  const liveNav = html`<a class=${"nav-live"+(liveAsBar?" nav-live--bar":"")+(view==="live"?" active":"")}
+    href="/live" onClick=${navHandler(()=>onTabClick("live"))}>
+    <span class="nav-live-icon">${NAV_ICONS.live}</span>
+    <span class="nav-live-text"><b>${_t("Competitive")}</b><span>${_t("Events, meta & players")}</span></span>
+  </a>`;
 
   // Render the app shell immediately. Empty views just render blank tables
   // while data is in flight; cache hits make this instantaneous after the
@@ -69375,6 +69456,7 @@ function App(){
         <div class="tabs-row">${TABS_BOTTOM.map(renderTab)}</div>
         ${err && !bootFailed && html`<span style=${{fontSize:11,color:"var(--red)",marginLeft:8,alignSelf:"center"}}>${err} <button onClick=${()=>loadFromSupabase({force:true})} style=${{fontSize:11,padding:"2px 8px",marginLeft:6}}>${_t("retry")}</button></span>`}
       </div>
+      ${!liveAsBar && liveNav}
       ${/* The reveal reel rides the empty middle of the nav — the slack between
             the tab grid and the right cluster, which on a wide desktop is ~900px
             of nothing. It is DESKTOP ONLY (hidden under 1100px in styles.css):
@@ -69619,6 +69701,7 @@ function App(){
         </div>
       </div>
     </div>
+    ${liveAsBar && view !== "live" && liveNav}
     ${installHelpOpen && html`<${InstallHelpModal}
       installEvent=${installEvent}
       clearInstallEvent=${()=>setInstallEvent(null)}
@@ -69786,7 +69869,7 @@ function App(){
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
       onSignIn=${signIn} theme=${theme} openView=${openView}/>`}
-    ${view==="live"&&html`<${LiveView} user=${user} openDecksSectionTab=${openDecksSectionTab} nonce=${tabClickNonce}/>`}
+    ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

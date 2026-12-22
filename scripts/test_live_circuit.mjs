@@ -42,5 +42,20 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   eq(undefeated(fake, [{ uid: 1, l: 0, played: rounds }, { uid: 2, l: 0, played: 1 }]).map(s => s.uid), [1], "0-0-1 and gone is not undefeated");
 }
 
+// What leads /live and the homepage panel.
+{
+  const ev = (id, tier, date, x = {}) => ({ id, tier, date, name: "x", players: 100, country: "US", top: [{ uid: 1, handle: "a", place: 1 }], ...x });
+  const me1 = ev(1323660, "dlc", "2026-12-18"), me2 = ev(1325863, "dlc", "2026-12-20", { players: 400 }), q = ev(1325866, "ccq", "2026-12-19"), worlds = ev(1294131, "worlds", "2026-12-04"), london = ev(1254364, "dlc", "2026-11-13");
+  const m = C.lastMajor([q, me2, me1, worlds, london]);
+  eq([m.name, m.where, m.mains.map(e => e.id)], ["DLC Tampa", "Tampa, FL", [1323660, 1325863]], "last major = both main events, no CCQ");
+  eq(C.lastMajor([worlds, london, q]).name, "World Championship 2026", "Worlds counts as a major");
+  eq([C.lastMajor([q]), C.lastMajor([])], [null, null], "no major yet");
+  eq([C.awaited([worlds], "2026-12-20")?.name, C.awaited([worlds, me1], "2026-12-20"), C.awaited([worlds], "2027-01-10")], ["DLC Tampa", null, null], "a stop awaits its results for a week");
+  eq([C.needsLastSeason(3, [london]), C.needsLastSeason(3, [me1]), C.needsLastSeason(2, [])], [true, false, false], "the last season is read while it can still hold the newest major");
+  const name = (n, x = {}) => C.ccqName(ev(1, "ccq", "2026-10-01", { name: n, ...x }));
+  eq([name("Sat - 1pm - Challenege Championship Qualifier"), name("Once Upon a CCQ at Last Stand"), name("The Collector Store - $5000 Challenge Championship Qualifier"), name("x", { city: "Utrecht", country: "NL" }), C.ccqName(q)],
+    ["USA", "Once Upon a CCQ at Last Stand", "The Collector Store", "Utrecht, Netherlands", "DLC Tampa"], "short CCQ names");
+}
+
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
 console.log("live circuit: all checks passed");

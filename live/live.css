@@ -14,6 +14,14 @@
 /* page tabs + the one search box */
 .lv-bar-top{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;margin:0 0 14px;}
 .lv-tabs{display:flex;gap:4px;flex-wrap:wrap;}
+/* the page's two parts: events, and the numbers */
+.lv-parts{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-surface);}
+.lv-parts a{display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;padding:8px 20px;font:700 15px/1.2 'Cinzel',serif;
+  color:var(--text-dim);text-decoration:none;white-space:nowrap;border-left:1px solid var(--border);}
+.lv-parts a:first-child{border-left:0;}
+.lv-parts a:hover{color:var(--accent);background:var(--bg-surface-hover);}
+.lv-parts a.on{color:var(--accent);background:var(--accent-glow);box-shadow:inset 0 -2px 0 var(--accent);}
+.lv-parts a:focus-visible{outline-offset:-3px;}
 .lv-tabs a,.lv-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:34px;box-sizing:border-box;padding:6px 13px;font:600 13px/1.2 'Nunito Sans',sans-serif;
   color:var(--text-dim);text-decoration:none;border:1px solid transparent;border-radius:6px;background:transparent;cursor:pointer;white-space:nowrap;}
 .lv-tabs a:hover,.lv-tabs button:hover{color:var(--text);background:var(--bg-surface);}
@@ -138,7 +146,13 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 
 /* the last big event: one column per main event */
 .lv-big{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));}
-.lv-big h3{margin:0;font:700 14px 'Nunito Sans',sans-serif;}
+.lv-big h3{margin:0 0 4px;font:700 14px 'Nunito Sans',sans-serif;}
+.lv-big h3 a{text-decoration:none;} .lv-big h3 a:hover{color:var(--accent);}
+.lv-big .lv-list{margin-bottom:12px;} .lv-big .lv-b{display:inline-flex;align-items:center;}
+.lv-big .lv-list .pl{width:24px;flex:none;text-align:center;color:var(--text-muted);font-variant-numeric:tabular-nums;}
+.lv-big .win1{background:var(--accent-glow);border-radius:8px;border-bottom:0;padding:11px 8px 11px 2px;} .lv-big .win1 .pl{color:var(--accent);} .lv-big .win1 b{font-size:16px;font-weight:700;}
+.lv-lead{border-color:var(--border-accent);} .lv-lead > h2{font-size:22px;}
+.lv-kick{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--text-dim);}
 .lv-champ{display:flex;align-items:center;gap:12px;cursor:pointer;}
 .lv-champ .cup{color:var(--accent);font-size:26px;display:flex;}
 .lv-champ .n{font-size:18px;font-weight:700;line-height:1.25;}
@@ -244,10 +258,9 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-only-s{display:revert !important;}
   .lv-card,.lv-head{padding:12px;margin-bottom:12px;}
   .lv-head h1{font-size:18px;}
-  .lv-bar-top{flex-wrap:nowrap;gap:6px;} .lv-bar-top .lv-tabs{flex-wrap:nowrap;}
-  .lv-search{flex:1 1 0;min-width:0;max-width:none;} .lv-bar-top .lv-input{padding:8px 10px;text-overflow:ellipsis;}
-  .lv-bar-top:has(#lvMain > :nth-child(3)){flex-wrap:wrap;} .lv-bar-top:has(#lvMain > :nth-child(3)) .lv-search{flex-basis:100%;} /* My page makes three */
-  .lv-drop{left:auto;width:calc(100vw - 28px);}
+  .lv-bar-top{gap:8px;} .lv-parts{flex:1 1 100%;} .lv-parts a{flex:1 1 auto;padding:8px 6px;font-size:14px;}
+  .lv-lead > h2{font-size:19px;}
+  .lv-search{flex:1 1 100%;min-width:0;max-width:none;} .lv-bar-top .lv-input{padding:8px 10px;text-overflow:ellipsis;}
   /* one line each, scrolling sideways, so the page under the header starts on the first screen */
   .lv-head .lv-tabs,.lv-head > .lv-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;}
   .lv-head .lv-tabs > *,.lv-head > .lv-chips > *{flex:none;}
