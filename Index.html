@@ -66059,6 +66059,13 @@ const CompetePlayer = ({focus}) => {
   const [me, setMe] = useState(read);
   const [q, setQ] = useState("");
   const [found, setFound] = useState(null); // null | "busy" | "failed" | players
+  // Signed in, the account's pick wins, as syncMe has it on the page: this device may never have opened Compete.
+  useEffect(() => {
+    sbClient.auth.getSession().then(({data}) => {
+      const m = data && data.session && data.session.user.user_metadata && data.session.user.user_metadata.live_me;
+      if(m !== undefined) setMe(m && m.uid > 0 ? m : null);
+    }).catch(() => {});
+  }, []);
   useEffect(() => {
     const s = q.trim().toLowerCase();
     if(s.length < 2){ setFound(null); return; }

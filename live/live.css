@@ -230,7 +230,7 @@ a.lv-stop:hover,.lv-stop.lv-st:hover{border-color:var(--border-accent);backgroun
 .lv-app .lv-mx{width:auto;} .lv-mx{border-collapse:separate;border-spacing:3px;font-size:14px;margin:0 auto;}
 .lv-app .lv-mx th{padding:0 0 4px;text-align:center;vertical-align:bottom;font-weight:600;font-size:10.5px;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--text-dim);}
 .lv-mx th > *{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;} .lv-mx th a:hover{color:var(--accent);} .lv-mx .lv-ink{gap:0;} .lv-mx .lv-ink img{width:27px;height:27px;}
-.lv-app .lv-mx th.r{padding:0 8px;vertical-align:middle;position:sticky;left:0;z-index:1;background:var(--bg-solid);} /* names the row while the grid scrolls sideways */
+.lv-app .lv-mx th.r{padding:0 8px;vertical-align:middle;}
 .lv-app .lv-mx td{width:64px;min-width:54px;height:54px;padding:0;text-align:center;border-radius:5px;font-variant-numeric:tabular-nums;cursor:pointer;font-weight:700;}
 .lv-mx td.thin{opacity:.45;} .lv-mx td.mir{cursor:default;background:var(--border);opacity:.35;} .lv-mx .ov{font-size:15px;} .lv-app .lv-mx td.ov{box-shadow:inset 0 0 0 2px var(--border-accent);} .lv-app .lv-mx th.ov{font-size:11.5px;color:var(--text);}
 .lv-mx td small{display:block;font-size:10.5px;font-weight:400;opacity:.85;}
@@ -300,7 +300,7 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
   .lv-t .lv-pair{max-width:44vw;white-space:normal;overflow-wrap:break-word;}
   .lv-pr{grid-template-columns:28px minmax(0,1fr) 46px minmax(0,1fr);gap:6px;}
   .lv-pr .lv-ink img{width:13px;height:13px;}
-  .lv-mx .lv-ink img{width:22px;height:22px;} .lv-app .lv-mx td{min-width:46px;height:46px;} .lv-app .lv-mx th.r{padding:0 4px;}
+  .lv-mx .lv-ink img{width:22px;height:22px;} .lv-app .lv-mx td{min-width:46px;height:46px;} .lv-app .lv-mx th.r{padding:0 4px;position:sticky;left:0;z-index:1;background:var(--bg-solid);} /* names the row while the grid scrolls sideways */
   .lv-br{grid-auto-flow:row;} .lv-br-c{height:auto;}
   .lv-pop{padding:0;}
   .lv-pop-b{border-radius:0;border-width:0;min-height:100%;padding:12px 12px calc(24px + env(safe-area-inset-bottom));}
