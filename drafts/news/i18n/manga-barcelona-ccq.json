@@ -1,0 +1,102 @@
+{
+ "ja": {
+  "kicker": "予選",
+  "title": "Manga Barcelonaで12月5日に予選を開催",
+  "dek": "Victory Roadが2026年12月5日（土）、Manga Barcelonaの会場内でChallenge Championship Qualifierを開催します。",
+  "body": [
+   {
+    "alt": "Mother Knows Bestのチャレンジプロモ",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711519_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "参加者全員に非フォイルのMother Knows Bestが付きます。"
+   },
+   {
+    "text": "45ユーロのチケットには、土曜日のコンベンション入場、Hyperia Cityのブースター2パック、非フォイルのMother Knows Bestプロモが含まれます。開始は10:00、会場はFira Barcelona Gran Viaです。",
+    "type": "p"
+   },
+   {
+    "text": "日曜日には、別のCoreイベントWinter Challengeが25ユーロで行われます。",
+    "type": "p"
+   },
+   {
+    "text": "[Victory Road（主催者）](https://events.victoryroad.pro/events/barcelona-lor-26)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Qualifier",
+  "title": "Manga Barcelona richtet am 5. Dezember einen Qualifier aus",
+  "dek": "Victory Road veranstaltet am Samstag, 5. Dezember 2026, einen Challenge Championship Qualifier auf der Manga Barcelona.",
+  "body": [
+   {
+    "alt": "Challenge-Promo Mother Knows Best",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711519_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "In jeder Anmeldung ist ein Mother Knows Best ohne Foil enthalten."
+   },
+   {
+    "text": "Das Ticket für 45 € umfasst den Messeeintritt am Samstag, zwei Hyperia-City-Booster und eine Mother-Knows-Best-Promo ohne Foil. Beginn ist um 10:00 Uhr in der Fira Barcelona Gran Via.",
+    "type": "p"
+   },
+   {
+    "text": "Am Sonntag folgt für 25 € ein eigenes Core-Event, die Winter Challenge.",
+    "type": "p"
+   },
+   {
+    "text": "[Victory Road, der Veranstalter](https://events.victoryroad.pro/events/barcelona-lor-26)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Qualificatif",
+  "title": "Manga Barcelona accueille un qualificatif le 5 décembre",
+  "dek": "Victory Road organise un Challenge Championship Qualifier au sein de Manga Barcelona le samedi 5 décembre 2026.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711519_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Chaque inscription comprend un Mother Knows Best non foil."
+   },
+   {
+    "text": "Le billet à 45 € comprend l'entrée au salon le samedi, deux boosters Hyperia City et une promo Mother Knows Best non foil. Début à 10:00 à la Fira Barcelona Gran Via.",
+    "type": "p"
+   },
+   {
+    "text": "Un autre événement Core, le Winter Challenge, suit le dimanche pour 25 €.",
+    "type": "p"
+   },
+   {
+    "text": "[Victory Road, l'organisateur](https://events.victoryroad.pro/events/barcelona-lor-26)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Qualificatore",
+  "title": "Manga Barcelona ospita un qualificatore il 5 dicembre",
+  "dek": "Victory Road organizza un Challenge Championship Qualifier all'interno di Manga Barcelona sabato 5 dicembre 2026.",
+  "body": [
+   {
+    "alt": "Promo Challenge Mother Knows Best",
+    "src": "https://tcgplayer-cdn.tcgplayer.com/product/711519_in_1000x1000.jpg",
+    "type": "img",
+    "caption": "Ogni iscrizione include un Mother Knows Best non foil."
+   },
+   {
+    "text": "Il biglietto da 45 € comprende l'ingresso alla fiera di sabato, due buste di Hyperia City e una promo Mother Knows Best non foil. Si inizia alle 10:00 alla Fira Barcelona Gran Via.",
+    "type": "p"
+   },
+   {
+    "text": "Domenica segue un altro evento Core, la Winter Challenge, a 25 €.",
+    "type": "p"
+   },
+   {
+    "text": "[Victory Road, l'organizzatore](https://events.victoryroad.pro/events/barcelona-lor-26)",
+    "type": "src"
+   }
+  ]
+ }
+}

@@ -1,0 +1,122 @@
+{
+ "ja": {
+  "kicker": "日本",
+  "title": "日本版Hyperia Cityボックスには独自の特典が付属",
+  "dek": "各ボックスに、日本語版Minnie Mouse - Urban Visionaryのプロモと、BaymaxまたはMerlinのインクドロップカウンターのどちらか1つが付きます。",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, 17/P4",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Baymaxのインクドロップカウンター",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-baymax.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Merlinのインクドロップカウンター",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-merlin.jpg",
+    "type": "img"
+   },
+   {
+    "text": "日本語版のMinnieの番号は17/P4です。英語版のボックス購入特典は別のカードで、番号は4/RPHです。",
+    "type": "p"
+   },
+   {
+    "type": "p",
+    "text": "インクドロップカウンターは、取り除くことで1インクを支払えます。カードとしては数えません。日本語版の発売日は2026年10月16日です。"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Japan",
+  "title": "Japanische Hyperia-City-Displays haben eigene Extras",
+  "dek": "Jedes enthält eine japanische Promo Minnie Mouse - Urban Visionary und einen von zwei Tintentropfen-Countern, Baymax oder Merlin.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, 17/P4",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Tintentropfen-Counter mit Baymax",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-baymax.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Tintentropfen-Counter mit Merlin",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-merlin.jpg",
+    "type": "img"
+   },
+   {
+    "text": "Die japanische Minnie trägt die Nummer 17/P4. Die englische Buy-a-Box-Version ist ein eigener Druck, 4/RPH.",
+    "type": "p"
+   },
+   {
+    "type": "p",
+    "text": "Einen Tintentropfen-Counter entfernt man, um 1 Tinte zu bezahlen; er zählt nicht als Karte. Das japanische Set kommt am 16. Oktober 2026 in den Handel."
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Japon",
+  "title": "Les boîtes japonaises de Hyperia City ont leurs propres bonus",
+  "dek": "Chacune contient une promo japonaise Minnie Mouse - Urban Visionary et l'un des deux compteurs en forme de goutte d'encre, Baymax ou Merlin.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, 17/P4",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Compteur goutte d'encre Baymax",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-baymax.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Compteur goutte d'encre Merlin",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-merlin.jpg",
+    "type": "img"
+   },
+   {
+    "text": "La Minnie japonaise porte le numéro 17/P4. La version anglaise offerte à l'achat d'une boîte est une impression distincte, 4/RPH.",
+    "type": "p"
+   },
+   {
+    "type": "p",
+    "text": "On retire un compteur goutte d'encre pour payer 1 encre, et il ne compte pas comme une carte. Le set japonais sort le 16 octobre 2026."
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Giappone",
+  "title": "I box giapponesi di Hyperia City hanno extra tutti loro",
+  "dek": "Ognuno include una promo giapponese Minnie Mouse - Urban Visionary e uno dei due segnalini a goccia d'inchiostro, Baymax o Merlin.",
+  "body": [
+   {
+    "alt": "Minnie Mouse - Urban Visionary, 17/P4",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/p4/17.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Segnalino a goccia d'inchiostro Baymax",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-baymax.jpg",
+    "type": "img"
+   },
+   {
+    "alt": "Segnalino a goccia d'inchiostro Merlin",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/extras/ink-drop-ja-merlin.jpg",
+    "type": "img"
+   },
+   {
+    "text": "La Minnie giapponese è la numero 17/P4. La versione inglese in omaggio con il box è una stampa diversa, 4/RPH.",
+    "type": "p"
+   },
+   {
+    "type": "p",
+    "text": "Un segnalino a goccia d'inchiostro si rimuove per pagare 1 inchiostro e non conta come carta. Il set giapponese esce il 16 ottobre 2026."
+   }
+  ]
+ }
+}

@@ -613,6 +613,16 @@
       "why": "intake 2026-12-11: same product as the acked missing_sealed:732634; TCGCSV now carries its number (#10), so the watch re-keyed it as a single. It is Moana - Kakamora Leader 10/DIS, linked to crd_prestage_dis_10 on intake/2026-12-09 (TCG_PID_OVERRIDES 'Moana - Kakamora Leader|10'); resolves once that branch is pushed",
       "added": "2026-12-11",
       "until": "2026-12-23"
+    },
+    "card_no_pid:Lorcana Challenge Year 3|19": {
+      "why": "intake 2026-12-22: the Worlds 2026 prize FOIL, added on purpose by migration 216_c2_prize_foils with no TCG Player listing to price it. TCGCSV group 23234 has only 718568, the non-foil #20 (Normal prices only); do not link it here. Re-check at lapse",
+      "added": "2026-12-22",
+      "until": "2027-01-31"
+    },
+    "card_no_pid:Lorcana Challenge Year 3|13": {
+      "why": "intake 2026-12-22: the 2026 Championships Top 32 prize FOIL, added on purpose by migration 216_c2_prize_foils with no TCG Player listing (number 13 is inferred there, not read off a photo). TCGCSV group 23234 has only 712026, the non-foil #17 (Normal prices only); do not link it here. Re-check at lapse",
+      "added": "2026-12-22",
+      "until": "2027-01-31"
     }
   },
   "reviews": [

@@ -149,7 +149,7 @@ def http_json(url: str, method: str = "GET", body=None, extra_headers=None):
 
 LISTING_COLS = ("event_id,name,start_datetime,end_datetime,timezone,store_name,"
                 "city,state,country,latitude,longitude,capacity,url,gameplay_format,"
-                "full_address,display_status")
+                "full_address,display_status,cost_cents,currency")
 
 
 def fetch_candidates():
@@ -292,6 +292,16 @@ def _now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+def public_notes(ev) -> str:
+    """What a visitor reads on the calendar row: only what the listing states.
+    The intake adds rounds, check-in and prizes from the description."""
+    bits = [ev.get("gameplay_format"),
+            f"{ev['capacity']} seats" if ev.get("capacity") else "",
+            f"{ev['cost_cents'] / 100:g} {ev.get('currency') or ''}".strip() if ev.get("cost_cents") else ""]
+    where = ", ".join((ev.get("full_address") or "").split("\n"))
+    return " ".join(x + "." for x in (", ".join(b for b in bits if b), where) if x)
+
+
 def to_row(ev) -> dict | None:
     title = (ev.get("name") or "").strip()
     low = title.lower()
@@ -327,9 +337,7 @@ def to_row(ev) -> dict | None:
     if auto_publish_ok(ev, row):
         row["confirmed"] = True
         row["source"] = "ccq-scan-auto"
-        row["notes"] = ("Auto-published from the Ravensburger Play listing "
-                        "(a qualifier-sized event whose title names a CCQ); not yet "
-                        "checked against an official announcement.")
+        row["notes"] = public_notes(ev) or None
     return row
 
 

@@ -1,0 +1,102 @@
+{
+ "ja": {
+  "kicker": "ルール",
+  "title": "My Adventure BookがCoreで禁止に",
+  "dek": "2026年11月3日、My Adventure BookがCore Constructedで使用できなくなりました。同じ日から、Format CoconutではBend to My Willが禁止です。",
+  "body": [
+   {
+    "alt": "My Adventure Book",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_a2348103280d45639331013b3de78bf8.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Bend to My Will",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_5406218b8d7a41a68bdf0be3029acf05.avif",
+    "type": "img"
+   },
+   {
+    "text": "Ravensburgerによると、このカードはキャラクターがほとんど、またはまったく入っていないデッキを安定させすぎていました。Infinity Constructedでは引き続き使用できます。InfinityではHiram Flaversham - Toymakerが引き続き禁止です。",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana](https://disneylorcana.com/en/news/2026/11/update-to-core-constructed-format-and-format-coconut/)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Regeln",
+  "title": "My Adventure Book ist in Core verboten",
+  "dek": "My Adventure Book ist seit dem 3. November 2026 nicht mehr in Core Constructed erlaubt. Bend to My Will ist seit demselben Tag in Format Coconut verboten.",
+  "body": [
+   {
+    "alt": "My Adventure Book",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_a2348103280d45639331013b3de78bf8.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Bend to My Will",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_5406218b8d7a41a68bdf0be3029acf05.avif",
+    "type": "img"
+   },
+   {
+    "text": "Laut Ravensburger machte das Buch Decks mit wenigen oder gar keinen Charakteren zu konstant. In Infinity Constructed bleibt es erlaubt; dort ist Hiram Flaversham - Toymaker weiterhin verboten.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana](https://disneylorcana.com/en/news/2026/11/update-to-core-constructed-format-and-format-coconut/)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Règles",
+  "title": "My Adventure Book est banni en Core",
+  "dek": "My Adventure Book a quitté Core Constructed le 3 novembre 2026. Bend to My Will est banni en Format Coconut depuis le même jour.",
+  "body": [
+   {
+    "alt": "My Adventure Book",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_a2348103280d45639331013b3de78bf8.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Bend to My Will",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_5406218b8d7a41a68bdf0be3029acf05.avif",
+    "type": "img"
+   },
+   {
+    "text": "Selon Ravensburger, le livre rendait trop réguliers les decks avec peu ou pas de personnages. Il reste autorisé en Infinity Constructed, où Hiram Flaversham - Toymaker est toujours banni.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana](https://disneylorcana.com/en/news/2026/11/update-to-core-constructed-format-and-format-coconut/)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Regole",
+  "title": "My Adventure Book è bandito in Core",
+  "dek": "My Adventure Book ha lasciato Core Constructed il 3 novembre 2026. Dallo stesso giorno Bend to My Will è bandito in Format Coconut.",
+  "body": [
+   {
+    "alt": "My Adventure Book",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_a2348103280d45639331013b3de78bf8.avif",
+    "type": "img"
+   },
+   {
+    "alt": "Bend to My Will",
+    "src": "https://cards.lorcast.io/card/digital/large/crd_5406218b8d7a41a68bdf0be3029acf05.avif",
+    "type": "img"
+   },
+   {
+    "text": "Secondo Ravensburger, il libro rendeva troppo costanti i mazzi con pochi o nessun personaggio. Resta legale in Infinity Constructed, dove Hiram Flaversham - Toymaker rimane bandito.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana](https://disneylorcana.com/en/news/2026/11/update-to-core-constructed-format-and-format-coconut/)",
+    "type": "src"
+   }
+  ]
+ }
+}

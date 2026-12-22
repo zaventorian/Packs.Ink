@@ -1,0 +1,102 @@
+{
+ "ja": {
+  "kicker": "世界選手権",
+  "title": "Jacob Frankが2026年の世界チャンピオンに",
+  "dek": "12月4日～6日にハワイのアウラニで開催されたDisney Lorcana世界選手権の決勝で、オーストリアのJacob FrankがポーランドのWojciech Złomekを破りました。",
+  "body": [
+   {
+    "alt": "2026年世界選手権プロモ、Minnie Mouse - Amethyst Champion",
+    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
+    "type": "img",
+    "caption": "世界選手権のプロモ、Minnie Mouse - Amethyst Champion。"
+   },
+   {
+    "text": "出場権を獲得した38人が、Core Constructed、Infinity Constructed、Super Sealedの3形式で対戦しました。",
+    "type": "p"
+   },
+   {
+    "text": "Frankはアンバー／エメラルドの歌デッキで、決勝のCoreの試合を2-0で制しました。Złomekはアンバー／エメラルドのアグロでした。Infinityの試合は行われませんでした。",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana（全デッキリストあり、英語）](https://disneylorcana.com/en/news/2026/12/recap-2026-disney-lorcana-tcg-world-championship/)",
+    "type": "src"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Weltmeisterschaft",
+  "title": "Jacob Frank ist Weltmeister 2026",
+  "dek": "Jacob Frank aus Österreich schlug Wojciech Złomek aus Polen im Finale der Disney Lorcana World Championship, die vom 4. bis 6. Dezember im Aulani auf Hawaii stattfand.",
+  "body": [
+   {
+    "alt": "Promo der Weltmeisterschaft 2026, Minnie Mouse - Amethyst Champion",
+    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
+    "type": "img",
+    "caption": "Die Promo der Weltmeisterschaft, Minnie Mouse - Amethyst Champion."
+   },
+   {
+    "text": "38 Spieler hatten sich eine Einladung verdient und spielten drei Formate: Core Constructed, Infinity Constructed und Super Sealed.",
+    "type": "p"
+   },
+   {
+    "text": "Frank gewann das Core-Match des Finales 2-0 mit einem Lieder-Deck in Bernstein/Smaragd. Złomek spielte Bernstein/Smaragd-Aggro. Das Infinity-Match war nicht mehr nötig.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana, mit allen Decklisten (Englisch)](https://disneylorcana.com/en/news/2026/12/recap-2026-disney-lorcana-tcg-world-championship/)",
+    "type": "src"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Championnat du monde",
+  "title": "Jacob Frank est champion du monde 2026",
+  "dek": "L'Autrichien Jacob Frank a battu le Polonais Wojciech Złomek en finale du championnat du monde Disney Lorcana, disputé du 4 au 6 décembre à Aulani, à Hawaï.",
+  "body": [
+   {
+    "alt": "Promo du championnat du monde 2026, Minnie Mouse - Amethyst Champion",
+    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
+    "type": "img",
+    "caption": "La promo du championnat du monde, Minnie Mouse - Amethyst Champion."
+   },
+   {
+    "text": "Les 38 joueurs invités se sont affrontés dans trois formats : Core Constructed, Infinity Constructed et Super Sealed.",
+    "type": "p"
+   },
+   {
+    "text": "Frank a remporté le match Core de la finale 2-0 avec un deck chansons Ambre/Émeraude. Złomek jouait Ambre/Émeraude aggro. Le match Infinity n'a pas été nécessaire.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana, avec toutes les decklists (en anglais)](https://disneylorcana.com/en/news/2026/12/recap-2026-disney-lorcana-tcg-world-championship/)",
+    "type": "src"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Campionato mondiale",
+  "title": "Jacob Frank è campione del mondo 2026",
+  "dek": "L'austriaco Jacob Frank ha battuto il polacco Wojciech Złomek nella finale del campionato mondiale Disney Lorcana, disputato dal 4 al 6 dicembre ad Aulani, alle Hawaii.",
+  "body": [
+   {
+    "alt": "Promo del campionato mondiale 2026, Minnie Mouse - Amethyst Champion",
+    "src": "Logos/news/worlds-2026-minnie-promo.jpg",
+    "type": "img",
+    "caption": "La promo del campionato mondiale, Minnie Mouse - Amethyst Champion."
+   },
+   {
+    "text": "I 38 giocatori invitati si sono sfidati in tre formati: Core Constructed, Infinity Constructed e Super Sealed.",
+    "type": "p"
+   },
+   {
+    "text": "Frank ha vinto 2-0 la partita Core della finale con un mazzo canzoni Ambra/Smeraldo. Złomek giocava Ambra/Smeraldo aggro. La partita Infinity non è servita.",
+    "type": "p"
+   },
+   {
+    "text": "[Disney Lorcana, con tutte le liste dei mazzi (in inglese)](https://disneylorcana.com/en/news/2026/12/recap-2026-disney-lorcana-tcg-world-championship/)",
+    "type": "src"
+   }
+  ]
+ }
+}
