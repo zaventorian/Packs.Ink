@@ -3407,10 +3407,11 @@
  "Prices": ["価格", "Preise", "Prix", "Prezzi"],
  "← All news": ["← ニュース一覧", "← Alle News", "← Toutes les actus", "← Tutte le notizie"],
  "That story isn't available.": ["この記事は表示できません。", "Dieser Artikel ist nicht verfügbar.", "Cet article n'est pas disponible.", "Questo articolo non è disponibile."],
- "New products, promos, events and Lorecast recaps for Lorcana players.": ["Lorcanaプレイヤー向けの新商品、プロモ、イベント、Lorecastのまとめ。", "Neue Produkte, Promos, Events und Lorecast-Zusammenfassungen für Lorcana-Spieler.", "Nouveaux produits, promos, événements et résumés du Lorecast pour les joueurs de Lorcana.", "Nuovi prodotti, promo, eventi e riepiloghi del Lorecast per i giocatori di Lorcana."],
  "Search news…": ["ニュースを検索…", "News durchsuchen…", "Rechercher dans les actus…", "Cerca nelle notizie…"],
  "Filter by tag": ["タグで絞り込み", "Nach Tag filtern", "Filtrer par tag", "Filtra per tag"],
  "News couldn't load. Try again in a minute.": ["ニュースを読み込めませんでした。しばらくしてからもう一度お試しください。", "News konnten nicht geladen werden. Versuche es gleich noch einmal.", "Impossible de charger les actus. Réessayez dans une minute.", "Impossibile caricare le notizie. Riprova tra un minuto."],
+ "More stories": ["その他の記事", "Weitere Artikel", "Autres articles", "Altre notizie"],
+ "Source:": ["出典:", "Quelle:", "Source :", "Fonte:"],
  "Show older stories": ["過去の記事を表示", "Ältere Artikel anzeigen", "Afficher les articles plus anciens", "Mostra articoli meno recenti"],
  "See all news": ["すべてのニュースを見る", "Alle News ansehen", "Voir toutes les actus", "Vedi tutte le notizie"]
 }

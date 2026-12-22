@@ -1,49 +1,22 @@
 ---
-status: draft
 date: 2026-10-05
 slug: hyperia-city-gallery-242
 kicker: Hyperia City
 tags: products
-replaces: 2026-10-04-hyperia-city-gallery-216
 ---
 
-# Hyperia City: the official gallery now lists 242 cards, with two Iconics
+# Mickey Mouse and Cinderella are Hyperia City’s Iconics
 
-**Summary.** The official card gallery now shows 242 cards for Hyperia City, up
-from 111 a few days ago and 216 yesterday. It now carries 18 Epics,
-18 Enchanteds and two Iconics, Mickey Mouse - Best in Town and Cinderella - Unintentional Icon.
+**Summary.** The official gallery now shows 242 cards. Mickey Mouse - Best in Town and Cinderella - Unintentional Icon are the two rarest.
 
-## What changed
+![Mickey Mouse - Best in Town, Iconic](https://cards.lorcast.io/card/digital/large/crd_6d3607ca39714e16869a708fb3484460.avif)
+![Cinderella - Unintentional Icon, Iconic](https://cards.lorcast.io/card/digital/large/crd_53e52ad2780c40559d8ee63fe8e47192.avif)
+![Ariel - Collector of Oddities, Enchanted](https://cards.lorcast.io/card/digital/large/crd_86d5ec9aed56412294093be47d5dd44e.avif)
 
-The gallery added 26 cards overnight, and they are on packs.ink with official
-art. The chase cards now listed are:
+There are also 18 Enchanteds and 18 Epics, three of each per ink. Prerelease weekend is October 16 to 18, 2026, with wide retail on October 23.
 
-- **Iconic:** Mickey Mouse - Best in Town (#241, Amber), Cinderella -
-  Unintentional Icon (#242, Sapphire).
-- **Enchanted (#223-#240), three per ink:** Aurora - Delightful Musician,
-  Miguel Rivera - Street Musician, Remember Me (Amber); Rapunzel - Outgoing
-  Artist, Merlin - Profoundly Curious, Un Poco Loco (Amethyst); Max Goof -
-  Karaoke Star, Belle - Exceptional Writer, Shere Khan - Ruthless Entrepreneur
-  (Emerald); Héctor Rivera - Worldwide Sensation, Pepita - Imelda's Right Hand,
-  Mulan - Martial Arts Master (Ruby); Thomas O'Malley - Savvy Vagabond, Ariel -
-  Collector of Oddities, Baymax - Amped Up (Sapphire); Marie - Caught in the
-  Act, Tiana - Party Hostess, Raya - Determined Explorer (Steel).
-- **Epic (#205-#222), three per ink**, including Judy Hopps - Always Vigilant,
-  Tinker Bell - Curious Fairy, Belle - Reflective Writer, Daisy Duck - Savvy
-  Investor and Tiana - Restauranteur.
-
-## Dates
-
-Hyperia City's English prerelease weekend is October 16 to 18. It reaches local
-game stores on October 16 and wide retail on October 23.
+Source: [Disney Lorcana card gallery](https://cards.disneylorcana.com)
 
 ## Sources and what is not confirmed
 
-- Names, numbers, rarities and inks come from the official gallery
-  (cards.disneylorcana.com), as it read on 2026-10-05.
-- **Not confirmed:** that 242 is the final count. Every ink now has three Epics
-  and three Enchanteds, which looks complete, but the gallery has not said so
-  and this draft does not claim a total.
-- No prices are quoted. Every Hyperia City card is now matched to its TCGplayer
-  listing, but none has a market price yet; they should start appearing as
-  pre-orders sell.
+- Names, numbers and rarities are from the official gallery, October 5. It did not say 242 was final.

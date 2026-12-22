@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="30", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="31", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=586">
+<link rel="stylesheet" href="styles.css?v=588">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -55500,6 +55500,7 @@ function newsInline(text){
 const newsSearchText = (row) => {
   const parts = [row.kicker, row.title, row.dek];
   for(const b of (row.body || [])){
+    if(b.type === "src") continue;
     if(b.text) parts.push(b.text);
     if(b.items) parts.push(...b.items);
     if(b.alt) parts.push(b.alt);
@@ -55507,18 +55508,38 @@ const newsSearchText = (row) => {
   }
   return parts.filter(Boolean).join(" ").toLowerCase();
 };
+// A story's pictures are either our slides and photos (Logos/…, landscape) or a
+// card / product shot from a card host (portrait). The two are laid out
+// differently, and telling them apart by address means nothing moves on load.
+const newsIsCardImg = (src) => !!src && !src.startsWith("Logos/");
+const newsLeadImg = (row) => (row.body || []).find(b => b.type === "img" && newsImgSrc(b.src)) || null;
+// Consecutive pictures sit side by side.
+const newsGroupBlocks = (body) => {
+  const out = [];
+  for(const b of (body || [])){
+    const prev = out[out.length - 1];
+    if(b.type !== "img") out.push(b);
+    else if(prev && prev.type === "figs") prev.imgs.push(b);
+    else out.push({type: "figs", imgs: [b]});
+  }
+  return out;
+};
+const NewsFig = ({b}) => {
+  const src = newsImgSrc(b.src);
+  return src && html`<figure class=${"news-art-fig" + (newsIsCardImg(b.src) ? " news-art-fig--card" : "")}>
+    <img src=${src} alt=${b.alt || ""} loading="lazy"/>
+    ${b.caption && html`<figcaption>${newsInline(b.caption)}</figcaption>`}
+  </figure>`;
+};
 function NewsArticleBlock({b}){
   if(b.type === "h2") return html`<h2 class="news-art-h2">${newsInline(b.text)}</h2>`;
   if(b.type === "ul") return html`<ul class="news-art-ul">
     ${(b.items || []).map((t, i) => html`<li key=${i}>${newsInline(t)}</li>`)}
   </ul>`;
-  if(b.type === "img"){
-    const src = newsImgSrc(b.src);
-    return src && html`<figure class="news-art-fig">
-      <img src=${src} alt=${b.alt || ""} loading="lazy"/>
-      ${b.caption && html`<figcaption>${newsInline(b.caption)}</figcaption>`}
-    </figure>`;
-  }
+  if(b.type === "figs") return html`<div class="news-art-figs">
+    ${b.imgs.map((x, i) => html`<${NewsFig} key=${i} b=${x}/>`)}
+  </div>`;
+  if(b.type === "src") return html`<p class="news-art-src">${_t("Source:")} ${newsInline(b.text)}</p>`;
   // A grid of the real card renders (coconutArtUrl), not a static copy of the
   // reveal-slide screenshot — so it's automatically correct once art lands in
   // the bucket, and a still-missing render hides its own tile rather than
@@ -55536,14 +55557,47 @@ const NewsTagList = ({tags}) => (tags && tags.length) ? html`<span class="news-t
   ${tags.filter(t => NEWS_TAG_LABELS[t]).map(t => html`<span key=${t} class="news-tag">${_t(NEWS_TAG_LABELS[t])}</span>`)}
 </span>` : null;
 function NewsArticle({a}){
-  return html`<article id=${a.slug} class="news-article">
-    ${a.kicker && html`<div class="news-art-kicker">${a.kicker}</div>`}
-    <h1 class="news-art-h1">${a.title}</h1>
-    <div class="news-art-meta">${newsDateLabel(a.news_date)} <${NewsTagList} tags=${a.tags}/></div>
-    ${a.dek && html`<p class="news-art-dek">${newsInline(a.dek)}</p>`}
-    ${(a.body || []).map((b, i) => html`<${NewsArticleBlock} key=${i} b=${b}/>`)}
+  const blocks = newsGroupBlocks(a.body);
+  // One card picture on top: it stands beside the text, not above it.
+  const side = blocks[0] && blocks[0].type === "figs" && blocks[0].imgs.length === 1
+    && newsIsCardImg(blocks[0].imgs[0].src) ? blocks.shift().imgs[0] : null;
+  return html`<article id=${a.slug} class=${"news-article" + (side ? " news-article--side" : "")}>
+    ${side && html`<${NewsFig} b=${side}/>`}
+    <div class="news-art-text">
+      ${a.kicker && html`<div class="news-art-kicker">${a.kicker}</div>`}
+      <h1 class="news-art-h1">${a.title}</h1>
+      <div class="news-art-meta">${newsDateLabel(a.news_date)} <${NewsTagList} tags=${a.tags}/></div>
+      ${a.dek && html`<p class="news-art-dek">${newsInline(a.dek)}</p>`}
+      ${blocks.map((b, i) => html`<${NewsArticleBlock} key=${i} b=${b}/>`)}
+    </div>
   </article>`;
 }
+// One story on the front page. `kind` sets how loud it is: lead, side (the
+// column beside the lead), col (a column with its picture on top) or brief.
+function NewsTeaser({r, kind, onOpen}){
+  const img = newsLeadImg(r);
+  const card = img && newsIsCardImg(img.src);
+  return html`<li class=${"news-tz news-tz--" + kind + (img ? "" : " news-tz--noimg") + (card ? " news-tz--card" : "")}>
+    <a class="news-tz-link" href=${"/news?na=" + encodeURIComponent(r.slug)}
+      onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); onOpen(r.slug); }}>
+      ${img && html`<span class="news-tz-img"><img src=${newsImgSrc(img.src)} alt="" loading=${kind === "lead" ? "eager" : "lazy"}/></span>`}
+      <span class="news-tz-text">
+        ${r.kicker && html`<span class="news-art-kicker">${r.kicker}</span>`}
+        <span class="news-tz-title" role="heading" aria-level="2">${r.title}</span>
+        ${r.dek && html`<span class="news-tz-dek">${String(r.dek).replace(/\*\*/g, "")}</span>`}
+        <span class="news-tz-date">${newsDateLabel(r.news_date)}</span>
+      </span>
+    </a>
+  </li>`;
+}
+// The front page: newest story leads, up to three beside it, then full rows of
+// three columns (at most two), and everything older as briefs.
+const newsFrontSplit = (rows) => {
+  const side = rows.slice(1, rows.length === 5 ? 5 : 4);
+  const rest = rows.slice(1 + side.length);
+  const cols = Math.min(6, Math.floor(rest.length / 3) * 3);
+  return {lead: rows[0], side, cols: rest.slice(0, cols), briefs: rest.slice(cols)};
+};
 // An in-app link to one story ("/news?na=<slug>") cannot hand ?na= over through
 // the URL: the view-sync effect builds /news from the CURRENT address, which is
 // still the home page's, and strips the query. The link parks the slug here and
@@ -55555,8 +55609,9 @@ const newsUrlState = () => {
   const tag = q.get("nt");
   return {na: q.get("na") || "", nq: q.get("nq") || "", nt: NEWS_TAGS.includes(tag) ? tag : ""};
 };
-// /news — every published story, newest first, with search (?nq=) and a tag
-// chip (?nt=); ?na=<slug> opens one story. A filter is replaceState (Back must
+// /news — a newspaper front page of every published story, newest first, with
+// search (?nq=) and section links (?nt=); either one swaps the front page for a
+// plain list of matches. ?na=<slug> opens one story. A filter is replaceState (Back must
 // not walk through every chip); opening a story is pushState, so Back returns
 // to the list it was opened from. An old /news#<slug> link still opens its story.
 function NewsView(){
@@ -55628,44 +55683,55 @@ function NewsView(){
   const loading = at === 0;
   const story = slug ? stories.find(r => r.slug === slug) : null;
   const queue = isAdmin ? html`<${NewsReviewQueue}/>` : null;
-  if(slug) return html`<div class="faq-section news-page">
+  const teaser = (kind) => (r) => html`<${NewsTeaser} key=${r.slug} r=${r} kind=${kind} onOpen=${openStory}/>`;
+  if(slug){
+    const more = story ? stories.filter(r => r.slug !== slug).slice(0, 3) : [];
+    return html`<div class="news-page news-page--story">
+      ${queue}
+      <a class="news-back" href="/news" onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); closeStory(); }}>${_t("← All news")}</a>
+      ${story ? html`<${NewsArticle} a=${story}/>`
+        : loading ? html`<p class="news-empty">${_t("Loading…")}</p>`
+        : html`<p class="news-empty">${_t("That story isn't available.")}</p>`}
+      ${more.length > 0 && html`<div class="news-more-stories">
+        <h2 class="news-rule-head">${_t("More stories")}</h2>
+        <ol class="news-cols">${more.map(teaser("col"))}</ol>
+      </div>`}
+    </div>`;
+  }
+  const filtered = !!(tag || query.trim());
+  const front = !filtered && shown.length ? newsFrontSplit(shown) : null;
+  const list = front ? front.briefs : shown;
+  return html`<div class="news-page">
     ${queue}
-    <a class="news-back" href="/news" onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); closeStory(); }}>${_t("← All news")}</a>
-    ${story ? html`<${NewsArticle} a=${story}/>`
-      : loading ? html`<p class="news-empty">${_t("Loading…")}</p>`
-      : html`<p class="news-empty">${_t("That story isn't available.")}</p>`}
-  </div>`;
-  return html`<div class="faq-section news-page">
-    ${queue}
-    <header class="news-hero">
-      <h1 class="news-page-h1">${_t("News")}</h1>
-      <p class="news-page-lede">${_t("New products, promos, events and Lorecast recaps for Lorcana players.")}</p>
+    <header class="news-mast">
+      <h1 class="news-mast-title">Packs.Ink ${_t("News")}</h1>
+      <div class="news-mast-date">${new Date().toLocaleDateString(SITE_LANG || undefined,
+        {weekday: "long", year: "numeric", month: "long", day: "numeric"})}</div>
     </header>
     <div class="news-tools">
-      <input type="search" class="news-search" placeholder=${_t("Search news…")} aria-label=${_t("Search news…")}
-        value=${query} onInput=${e => setQuery(e.target.value)}/>
-      <div class="news-chips" role="group" aria-label=${_t("Filter by tag")}>
-        <button type="button" class=${"chip" + (tag ? "" : " active")} aria-pressed=${!tag} onClick=${() => setTag("")}>${_t("All")}</button>
+      <div class="news-sections" role="group" aria-label=${_t("Filter by tag")}>
+        <button type="button" class=${"news-section" + (tag ? "" : " active")} aria-pressed=${!tag} onClick=${() => setTag("")}>${_t("All")}</button>
         ${NEWS_TAGS.filter(t => tagCounts[t] || t === tag).map(t => html`<button key=${t} type="button"
-          class=${"chip" + (tag === t ? " active" : "")} aria-pressed=${tag === t}
+          class=${"news-section" + (tag === t ? " active" : "")} aria-pressed=${tag === t}
           onClick=${() => setTag(tag === t ? "" : t)}>${_t(NEWS_TAG_LABELS[t])}</button>`)}
       </div>
+      <input type="search" class="news-search" placeholder=${_t("Search news…")} aria-label=${_t("Search news…")}
+        value=${query} onInput=${e => setQuery(e.target.value)}/>
     </div>
     ${loading ? html`<p class="news-empty">${_t("Loading…")}</p>`
       : failed && !rows.length ? html`<p class="news-empty">${_t("News couldn't load. Try again in a minute.")}</p>`
       : !shown.length ? html`<p class="news-empty">${_t("No matches.")}</p>`
-      : html`<ol class="news-list">
-        ${shown.slice(0, limit).map(r => html`<li key=${r.slug} class="news-item">
-          <a class="news-item-link" href=${"/news?na=" + encodeURIComponent(r.slug)}
-            onClick=${(e)=>{ if(e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); openStory(r.slug); }}>
-            ${r.kicker && html`<span class="news-art-kicker">${r.kicker}</span>`}
-            <span class="news-item-title">${r.title}</span>
-          </a>
-          <div class="news-art-meta">${newsDateLabel(r.news_date)} <${NewsTagList} tags=${r.tags}/></div>
-          ${r.dek && html`<p class="news-item-dek">${newsInline(r.dek)}</p>`}
-        </li>`)}
-      </ol>`}
-    ${shown.length > limit && html`<button type="button" class="news-more" onClick=${() => setLimit(n => n + NEWS_PAGE_SIZE)}>
+      : null}
+    ${front && html`<div class=${"news-front" + (front.side.length ? "" : " news-front--solo")}>
+      <ol class="news-lead">${teaser("lead")(front.lead)}</ol>
+      ${front.side.length > 0 && html`<ol class="news-side">${front.side.map(teaser("side"))}</ol>`}
+    </div>`}
+    ${front && front.cols.length > 0 && html`<ol class="news-cols">${front.cols.map(teaser("col"))}</ol>`}
+    ${list.length > 0 && html`<div class="news-briefs-wrap">
+      ${front && html`<h2 class="news-rule-head">${_t("More stories")}</h2>`}
+      <ol class="news-briefs">${list.slice(0, limit).map(teaser("brief"))}</ol>
+    </div>`}
+    ${list.length > limit && html`<button type="button" class="news-more" onClick=${() => setLimit(n => n + NEWS_PAGE_SIZE)}>
       ${_t("Show older stories")}</button>`}
   </div>`;
 }
