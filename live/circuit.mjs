@@ -123,7 +123,7 @@ export function titleOf(e) {
 }
 // "DLC - Sat 9am - Villain Challenge: Gaston - Core Constructed" -> "Villain Challenge: Gaston"
 function cleanName(n) {
-  const t = n.replace(/^\s*(disney lorcana (tcg )?challenge|disney lorcana tcg|disney lorcana|dlc( \w+)?)\s*[:–—-]\s*/i, "")
+  const t = n.replace(/^\s*\[(mon|tue|wed|thu|fri|sat|sun)[^\]]*\]\s*/i, "").replace(/^\s*(disney lorcana (tcg )?challenge|disney lorcana tcg|disney lorcana|dlc( \w+)?)\s*[:–—-]\s*/i, "")
     .replace(/^\s*(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s*(\d{1,2}([:.]\d\d)?\s*(am|pm)?)?\s*[:–—-]\s*/i, "")
     .replace(/\s*[-–—]\s*(core|infinity) constructed\s*$/i, "").replace(/\s*\(ccq\)/i, "").trim();
   return t.length >= 4 ? t : n;

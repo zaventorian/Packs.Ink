@@ -384,7 +384,7 @@ const evLine = e => [fmtDate(String(e.date || e.start || "").slice(0, 10)), C.pl
 function stopEvents(low) {
   const words = low.split(/\s+/).filter(Boolean);
   return C.STOPS.flatMap(x => Object.keys(x.ev).map(id => ({ x, e: { id: Number(id), date: x.from } })))
-    .filter(({ x, e }) => { const t = `${C.titleOf(e).full} ${C.placeOf(e).text} ${x.from.slice(0, 4)} ${/^worlds/.test(x.k) ? "worlds" : ""}`.toLowerCase(); return words.every(w => t.includes(w)); }).slice(0, 6);
+    .filter(({ x, e }) => { const t = `${C.titleOf(e).full} ${C.placeOf(e).text} ${x.from.slice(0, 4)} ${/^worlds/.test(x.k) ? "worlds" : ""}`.toLowerCase(); const each = t.split(/[^a-z0-9]+/); return words.every(w => /^\d+$/.test(w) ? each.includes(w) : t.includes(w)); }).slice(0, 6);
 }
 function renderDrop() {
   const box = $("#lvDrop"), inp = $("#lvQ");
@@ -494,6 +494,8 @@ function tick() {
     el.textContent = s > 4 * 3600 ? "–" : s <= 0 ? "Time" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
   for (const el of ROOT.querySelectorAll("[data-ago]")) el.textContent = ago(el.getAttribute("data-ago"));
+  // The home page and the live list stay open all weekend: ask again once their answer is a minute old.
+  if (LOADED.has("/now") && !EV.id && document.visibilityState === "visible" && (!location.search || Q().get("v") === "now")) load("/now", 1);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -504,7 +506,7 @@ let pollTimer = null;
 
 async function openEvent(id) {
   if (EV.id === id && EV.data) return;
-  Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, partial: false, odds: new Map(), oddsFailed: null, decks: {},
+  Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, gone: false, partial: false, odds: new Map(), oddsFailed: null, decks: {},
     deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, pk: null, prevStandings: null });
   await refreshEvent(true);
 }
@@ -538,7 +540,8 @@ async function refreshEvent(first = false) {
     });
     EV.data = data;
     // A round that didn't answer leaves holes in every record: say so and ask again.
-    const lost = got.filter(x => !x).length;
+    // (A live round that misses one poll still has its last answer: that isn't a hole.)
+    const lost = want.filter((rid, i) => !got[i] && !data.rounds[rid]).length;
     EV.error = lost ? `${plural(lost, "round")} didn't load, so records and standings are incomplete. Trying again.` : null;
     rememberEvent(d.event);
     const before = EV.partial ? null : EV.model;
@@ -552,13 +555,14 @@ async function refreshEvent(first = false) {
     // New lists published since the last load (Day 2 opens them): pick them up too.
     if (EV.deckState === "done" && [...EV.model.players.values()].some(p => p.deck && !EV.decks[p.deck])) { EV.deckState = "idle"; loadDecks(); }
   } catch (e) {
+    if (EV.id === id) EV.gone = e.status === 404;
     if (EV.id === id) EV.error = e.status === 404 ? "That event isn't on the Play Hub (or isn't public)." : "Couldn't reach the Play Hub just now. Retrying.";
   } finally {
     if (EV.loading === id) EV.loading = false;
   }
   if (EV.id !== id) return;
-  // Finished events aren't polled, so a failed load needs its own second try.
-  if (EV.error && EV.data && finished(EV.data.event)) setTimeout(() => { if (EV.id === id && onPage()) refreshEvent(); }, 6000);
+  // Polling covers live events we hold; a failed first load or a finished event needs its own second try.
+  if (EV.error && !EV.gone && (!EV.data || finished(EV.data.event))) setTimeout(() => { if (EV.id === id && onPage()) refreshEvent(); }, 6000);
   rerender();
 }
 
@@ -838,11 +842,11 @@ const winnerOf = e => (e.top || []).find(t => t.place === 1) || null;
 const playerLink = (t, cls = "") => `<a class="${cls}" href="${href({ player: t.uid })}">${esc(t.handle || "Player " + t.uid)}</a>`;
 
 function stopCard(x, next) {
-  const main = x.events.filter(e => e.tier !== "ccq"), tab = x.state === "done" && !x.events.length ? paperOf(x) : null;
+  const main = x.events.filter(e => e.tier !== "ccq"), lost = x.state === "done" && !x.k && !x.events.length, tab = lost ? paperOf(x) : null; // x.k: a stop the Play Hub does have
   const cls = x.state === "done" ? "" : x === next ? "next" : "later";
   const body = `<b>${esc(x.name.replace(/^DLC /, ""))}</b><span class="lv-sub">${esc(fmtRange(x.from, x.to))}</span>
     ${main.map(winnerOf).filter(Boolean).map(w => `<span class="win"><span class="lv-star">${glyph("trophy")}</span><span>${esc(w.handle)}</span></span>`).join("")
-      || (x.state === "now" ? `<span class="win"><span class="lv-dot"></span><span>On now</span></span>` : x === next ? `<span class="win"><span class="lv-star">Next, ${esc(inDays(x.from))}</span></span>` : tab ? `<span class="win lv-sub"><span>${plural(tab.num_players, "player")}, see results</span></span>` : x.state === "done" && !main.length ? `<span class="win lv-sub"><span>No results here</span></span>` : "")}`;
+      || (x.state === "now" ? `<span class="win"><span class="lv-dot"></span><span>On now</span></span>` : x === next ? `<span class="win"><span class="lv-star">Next, ${esc(inDays(x.from))}</span></span>` : tab ? `<span class="win lv-sub"><span>${plural(tab.num_players, "player")}, see results</span></span>` : lost ? `<span class="win lv-sub"><span>No results here</span></span>` : "")}`;
   const e = main[0] || x.events[0], id = e ? e.id : x.k && x.state !== "next" ? Number(Object.keys(C.STOPS.find(s => s.k === x.k).ev)[0]) : null;
   if (tab) return `<a class="lv-stop ${cls}" href="/decks?tourney=${encodeURIComponent(tab.id)}">${body}</a>`;
   return id ? `<a class="lv-stop ${cls}" href="${href({ e: id })}">${body}</a>` : `<div class="lv-stop ${cls}">${body}</div>`;
@@ -1397,7 +1401,7 @@ function roundStepper(m, selG, tab, { swissOnly = false, final = false } = {}) {
     items.push(`<span class="day">Top ${m.cutSize || ""}</span>`);
     for (const r of m.cutRounds) items.push(link(r, cutShort(roundLabel(m, r.g)), roundLabel(m, r.g)));
   }
-  if (final) items.push(`<a class="${selG == null ? "on" : "done"}" href="${href({ e: m.event.id, t: tab, cut: Q().get("cut") })}" data-keep>Final</a>`);
+  if (final) items.push(`<a class="${selG == null ? "on" : "done"}" href="${href({ e: m.event.id, t: tab, cut: Q().get("cut") })}" data-keep>${finished(m.event) || E.champion(m) != null ? "Final" : "Top cut"}</a>`);
   return `<nav class="lv-step" aria-label="Rounds">${items.join("")}</nav>`;
 }
 
