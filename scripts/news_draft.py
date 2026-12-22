@@ -25,14 +25,23 @@ THE DRAFT FORMAT (what the daily intake writes, drafts/news/<date>-<slug>.md):
     - a bullet
     ![alt text](Logos/news/file.jpg "optional caption")
     ::cards slug-one, slug-two         # Format Coconut card renders
+    Source: [Disney Lorcana](https://...)   # the public footnote, one line
     ## Sources and what is not confirmed
-    - one bullet per source or caveat (shown under the article)
+    - one bullet per source or caveat (reviewers only, never on the site)
+
+Pictures on consecutive lines sit side by side. The first picture in the story
+is the one the /news front page uses.
 
 Rules it enforces, so a bad draft fails here and not on the site:
 - a photo/data credit in PUBLIC text (test_no_photo_credits.mjs's pattern) is
   loaded but FLAGGED, and a flagged story cannot be approved. The "Sources"
   notes are reviewer-only and exempt;
 - links are http(s) only;
+- images are Logos/... or a host the site's CSP allows (IMG_HOSTS): anything else
+  loads in a local test and is blocked on packs.ink;
+- the story is short and has a picture (Zaven, 2026-12-21: "most of the stories
+  are wayy too long", "most need images"). --dry-run and the load both WARN over
+  MAX_WORDS or with no picture; they do not refuse;
 - a PUBLISHED row is never overwritten (unpublish it in the app first);
 - revising a "changes requested" draft puts it back to "draft" for review and
   keeps the reviewer's note, so the next review can see what was asked.
@@ -63,6 +72,10 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # where a photo came from (Zaven, 2026-09-13).
 CREDIT_RE = re.compile(r"\b(on instagram|on x\b|on twitter|shared by|courtesy of|photo by|(?<!product )photo:|(?<!product )image:|via @|lorcana ?player\b)", re.I)
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+# The https hosts in _headers' img-src a story picture may use.
+IMG_HOSTS = ("umwqowkiatjjltologrd.supabase.co", "cards.lorcast.io", "tcgplayer-cdn.tcgplayer.com", "ravensburger.cloud")
+MAX_WORDS = 130  # summary + body, the longest a story should run
+SRC_RE = re.compile(r"^source:\s*(.+)$", re.I)
 IMG_RE = re.compile(r'^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$')
 SOURCES_RE = re.compile(r"^sources\b", re.I)
 
@@ -95,6 +108,7 @@ def parse_body(md: str) -> dict:
     in_sources = False
     para: list[str] = []
     items: list[str] | None = None
+    in_dek = False  # a Summary may wrap onto more lines, up to the blank one
 
     def flush():
         nonlocal para, items
@@ -114,7 +128,11 @@ def parse_body(md: str) -> dict:
         line = raw.rstrip()
         s = line.strip()
         if not s:
+            in_dek = False
             flush()
+            continue
+        if in_dek:
+            dek += " " + s
             continue
         if s.startswith("# ") and title is None:
             flush()
@@ -130,6 +148,7 @@ def parse_body(md: str) -> dict:
         if dek is None and not blocks and s.lower().startswith("**summary.**"):
             flush()
             dek = s[len("**summary.**"):].strip()
+            in_dek = True
             continue
         m = IMG_RE.match(s)
         if m:
@@ -138,6 +157,11 @@ def parse_body(md: str) -> dict:
             if m.group(3):
                 b["caption"] = m.group(3)
             blocks.append(b)
+            continue
+        m = None if in_sources else SRC_RE.match(s)
+        if m:
+            flush()
+            blocks.append({"type": "src", "text": m.group(1).strip()})
             continue
         if s.startswith("::cards "):
             flush()
@@ -195,8 +219,20 @@ def validate(row: dict) -> None:
             if not re.match(r"^https?://", url):
                 raise DraftError(f"link is not http(s): {url!r}")
     for b in row["body"]:
-        if b["type"] == "img" and not (b["src"].startswith("Logos/") or b["src"].startswith("https://")):
-            raise DraftError(f"image must be a repo path under Logos/ or https: {b['src']!r}")
+        if b["type"] == "img" and not b["src"].startswith("Logos/") \
+                and not any(b["src"].startswith(f"https://{h}/") for h in IMG_HOSTS):
+            raise DraftError(f"image must be under Logos/ or on {', '.join(IMG_HOSTS)}: {b['src']!r}")
+
+
+def length_warnings(row: dict) -> list[str]:
+    words = len((row.get("dek") or "").split())
+    for b in row["body"]:
+        if b["type"] in ("p", "h2", "ul"):
+            words += len(" ".join([b.get("text") or ""] + list(b.get("items") or [])).split())
+    out = [f"{words} words (keep it under {MAX_WORDS})"] if words > MAX_WORDS else []
+    if not any(b["type"] in ("img", "cards") for b in row["body"]):
+        out.append("no picture")
+    return out
 
 
 def row_from_file(path: str) -> dict:
@@ -329,6 +365,8 @@ def main(argv=None) -> int:
             print(f"{row['slug']}: {msg} [{len(row['body'])} blocks, {len(row['sources'])} sources, tags {row['tags']}]")
             for fl in row["flags"]:
                 print(f"  FLAG {fl}")
+            for wn in length_warnings(row):
+                print(f"  WARN {wn}")
         except (DraftError, OSError) as e:
             fails += 1
             print(f"FAIL {f}: {e}")

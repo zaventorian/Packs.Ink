@@ -2010,7 +2010,7 @@ function showPlayer(uid) {
         <div class="lv-note">The same simulation with ${esc(roundLabel(m, nextG).toLowerCase())} pinned to each result. Handy when a draw is on the table.</div>`
       : `<div class="lv-load" style="padding:6px 0">Simulating win / draw / loss…</div>`, `chance of the Top ${currentTarget()}`) : ""}
     <div class="lv-pw">
-      <div>${deck ? deckCard(uid, deck) : box("Decklist", !p.deck && !EV.partial && EV.pk != null && EV.pk !== "loading" ? `<div class="lv-empty">Not public.</div>`
+      <div>${deck ? deckCard(uid, deck) : box("Decklist", !p.deck && !EV.partial && EV.pk != null && EV.pk !== "loading" ? `<div class="lv-empty">No public list found for this player.</div>`
         : p.deck && EV.noList.has(p.deck) ? `<div class="lv-empty">This list didn't load. <button class="lv-b" data-act="onedeck" data-id="${esc(p.deck)}">Try again</button></div>` : `<div class="lv-load">Loading the list…</div>`)}</div>
       <div>
         ${box("Rounds", p.hist.length ? `<table class="lv-t lv-rds"><tbody>${p.hist.map(h => {
