@@ -224,7 +224,9 @@ async function main() {
   eq(sum3.fields.map((f) => f.name), ["Standings", "Top tables", "Undefeated", "Followed here"], "A: a summary: standings, top tables, undefeated, followed");
   ok(!sent.some((m) => m.ch === "chB" && / complete$| — final$/.test(m.payload.embeds[0].title)), "A: a follow-only channel gets no summaries");
   const placed1 = ME2.regs.find((r) => r[7] === 1);
-  ok(placed1 && finals[0].e.description.startsWith(`🏆 **${placed1[1]}**`), `A: the final names the real winner (${placed1 && placed1[1]})`);
+  ok(placed1 && finals[0].e.description.startsWith(`#1: **${placed1[1]}**`) && !finals[0].e.description.includes("🏆"), `A: Main Event 2 has no top cut, so #1 and no winner (${placed1 && placed1[1]})`);
+  const bestF = finals[0].e.fields.find((f) => f.name === "Best of each ink pair");
+  ok(bestF && bestF.value.includes(`**${placed1[1]}**`) && bestF.value.split("\n").length > 3, "A: the final lists the Best Ofs, by final placement");
 
   if (process.env.LIVE_DUMP) for (const ti of ["Round 4 pairings", "Round 5 results", "Round 5 complete", " — final"]) console.log(JSON.stringify(sent.find((m) => m.payload.embeds[0].title.includes(ti)).payload.embeds[0], null, 1));
 

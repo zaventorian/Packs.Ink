@@ -5,7 +5,8 @@
 **Two-row icon nav** (restructured 2026-05-25). Row 1 = "my stuff", Row 2 = "market intel". Home tab removed — the logo IS the home click target.
 
 - **Row 1**: Collection · Cards · Decks · Scan
-- **Row 2**: Screener · Price Graphing · Analytics · Help
+- **Row 2**: Screener · Price Graphing · Analytics · Calendar
+- **Competitive** (v587, `.nav-live`): one big button beside both rows and as tall as both, for `/live`. It is not a ninth chip: a phone's row 2 has 19px to spare. At 860px and under (`liveAsBar`) it is a full-width bar under the nav, outside the sticky part, and it is left out on `/live` itself, where the page's own two big tabs take that spot.
 
 Icons live in `NAV_ICONS` (Index.html) — hand-coded inline SVG (Tabler/Lucide-style line glyphs), `stroke="currentColor"` so they inherit theme color. To add/swap an icon: edit the `path` for that key in NAV_ICONS, no asset file needed.
 

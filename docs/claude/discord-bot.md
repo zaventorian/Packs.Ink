@@ -630,8 +630,19 @@ the site (write some rule somewhere that if we ever change one we change both)."
   - Memory: pixels are 25 MB; `encodePNGNative` streams scanlines into zlib 64
     rows at a time (peak ~39 MB above the index, was ~130 MB). The function
     has 256 MB.
-- `/decks tournament` and `/decks public` (`src/decks.js`): an ephemeral list,
-  25 a page, from `tournament_results_v` / public non-tournament `decks` with
+- **Picking a deck (Zaven, 12/21: "it wont even show you the lists unless you
+  search a card").** `/decks tournament` has two REQUIRED boxes, `event` then
+  `deck`: Discord asks for required boxes in turn and opens their suggestions,
+  which it does not do for optional ones. `deck` reads the event beside it
+  (`deckChoices`): best finish first, narrowed by a player, a finish ("5th",
+  "top 8") or inks; last choice "See every deck" = the list. A picked deck is
+  posted at once through `postDecks`. The private reply is a whole message
+  (type 4), never a deferred one: Discord turns the first follow-up after a
+  deferred reply into that reply, so the poster would come out private.
+  `/decks search` is the old search across events. The list has an ink menu
+  (`di|…`, the filter under its own prefix).
+- `/decks search`, `/decks public` and "See every deck" (`src/decks.js`): an
+  ephemeral list, 25 a page, from `tournament_results_v` / public non-tournament `decks` with
   the publishable key. `search` reads format words (core, infinity, sealed,
   coconut) and ink names or colours ("red green" = decks with Ruby AND
   Emerald); the rest matches the player (tournaments) or the deck's name,

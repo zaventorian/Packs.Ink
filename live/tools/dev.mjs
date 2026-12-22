@@ -135,6 +135,8 @@ createServer(async (req, res) => {
       return res.end(Buffer.from(await r.arrayBuffer()));
     } catch { res.writeHead(502); return res.end(); }
   }
+  // Catalog card images come through the Worker on the site; borrow the live ones here.
+  if (url.pathname.startsWith("/img-proxy/")) { res.writeHead(302, { location: "https://packs.ink" + url.pathname }); return res.end(); }
   if (url.pathname === "/live-api/_replay") {
     const s = replays.get(url.searchParams.get("event") || [...replays.keys()][0]);
     if (!s) { res.writeHead(404); return res.end("no replay"); }

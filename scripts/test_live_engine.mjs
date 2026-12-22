@@ -73,7 +73,8 @@ for (const f of ["ccq_1325866.json", "me2_1254365.json"]) {
     ok(v === ARCHETYPES[k], `ARCHETYPES.${k} differs from Index.html (${v} vs ${ARCHETYPES[k]})`);
   }
   const deck = { cards: [["Circle of Life", "", 2, ["amber"]], ["Tinker Bell", "Giant Fairy", 4, ["emerald"]]] };
-  ok(classifyDeck(deck, "2026-12-18", "Core Constructed").archetype === "Circle", "classifyDeck Circle");
+  ok(classifyDeck(deck, "2026-12-18", "Core Constructed").archetype === "Songs", "classifyDeck Songs (Circle of Life)");
+  ok(classifyDeck({ cards: [["A", "", 4, ["amber"]], ["B", "", 4, ["steel"]], ["C", "", 4, ["ruby"]]] }, "2026-12-18", "Core Constructed").pair === "", "a list of three inks has no pair");
   ok(classifyDeck(deck, "2026-10-01", "Core Constructed").archetype === null, "classifyDeck outside the rule window");
 }
 

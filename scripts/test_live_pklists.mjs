@@ -37,6 +37,10 @@ check(pickTournament([], { name: "x", start: "2026-12-19", players: 10 }) === nu
 check(handleKey("[OB] Chee-Hoo") === "cheehoo", "team tag and punctuation stripped");
 check(handleKey("Kyle S (Villain)") === "kyles", "bracketed suffix stripped");
 const rows = [{ name: "[OB] Chee-Hoo", deck: "d1" }, { name: "Twin", deck: "d2" }, { name: "twin", deck: "d3" }, { name: "Solo", deck: null }];
+// "Real Name (Handle)" lists (Indianapolis), and two entrants on one handle (Ghent's two "Scar"s).
+const paren = matchPlayers([{ uid: 1, name: "Zetnus" }, { uid: 2, name: "Scar", place: 1837 }, { uid: 3, name: "Scar", place: 79 }, { uid: 4, name: "Kim", place: 5 }, { uid: 5, name: "kim", place: 90 }],
+  [{ name: "Cesar Acuna (Zetnus)", rank: 16, place: "Top 16", deck: "a" }, { name: "Scar", rank: 79, place: "79th", deck: "b" }, { name: "Kim", rank: 8, place: "Top 8", deck: "c" }]);
+if (JSON.stringify([...paren].map(([u, r]) => [u, r.deck])) !== '[[1,"a"],[3,"b"],[4,"c"]]') { console.error("FAIL: handles in brackets / shared handles", [...paren]); process.exit(1); }
 const m = matchPlayers([{ uid: 1, name: "Chee-Hoo" }, { uid: 2, name: "Twin" }, { uid: 3, name: "SOLO" }, { uid: 4, name: "Nobody" }], rows);
 check(m.get(1)?.deck === "d1", "tagged handle matches the untagged Play Hub name");
 check(!m.has(2), "two rows on one handle: ambiguous, neither used");

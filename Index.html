@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="31", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="32", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=588">
+<link rel="stylesheet" href="styles.css?v=589">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -2127,7 +2127,7 @@ const COLLECTION_SECTION_TABS = {
 const VIEW_SHARE_LABELS = {
   home: "the home page", screener: "the Screener", history: "Price Graphing",
   market: "Analytics", cards: "Cards", collection: "your Collection",
-  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Events & Players",
+  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Competitive",
   calendar: "the Lorcana Calendar", gear: "Lorcana on Amazon", news: "News",
 };
 // ⚠ Declared HERE, beside the label that reads it, rather than next to
@@ -3501,6 +3501,8 @@ const NAV_ICONS = {
     <rect x="6"  y="13" width="3" height="6" rx="0.4"/>
     <rect x="11" y="9"  width="3" height="10" rx="0.4"/>
     <rect x="16" y="5"  width="3" height="14" rx="0.4"/>`),
+  // Competitive (/live) — a trophy, the site's own `trophy` glyph
+  live: _navSvg(html`<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`),
   // ? help — question mark in a circle (paired with the icon tabs)
   calendar:  _navSvg(html`<rect x="3.4" y="5" width="17.2" height="15.6" rx="2.4"/><path d="M3.4 9.6h17.2"/><path d="M8 3v3.6"/><path d="M16 3v3.6"/><path d="M7.6 13.4h2"/><path d="M11 13.4h2"/><path d="M14.4 13.4h2"/><path d="M7.6 16.8h2"/><path d="M11 16.8h2"/>`),
   faq: _navSvg(html`
@@ -12651,16 +12653,20 @@ const displayUrl = (url) => String(url || "").replace(/^https?:\/\//, "");
 // is not tainted.
 const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentContext, onClose,
                           visibility, onChangeVisibility, isOwner,
-                          autoCopy, onAutoCopyDone, viewOnly}) => {
+                          autoCopy, onAutoCopyDone, viewOnly, embed}) => {
   // The headless copy poster is invisible, so Esc is never meant for it — and
   // closing it mid-render unmounted it before onAutoCopyDone, leaving the
   // caller's clipboard promise pending forever with a "Copying image…" toast.
-  useEscToClose(autoCopy ? null : onClose);
+  // Embedded in a page there is nothing to close either.
+  useEscToClose(autoCopy || embed ? null : onClose);
   // Card list: one entry per card_id with quantity, sorted into Lorcana's
   // standard section order (chars / actions / songs / items / locations).
   // Order and grouping: posterDeckCards (shared with the Discord bot).
-  const cards = useMemo(() => posterDeckCards(deck.cards, cardById, deck.coconut_card),
-    [deck.cards, cardById, deck.coconut_card]);
+  // On screen inside a page the ~480px art is plenty; the full-size art is for the export.
+  const cards = useMemo(() => {
+    const l = posterDeckCards(deck.cards, cardById, deck.coconut_card);
+    return embed ? l.map(c => ({...c, img: c.meta.img_normal || c.img})) : l;
+  }, [deck.cards, cardById, deck.coconut_card, !!embed]);
 
   // Landscape cards, grouped into RUNS. Locations sort last, so in practice a
   // deck's Locations arrive as one contiguous run — and a run gets ONE grid
@@ -12697,7 +12703,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
   // Primary ink(s) for the background gradient.
   const deckInks = useMemo(() => posterDeckInks(cards), [cards]);
 
-  const [cols, setCols] = useState(7);
+  // embed.compact: a phone's width. Four bigger cards a row, and no numbers too small to read.
+  const compact = !!(embed && embed.compact);
+  const [cols, setCols] = useState(compact ? 4 : 7);
   const [bgStyle, setBgStyle] = useState("ink");      // ink | dark | light
   const [showQr, setShowQr] = useState(!!shareUrl);
   // The locked QR chip on a Private deck makes it Unlisted; the share link then
@@ -12709,9 +12717,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     hadShareUrl.current = !!shareUrl;
   }, [shareUrl]);
   const [showUrl, setShowUrl] = useState(true);
-  const [showStats, setShowStats] = useState(true);
+  const [showStats, setShowStats] = useState(!compact);
   const [showCurve, setShowCurve] = useState(true);
-  const [showCost, setShowCost] = useState({nonFoil:true, foil:true, maxRarity:true});
+  const [showCost, setShowCost] = useState({nonFoil:!compact, foil:!compact, maxRarity:!compact});
   const [error, setError] = useState(null);
 
   // The numbers: shared with the Discord bot (see posterDeckCosts and friends).
@@ -13479,6 +13487,22 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     const stop = setTimeout(() => clearInterval(iv), 6000);
     return () => { if(ro) ro.disconnect(); clearInterval(iv); clearTimeout(stop); };
   }, [previewing, catalogPending, cols, showStats, showCurve, bgStyle]);
+
+  // Embedded (Competitive's player window): the live poster at the page's width, and every card
+  // opens. The cards are plain <img>s inside the shared layout, so they are found by their alt.
+  const embedRef = useRef(null);
+  const cardOf = (t) => t && t.tagName === "IMG" && cards.find(c => c.meta["Product Name"] === t.alt);
+  useEffect(() => {
+    if(!embed) return;
+    for(const i of embedRef.current ? embedRef.current.querySelectorAll("img") : []){
+      if(cardOf(i)){ i.tabIndex = 0; i.setAttribute("role", "button"); i.loading = "lazy"; }
+    }
+  }, [cards]);
+  if(embed){
+    const open = (e) => { const c = cardOf(e.target); if(c){ e.preventDefault(); embed.onCard(c.card_id); } };
+    return html`<div ref=${embedRef} class=${"poster-embed" + (compact ? " is-compact" : "")} onClick=${open}
+      onKeyDown=${e=>{ if(e.key === "Enter" || e.key === " ") open(e); }}>${posterDom}</div>`;
+  }
 
   if(autoCopy){
     return html`<div aria-hidden="true" style=${{position:"fixed",left:"-100000px",top:"0",
@@ -47518,7 +47542,10 @@ const HOME_PANELS = [
   // countdown, a subtitle AND a title, and at 240px every one of them ellipsed.
   {key:"tools",       label:"Analytics toolbox",    col:"left"},
   {key:"setEv",       label:"Set EV",               col:"left"},
-  // "What's coming for the game", and FIRST in the right rail on purpose: a
+  // On now, the last major event and the newest CCQ winners; its title opens /live.
+  // Above the calendar: what just happened, then what is coming.
+  {key:"events",      label:"Majors & CCQs",        col:"right"},
+  // "What's coming for the game", and high in the right rail on purpose: a
   // dated list of what is about to happen is the thing you scan a home page
   // for. Its position here is what orders it for a browser with no stored
   // layout (defaultHomeLayout keeps this order); an existing browser is moved
@@ -47592,13 +47619,13 @@ const HOME_PANEL_LABELS = Object.fromEntries(HOME_PANELS.map(p => [p.key, p.labe
 // every width instead of only above 1100px.
 // ⚠ Keep this on ONE line — scripts/test_share_links.mjs extracts it with a
 // single-line grab, and splitting it truncated the const to a syntax error.
-const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
+const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "events" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
 // Panels whose title goes to their own section at EVERY width, because the
 // pop-out would show the same thing the panel already shows. News joined it
 // 2026-12-21 (Zaven: "if you click the News link, it should have a news page,
 // not just a pop out"): /news has every story, search and tags; the pop-out
 // only re-showed the few tiles. /?panel=news links still open the pop-out.
-const HOME_ALWAYS_SECTION = new Set(["calendar", "news"]);
+const HOME_ALWAYS_SECTION = new Set(["calendar", "news", "events"]);
 // A panel's TITLE is a link, and `panelNav` (see HomeView) decides where to.
 // Where the box summarises a section of the site, that is where it goes —
 // Tournament Results to Decks · Tournaments — because on a wide home page the
@@ -47656,6 +47683,9 @@ const HOME_RAIL_SWAP_TO_LEFT = ["tools", "setEv"];
 // the one place it was specifically asked not to be. Seat it directly after the
 // calendar. Stamped rather than coerced, so moving it afterwards sticks.
 const HOME_LAYOUT_REVEALS_KEY = "packsink:homeLayoutReveals";
+// One-shot stamp for the events panel (2026-12-21), same reason: seat it directly
+// above the calendar, wherever the calendar is.
+const HOME_LAYOUT_EVENTS_KEY = "packsink:homeLayoutEvents";
 // Movers-banner ordering (edit mode ▲▼). null = the built-in order, where
 // the newest-set banner floats top during release week and bottom after; a
 // stored order is explicit and retires that heuristic.
@@ -48991,6 +49021,80 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
     <button class="home-tourney-more" tabIndex=${-1} aria-hidden="true"
       onClick=${() => { const el = listRef.current; if(el) el.scrollBy({top: Math.round(el.clientHeight * 0.75), behavior: "smooth"}); }}>⌄</button>
     </div>`}
+  </aside>`;
+};
+
+// Big events on now, the last major and the newest CCQs, from the same data and the same
+// naming rules as /live (live/circuit.mjs, fetched with the panel). ⚠ /live-api/now walks many
+// Play Hub pages, so it is only asked for on days the calendar has a DLC or a CCQ.
+const HOME_EVENTS_CACHE = "packsink:home:events:v2";
+const HomeEventsPanel = ({panelNav, openView}) => {
+  // What the panel draws, ready-made, so a return visit paints it at full height at once and
+  // the calendar under it doesn't jump: {due, major, ccqs}. false = it couldn't load.
+  const [d, setD] = useState(() => (readJsonCache(HOME_EVENTS_CACHE, 0) || {}).data || null);
+  const [live, setLive] = useState([]);
+  useEffect(() => {
+    let off = false;
+    const today = calTodayYmd();
+    const getJson = async (p) => { const r = await fetch("/live-api" + p); if(!r.ok) throw new Error(String(r.status)); return r.json(); };
+    (async () => {
+      const cached = readJsonCache(HOME_EVENTS_CACHE, 60 * 60 * 1000);
+      if(cached && !cached.stale) return;
+      const C = await import("/live/circuit.mjs");
+      const n = C.seasonNow(today);
+      let evs = (await getJson("/standings?season=" + n)).events;
+      if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
+      const m = C.lastMajor(evs), due = C.awaited(evs, today);
+      const win = (e) => { const w = C.winnerOf(e); return w && {handle: w.handle, pair: w.pair}; }; // null: Swiss only, nobody won it
+      const v = {
+        due: due && {k: due.k, name: due.name, from: due.from, to: due.to, where: due.city,
+                     mains: Object.entries(due.ev).map(([id, t]) => ({id, name: t || due.name}))},
+        major: m && {name: m.name, from: m.from, to: m.to, where: m.where,
+                     mains: m.mains.map(e => ({id: e.id, name: C.titleOf(e).title, players: e.players, win: win(e)}))},
+        ccqs: C.recentCcqs(evs).slice(0, 4).map(e => ({id: e.id, name: C.ccqName(e), date: e.date, win: win(e)})),
+      };
+      writeJsonCache(HOME_EVENTS_CACHE, v);
+      if(!off) setD(v);
+    })().catch(() => { if(!off) setD(x => x || false); });
+    (async () => {
+      const ago = (days) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+      const {data} = await sbClient.from("calendar_events").select("starts_on,ends_on")
+        .eq("confirmed", true).in("kind", ["dlc", "ccq"]).gte("starts_on", ago(5)).lte("starts_on", today);
+      if(!(data || []).some(e => (e.ends_on || e.starts_on) >= ago(1))) return;
+      const C = await import("/live/circuit.mjs");
+      const now = await getJson("/now");
+      if(!off) setLive(now.events.filter(C.isBig).slice(0, 3)
+        .map(e => ({id: e.id, players: e.players, full: C.titleOf(e).full, stop: (C.stopOf(e) || {}).k})));
+    })().catch(() => {});
+    return () => { off = true; };
+  }, []);
+  if(d === false && !live.length) return null;
+  const link = (id) => ({href: "/live?e=" + id, onClick: navHandler(() => {
+    try { window.history.pushState({}, "", "/live?e=" + id); } catch {}
+    openView && openView("live");
+  })});
+  const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString(SITE_LANG, {month: "short", day: "numeric", timeZone: "UTC"});
+  const when = (x) => [x.from === x.to ? day(x.from) : day(x.from) + " \u2013 " + day(x.to), x.where].filter(Boolean).join(" \u00b7 ");
+  const count = (n) => _t("{n} players", {n: n.toLocaleString(SITE_LANG)});
+  const won = (w) => w && html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
+    ? html`<img src=${inkPairIcon(w.pair.split("-")) || INK_ICONS[w.pair.charAt(0).toUpperCase() + w.pair.slice(1)]} alt=${w.pair}/>` : null}</span>`;
+  const row = (e, sub, end) => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
+    <span class="hev-name">${e.name}${sub && html`<span class="muted">${sub}</span>`}</span>${end}</a>`;
+  const due = d && d.due && !live.some(e => e.stop === d.due.k) ? d.due : null;
+  return html`<aside class=${"home-feed hev" + (d ? "" : " hev-wait")}>
+    ${homePanelTitle({cls: "home-feed-title home-feed-title--chase", label: "Majors & CCQs", panelKey: "events", panelNav})}
+    ${d == null && html`<div class="home-feed-empty muted">${_t("Loading…")}</div>`}
+    ${live.length > 0 && html`<div><div class="hev-h"><span class="hev-dot"></span>${_t("On now")}</div>
+      ${live.map(e => row({id: e.id, name: e.full}, null, html`<span class="muted">${count(e.players)}</span>`))}</div>`}
+    ${due && html`<div><div class="hev-h">${due.to < calTodayYmd() ? _t("Just played") : _t("On this weekend")}</div>
+      <div class="hev-big">${due.name}</div><div class="muted">${when(due)}</div>
+      ${due.mains.map(e => row(e, null, html`<span class="muted" aria-hidden="true">›</span>`))}</div>`}
+    ${d && d.major && html`<div>
+      <div class="hev-big">${d.major.name}</div><div class="muted">${when(d.major)}</div>
+      ${d.major.mains.map(e => row(e, count(e.players), won(e.win)))}</div>`}
+    ${d && d.ccqs.length > 0 && html`<div><div class="hev-h">${_t("Recent CCQs")}</div>
+      ${d.ccqs.map(e => row(e, day(e.date), won(e.win)))}</div>`}
+    <a class="hev-all" href="/live" onClick=${navHandler(() => openView && openView("live"))}>${_t("All events, players and standings")} ›</a>
   </aside>`;
 };
 
@@ -57061,6 +57165,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
                                  cta: "Open the calendar"},
     news:        openView && {href: "/news", go: () => openView("news"),
                                  cta: "See all news"},
+    events:      openView && {href: "/live", go: () => openView("live"),
+                                 cta: "See every event and player"},
   };
   const panelCta = Object.fromEntries(Object.entries(panelDest)
     .map(([k, d]) => [k, d ? {label: d.cta, go: d.go} : null]));
@@ -57113,6 +57219,7 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         panelNav=${panelTitleNav}/>`;
       case "tools":      return html`<${HomeToolboxPanel} key="tools" onOpenTool=${openAnalyticsTool}
         panelNav=${panelTitleNav}/>`;
+      case "events":     return html`<${HomeEventsPanel} key="events" panelNav=${panelTitleNav} openView=${openView}/>`;
       case "calendar":   return html`<${CalendarPanel} key="calendar" user=${user}
         panelNav=${panelTitleNav} onFindEvents=${openEventFinder} finderOpen=${finderOpen}
         sealedPrices=${sealedPrices}/>`;
@@ -58755,8 +58862,10 @@ const _tourneyViewMemo = new Map();
 // ── Archetypes (2026-12-15) ──────────────────────────────────────────────────
 // [ink pair, label, signature card]: a deck in that pair with 2+ copies of the
 // card (English cardFamilyKey name) is that archetype; first match wins, so
-// Circle sits above Songs (Circle lists run the songs too). Names follow
-// inkDecks' and stay English, as players say them. Checked deck by deck
+// Songs (the Circle of Life lists) sits above Aggro Songs (they share the songs).
+// Names follow inkDecks' and stay English, as players say them, except
+// Amber/Emerald, which carries Zaven's names (12/21): inkDecks' Circle = Songs,
+// Aggro = Yelinor (Elinor), Songs = Aggro Songs. Checked deck by deck
 // against inkDecks' own labels (12/15): of the decks a rule names, 481/485 at
 // DLC Bangkok and 100/101 at Ch'Nordcana Days 4 carry inkDecks' name; the
 // rest show their pair. A pair keeps a rule only where one card
@@ -58770,9 +58879,9 @@ const _tourneyViewMemo = new Map();
 const TOURNEY_ARCHETYPES = {
   format: "core", since: "2026-10-25", until: "2027-02-05",
   rules: [
-    ["Amber/Emerald", "Circle", "circle of life"],
-    ["Amber/Emerald", "Aggro", "pocahontas - guiding the tribe"],
-    ["Amber/Emerald", "Songs", "malicious, mean, and scary"],
+    ["Amber/Emerald", "Songs", "circle of life"],
+    ["Amber/Emerald", "Yelinor", "pocahontas - guiding the tribe"],
+    ["Amber/Emerald", "Aggro Songs", "malicious, mean, and scary"],
     ["Amber/Amethyst", "Merida", "merida - wisp conjurer"],
     ["Amber/Amethyst", "Pocahontas", "pocahontas - following the wind"],
     ["Amber/Amethyst", "Midrange", "demona - scourge of the wyvern clan"],
@@ -59843,7 +59952,7 @@ const TournamentBulkEditModal = ({tournament, results, raw, onClose, onSaved}) =
   </div>`;
 };
 
-const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme, openView}) => {
+const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme}) => {
   // All hooks run unconditionally.
   const [decks, setDecks] = useState(null); // null = loading, [] = empty, [...] = loaded
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -62372,7 +62481,6 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         onClick=${navHandler(()=>setDeckSection(k))}>
         ${_t(l)}${n>0?html` <span class="deck-section-tab-count">${n}</span>`:""}
       </a>`)}
-      <a class="deck-section-tab" href="/live" onClick=${navHandler(()=>openView && openView("live"))}>${_t("Events & Players")}</a>
       ${deckSection==="yours" && html`<button class="active" onClick=${createDeck} disabled=${creatingDeck}
         style=${{marginLeft:"auto",padding:"7px 14px",fontSize:13}}>${_t(creatingDeck ? "Creating…" : "+ New Deck")}</button>`}
       ${err && html`<span style=${{color:"var(--red)",fontSize:12,marginLeft:"auto"}}>${err}</span>`}
@@ -63361,7 +63469,7 @@ function parseDeckText(text, raw){
     const kept = f.cap - f.left;
     if(kept < f.asked) trimmed.push(`${f.asked}× ${f.name} → ${kept}`);
   }
-  return {entries: out, unmatched, trimmed, mismatched, coconut};
+  return {entries: out, unmatched, trimmed, mismatched, coconut, lines: entries};
 }
 
 // Tiny stacked-bar / pie helpers for the editor charts (no library).
@@ -65700,8 +65808,73 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
 const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q"];
-function LiveView({user, openDecksSectionTab, nonce}){
+function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById}){
   const ref = useRef(null);
+  const [card, setCard] = useState(null);
+  const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
+  const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
+  // The page is mounted once and outlives renders, so its bridge reads the latest props here.
+  const now = useRef({});
+  Object.assign(now.current, {user, raw, onSignIn, openDeckById, open: card || fullPoster});
+  const site = useMemo(() => {
+    let of = null, rows = null, ids = new Map(), byId = null;
+    const index = () => {
+      if(of === now.current.raw) return;
+      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null;
+      for(const r of of){ if(r.card_id){ const l = rows.get(r.card_id); if(l) l.push(r); else rows.set(r.card_id, [r]); } }
+    };
+    const ready = () => !!(now.current.raw && now.current.raw.length);
+    return {
+      ready,
+      signedIn: () => !!now.current.user,
+      signIn: () => now.current.onSignIn(),
+      cardOpen: () => !!now.current.open,
+      cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
+      poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
+      fullPoster: (deck) => setFullPoster(deck),
+      openCard: (id) => { index(); const g = rows.has(id) && groupCards(rows.get(id))[0]; if(g) setCard(g); },
+      openDeck: (id, token) => now.current.openDeckById(id, token),
+      // [[name, version], ...] -> [{id, img, price}|null], by the deck importer's own matching.
+      find: (cards) => {
+        if(!ready()) return null;
+        index();
+        const line = c => "1 " + c[0] + (c[1] ? " - " + c[1] : "");
+        const ask = [...new Set(cards.map(line))].filter(l => !ids.has(l));
+        if(ask.length){
+          for(const l of ask) ids.set(l, null);
+          for(const e of parseDeckText(ask.join("\n"), of).lines){
+            const l = rows.get(e.card_id);
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null});
+          }
+        }
+        return cards.map(c => ids.get(line(c)) || null);
+      },
+      // Lists our Tournaments page holds ("pk:<deck id>"), in the shape live/rph.mjs slimDeck gives.
+      lists: async (keys) => {
+        if(!ready()) throw new Error("catalog");
+        index();
+        const out = {};
+        for(const c of await decDeckCards(await fetchDeckCardsFor(keys.map(k => k.slice(3)), "deck_id,card_id,quantity"))){
+          const r = (rows.get(c.card_id) || [])[0];
+          if(!r) continue;
+          const [name, ...v] = r["Product Name"].split(" - ");
+          const inks = r.inks && r.inks.length ? r.inks : r.ink ? [r.ink] : [];
+          const d = out["pk:" + c.deck_id] || (out["pk:" + c.deck_id] = {id: c.deck_id, name: "", format: "", cards: []});
+          d.cards.push([name, v.join(" - "), c.quantity, inks.map(i => i.toLowerCase()), r.cost, r.card_type || "", r.Set, r.Number, r.img_small || r.img_normal || null]);
+        }
+        return out;
+      },
+      save: async (name, text) => {
+        const got = parseDeckText(text, now.current.raw);
+        if(!got.entries.length) throw new Error("no cards matched");
+        const {data, error} = await sbClient.from("decks").insert({user_id: now.current.user.id, name: await encDeckRnd(name)}).select("id").single();
+        if(error) throw error;
+        const ins = await sbClient.from("deck_cards").insert(await encDeckCardRows(got.entries.map(e => ({deck_id: data.id, card_id: e.card_id, printing: "Normal", quantity: e.quantity}))));
+        if(ins.error){ await sbClient.from("decks").delete().eq("id", data.id); throw ins.error; } // no empty deck left behind
+        return {id: data.id, missing: [...got.unmatched, ...got.trimmed]};
+      },
+    };
+  }, []);
   const app = useRef(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -65709,30 +65882,35 @@ function LiveView({user, openDecksSectionTab, nonce}){
     let off = false;
     setFailed(false);
     import("/live/app.mjs" + (attempt ? "?retry=" + attempt : ""))
-      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null}); } })
+      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null, site}); } })
       .catch(() => { if(!off) setFailed(true); });
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
   useEffect(() => { if(app.current) app.current.setUser(user || null); }, [user]);
-  // A click on the tab or the nav chip while already here goes to the front page.
+  useEffect(() => { if(app.current && raw && raw.length) app.current.catalogReady(); }, [raw]);
+  // A click on the nav button while already here goes to the front page.
   const seen = useRef(nonce);
   useEffect(() => {
     if(seen.current !== nonce && app.current) app.current.home();
     seen.current = nonce;
   }, [nonce]);
   return html`<div>
-    <div class="deck-section-tabs">
-      ${DECK_SECTION_KEYS.map(k => html`<a key=${k} class="deck-section-tab"
-        href=${"/decks?s=" + k} onClick=${navHandler(()=>openDecksSectionTab(k))}>${_t(DECK_SECTION_LABELS[k])}</a>`)}
-      <a class="deck-section-tab active" href="/live"
-        onClick=${navHandler(()=>app.current && app.current.home())}>${_t("Events & Players")}</a>
-    </div>
     ${failed && html`<div class="boot-error">
       <h2 class="title-font">${_t("This page didn't load")}</h2>
       <p class="muted">${_t("Check your connection and try again.")}</p>
       <button class="boot-error-retry" onClick=${()=>setAttempt(a=>a+1)}>${_t("Try again")}</button>
     </div>`}
     <div ref=${ref} class="lv-app"></div>
+    ${poster && ReactDOM.createPortal(html`<${DeckPosterModal} key=${poster.deck.id + (poster.compact ? "c" : "")}
+      deck=${poster.deck} cardById=${site.cardById()} tournamentContext=${poster.deck.ctx}
+      embed=${{compact: poster.compact, onCard: site.openCard}}/>`, poster.host)}
+    ${fullPoster && html`<${DeckPosterModal} viewOnly=${true}
+      deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
+      shareUrl=${fullPoster.page ? SITE_ORIGIN + "/?deck=" + fullPoster.page.id + (fullPoster.page.token ? "&token=" + encodeURIComponent(fullPoster.page.token) : "") : null}
+      onClose=${()=>setFullPoster(null)}/>`}
+    ${card && html`<${CardDetailModal} key=${cardNavKey(card)} group=${card} theme=${theme}
+      onClose=${()=>setCard(null)} onNavigate=${(g)=>setCard(g)}
+      user=${user} collection=${collection} updateQty=${updateQty} onSignIn=${onSignIn}/>`}
   </div>`;
 }
 
@@ -65755,7 +65933,7 @@ const VIEW_PATHS = {
   gear:       "/gear",
   news:       "/news",
   calendar:   "/calendar",
-  live:       "/live",  // events, players and seasons; sits in the Decks tab strip
+  live:       "/live",  // events, players and seasons: the big nav button
   elo:        "/elo",   // hidden — Chicagoland Lorcana Elo leaderboard (no nav entry)
 };
 // Analytics sub-tabs normally live at /analytics?a=<sub>. These own a path
@@ -66387,9 +66565,6 @@ function App(){
     setView(v);
     setTabClickNonce(n => n + 1);
   }, []);
-  // The Decks strip spans two views: its five sections live in DecksView, its last
-  // tab is /live. Coming back from there lands on the section that was clicked.
-  const openDecksSectionTab = useCallback((k) => { setIncomingDeckSection(k); setView("decks"); }, []);
   // Read-only collection viewer state. When `viewedCollectionId` is set
   // we're looking at someone else's collection via ?collection=<uuid>.
   // `viewedCollectionToken` carries the optional unlisted-link token.
@@ -67349,7 +67524,7 @@ function App(){
   // deliberate re-pick of Top afterwards survives the next load.
   const [homeLayout, setHomeLayout] = useState(() => {
     let fixNews = false, hoistTools = false, onShortcuts = false, hoistCal = false, swapRails = false,
-        seatReveals = false;
+        seatReveals = false, seatEvents = false;
     try {
       fixNews = !localStorage.getItem(HOME_LAYOUT_NEWS_FIX_KEY);
       if(fixNews) localStorage.setItem(HOME_LAYOUT_NEWS_FIX_KEY, "1");
@@ -67363,6 +67538,8 @@ function App(){
       if(swapRails) localStorage.setItem(HOME_LAYOUT_RAIL_SWAP_KEY, "1");
       seatReveals = !localStorage.getItem(HOME_LAYOUT_REVEALS_KEY);
       if(seatReveals) localStorage.setItem(HOME_LAYOUT_REVEALS_KEY, "1");
+      seatEvents = !localStorage.getItem(HOME_LAYOUT_EVENTS_KEY);
+      if(seatEvents) localStorage.setItem(HOME_LAYOUT_EVENTS_KEY, "1");
     } catch {}
     try {
       const stored = localStorage.getItem(HOME_LAYOUT_KEY);
@@ -67438,6 +67615,12 @@ function App(){
             const at = list.findIndex(p => p.key === "calendar");
             list.splice(at + 1, 0, {...rev, col: list[at].col});
           }
+        }
+        if(seatEvents){
+          const ev = list.find(p => p.key === "events");
+          list = list.filter(p => p.key !== "events");
+          const at = list.findIndex(p => p.key === "calendar");
+          list.splice(at, 0, {...ev, col: list[at].col});
         }
         return list;
       }
@@ -69368,7 +69551,7 @@ function App(){
       <span class="nav-tab-icon">${NAV_ICONS.scan}<span class="nav-tab-beta" aria-hidden="true">${_t("BETA")}</span></span>
       <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
-    return html`<a key=${v} class=${"nav-tab"+(view===v||(v==="decks"&&view==="live")?" active":"")}
+    return html`<a key=${v} class=${"nav-tab"+(view===v?" active":"")}
       href=${VIEW_PATHS[v] || "/"}
       onClick=${navHandler(()=>onTabClick(v))}
       title=${_t(l)}>
@@ -69376,6 +69559,17 @@ function App(){
       <span class="nav-tab-label">${_t(short || l)}</span>
     </a>`;
   };
+
+  // The big button: /live is a section of its own size, not a ninth chip. Beside the
+  // two rows it is as tall as both. A phone's rows have 19px to spare (see TABS_BOTTOM),
+  // so there it is a full-width bar under the nav, outside the sticky part, and on /live
+  // itself the page's own two big tabs take its place.
+  const liveAsBar = useMaxWidth(860);
+  const liveNav = html`<a class=${"nav-live"+(liveAsBar?" nav-live--bar":"")+(view==="live"?" active":"")}
+    href="/live" onClick=${navHandler(()=>onTabClick("live"))}>
+    <span class="nav-live-icon">${NAV_ICONS.live}</span>
+    <span class="nav-live-text"><b>${_t("Competitive")}</b><span>${_t("Live events, meta & players")}</span></span>
+  </a>`;
 
   // Render the app shell immediately. Empty views just render blank tables
   // while data is in flight; cache hits make this instantaneous after the
@@ -69441,6 +69635,7 @@ function App(){
         <div class="tabs-row">${TABS_BOTTOM.map(renderTab)}</div>
         ${err && !bootFailed && html`<span style=${{fontSize:11,color:"var(--red)",marginLeft:8,alignSelf:"center"}}>${err} <button onClick=${()=>loadFromSupabase({force:true})} style=${{fontSize:11,padding:"2px 8px",marginLeft:6}}>${_t("retry")}</button></span>`}
       </div>
+      ${!liveAsBar && liveNav}
       ${/* The reveal reel rides the empty middle of the nav — the slack between
             the tab grid and the right cluster, which on a wide desktop is ~900px
             of nothing. It is DESKTOP ONLY (hidden under 1100px in styles.css):
@@ -69685,6 +69880,7 @@ function App(){
         </div>
       </div>
     </div>
+    ${liveAsBar && view !== "live" && liveNav}
     ${installHelpOpen && html`<${InstallHelpModal}
       installEvent=${installEvent}
       clearInstallEvent=${()=>setInstallEvent(null)}
@@ -69851,8 +70047,9 @@ function App(){
       openDeckById=${openDeckById}
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
-      onSignIn=${signIn} theme=${theme} openView=${openView}/>`}
-    ${view==="live"&&html`<${LiveView} user=${user} openDecksSectionTab=${openDecksSectionTab} nonce=${tabClickNonce}/>`}
+      onSignIn=${signIn} theme=${theme}/>`}
+    ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce} raw=${raw} theme=${theme}
+      collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

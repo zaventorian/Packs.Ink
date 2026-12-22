@@ -2191,8 +2191,53 @@ const D = await mod("discord/src/data.js");
   const menu = list.components[0].components[0];
   eq(menu.max_values, 4, "up to four can be picked");
   eq(menu.options.length, 25, "25 a page");
-  const older = list.components[1].components[1];
+  const older = list.components[2].components[1];
   ok(older.custom_id === DK.listId(lf, 1) && !older.disabled, "Older goes to page 2");
+
+  // One event: its name is the title, the lines don't repeat it, and the ink menu refilters it.
+  const evId = "f2240a3f-d0ac-4514-8af4-bc5b5f6b1c2a";
+  const evDb = { async get(table, params) { asked.push({ table, params }); return table === "tournaments" ? [{ name: "Worlds" }] : table === "tournament_results_v" ? rows : []; } };
+  const el = await DK.decksList({ db: evDb, index }, { ...lf, inks: ["Emerald", "Ruby"], event: evId, card: null, text: "" }, 0);
+  ok(el.embeds[0].title === "Worlds" && !/Worlds/.test(el.embeds[0].description), "one event: its name is the title only");
+  const im = el.components[1].components[0];
+  eq(im.options.filter((o) => o.default).map((o) => o.value).join(","), "Emerald,Ruby", "the ink menu shows the inks in force");
+  const refilter = DK.parseInkMenu(im.custom_id, ["Steel"]);
+  ok(im.custom_id.length <= 100 && refilter.event === evId && refilter.inks.join() === "Steel" && refilter.page === 0, "ticking an ink keeps the event");
+  eq(DK.parseListId(im.custom_id), null, "the ink menu isn't a page button");
+
+  // The deck box: the chosen event's decks with nothing typed, a finish, a player, inks.
+  const dc = async (v) => { asked.length = 0; const c = await DK.deckChoices({ db: evDb, index }, evId, v); return { c, p: asked[0] && asked[0].params }; };
+  const none = await dc("");
+  ok(none.c.length === 25 && none.c[0].name === "1st · P0 · Emerald/Ruby" && none.c[0].value === rows[0].deck_id && none.c[24].value === DK.ALL_DECKS, "deck box, nothing typed: 24 decks and “see every deck”");
+  eq(none.p.tournament_id, "eq." + evId, "…of the event picked beside it");
+  eq((await dc("5th")).p.place_rank, "eq.5", "“5th” is a finish");
+  eq((await dc("top 8")).p.place_rank, "lte.8", "“top 8” is a cut");
+  const pi = (await dc("amber steel bob")).p;
+  ok(pi.deck_inks === "cs.{Amber,Steel}" && pi.player_name === "ilike.*bob*", "inks and a player");
+  asked.length = 0;
+  ok((await DK.deckChoices({ db: evDb, index }, "wor", ""))[0].value === DK.ALL_DECKS && !asked.length, "no event picked yet: says so, reads nothing");
+
+  // The command itself: autocomplete reads the event beside the deck box; a picked deck is posted
+  // publicly behind a private note; "all" and typed words open the list.
+  const run = async (type, options) => {
+    const pend = [], sent = [], drew = [];
+    const res = await handleInteraction({ type, token: "a".repeat(40), member: { user: { id: "42" } }, data: { name: "decks", options: [{ type: 1, name: "tournament", options }] } }, {
+      R, index, db: evDb, origin: "x", assets: null, appId: "app", poster: { url: "https://fn.example/p", key: "k", secret: "s" }, log: () => {}, waitUntil: (p) => pend.push(p),
+      fetch: async (url, init) => { (url === "https://fn.example/p" ? drew : sent).push(JSON.parse(init.body)); return new Response('{"posted":true}', { status: 200 }); },
+    });
+    await Promise.all(pend);
+    return { res, sent, drew };
+  };
+  const evOpt = { type: 3, name: "event", value: evId };
+  eq((await run(4, [evOpt, { type: 3, name: "deck", value: "", focused: true }])).res.data.choices.length, 25, "autocomplete: the deck box lists the event's decks");
+  const one = await run(2, [evOpt, { type: 3, name: "deck", value: rows[3].deck_id }]);
+  ok(one.res.type === 4 && one.res.data.flags === 64 && one.drew.length === 1 && one.drew[0].deck_id === rows[3].deck_id && !one.sent.length, "a picked deck: a private note, one poster, no list");
+  eq(DK.parseListId(one.res.data.components[0].components[0].custom_id).event, evId, "…and a button to the rest of the event");
+  const every = await run(2, [evOpt, { type: 3, name: "deck", value: "all" }]);
+  ok(every.res.type === 5 && !every.drew.length && every.sent[0].embeds[0].title === "Worlds", "“see every deck” opens the event's list");
+  asked.length = 0;
+  await run(2, [evOpt, { type: 3, name: "deck", value: "bob" }]);
+  eq(asked.find((a) => a.table === "tournament_results_v").params.player_name, "ilike.*bob*", "words typed without picking filter the list");
 
   // Picking, part 1 — the deck-poster function's job (posterjob.js): each deck
   // is read again, drawn, posted on its own, publicly; a deck the public key

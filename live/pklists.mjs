@@ -75,18 +75,25 @@ export function pickTournament(tournaments, ev) {
 export const handleKey = s => String(s || "").toLowerCase().normalize("NFKD")
   .replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, "");
 
-/** Map of Play Hub uid -> Packs.Ink row, for players whose handle matches exactly one row. Pure. */
+// Some organisers' lists read "Real Name (Handle)": the handle alone is a key as well.
+const rowKeys = name => new Set([handleKey(name), ...[...String(name || "").matchAll(/\(([^)]+)\)/g)].map(m => handleKey(m[1]))].filter(Boolean));
+
+/** Map of Play Hub uid -> Packs.Ink row, for players whose handle matches exactly one row. players: {uid, name, place}. Pure. */
 export function matchPlayers(players, rows) {
   const byKey = new Map();
   for (const r of rows || []) {
-    const k = handleKey(r.name);
-    if (!k) continue;
-    byKey.set(k, byKey.has(k) ? null : r); // two rows on one key: ambiguous, use neither
+    for (const k of rowKeys(r.name)) byKey.set(k, byKey.has(k) ? null : r); // two rows on one key: ambiguous, use neither
   }
-  const out = new Map();
+  const of = new Map(); // row -> the players on its handle
   for (const p of players || []) {
     const r = byKey.get(handleKey(p.name));
-    if (r) out.set(p.uid, r);
+    if (r) of.set(r, [...(of.get(r) || []), p]);
+  }
+  const out = new Map();
+  for (const [r, ps] of of) {
+    // Two entrants with one handle: the list is the one whose finish it names, or nobody's.
+    const fit = ps.length < 2 ? ps : ps.filter(p => p.place && (p.place === r.rank || (/^top/i.test(r.place || "") && p.place <= r.rank)));
+    if (fit.length === 1) out.set(fit[0].uid, r);
   }
   return out;
 }

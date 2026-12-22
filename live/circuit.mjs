@@ -82,7 +82,7 @@ const PLACE_OF_ID = {
   482832: ["Bordeaux", "FR"], 492131: ["Bordeaux", "FR"], 492133: ["Bordeaux", "FR"], 499171: ["Stockholm", "SE"], 677900: ["Angers", "FR"],
   612452: ["Birmingham", "GB"], 612922: ["Indianapolis, IN", "US"], 845499: ["Anaheim, CA", "US"], 727629: ["Dallas, TX", "US"], 711394: ["Neumünster", "DE"],
   905420: ["Sevilla", "ES"], 1250386: ["Brisbane", "AU"], 1253902: ["Ravensburg", "DE"], 1196920: ["Bern", "CH"], 1016703: ["Fenton, MI", "US"],
-  1298039: ["Barcelona", "ES"], 636740: ["Oakville, ON", "CA"], 520475: ["", "US"], 1302702: ["", "US"], 349881: ["", "GB"], 266796: ["", "DE"],
+  1298039: ["Barcelona", "ES"], 636740: ["Oakville, ON", "CA"], 520475: ["", "US"], 1302702: ["Philadelphia, PA", "US"], 349881: ["", "GB"], 266796: ["", "DE"],
 };
 
 const dayOf = e => String(e.date || e.start || "").slice(0, 10);
@@ -128,6 +128,42 @@ function cleanName(n) {
     .replace(/\s*[-–—]\s*(core|infinity) constructed\s*$/i, "").replace(/\s*\(ccq\)/i, "").trim();
   return t.length >= 4 ? t : n;
 }
+
+// Events that end with the Swiss: whoever is 1st topped the standings, nobody won a final, so no
+// page calls them a winner. This season's DLC Main Event 2 is always one; the ids are qualifiers
+// whose Play Hub phases hold no cut (checked 12/21; add new ones).
+const SWISS_ONLY = new Set([395902, 482832, 492133, 722684, 945682, 1250386]);
+export const isSwissOnly = e => { const s = STOP_OF_ID.get(Number(e.id)); return SWISS_ONLY.has(Number(e.id)) || (!!s && s.s >= 3 && s.ev[e.id] === "Main Event 2"); };
+const hasResults = e => (e.top || []).some(t => t.place === 1);
+export const winnerOf = e => (isSwissOnly(e) ? null : (e.top || []).find(t => t.place === 1) || null);
+/** Big enough to lead a page: a tour stop, or 64 players. Store events never are. */
+export const isBig = e => e.players >= 64 || !!stopOf(e);
+/** "Barcelona, Spain" says more in a list of qualifiers than "32 Manga ... Challenge Championship Qualifier". */
+export function ccqName(e) {
+  const s = stopOf(e), p = placeOf(e);
+  if (s) return s.name;
+  if (p.city) return p.text;
+  const left = cleanName(String(e.name || "")).replace(/disney lorcana( tcg)?|20\d\d\s*-\s*20\d\d|season of villainy|(challen\w+ )?championship qualifiers?|\(CCQ\)|^\s*CCQ\b|\bCCQ\s*$|\$\d+|\b\d{1,2}\s*[ap]m\b/gi, " ")
+    .replace(/\s+/g, " ").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "");
+  return left.length >= 4 && !/^(mon|tue|wed|thu|fri|sat|sun)\b/i.test(left) ? left : p.text || "CCQ";
+}
+/**
+ * The newest DLC, championship or Worlds with results, its main events together:
+ * {name, from, to, where, mains}. Null while there is none.
+ */
+export function lastMajor(events) {
+  const big = (events || []).filter(e => e.tier !== "ccq" && categoryOf(e) === "circuit" && hasResults(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
+  if (!big.length) return null;
+  const s = stopOf(big[0]), mains = (s ? big.filter(e => stopOf(e) === s) : big.slice(0, 1)).sort((a, b) => a.id - b.id);
+  return { name: s ? s.name : titleOf(big[0]).full, from: s ? s.from : dayOf(big[0]), to: s ? s.to : dayOf(big[0]), where: placeOf(big[0]).text, mains };
+}
+/** A stop that has begun and has no results yet: they are published on the Monday and Friday after. */
+export const awaited = (events, day) => STOPS.find(s => s.from <= day && s.to >= new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10)
+  && !(events || []).some(e => e.tier !== "ccq" && stopOf(e) === s && hasResults(e))) || null;
+export const recentCcqs = events => (events || []).filter(e => e.tier === "ccq" && hasResults(e)).sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : dayOf(a) > dayOf(b) ? -1 : b.players - a.players));
+export const seasonNow = day => (SEASONS.find(s => day >= s.from && day <= s.to) || SEASONS[0]).n;
+/** The first weeks of a season still lead with the last one's championships and Worlds. */
+export const needsLastSeason = (n, events) => { const p = seasonByN(n - 1), m = lastMajor(events); return !!p && (!m || m.from <= p.to); };
 
 /** Test events organisers left on the Play Hub ("largeTest", "Unstructured Test"). */
 export const isTestEvent = e => /(^|[^a-z])test([^a-z]|$)|largeTest|^test[A-Z]/.test(String(e.name || "")) || /totally legit card shack/i.test(String(e.store || e.store_name || ""));

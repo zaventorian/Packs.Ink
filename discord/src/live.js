@@ -287,17 +287,20 @@ export function finalMessage(model, followed = []) {
   const ev = model.event;
   const f = finalists(model);
   if (!f) return null;
-  const lines = [`🏆 ${bold(f.winner.name)}`, ...f.rest.map((x) => `${x.place}: ${bold(x.name)}`)];
+  // No winner without a final (Zaven, 12/21): a DLC's Main Event 2 ends on Swiss standings.
+  const lines = [f.source === "cut" || model.cutRounds.length ? `🏆 ${bold(f.winner.name)}` : `#1: ${bold(f.winner.name)}`, ...f.rest.map((x) => `${x.place}: ${bold(x.name)}`)];
   const fields = [];
   const mine = followed.map((u) => model.players.get(u)).filter(Boolean).slice(0, 10).map((p) => {
     const s = standAt(model, model.swissRounds.length ? model.swissRounds[model.swissRounds.length - 1].g : 0).by.get(p.uid);
     return `${bold(p.name)} — ${p.place ? `finished #${p.place}` : s ? `Swiss #${s.rank}` : "played"}${s ? ` · ${recordStr(s)} in Swiss` : ""}`;
   });
+  const best = bestOfPairs(model);
+  if (best.length > 1) fields.push({ name: "Best of each ink pair", value: fitLines(best.map((b) => `#${b.rank} ${pairLabel(b.pair)} — ${bold(b.name)}`), 1000), inline: false });
   if (mine.length) fields.push({ name: "Followed here", value: fitLines(mine, 1000), inline: false });
   return { embeds: [{
     title: `${String(ev.name || "Event").slice(0, 200)} — final`, url: liveUrl(ev.id), color: BRAND_COLOR,
     description: lines.join("\n"), fields,
-    footer: footer(ev.id, f.source === "swiss" ? "Winner by Swiss standings" : ""),
+    footer: footer(ev.id, f.source === "swiss" ? "By Swiss standings" : ""),
   }] };
 }
 
@@ -395,7 +398,7 @@ export function recapMessage(model, r, teams) {
  */
 export function bestPairsChanges(model, r) {
   if (r.type !== "swiss" || !model.swissRounds.length || model.swissRounds[0].g === r.g) return null;
-  const at = (g) => bestOfPairs({ ...model, standings: standAt(model, g).rows });
+  const at = (g) => bestOfPairs(model, standAt(model, g).rows);
   const prev = new Map(at(r.g - 1).map((b) => [b.pair, b]));
   const out = at(r.g).filter((b) => { const was = prev.get(b.pair); return was && was.uid !== b.uid; })
     .map((b) => ({ ...b, was: prev.get(b.pair) }));

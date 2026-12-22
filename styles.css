@@ -447,6 +447,27 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
   border-color:var(--accent);}
 .nav-tab-icon{display:inline-flex;align-items:center;justify-content:center;
   width:20px;height:20px;line-height:0;}
+/* Competitive (/live): one big button beside both rows, as tall as the two of them. ≤860px it is a
+   full-width bar under the nav instead (App's liveAsBar). */
+.nav-live{align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  min-width:122px;box-sizing:border-box;padding:8px 14px;text-decoration:none;color:var(--accent);
+  background:var(--accent-glow);border:1px solid var(--border-accent);border-radius:10px;transition:border-color 0.12s;}
+.nav-live:hover,.nav-live.active{border-color:var(--accent);}
+.nav-live.active{box-shadow:inset 0 0 0 1px var(--accent);}
+.nav-live-icon{display:inline-flex;line-height:0;}
+.nav-live-icon svg{width:30px;height:30px;}
+.nav-live-text{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.nav-live-text b{font:700 16px/1 'Cinzel',serif;}
+.nav-live-text span{font:600 11px/1.15 'Nunito Sans',sans-serif;color:var(--text-dim);max-width:112px;text-align:center;}
+.nav-live--bar{flex-direction:row;gap:10px;min-height:46px;margin:0 0 1rem;padding:6px 14px;}
+.nav-live--bar .nav-live-icon svg{width:24px;height:24px;}
+.nav-live--bar .nav-live-text{flex-direction:row;align-items:baseline;gap:9px;min-width:0;}
+.nav-live--bar .nav-live-text span{font-size:13px;max-width:none;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+@media (min-width:861px){
+  /* The button sits against the chips, so the slack goes after it, not inside .tabs. */
+  .tabs{flex:0 1 auto;}
+  .top-nav-right{margin-left:auto;}
+}
 .nav-tab-icon svg{display:block;}
 /* BETA flag on the Scan tab. Absolutely positioned over the icon so it adds
    no layout width: .tabs is a horizontal scroller on mobile, where an inline
@@ -4797,6 +4818,22 @@ a.home-news-event-link:hover{color:var(--accent);}
 .home-feed-collapse-btn.is-collapsed .home-feed-chev{transform:rotate(-90deg);}
 /* Collapsed: the panel is just its header, so drop the body padding. */
 .home-feed--tourney:has(.home-feed-collapse-btn.is-collapsed){padding-bottom:6px;}
+/* Majors & CCQs: on now, the last major, the newest qualifiers */
+.home-feed.hev{display:flex !important;flex-direction:column;gap:12px;}
+.hev-wait{min-height:384px;}
+.hev .muted{font-size:11.5px;}
+.hev-h{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:2px;}
+.hev-dot{width:8px;height:8px;border-radius:50%;background:var(--green);}
+.hev-row{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:36px;padding:4px 6px;margin:0 -6px;border-radius:6px;
+  color:var(--text);text-decoration:none;font-size:12.5px;}
+.hev-row:hover{background:var(--bg-surface-hover);}
+.hev-name{min-width:0;font-weight:600;overflow-wrap:anywhere;}
+.hev-name .muted{display:block;font-weight:400;}
+.hev-big{font:700 17px/1.25 'Cinzel',serif;}
+.hev-win{display:inline-flex;align-items:center;gap:5px;color:var(--accent);min-width:0;max-width:55%;flex:none;}
+.hev-win b{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hev-win svg,.hev-win img{flex:none;} .hev-win img{width:16px;height:16px;}
+.hev-all{color:var(--accent);font-size:12px;text-decoration:none;} .hev-all:hover{text-decoration:underline;}
 .home-tourney-block{display:flex;flex-direction:column;gap:4px;}
 .home-tourney-name{font-family:'Cinzel',serif;font-weight:700;font-size:12px;
   color:var(--accent);background:none;border:none;padding:0;cursor:pointer;text-align:left;
