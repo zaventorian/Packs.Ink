@@ -188,7 +188,8 @@ a.lv-stop:hover{border-color:var(--border-accent);background:var(--bg-surface-ho
 .lv-ci > b{position:absolute;top:0;width:3px;height:9px;border-radius:2px;background:var(--accent);margin-left:-1px;}
 .lv-hist{display:flex;align-items:flex-end;gap:6px;height:120px;}
 .lv-hist > div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;}
-.lv-hist i{display:block;width:100%;max-width:56px;border-radius:4px 4px 0 0;background:var(--accent);min-height:2px;}
+/* The bar shares its column with two labels (about 42px): a plain % overflowed and shrank tall bars to one height. */
+.lv-hist i{display:block;flex:none;height:calc((100% - 42px) * var(--h, 0));width:100%;max-width:56px;border-radius:4px 4px 0 0;background:var(--accent);min-height:2px;}
 .lv-hist span{font-size:11px;color:var(--text-muted);margin-top:4px;white-space:nowrap;}
 .lv-hist em{font-style:normal;font-size:11.5px;color:var(--text-dim);margin-bottom:2px;}
 .lv-svg{display:block;width:100%;height:auto;}

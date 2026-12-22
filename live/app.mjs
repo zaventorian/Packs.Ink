@@ -1368,7 +1368,7 @@ function overview(m) {
       ${invites}
       ${!fin && d2 ? day2Card(m, d2, od) : ""}
       ${!fin && und.length ? (und.length <= 24 ? `<section class="lv-card"><h2>Undefeated${swissDone ? " in Swiss" : ""}<span class="lv-hs">${und.length}, draws allowed</span></h2><ul class="lv-list">${und.map(s => { const p = m.players.get(s.uid); return `<li class="tap" data-player="${s.uid}">${who(s.uid, p.name, p.pair)}<b>${esc(E.recordStr(s))}</b></li>`; }).join("")}</ul></section>` : undefeatedPairs(m, und)) : ""}
-      ${st.length ? `<section class="lv-card"><h2>Records${fin || !now ? "" : " so far"}</h2><div class="lv-hist">${buckets.map(b => `<div><em>${fmtN(b.n)}</em><i style="height:${(b.n / bmax * 100).toFixed(1)}%"></i><span>${b.losses === 4 ? "4+ losses" : plural(b.losses, "loss", "losses")}</span></div>`).join("")}</div>
+      ${st.length ? `<section class="lv-card"><h2>Records${fin || !now ? "" : " so far"}</h2><div class="lv-hist">${buckets.map(b => `<div><em>${fmtN(b.n)}</em><i style="--h:${(b.n / bmax).toFixed(3)}"></i><span>${b.losses === 4 ? "4+ losses" : plural(b.losses, "loss", "losses")}</span></div>`).join("")}</div>
         <p class="lv-note">Draws don't count as losses here. Players who dropped are left out.</p></section>` : ""}</div>
   </div>`;
 }
@@ -2071,7 +2071,7 @@ function deckView(deck, hits) {
   const types = new Map();
   const kind = c => (/song/i.test(c[5]) ? "song" : String(c[5] || "other card").toLowerCase());
   for (const c of cards) types.set(kind(c), (types.get(kind(c)) || 0) + c[2]);
-  return `<div class="lv-hist" style="height:70px;margin-bottom:6px">${curve.slice(1).map((n, i) => `<div><em>${n || ""}</em><i style="height:${(n / cmax * 100).toFixed(0)}%"></i><span>${i + 1 === 7 ? "7+" : i + 1}</span></div>`).join("")}</div>
+  return `<div class="lv-hist" style="height:96px;margin-bottom:6px">${curve.slice(1).map((n, i) => `<div><em>${n || ""}</em><i style="--h:${(n / cmax).toFixed(3)}"></i><span>${i + 1 === 7 ? "7+" : i + 1}</span></div>`).join("")}</div>
     <div class="lv-sub" style="margin-bottom:8px">${[...types].sort((a, b) => b[1] - a[1]).map(([t, n]) => plural(n, esc(t))).join(" · ")}${curve[0] ? ` · ${curve[0]} with no cost` : ""}</div>
     <div class="lv-cards">${cards.map(c => { const h = hitOf.get(c), nm = c[0] + (c[1] ? " - " + c[1] : ""), img = c[8] || (h && h.img), tag = h ? "button" : "div";
       return `<${tag} class="lv-cd"${h ? ` type="button" data-card="${esc(h.id)}" title="${esc(nm)}"` : ""}>${img ? `<img src="${esc(img)}" alt="${esc(nm)}" loading="lazy">` : `<span class="lv-cd-x">${esc(nm)}</span>`}<span class="qty">${c[2]}</span></${tag}>`; }).join("")}</div>`;
@@ -2154,7 +2154,7 @@ function formChart(cir) {
 function monthsChart(months) {
   if (months.length < 2) return "";
   const m = months.slice(chartW(2) < 420 ? -9 : -15), max = Math.max(...m.map(x => x.events));
-  return `<div class="lv-hist">${m.map((x, i) => `<div data-tip="${esc(`${monthOf(x.ym)}\n${plural(x.events, "event")}, ${x.circuit} circuit\n${recW(x)}`)}"><em>${x.events || ""}</em><i class="pt" style="height:${(x.events / max * 100).toFixed(0)}%;${x.circuit ? "" : "opacity:.45"}"></i><span>${esc(new Date(x.ym + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "short" }))}${i === 0 || x.ym.endsWith("-01") ? ` ’${x.ym.slice(2, 4)}` : ""}</span></div>`).join("")}</div>`;
+  return `<div class="lv-hist">${m.map((x, i) => `<div data-tip="${esc(`${monthOf(x.ym)}\n${plural(x.events, "event")}, ${x.circuit} circuit\n${recW(x)}`)}"><em>${x.events || ""}</em><i class="pt" style="--h:${(x.events / max).toFixed(3)};${x.circuit ? "" : "opacity:.45"}"></i><span>${esc(new Date(x.ym + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "short" }))}${i === 0 || x.ym.endsWith("-01") ? ` ’${x.ym.slice(2, 4)}` : ""}</span></div>`).join("")}</div>`;
 }
 function decksCard(s) {
   if (!s.decks.length) return "";
