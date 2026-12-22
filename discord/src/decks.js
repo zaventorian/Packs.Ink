@@ -123,10 +123,10 @@ const nameWords = (q) => String(q || "").toLowerCase().replace(/[*,().:"\\]/g, "
   .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
 
 // Words left over: a finish ("5th", "top 8"; a bare number only on its own,
-// so "tampa 2026" stays a name), then a player. Across events each word may
+// so "tampa 2026" stays a name; never a year), then a player. Across events each word may
 // name the player or the event: "tampa bob".
 function whoParams(text, event) {
-  const m = [...text.matchAll(/(?<!\S)(top ?)?(\d{1,4})(st|nd|rd|th)?(?!\S)/gi)].find((x) => x[1] || x[3] || x[0] === text);
+  const m = [...text.matchAll(/(?<!\S)(top ?)?(\d{1,4})(st|nd|rd|th)?(?!\S)/gi)].find((x) => x[1] || x[3] || (x[0] === text && +x[2] < 2000));
   const rest = (m ? text.replace(m[0], " ") : text).trim();
   const words = event ? [] : nameWords(rest);
   return {

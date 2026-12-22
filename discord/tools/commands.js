@@ -62,7 +62,7 @@ export const COMMANDS = [
         { type: 3, name: "event", autocomplete: true, max_length: 100, description: "Only this event (default: every event, newest first)" },
       ] },
       { type: 1, name: "search", description: "Search tournament decks across every event, newest first", options: [
-        { type: 3, name: "search", max_length: 80, description: "Format, inks, player: core red green · infinity amber steel · a player's name" },
+        { type: 3, name: "search", max_length: 80, description: "Format, inks, player, event: core red green · amber steel tampa · a player's name" },
         { type: 3, name: "card", autocomplete: true, max_length: 100, description: "Only decks that play this card" },
       ] },
       { type: 1, name: "public", description: "Decks people made public on packs.ink", options: [

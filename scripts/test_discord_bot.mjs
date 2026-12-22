@@ -2227,6 +2227,8 @@ const D = await mod("discord/src/data.js");
   eq(mix.c[0].value, "core red green Tampa top 8 bob", "“pick up to 4” carries what was typed");
   const yr = (await any("tampa 2026")).p;
   ok(yr.place_rank === undefined && /2026/.test(yr.and), "a year beside a name is not a finish");
+  const yr2 = (await any("red green 2026")).p;
+  ok(yr2.place_rank === undefined && /2026/.test(yr2.and) && (await any("red green 5")).p.place_rank === "eq.5", "a year beside colors is not a finish either; “5” is");
   ok(mix.c.every((x) => x.name.length <= 100 && x.value.length <= 100) && (await any("x".repeat(100))).c.every((x) => x.name.length <= 100 && x.value.length <= 100), "labels and values fit 100");
 
   // The command itself: autocomplete reads the event beside the deck box; a picked deck is posted
