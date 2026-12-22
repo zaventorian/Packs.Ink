@@ -56,10 +56,10 @@ export const COMMANDS = [
     name: "decks", type: 1, ...EVERYWHERE,
     description: "Find decks and post them as packs.ink deck pictures: tournament decks or public ones",
     options: [
-      // Both required: Discord then asks for each in turn and opens its suggestions.
-      { type: 1, name: "tournament", description: "Pick an event, then a deck from it: its picture is posted here", options: [
-        { type: 3, name: "event", required: true, autocomplete: true, max_length: 100, description: "The event (type a word of its name)" },
-        { type: 3, name: "deck", required: true, autocomplete: true, max_length: 100, description: "Best finish first. Type a player, a place (5th, top 8) or inks" },
+      // `deck` is required so that Discord opens its suggestions by itself; required options come first.
+      { type: 1, name: "tournament", description: "Search tournament decks by colors, player, event or finish, and post up to 4 here", options: [
+        { type: 3, name: "deck", required: true, autocomplete: true, max_length: 100, description: "Type colors, a player, an event or a finish: red green · tampa top 8" },
+        { type: 3, name: "event", autocomplete: true, max_length: 100, description: "Only this event (default: every event, newest first)" },
       ] },
       { type: 1, name: "search", description: "Search tournament decks across every event, newest first", options: [
         { type: 3, name: "search", max_length: 80, description: "Format, inks, player: core red green · infinity amber steel · a player's name" },

@@ -1,10 +1,11 @@
 // decks.js — /decks: find decks, then post them as packs.ink deck posters.
 //
-//   /decks tournament   pick the event, then a deck from it: both boxes are
-//                       required, so Discord asks for each in turn and opens
-//                       its suggestions (Zaven, 12/21: "it wont even show you
-//                       the lists"). The deck picked is posted at once; "See
-//                       every deck" (or typed words) opens the list.
+//   /decks tournament   one search box, `deck`, over every event: colors, a
+//                       player, an event, a finish. It is required so Discord
+//                       opens its suggestions by itself (Zaven, 12/21: "it wont
+//                       even show you the lists"); `event` only narrows it
+//                       (12/22). A deck picked is posted at once; the first
+//                       suggestion (or typed words) opens the list, to post up to 4.
 //   /decks search       tournament decks across every event, newest first
 //   /decks public       decks people made public on packs.ink (not tournament
 //                       imports), newest first
@@ -116,10 +117,23 @@ const ilike = (t) => `*${t.replace(/[*,()]/g, " ").trim()}*`;
 const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
 const inksParam = (inks) => (inks.length ? `cs.{${inks.join(",")}}` : undefined);
 
-// Words left over name a player, or a finish: "5th", "#5", "top 8".
-function whoParam(text) {
-  const m = /^(top ?)?(\d{1,4})(?:st|nd|rd|th)?$/i.exec(text);
-  return m ? { place_rank: `${m[1] ? "lte" : "eq"}.${m[2]}` } : { player_name: text ? "ilike." + ilike(text) : undefined };
+// Every word, anywhere in the name; a plural matches its singular ("worlds"
+// finds "World Championship").
+const nameWords = (q) => String(q || "").toLowerCase().replace(/[*,().:"\\]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5)
+  .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+
+// Words left over: a finish ("5th", "top 8"; a bare number only on its own,
+// so "tampa 2026" stays a name), then a player. Across events each word may
+// name the player or the event: "tampa bob".
+function whoParams(text, event) {
+  const m = [...text.matchAll(/(?<!\S)(top ?)?(\d{1,4})(st|nd|rd|th)?(?!\S)/gi)].find((x) => x[1] || x[3] || x[0] === text);
+  const rest = (m ? text.replace(m[0], " ") : text).trim();
+  const words = event ? [] : nameWords(rest);
+  return {
+    place_rank: m ? `${m[1] ? "lte" : "eq"}.${m[2]}` : undefined,
+    player_name: event && rest ? "ilike." + ilike(rest) : undefined,
+    and: words.length ? `(${words.map((w) => `or(player_name.ilike."*${w}*",tournament_name.ilike."*${w}*")`).join(",")})` : undefined,
+  };
 }
 
 async function tournamentRows(deps, f, page) {
@@ -129,7 +143,7 @@ async function tournamentRows(deps, f, page) {
     tournament_id: f.event ? "eq." + f.event : undefined,
     tournament_format: f.format && f.format !== "coconut" ? "eq." + f.format : undefined,
     deck_inks: inksParam(f.inks),
-    ...whoParam(f.text),
+    ...whoParams(f.text, f.event),
     "deck_cards.card_id": card ? inList(card.ids) : undefined,
     // A whole-field event with no placings (Worlds Swiss: every rank is the
     // field size, place empty) reads best by ink pair, then player.
@@ -245,25 +259,27 @@ export async function decksList(deps, f, page = 0) {
 // ── autocomplete: the event box ──────────────────────────────────────────
 export async function eventChoices(db, q) {
   const params = { select: "id,name,event_date,format,num_players", order: "event_date.desc,name.asc", limit: 25 };
-  // Every word, anywhere in the name; a plural matches its singular ("worlds"
-  // finds "World Championship").
-  const words = String(q || "").toLowerCase().replace(/[*,().:]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5)
-    .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+  const words = nameWords(q);
   if (words.length) params.and = `(${words.map((w) => `name.ilike.*${w}*`).join(",")})`;
   const rows = await db.get("tournaments", params);
   return (rows || []).map((r) => ({
     name: clip(`${r.name} · ${shortDate(r.event_date)}${r.num_players ? ` · ${r.num_players} players` : ""}`, 100), value: r.id,
   }));
 }
-// ── autocomplete: the deck box, for the event already picked beside it ───
-// Nothing typed: the top finishers. Typed: a player, a finish ("5th", "top 8") or inks.
+// ── autocomplete: the deck box, across events or in the one picked beside it ───
+// Nothing typed: the newest event's top finishers. The first choice opens the
+// list, where up to 4 can be posted; its value is what was typed, so the list
+// is the same search.
 export const ALL_DECKS = "all";
 export async function deckChoices(deps, event, q) {
-  if (!isUuid(event)) return [{ name: "Pick the event first, then its decks show here", value: ALL_DECKS }];
-  const { rows } = await tournamentRows(deps, { ...parseSearch(q), format: null, event }, 0);
-  const all = { name: rows.length ? "See every deck from this event (and post up to 4)" : "No deck matches that. See every deck from this event", value: ALL_DECKS };
-  return [...rows.slice(0, 24).map((r) => ({
-    name: clip(`${r.place ? r.place + " · " : ""}${r.player_name || "Unknown player"} · ${inkText(r.deck_inks)}`, 100), value: r.deck_id,
-  })), all];
+  if (event && !isUuid(event)) return [{ name: "Pick the event from its own suggestions, or clear that box", value: ALL_DECKS }];
+  const f = parseSearch(q), typed = String(q || "").trim();
+  const { rows } = await tournamentRows(deps, { ...f, format: event ? null : f.format, event: event || null }, 0);
+  const list = rows.length ? { name: clip(`Pick up to ${MAX_PICK} from a list: ${typed || (event ? "every deck from this event" : "the newest decks")}`, 100), value: typed || ALL_DECKS }
+    : event ? { name: "No deck matches that. See every deck from this event", value: ALL_DECKS }
+    : { name: "No deck matches that. Try colors, a player, an event or a finish", value: typed || ALL_DECKS };
+  return [list, ...rows.slice(0, 24).map((r) => ({
+    name: clip(`${r.place ? r.place + " · " : ""}${r.player_name || "Unknown player"} · ${inkText(r.deck_inks)}${event ? "" : " · " + r.tournament_name}`, 100), value: r.deck_id,
+  }))];
 }
 export const isUuid = (s) => UUID.test(String(s || ""));

@@ -58,7 +58,7 @@ function autocomplete(it, deps) {
     return DK.eventChoices(deps.db, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
       .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
   }
-  // /decks tournament deck: — that event's decks, best finish first.
+  // /decks tournament deck: — decks from every event, or from the one picked beside it.
   if (focused && focused.name === "deck") {
     const ev = (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.name === "event");
     return DK.deckChoices(deps, ev && ev.value, q).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
