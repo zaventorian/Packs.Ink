@@ -10,17 +10,17 @@ import { escMd } from "./text.js";
 import { BRAND_COLOR, SITE, fitLines } from "./embeds.js";
 
 export const DEFAULT_LIVE_BASE = "https://packs.ink";
-// The page reads its state from the query (/live?e=<id>); /live/<id> is not a route.
-export const liveUrl = (eventId) => `${SITE}/live?e=${eventId}`;
+// The page reads its state from the query (/compete?e=<id>; /live, the old address, forwards).
+export const liveUrl = (eventId) => `${SITE}/compete?e=${eventId}`;
 export const FINISHED = "EVENT_FINISHED";
 // Followed players per channel per event: one message has to fit them all (a Discord embed is 4,096 characters).
 export const MAX_FOLLOWS_PER_EVENT = 25;
 
-// "1254365", "https://packs.ink/live?e=1254365", an RPH link ".../events/1254365/"
+// "1254365", "https://packs.ink/compete?e=1254365" (or the old /live), an RPH link ".../events/1254365/"
 export function parseEventRef(s) {
   const t = String(s == null ? "" : s).trim();
   if (/^\d{1,9}$/.test(t)) return t;
-  const m = t.match(/\/(?:events?|live)\/(\d{1,9})(?:[/?#]|$)/i) || t.match(/\/live\/?\?(?:[^#]*&)?e=(\d{1,9})(?:[&#]|$)/i);
+  const m = t.match(/\/(?:events?|live|compete)\/(\d{1,9})(?:[/?#]|$)/i) || t.match(/\/(?:live|compete)\/?\?(?:[^#]*&)?e=(\d{1,9})(?:[&#]|$)/i);
   return m ? m[1] : null;
 }
 
@@ -92,7 +92,7 @@ const bold = (s) => `**${esc(s)}**`;
 const shownName = (s) => (s && String(s).trim()) || "?";
 const dash = "–";
 const gameScore = (g) => (g ? `${g[0]}${dash}${g[1]}${g[2] ? dash + g[2] : ""}` : "");
-const footer = (id, note) => ({ text: `${note ? note + " · " : ""}packs.ink/live?e=${id} · Ravensburger Play data` });
+const footer = (id, note) => ({ text: `${note ? note + " · " : ""}packs.ink/compete?e=${id} · Ravensburger Play data` });
 
 // A cut round is named by how many players are seated in it, not by its place in the phase:
 // RPH only lists a cut round once it is paired, so the last one listed can be a quarterfinal.

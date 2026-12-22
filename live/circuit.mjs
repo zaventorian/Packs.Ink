@@ -166,6 +166,28 @@ export function ccqName(e) {
     .replace(/\s+/g, " ").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "");
   return left.length >= 4 && !/^(mon|tue|wed|thu|fri|sat|sun)\b/i.test(left) ? left : p.text || "CCQ";
 }
+/** The same, saying it is a CCQ wherever nothing around it does: {name: "Barcelona CCQ", town: "Barcelona, Spain"}. */
+export function ccqTitle(e) {
+  const n = ccqName(e), p = placeOf(e), byTown = !stopOf(e) && n === p.text;
+  const own = byTown ? n.split(",")[0] : n;
+  return { name: /\bccq\b|qualifier/i.test(own) ? own : `${own} CCQ`, town: byTown ? (n.includes(",") ? n : "") : p.text === n ? "" : p.text };
+}
+/**
+ * A calendar row still to come: {name, town, venue}. The name always says what it is ("Berlin CCQ",
+ * "DLC Milwaukee"); listings bury it ("Disney Lorcana TCG - CCQ - Berlin"). A qualifier for
+ * something else (a national league) keeps its own words.
+ */
+export function aheadOf(x) {
+  const loc = String(x.location || "").split("·").map(t => t.trim()).filter(Boolean), raw = String(x.title || "").trim();
+  const bits = (loc.pop() || "").split(",").map(t => t.trim()).filter(Boolean), cc = x.country || "";
+  if (bits.length > 1 && bits[bits.length - 1] === cc) { bits.pop(); if (cc !== "US") bits.splice(1, 9, countryName(cc)); }
+  const town = bits.join(", "), spot = loc.join(" · ");
+  if (x.kind !== "ccq") return { name: raw, town, venue: spot };
+  const left = raw.replace(/disney lorcana( tcg)?|season of villainy|challenge championship qualifiers?|\bCCQ\b|[-–—]\s*core( constructed)?\s*$/gi, " ")
+    .replace(/\s+/g, " ").replace(/([-–—:|]\s*)+(?=[-–—:|])/g, "").replace(/^[\s:|–—-]+|[\s:|–—-]+$/g, "");
+  const own = left || String(x.subtitle || "").replace(/^challenge championship qualifier$/i, "") || spot || bits[0] || "";
+  return { name: /qualifier/i.test(own) ? own : `${own} CCQ`.trim(), town, venue: spot === own ? "" : spot };
+}
 /**
  * The newest DLC, championship or Worlds with results, its main events together:
  * {name, from, to, where, mains}. Null while there is none.

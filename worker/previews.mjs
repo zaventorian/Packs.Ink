@@ -12,6 +12,8 @@
 // by their inks or event context, never by name. profiles is not readable by
 // the anon key, so there is no owner name.
 
+import { titleOf } from "../live/circuit.mjs";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SHORT_CODE_RE = /^[A-Za-z0-9]{6,24}$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -127,6 +129,44 @@ export async function calendarPreview(url, sbGet) {
   };
 }
 
+// /compete: the page's name, and for an event, a player or one finish, who and where. The address
+// was /live until v596. Names are the handles shown at the event, never account names.
+const COMPETE_PAGES = {
+  "": ["Compete", "Lorcana events, results, decks and player standings."],
+  now: ["Live Lorcana events", "Pairings, standings and cut odds for what is being played right now."],
+  meta: ["The Lorcana meta", "Win rates, popularity and matchups for every ink pair, from the season's big events."],
+  decks: ["Lorcana decks", "Every named deck with its standard list and its Top 8 lists."],
+  deck: ["Lorcana deck", "The standard list, the best finishes and every matchup."],
+  events: ["DLCs, CCQs and championships", "The season's calendar, winners and results."],
+  season: ["Player standings", "Every player's place this season, with score and rating."],
+  qualified: ["Who is qualified", "Every player who has earned a championship or Worlds invite, and where."],
+};
+export async function competePreview(url, sbGet, sbRpc) {
+  const q = url.searchParams, id = (k) => (/^\d{1,9}$/.test(q.get(k) || "") ? Number(q.get(k)) : null);
+  const l = /^(\d{1,9})-(\d{1,9})$/.exec(q.get("l") || "");
+  const e = l ? Number(l[1]) : id("e"), uid = l ? Number(l[2]) : id("player") || (e ? id("p") : null);
+  let event = null, who = null, [title, desc] = COMPETE_PAGES[q.get("v") || ""] || COMPETE_PAGES[""];
+  await Promise.all([
+    e && (async () => {
+      const row = ((await sbGet(`lorcana_events?select=name,start_datetime,timezone&event_id=eq.${e}&limit=1`).catch(() => [])) || [])[0];
+      const t = titleOf({ id: e, name: row ? row.name : "" });
+      if (row || t.stop) event = { name: clean(t.full, 100), when: row ? zoned(row.start_datetime, row.timezone) : null };
+    })(),
+    uid && (async () => {
+      const p = await sbRpc("player_profile", { p_uid: uid }).catch(() => null);
+      if (p && p.player && p.player.handle) who = clean(p.player.handle, 60);
+    })(),
+  ]);
+  if ((e && !event) || (uid && !who && !event)) return null; // unknown: the plain shell
+  if (event) { title = who ? `${who} at ${event.name}` : event.name; desc = [event.when, who ? "Finish, record and decklist" : "Standings, decks and matchups"].filter(Boolean).join(" · ") + "."; }
+  else if (who) { title = who; desc = "Results, rating, ink pairs and season standing."; }
+  else if (q.get("v") === "deck") {
+    const k = /^([a-z]+)-([a-z]+)$/.exec(q.get("k") || ""), up = (s) => s[0].toUpperCase() + s.slice(1), INKS = ["amber", "amethyst", "emerald", "ruby", "sapphire", "steel"];
+    if (k && INKS.includes(k[1]) && INKS.includes(k[2])) title = `${up(k[1])}/${up(k[2])}`;
+  }
+  return { title: title + " | Packs.Ink", desc, image: null, url: "https://packs.ink/compete" + url.search };
+}
+
 // ── Unknown paths ───────────────────────────────────────────────────────────
 // Mirrors VIEW_PATHS + MARKET_SUB_PATHS + the aliases in Index.html's
 // PATH_TO_VIEW, plus the standalone pages. Matching is case-insensitive on
@@ -135,7 +175,7 @@ export async function calendarPreview(url, sbGet) {
 // deeper path the app may read stays 200.
 export const KNOWN_SPA_PATHS = new Set([
   "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
-  "/how-it-works", "/gear", "/news", "/calendar", "/live", "/elo", "/ticker", "/tierlist",
+  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/elo", "/ticker", "/tierlist",
   "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
 ]);
 export function isUnknownSpaPath(pathname) {

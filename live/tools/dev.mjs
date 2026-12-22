@@ -2,7 +2,7 @@
 // in memory) or REPLAY (a finished event played back round by round from a slim fixture, so the
 // page and the Discord poller can be tested without waiting for a real event).
 //
-//   node live/tools/dev.mjs                          # http://localhost:8790/live  (deep links: /live?e=<eventId>)
+//   node live/tools/dev.mjs                          # http://localhost:8790/compete  (deep links: /compete?e=<eventId>)
 //   node live/tools/dev.mjs --port 8790 --replay <fixture.json> [--replay <another>] [--speed 2] [--no-profiles] [--no-board]
 //
 // Replay: the fixture's event is served under its real id. It starts at round 1 with nothing
@@ -114,7 +114,7 @@ const replayOf = (kind, id) => {
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 function serveStatic(pathname, res) {
-  // App routes (/live, /decks, ...) get the shell, as the Worker's SPA fallback does.
+  // App routes (/compete, /decks, ...) get the shell, as the Worker's SPA fallback does.
   if (!pathname.split("/").pop().includes(".")) pathname = "/Index.html";
   const p = decodeURIComponent(pathname);
   if (p.split("/").some(seg => seg.startsWith(".")) || /^\/(scripts|supabase|node_modules)\//.test(p)) { res.writeHead(404); return res.end(); }
@@ -215,4 +215,4 @@ createServer(async (req, res) => {
     return res.end(JSON.stringify(body));
   }
   serveStatic(url.pathname, res);
-}).listen(PORT, () => console.log(`live dev server: http://localhost:${PORT}/live`));
+}).listen(PORT, () => console.log(`live dev server: http://localhost:${PORT}/compete`));

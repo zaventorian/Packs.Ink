@@ -41,6 +41,7 @@ const DB = [
   [/^calendar_events\?.*id=eq\.e416a18c.*confirmed=eq\.true/, [{ title: "Disney Lorcana: CCQ Essen 2026", subtitle: "Challenge Championship Qualifier", starts_on: "2026-09-19", location: "White Rabbit · Essen, Germany", image_url: null }]],
   [/^lorcana_events\?.*event_id=eq\.1302930/, [{ name: "Marumen Weekly", store_name: "Marumen", city: "Fairfax", state: "VA", start_datetime: "2026-12-05T18:00:00+00:00", timezone: "America/New_York", gameplay_format: "Core Constructed" }]],
 ];
+DB.push([/^lorcana_events\?.*event_id=eq\.1225619/, [{ name: "Desert Valley Showdown CCQ 2 Day Event", start_datetime: "2026-12-19T17:00:00+00:00", timezone: "America/Phoenix" }]]);
 globalThis.fetch = async (u, init) => {
   const s = String(u).replace(/^https:\/\/[^/]+\/rest\/v1\//, "");
   calls.push(s);
@@ -50,6 +51,7 @@ globalThis.fetch = async (u, init) => {
     const code = JSON.parse(init.body).p_code;
     return Response.json(code === "abcdef234567" ? [{ deck_id: DECK, share_token: null }] : []);
   }
+  if (s.startsWith("rpc/player_profile")) return Response.json(JSON.parse(init.body).p_uid === 24587 ? { player: { uid: 24587, handle: "Jsho" } } : null);
   for (const [re, rows] of DB) if (re.test(s)) return Response.json(rows);
   return Response.json([]);
 };
@@ -92,6 +94,26 @@ for (const [what, url] of [["deck", `https://packs.ink/decks?deck=${DECK}`], ["t
   r = await get(url, { "User-Agent": "Mozilla/5.0 Chrome" });
   check(`${what}: a person gets the plain shell, no database call`, r.meta === null && calls.length === 0, calls);
 }
+
+// Compete, at its address and the old one
+for (const path of ["compete", "live"]) {
+  const c = async q => (await get(`https://packs.ink/${path}${q}`)).meta;
+  let m = await c("");
+  check(`/${path}: the section's own title, linked at /compete`, m[T] === "Compete | Packs.Ink" && m[U] === "https://packs.ink/compete", m);
+  m = await c("?e=1225619&t=standings");
+  check(`/${path}: an event by name and date`, /^Desert Valley Showdown/.test(m[T]) && /Dec 19, 2026/.test(m[D]) && m[U] === "https://packs.ink/compete?e=1225619&t=standings", m);
+  m = await c("?v=decks&l=1323660-24587");
+  check(`/${path}: a finish names the player and the DLC, no database row needed`, m[T] === "Jsho at DLC Tampa · Main Event 1 | Packs.Ink", m);
+  m = await c("?player=24587");
+  check(`/${path}: a player`, m[T] === "Jsho | Packs.Ink", m);
+  m = await c("?v=deck&k=amber-emerald");
+  check(`/${path}: an ink pair`, m[T] === "Amber/Emerald | Packs.Ink", m);
+  m = await c("?v=deck&k=evil-text");
+  check(`/${path}: only real inks reach the title`, m[T] === "Lorcana deck | Packs.Ink", m);
+  check(`/${path}: an unknown event or player is the plain shell`, (await c("?e=5")) === null && (await c("?player=5")) === null);
+}
+r = await get("https://packs.ink/compete?player=24587", { "User-Agent": "Mozilla/5.0 Chrome" });
+check("compete: a person gets the shell, no database call", r.status === 200 && r.meta === null && calls.length === 0, r);
 
 mode = "down";
 for (const [what, url] of [["deck", `https://packs.ink/decks?deck=${DECK}`], ["tournament", `https://packs.ink/decks?tourney=${TOUR}`], ["calendar", `https://packs.ink/calendar?ce=${CAL}`], ["short code", "https://packs.ink/?d=abcdef234567"]]) {

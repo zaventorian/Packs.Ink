@@ -61,7 +61,7 @@ const PATH_TO_VIEW = {
   "/analytics": "market", "/cards": "cards", "/collection": "collection",
   "/decks": "decks", "/how-it-works": "faq", "/elo": "elo",
   "/calendar": "calendar", "/ticker": "market", "/tierlist": "market",
-  "/gear": "gear", "/news": "news", "/live": "live",
+  "/gear": "gear", "/news": "news", "/compete": "live",
 };
 
 const moduleSrc = [
@@ -129,10 +129,10 @@ check("one tier list", at("/tierlist", "?tid=AbCdEf1234"), "this tier list");
 check("the tier list tab", at("/tierlist"), "Analytics · Tier List");
 check("gear", at("/gear"), "Lorcana on Amazon");
 check("news", at("/news"), "News");
-check("live hub", at("/live"), "Compete");
-// /live has its own ?t= (the open tab): never "this trade".
-check("live event tab", at("/live?e=1254365&t=standings"), "this event");
-check("live player", at("/live?player=7"), "this player");
+check("live hub", at("/compete"), "Compete");
+// Compete has its own ?t= (the open tab): never "this trade".
+check("live event tab", at("/compete?e=1254365&t=standings"), "this event");
+check("live player", at("/compete?player=7"), "this player");
 // The calendar is four different pages at one URL, and the map is the one
 // people send — so the toast has to say WHICH, or "Link to this page copied"
 // is the only feedback you get for the one link worth sharing.
