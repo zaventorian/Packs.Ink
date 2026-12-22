@@ -98,6 +98,15 @@ The pill toggle on `DeckEditor`'s list view (`packsink:deckview:highlight` local
 - Cards you **own** (have all needed copies) render **normally**.
 - X/Y badge on tiles: **green** (`.deck-tile-owned-frac.complete`) when fully owned, **red** (`.deck-tile-owned-frac.incomplete`) when missing.
 
+**Any printing counts (2026-12-22, Zaven).** `deckOwnership` (beside `cardFamilyKey`) is the ONE
+owned count for a deck: the badge, the fade, the Owned / Missing stats, the TCGplayer cart and the
+deck tiles' "% owned" all read it. Each row takes its own printing first, then whatever is left of
+the card's other printings, from one shrinking pool, so a copy never counts twice. Cards match by
+`cardFamilyKey`, never by raw name ("Strike a Good Match" / "Strike A Good Match" are one card);
+the ▾ version picker keys the same way. A slot filled by another printing shows `*` (`4/4*`, or a
+`*` after the name in list view), and the Reprints/Variants box under the list has a line per
+printing with how many you own. Guard: `scripts/test_reprints.mjs`.
+
 **Old behavior** (pre-flip): faded owned cards, highlighted missing with a red border (`.missing-pop` class). Removed because the user wanted owned cards to visually pop, not the missing ones. The `.missing-pop` CSS rules were deleted; `.owned-dim` was renamed to `.missing-fade` (the class name now matches what it does post-flip — fades MISSING cards, not owned).
 
 ### Deck row mobile compaction
