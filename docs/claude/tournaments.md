@@ -33,9 +33,9 @@ Admin-gated bulk-upload. N player rows → N public decks linked to tournament. 
 Decks > Tournaments > **Average lists**: one 60-card list per archetype, built from our own tournament lists.
 
 - **Method** = Karsten's aggregate deck (`averageDeck`): each copy is its own slot, scored by how many decks run at least that many copies; the best 60 slots are the list. Always 60 cards, never over a copy limit. Do not replace it with rounded averages: those don't add up to 60.
-- **Counting is server-side**: `archetype_card_counts(p_rules, p_from, p_to)` (`supabase/219`, ~0.7 s on 2,052 lists; anon has 3 s). The page passes `TOURNEY_ARCHETYPES.rules`, so the rules still live in one place. It returns ONE jsonb value on purpose: as rows it would be cut at PostgREST's 1,000-row cap.
+- **Counting is server-side**: `archetype_card_counts(p_rules, p_from, p_to)` (`supabase/220`, ~0.3 s on 2,052 lists; anon has 3 s). The page passes `TOURNEY_ARCHETYPES.rules`, so the rules still live in one place. It returns ONE jsonb value on purpose: as rows it would be cut at PostgREST's 1,000-row cap.
 - **Window** opens on the newest Core ban (`BANNED_CARDS.core`) or the archetype rules' `since`, whichever is later, and closes at the rules' `until`. A new ban therefore restarts the lists, and a new set needs new rules before anything shows.
 - **Unlabelled decks get no list.** Never average by ink pair: Amethyst/Steel, Amber/Steel and Amber/Ruby hold several different decks.
 - **Share** counts only events where we hold 75%+ of the lists; top-8 imports would skew it. It is mostly DLC Tampa ME1 for now (1,388 of 1,768).
 - Rows need 20 decks (`AVG_LIST_MIN_DECKS`).
-- **Guard**: `scripts/test_average_lists.mjs`; `--live` recounts every real list with the page's own classifier and compares it with the RPC (3 s). Run it after changing the rules or 219.
+- **Guard**: `scripts/test_average_lists.mjs`; `--live` recounts every real list with the page's own classifier and compares it with the RPC (3 s). Run it after changing the rules or 220.

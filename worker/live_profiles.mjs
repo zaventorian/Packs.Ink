@@ -31,7 +31,7 @@ export async function search(q, limit = 20, sbRpc) {
     : [];
 }
 
-/** Who earned a championship invite this season: rules + event list in live/qualify.mjs, finishers from supabase/220. */
+/** Who earned a championship invite this season: rules + event list in live/qualify.mjs, finishers from supabase/221. */
 export async function qualified(sbRpc) {
   const rows = await sbRpc("circuit_invites", { p_events: inviteQuery() });
   if (!Array.isArray(rows)) throw new Error("circuit_invites");

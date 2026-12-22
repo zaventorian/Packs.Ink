@@ -117,6 +117,7 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok(A.invites.map(i => i.region).sort().join() === "eu,na,worlds", "a DLC winner is in for Worlds and the region; a second region adds: " + JSON.stringify(A));
   ok(b.players.some(p => p.uid === null && p.handle === "Douham") && b.events.find(e => e.name === "DLC Nanjing").partial, "tracker-only winners stay name-only, marked partial");
   ok(b.events.find(e => e.id === 943174).invites === 0, "an event with no results and no tracker winner shows none");
+  ok(seen[0][1].p_events.find(e => e[0] === 921312)[1] === 2 && seen[0][1].p_events.find(e => e[0] === 1007231)[1] === 2, "both finalists where the CCQ invited both");
   await get("/live-api/qualified?junk=2", { LIVE_PROFILES: "1" }, rpc);
   ok(seen.length === 1 && calls.length === 0, "junk params share the cache key, Play Hub untouched");
 }

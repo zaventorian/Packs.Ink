@@ -1,4 +1,4 @@
--- 220_circuit_invites.sql — the finishers who earned an invite at a given list of events.
+-- 221_circuit_invites.sql — the finishers who earned an invite at a given list of events.
 --
 -- live/qualify.mjs holds the season's events and each one's rule; this only answers "who placed
 -- inside the cut". p_events = [[event id, cut, ties], ...]: everyone placed 1..cut, plus, with

@@ -24,6 +24,8 @@ export const RULES = {
   asia: { cut: 16, worlds: true },
   top8: { cut: 8 },
   ccq: { cut: 1 },
+  // Both finalists: the tracker lists these runners-up as "also invited".
+  final2: { cut: 2 },
 };
 export const EVENTS = [
   [845499, "na", "ccq", "2026-08-15", "D23 CCQ"],
@@ -34,11 +36,11 @@ export const EVENTS = [
   [853992, "na", "ccq", "2026-09-19", "Brainwash Cards CCQ"],
   [951374, "eu", "ccq", "2026-09-26", "Malmö CCQ"],
   [838766, "na", "ccq", "2026-09-26", "CCS Raleigh CCQ"],
-  [1007231, "eu", "ccq", "2026-10-03", "Iconic Tour CCQ"],
+  [1007231, "eu", "final2", "2026-10-03", "Iconic Tour CCQ"],
   [1016280, "na", "ccq", "2026-10-03", "Game Grid Open CCQ"],
   [905420, "eu", "ccq", "2026-10-10", "Sevilla CCQ"],
   [770995, "na", "ccq", "2026-10-10", "Cauldron Cup CCQ"],
-  [921312, "eu", "ccq", "2026-10-24", "Lorca-Breizh CCQ"],
+  [921312, "eu", "final2", "2026-10-24", "Lorca-Breizh CCQ"],
   [1222099, "na", "ccq", "2026-10-24", "Through the Decades CCQ"],
   [1233041, "asia", "asia", "2026-10-31", "DLC Bangkok"],
   [null, "jp", "ccq", "2026-10-31", "Osaka CCQ, wave 1", ["未熟者", "うさぎ"]],
@@ -70,7 +72,7 @@ export const EVENTS = [
   [1259658, "asia", "ccq", "2026-12-19", "Taipei CCQ", ["許皓翔"]],
 ];
 
-/** p_events for the circuit_invites RPC (supabase/220). */
+/** p_events for the circuit_invites RPC (supabase/221). */
 export const inviteQuery = () => EVENTS.filter(e => e[0]).map(e => [e[0], RULES[e[2]].cut, !!RULES[e[2]].ties]);
 
 /**

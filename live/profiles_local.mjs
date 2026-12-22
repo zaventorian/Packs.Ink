@@ -220,7 +220,7 @@ export async function search(q, limit = 20) {
   return out.slice(0, limit);
 }
 
-/** This season's championship invites (SQL: circuit_invites, supabase/220). */
+/** This season's championship invites (SQL: circuit_invites, supabase/221). */
 export async function qualified() {
   const { events, byUid } = load();
   const want = new Map(inviteQuery().map(([id, cut, ties]) => [id, { cut, ties, all: [] }]));

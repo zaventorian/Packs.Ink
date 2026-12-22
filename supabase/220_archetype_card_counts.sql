@@ -1,4 +1,4 @@
--- 219_archetype_card_counts.sql — copy counts per card for every labelled tournament archetype.
+-- 220_archetype_card_counts.sql — copy counts per card for every labelled tournament archetype.
 --
 -- Decks > Tournaments > Average lists needs "how many <archetype> decks run k copies of this
 -- card" over ~2,000 lists (~39,000 deck_cards rows): far too much to send a browser, so the

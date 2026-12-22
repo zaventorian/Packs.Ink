@@ -4,9 +4,9 @@
 //     node scripts/test_average_lists.mjs --live [f.json] # + recount every real list (read-only)
 //
 // Offline: a list always totals 60, respects copy limits, skips cards that can't be played, and
-// picks a regular Core printing. Migration 219 is shaped the way the page calls it.
+// picks a regular Core printing. Migration 220 is shaped the way the page calls it.
 // --live downloads the window's Core decks with the site's public key (~25 requests), labels them
-// with the page's classifier and recounts everything migration 219 returns. It compares with
+// with the page's classifier and recounts everything migration 220 returns. It compares with
 // f.json when given (a saved result), else with the RPC itself; then builds every list and checks
 // it is 60 cards, Core legal and inside its ink pair.
 import { readFileSync } from "node:fs";
@@ -63,12 +63,12 @@ const sum = l => l.reduce((n, e) => n + e.qty, 0);
   ok(Object.values(M.BANNED_CARDS.core).every(d => w.from >= d || d > new Date().toISOString().slice(0, 10)), "window opens on the newest ban: " + w.from);
 }
 {
-  const sql = readFileSync(new URL("../supabase/219_archetype_card_counts.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase/220_archetype_card_counts.sql", import.meta.url), "utf8");
   ok(/function public\.archetype_card_counts\(p_rules jsonb, p_from date, p_to date\)/.test(sql) && /security definer/.test(sql)
     && /set search_path = public, pg_temp/.test(sql) && /dk\.visibility = 'public'/.test(sql)
     && /revoke all on function public\.archetype_card_counts\(jsonb, date, date\) from public/.test(sql)
     && /grant execute on function public\.archetype_card_counts\(jsonb, date, date\) to anon, authenticated/.test(sql), "219: definer, search_path, public decks only, grants");
-  ok(/rpc\("archetype_card_counts", \{p_rules: TOURNEY_ARCHETYPES\.rules, p_from: from, p_to: to\}\)/.test(src), "the page calls 219 with its own rules");
+  ok(/rpc\("archetype_card_counts", \{p_rules: TOURNEY_ARCHETYPES\.rules, p_from: from, p_to: to\}\)/.test(src), "the page calls 220 with its own rules");
 }
 
 if (process.argv.includes("--live")) {
