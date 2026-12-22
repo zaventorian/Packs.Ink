@@ -6,6 +6,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, existsSync } from "node:fs";
 import { CIRCUIT } from "./profile_stats.mjs";
+import { categoryOf, seasonOf, finishScore, SEASON_BEST } from "./circuit.mjs";
 
 const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
 const EXCLUDE = new RegExp(RULES.exclude, "i");
@@ -81,7 +82,7 @@ function load() {
         list.push(row);
         if (row.handle) {
           const k = r.user_id + "\u0000" + row.handle;
-          if (!seen.has(k)) { seen.add(k); handles.push([row.handle.toLowerCase(), r.user_id]); }
+          if (!seen.has(k)) { seen.add(k); handles.push([row.handle.toLowerCase(), r.user_id, row.handle]); }
         }
       }
     }
@@ -246,4 +247,63 @@ export async function season(from, to) {
   const evs = [...events.values()].filter(inWin).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)).slice(0, 100)
     .map((e) => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, players: e.players, winner: winner.get(e.id) || null }));
   return { from, to, leaders: leaders.slice(0, 200), events: evs };
+}
+
+/** One DLC season (SQL: circuit_standings, supabase/219): top 300 by their best five finishes, and its events. */
+export async function standings(n) {
+  n = Number(n);
+  const { events, byUid } = load();
+  const inSeason = new Set([...events.values()].filter((e) => categoryOf(e) === "circuit" && seasonOf(e) === n).map((e) => e.id));
+  const top = new Map(), leaders = [];
+  for (const [uid, rows] of byUid) {
+    const rs = rows.filter((r) => inSeason.has(r.ev.id) && r.w + r.l + r.d > 0).sort(newest);
+    if (!rs.length) continue;
+    let w = 0, l = 0, d = 0, top8 = 0, wins = 0;
+    const fin = [];
+    for (const r of rs) {
+      w += r.w; l += r.l; d += r.d;
+      if (r.place >= 1 && r.place <= 8) top8++;
+      if (r.place === 1) wins++;
+      if (r.place >= 1 && r.place <= (r.ev.tier === "ccq" ? 1 : 8)) { if (!top.has(r.ev.id)) top.set(r.ev.id, []); top.get(r.ev.id).push({ uid, handle: r.handle, place: r.place, pair: r.pair }); }
+      const s = finishScore({ ...r.ev, place: r.place });
+      if (s != null) fin.push({ s, r });
+    }
+    fin.sort((a, b) => b.s - a.s || b.r.ev.players - a.r.ev.players || newest(a.r, b.r));
+    const h = rs.find((r) => r.handle), e = rs.find((r) => r.elo), best = fin[0];
+    leaders.push({ uid, handle: h ? h.handle : null, score: Math.round(fin.slice(0, SEASON_BEST).reduce((a, f) => a + f.s, 0) * 10) / 10,
+      events: rs.length, w, l, d, top8, wins,
+      best: best ? { place: best.r.place, players: best.r.ev.players, event_id: best.r.ev.id } : null, elo: e ? e.elo[1] : null });
+  }
+  leaders.sort((a, b) => b.score - a.score || b.wins - a.wins || b.top8 - a.top8 || a.uid - b.uid);
+  const evs = [...events.values()].filter((e) => inSeason.has(e.id))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.players - a.players || b.id - a.id))
+    .map((e) => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, players: e.players, city: e.city, state: e.state, country: e.country,
+      top: (top.get(e.id) || []).sort((a, b) => a.place - b.place || a.uid - b.uid) }));
+  return { season: n, players: leaders.length, leaders: leaders.slice(0, 300), events: evs };
+}
+
+/** Players and events for the search box (SQL: rph_find, supabase/219). */
+export async function find(q) {
+  const s = [...String(q ?? "")].slice(0, 40).join("").trim().toLowerCase(), n = [...s].length;
+  const { events, byUid, handles } = load();
+  const hit = new Map();
+  if (n >= 2) for (const [h, uid, raw] of handles) {
+    if (n === 2 ? !h.startsWith(s) : !h.includes(s)) continue;
+    const fit = h === s ? 1 : 0, got = hit.get(uid) || { fit: 0, hit: null };
+    got.fit = Math.max(got.fit, fit);
+    if (got.hit == null || raw < got.hit) got.hit = raw;
+    hit.set(uid, got);
+  }
+  const players = [...hit].map(([uid, m]) => {
+    const rows = [...byUid.get(uid)].sort(newest), h = rows.find((r) => r.handle);
+    return { uid, handle: h ? h.handle : null, events: rows.length, circuit: rows.filter((r) => categoryOf(r.ev) === "circuit" && (r.w || 0) + (r.l || 0) + (r.d || 0) > 0).length, last_seen: rows[0].ev.date, ...m };
+  }).sort((a, b) => b.fit - a.fit || b.circuit - a.circuit || b.events - a.events || (a.last_seen < b.last_seen ? 1 : a.last_seen > b.last_seen ? -1 : a.uid - b.uid)).slice(0, 12)
+    .map(({ fit, hit: aka, ...p }) => ({ ...p, aka: String(p.handle || "").toLowerCase().includes(s) ? null : aka }));
+  const words = n >= 3 ? s.split(/\s+/).filter(Boolean) : [];
+  const evs = !words.length ? [] : [...events.values()].filter((e) => {
+    const text = [e.name, e.city, e.store, e.state, e.country, e.date].filter((x) => x != null).join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  }).sort((a, b) => (categoryOf(b) === "circuit") - (categoryOf(a) === "circuit") || (a.date < b.date ? 1 : a.date > b.date ? -1 : b.players - a.players || b.id - a.id)).slice(0, 12)
+    .map((e) => ({ id: e.id, date: e.date, name: e.name, tier: e.tier, players: e.players, store: e.store, city: e.city, state: e.state, country: e.country }));
+  return { players, events: evs };
 }

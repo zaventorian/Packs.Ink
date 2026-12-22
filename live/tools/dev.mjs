@@ -18,6 +18,7 @@ import { route, serve } from "../rph.mjs";
 import { paperRoute, loadPaper } from "../paper.mjs";
 import { pklistsRoute, loadPkLists } from "../pklists.mjs";
 import { seasonDates } from "../profile_stats.mjs";
+import { seasonByN } from "../circuit.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -113,7 +114,8 @@ const replayOf = (kind, id) => {
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 function serveStatic(pathname, res) {
-  if (pathname === "/" || pathname === "/live") pathname = "/live.html";
+  // App routes (/live, /decks, ...) get the shell, as the Worker's SPA fallback does.
+  if (!pathname.split("/").pop().includes(".")) pathname = "/Index.html";
   const p = decodeURIComponent(pathname);
   if (p.split("/").some(seg => seg.startsWith(".")) || /^\/(scripts|supabase|node_modules)\//.test(p)) { res.writeHead(404); return res.end(); }
   const file = normalize(join(ROOT, p));
@@ -148,7 +150,7 @@ createServer(async (req, res) => {
   // 501 the way production does while the LIVE_PROFILES switch is off.
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
-  if (pm || hm || url.pathname === "/live-api/season" || url.pathname === "/live-api/players") {
+  if (pm || hm || /^\/live-api\/(season|standings|players|find)$/.test(url.pathname)) {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
@@ -157,10 +159,12 @@ createServer(async (req, res) => {
       const sd = seasonDates(url.searchParams.get("from"), url.searchParams.get("to"));
       return sd ? send(200, await P.season(sd.from, sd.to)) : send(400, { error: 400 });
     }
+    if (url.pathname === "/live-api/standings") return seasonByN(url.searchParams.get("season")) ? send(200, await P.standings(url.searchParams.get("season"))) : send(400, { error: 400 });
     if (hm) return hm[1] === hm[2] ? send(404, { error: 404 }) : send(200, { v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await P.h2h(Number(hm[1]), Number(hm[2])) });
     if (pm) { const d = await P.profile(Number(pm[1])); return d ? send(200, d) : send(404, { error: 404 }); }
     const q = (url.searchParams.get("q") || "").trim();
     if (q.length < 2 || q.length > 40) return send(400, { error: 400 });
+    if (url.pathname === "/live-api/find") return send(200, { v: 1, q, ...(await P.find(q)) });
     return send(200, { v: 1, q, players: await P.search(q, 20) });
   }
   // Paper meta: Packs.Ink's own tournament results, read with the site's public key.

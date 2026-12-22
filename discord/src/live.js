@@ -5,7 +5,7 @@
 //
 // Names shown are the RPH event handles only (what a player shows at the
 // event), never an account name — live/rph.mjs already drops those.
-import { buildModel, standings, cutLine, recordStr, pairLabel, bracket, bestOfPairs } from "../../live/engine.mjs";
+import { buildModel, standings, cutLine, recordStr, pairLabel, bracket, bestOfPairs, undefeated } from "../../live/engine.mjs";
 import { escMd } from "./text.js";
 import { BRAND_COLOR, SITE, fitLines } from "./embeds.js";
 
@@ -153,7 +153,7 @@ export function eventMessage(model) {
     fields.push({ name: "Standings", value: fitLines(lines, 1000), inline: false });
     const cl = model.cutSize ? cutLine(st, model.cutSize) : null;
     if (cl) fields.push({ name: `Top ${cl.cut} cut line`, value: cutLineText(cl), inline: false });
-    fields.push({ name: "Undefeated", value: String(undefeatedCount(model, st)), inline: true });
+    fields.push({ name: "Undefeated", value: String(undefeated(model, st).length), inline: true });
   }
   fields.push({ name: "Players", value: `${model.players.size}`, inline: true });
   return {
@@ -166,10 +166,6 @@ export function eventMessage(model) {
   };
 }
 const cutLineText = (cl) => `${cl.line} points at place ${cl.cut} — ${cl.above} players above it, ${cl.on} on it (${cl.spotsOnLine} of them make the cut)`;
-function undefeatedCount(model, st) {
-  return st.filter((s) => s.l === 0 && s.played > 0 && !(model.players.get(s.uid) || {}).dropped).length;
-}
-
 // ── poller messages ──────────────────────────────────────────────────────
 /** Pairings of round r for followed players `uids` (those paired this round). */
 export function pairingMessage(model, r, uids) {
@@ -251,7 +247,7 @@ export function summaryMessage(model, r, o = {}, followed = []) {
       const cl = cutLine(st, model.cutSize);
       if (cl) fields.push({ name: `Top ${cl.cut} cut line`, value: cutLineText(cl), inline: false });
     }
-    fields.push({ name: "Undefeated", value: String(undefeatedCount(model, st)), inline: true });
+    fields.push({ name: "Undefeated", value: String(undefeated(model, st).length), inline: true });
     const mine = followed.map((u) => by.get(u)).filter(Boolean).sort((a, b) => a.rank - b.rank).slice(0, 10);
     if (mine.length) fields.push({ name: "Followed here", value: fitLines(mine.map((s) => `${bold(nameOf(model, s.uid))} — #${s.rank} · ${recordStr(s)}`), 1000), inline: false });
   } else {

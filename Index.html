@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="29", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="30", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=585">
+<link rel="stylesheet" href="styles.css?v=586">
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -2127,7 +2127,7 @@ const COLLECTION_SECTION_TABS = {
 const VIEW_SHARE_LABELS = {
   home: "the home page", screener: "the Screener", history: "Price Graphing",
   market: "Analytics", cards: "Cards", collection: "your Collection",
-  decks: "Decks", faq: "How it works", elo: "the Elo board",
+  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Events & Players",
   calendar: "the Lorcana Calendar", gear: "Lorcana on Amazon", news: "News",
 };
 // ⚠ Declared HERE, beside the label that reads it, rather than next to
@@ -2191,6 +2191,9 @@ const shareUrlLabel = () => {
     const u = new URL(window.location.href);
     const path = (u.pathname.replace(/\/$/, "") || "/");
     const q = u.searchParams;
+    // /live has its own ?t= and ?p=, so it answers before the shared keys below.
+    if(path === "/live") return q.get("player") || q.get("p") ? "this player"
+      : q.get("e") ? "this event" : VIEW_SHARE_LABELS.live;
     if(q.get("deck"))       return "this deck";
     if(q.get("tourney"))    return "this tournament";
     if(q.get("collection")) return "this collection";
@@ -37826,6 +37829,8 @@ const getTradeShareToken = () => {
   try {
     const m = window.location.pathname.match(/^\/t\/([A-Za-z0-9_-]{16,64})$/);
     if(m) return m[1];
+    // On an event page (/live) ?t= is the open tab, not a trade.
+    if(onViewPath("live")) return null;
     return new URLSearchParams(window.location.search).get("t") || null;
   } catch { return null; }
 };
@@ -59772,7 +59777,7 @@ const TournamentBulkEditModal = ({tournament, results, raw, onClose, onSaved}) =
   </div>`;
 };
 
-const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme}) => {
+const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDeckId, onConsumedIncomingDeckId, incomingShareToken, onConsumedIncomingShareToken, incomingUserId, onConsumedIncomingUserId, incomingTournamentId, onConsumedIncomingTournamentId, ownerDisplayName, openCollectionById, openDeckById, incomingDeckSection, onConsumedIncomingDeckSection, onSignIn, theme, openView}) => {
   // All hooks run unconditionally.
   const [decks, setDecks] = useState(null); // null = loading, [] = empty, [...] = loaded
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -62301,6 +62306,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         onClick=${navHandler(()=>setDeckSection(k))}>
         ${_t(l)}${n>0?html` <span class="deck-section-tab-count">${n}</span>`:""}
       </a>`)}
+      <a class="deck-section-tab" href="/live" onClick=${navHandler(()=>openView && openView("live"))}>${_t("Events & Players")}</a>
       ${deckSection==="yours" && html`<button class="active" onClick=${createDeck} disabled=${creatingDeck}
         style=${{marginLeft:"auto",padding:"7px 14px",fontSize:13}}>${_t(creatingDeck ? "Creating…" : "+ New Deck")}</button>`}
       ${err && html`<span style=${{color:"var(--red)",fontSize:12,marginLeft:"auto"}}>${err}</span>`}
@@ -62479,10 +62485,6 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
         ${_t("Decks submitted from tournament results. Each card lists the event, format, and number of decks; click in to see placements + decklists.")}
         ${isTournamentAdmin ? html` <strong>Admin:</strong> use <em>+ Bulk Upload</em> to import a tournament.` : ""}
       </div>
-      ${!selectedTournamentId && html`<div style=${{display:"flex",gap:8,flexWrap:"wrap",margin:"0 0 12px"}}>
-        <a class="chip" href="/live" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("clock", 13)}<span>${_t("Live event tracker")}</span></a>
-        <a class="chip" href="/live?v=season" style=${{fontSize:12,padding:"5px 12px",textDecoration:"none"}}>${uiIcon("trophy", 13)}<span>${_t("Players and season")}</span></a>
-      </div>`}
       ${isTournamentAdmin && html`<div style=${{display:"flex",justifyContent:"flex-end",marginBottom:10}}>
         <button class="active" onClick=${()=>setBulkUploadOpen(true)}
           style=${{padding:"7px 14px",fontSize:13}}>${_t("+ Bulk Upload Tournament")}</button>
@@ -65627,6 +65629,47 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 };
 
 // ── Main App ────────────────────────────────────────────────────────────
+// ── /live: events, players and seasons ─────────────────────────────────
+// The page itself is live/app.mjs, a plain module fetched the first time someone
+// opens it, so nobody else pays for it. It owns everything inside its container
+// and its own query params; this component starts it and stops it.
+const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q"];
+function LiveView({user, openDecksSectionTab, nonce}){
+  const ref = useRef(null);
+  const app = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let off = false;
+    setFailed(false);
+    import("/live/app.mjs" + (attempt ? "?retry=" + attempt : ""))
+      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null}); } })
+      .catch(() => { if(!off) setFailed(true); });
+    return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
+  }, [attempt]);
+  useEffect(() => { if(app.current) app.current.setUser(user || null); }, [user]);
+  // A click on the tab or the nav chip while already here goes to the front page.
+  const seen = useRef(nonce);
+  useEffect(() => {
+    if(seen.current !== nonce && app.current) app.current.home();
+    seen.current = nonce;
+  }, [nonce]);
+  return html`<div>
+    <div class="deck-section-tabs">
+      ${DECK_SECTION_KEYS.map(k => html`<a key=${k} class="deck-section-tab"
+        href=${"/decks?s=" + k} onClick=${navHandler(()=>openDecksSectionTab(k))}>${_t(DECK_SECTION_LABELS[k])}</a>`)}
+      <a class="deck-section-tab active" href="/live"
+        onClick=${navHandler(()=>app.current && app.current.home())}>${_t("Events & Players")}</a>
+    </div>
+    ${failed && html`<div class="boot-error">
+      <h2 class="title-font">${_t("This page didn't load")}</h2>
+      <p class="muted">${_t("Check your connection and try again.")}</p>
+      <button class="boot-error-retry" onClick=${()=>setAttempt(a=>a+1)}>${_t("Try again")}</button>
+    </div>`}
+    <div ref=${ref} class="lv-app"></div>
+  </div>`;
+}
+
 // ── Top-level routing ──────────────────────────────────────────────────
 // Each top-level view maps to a path. We use the History API so the URL
 // bar always shows where the user is, the browser back/forward buttons
@@ -65646,6 +65689,7 @@ const VIEW_PATHS = {
   gear:       "/gear",
   news:       "/news",
   calendar:   "/calendar",
+  live:       "/live",  // events, players and seasons; sits in the Decks tab strip
   elo:        "/elo",   // hidden — Chicagoland Lorcana Elo leaderboard (no nav entry)
 };
 // Analytics sub-tabs normally live at /analytics?a=<sub>. These own a path
@@ -65688,6 +65732,7 @@ const VIEW_TITLES = {
   gear:       "Lorcana on Amazon — Packs.Ink",
   news:       "Lorcana News — Packs.Ink",
   calendar:   "Lorcana Release & Event Calendar — Packs.Ink",
+  live:       "Lorcana Events, Players & Seasons — Packs.Ink",
   elo:        "Chicagoland Lorcana Elo — Packs.Ink",
 };
 // Analytics sub-tools get their own tab titles — every ?a= URL is shareable,
@@ -66276,6 +66321,9 @@ function App(){
     setView(v);
     setTabClickNonce(n => n + 1);
   }, []);
+  // The Decks strip spans two views: its five sections live in DecksView, its last
+  // tab is /live. Coming back from there lands on the section that was clicked.
+  const openDecksSectionTab = useCallback((k) => { setIncomingDeckSection(k); setView("decks"); }, []);
   // Read-only collection viewer state. When `viewedCollectionId` is set
   // we're looking at someone else's collection via ?collection=<uuid>.
   // `viewedCollectionToken` carries the optional unlisted-link token.
@@ -66564,6 +66612,7 @@ function App(){
                            "ck","cv","cm","cr","cq","cspan","cn","cg",
                            "cmap","cmr","cms","cmk","ce",
                            ...ELO_URL_PARAMS, ...SC_DEEP_PARAMS, ...TICKER_PARAM_KEYS,
+                           ...LIVE_URL_PARAMS,
                            ...TIER_URL_KEYS];
       // Each view "owns" the deep-link params it actually consumes — those
       // survive a same-view strip so /decks?tourney=<id> deep-links + ctrl-
@@ -66595,6 +66644,8 @@ function App(){
         // the event finder's saved radius.
         calendar:   new Set(["ck","cv","cm","cr","cq","cspan","cn","cg",
                              "cmap","cmr","cms","cmk","ce"]),
+        // live/app.mjs reads and writes these itself (LIVE_URL_PARAMS).
+        live:       new Set(LIVE_URL_PARAMS),
       };
       // At /ticker the ticker's own settings belong to the page — ?g= and ?m=
       // included, which Price Graphing and the Screener own everywhere else.
@@ -69251,7 +69302,7 @@ function App(){
       <span class="nav-tab-icon">${NAV_ICONS.scan}<span class="nav-tab-beta" aria-hidden="true">${_t("BETA")}</span></span>
       <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
-    return html`<a key=${v} class=${"nav-tab"+(view===v?" active":"")}
+    return html`<a key=${v} class=${"nav-tab"+(view===v||(v==="decks"&&view==="live")?" active":"")}
       href=${VIEW_PATHS[v] || "/"}
       onClick=${navHandler(()=>onTabClick(v))}
       title=${_t(l)}>
@@ -69637,7 +69688,7 @@ function App(){
         openCardsWithSearch && openCardsWithSearch("artist: " + name);
         setIndyArtistPick(null);
       }}/>`}
-    ${bootFailed && html`<div class="boot-error">
+    ${bootFailed && view !== "live" && html`<div class="boot-error">
       <img src="Logos/packs-ink-logo-sm.png?v=5" alt="" class="boot-error-logo"/>
       <h2 class="title-font">${isOnline ? _t("Can't reach the card database") : _t("You're offline")}</h2>
       <p class="muted">${isOnline
@@ -69646,7 +69697,7 @@ function App(){
       <button class="boot-error-retry" onClick=${()=>loadFromSupabase({force:true})}>${_t("Try again")}</button>
       <div class="boot-error-detail muted">${err}</div>
     </div>`}
-    ${bootLoading && html`<div class="boot-error boot-loading">
+    ${bootLoading && view !== "live" && html`<div class="boot-error boot-loading">
       <img src="Logos/packs-ink-logo-sm.png?v=5" alt="" class="boot-error-logo"/>
       <div class="boot-loading-spinner" aria-hidden="true"></div>
       <h2 class="title-font">${_t("Loading the card database…")}</h2>
@@ -69734,7 +69785,8 @@ function App(){
       openDeckById=${openDeckById}
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
-      onSignIn=${signIn} theme=${theme}/>`}
+      onSignIn=${signIn} theme=${theme} openView=${openView}/>`}
+    ${view==="live"&&html`<${LiveView} user=${user} openDecksSectionTab=${openDecksSectionTab} nonce=${tabClickNonce}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

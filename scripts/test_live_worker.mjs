@@ -102,6 +102,26 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok(calls.length === 0, "season never touched the Play Hub");
 }
 
+// One DLC season and the search box: same switch, only known seasons, one cache key per query.
+{
+  stub(() => { throw new Error("network touched"); });
+  const on = { LIVE_PROFILES: "1" }, seen = [];
+  const rpc = async (fn, args) => { seen.push([fn, args]); return fn === "rph_find" ? { players: [{ uid: 1, handle: "x" }], events: [] } : { season: args.p_season, players: 1, leaders: [], events: [] }; };
+  ok((await get("/live-api/standings?season=3")).status === 501 && (await get("/live-api/find?q=ab")).status === 501, "standings and find off by default");
+  for (const bad of ["", "?season=0", "?season=99", "?season=x"]) ok((await get("/live-api/standings" + bad, on, rpc)).status === 400, "unknown season 400: " + bad);
+  ok((await get("/live-api/find?q=a", on, rpc)).status === 400, "one letter is no search");
+  ok(seen.length === 0, "bad asks never reached Supabase");
+  const r = await get("/live-api/standings?season=3&junk=1", on, rpc);
+  ok(r.status === 200 && (await r.json()).season === 3 && JSON.stringify(seen) === '[["circuit_standings",{"p_season":3}]]', "standings RPC: " + JSON.stringify(seen));
+  await get("/live-api/standings?season=3", on, rpc);
+  ok(seen.length === 1, "standings cached under one key");
+  const fd = await (await get("/live-api/find?q=%20Just%20", on, rpc)).json();
+  await get("/live-api/find?q=just", on, rpc);
+  ok(fd.players.length === 1 && seen.length === 2 && seen[1][0] === "rph_find" && seen[1][1].p_q === "just", "find RPC, trimmed and lowercased: " + JSON.stringify(seen[1]));
+  ok((await get("/live-api/find?q=zz", on, async () => null)).status >= 500, "no answer is an error, not an empty list");
+  ok(calls.length === 0, "neither touched the Play Hub");
+}
+
 // An event: fetched once, then served from the edge cache.
 calls = [];
 stub(u => {

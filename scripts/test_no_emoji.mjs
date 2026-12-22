@@ -28,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = ["Index.html", "styles.css", "picks.html", "ticker.html", "swiss.html",
   "privacy.html", "logo.js", "box.html",
   // /live: a standalone page with its own glyph map (ICON in live/app.mjs).
-  "live.html", "live/app.mjs", "live/engine.mjs", "live/rph.mjs", "live/paper.mjs",
+  "live/app.mjs", "live/circuit.mjs", "live/engine.mjs", "live/rph.mjs", "live/paper.mjs",
   "live/profile_stats.mjs", "live/pklists.mjs"];
 
 // In Nunito Sans's latin subset, so the page font draws them as type.

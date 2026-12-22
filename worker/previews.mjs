@@ -135,7 +135,7 @@ export async function calendarPreview(url, sbGet) {
 // deeper path the app may read stays 200.
 export const KNOWN_SPA_PATHS = new Set([
   "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
-  "/how-it-works", "/gear", "/news", "/calendar", "/elo", "/ticker", "/tierlist",
+  "/how-it-works", "/gear", "/news", "/calendar", "/live", "/elo", "/ticker", "/tierlist",
   "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
 ]);
 export function isUnknownSpaPath(pathname) {
