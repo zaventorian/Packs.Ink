@@ -1,0 +1,98 @@
+{
+ "ja": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "DLC NanjingはQUEST·Douhamが優勝",
+  "dek": "中国で行われた269人参加のInfinity構築戦で、Ruby/SapphireのQUEST·Douhamが優勝しました。2位はAmber/SteelのAska Rögnudóttirです。",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham-v2.jpg",
+    "alt": "DLC Nanjingで優勝したQUEST·DouhamのRuby/Sapphireデッキリスト",
+    "caption": "QUEST·Douhamの優勝デッキです。"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "TeamKA城QUEST（Emerald/Steel）とAutumn Burchett（Amber/Steel）もトップ4に入りました。",
+     "トップ8のうち3人がEmerald/Steelで、インクの組み合わせでは最多でした。"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[トップ8のデッキリスト](https://packs.ink/decks?tourney=814be002-82ce-4102-b60a-7c27be0bebc0)"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "QUEST·Douham gewinnt die DLC Nanjing",
+  "dek": "QUEST·Douham gewann mit Ruby/Sapphire das Infinity-Constructed-Event in China (269 Spieler), vor Aska Rögnudóttir mit Amber/Steel.",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham-v2.jpg",
+    "alt": "QUEST·Douhams siegreiche Ruby/Sapphire-Deckliste von der DLC Nanjing",
+    "caption": "Die Siegerliste von QUEST·Douham."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "Auch TeamKA城QUEST (Emerald/Steel) und Autumn Burchett (Amber/Steel) kamen in die Top 4.",
+     "Emerald/Steel belegte drei der Top-8-Plätze, mehr als jedes andere Tintenpaar."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Top-8-Decklisten](https://packs.ink/decks?tourney=814be002-82ce-4102-b60a-7c27be0bebc0)"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "QUEST·Douham remporte le DLC Nanjing",
+  "dek": "QUEST·Douham remporte en Chine ce tournoi Infinity Constructed de 269 joueurs avec Ruby/Sapphire, devant Aska Rögnudóttir (Amber/Steel).",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham-v2.jpg",
+    "alt": "La liste Ruby/Sapphire victorieuse de QUEST·Douham au DLC Nanjing",
+    "caption": "La liste gagnante de QUEST·Douham."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "TeamKA城QUEST (Emerald/Steel) et Autumn Burchett (Amber/Steel) ont aussi atteint le top 4.",
+     "Emerald/Steel occupe trois des places du top 8, plus que toute autre paire d'encres."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Decklists du top 8](https://packs.ink/decks?tourney=814be002-82ce-4102-b60a-7c27be0bebc0)"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "QUEST·Douham vince il DLC Nanjing",
+  "dek": "QUEST·Douham ha vinto in Cina l'evento Infinity Constructed da 269 giocatori con Ruby/Sapphire, davanti ad Aska Rögnudóttir (Amber/Steel).",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham-v2.jpg",
+    "alt": "La lista Ruby/Sapphire vincente di QUEST·Douham al DLC Nanjing",
+    "caption": "La lista vincente di QUEST·Douham."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "Anche TeamKA城QUEST (Emerald/Steel) e Autumn Burchett (Amber/Steel) sono arrivati nella top 4.",
+     "Emerald/Steel ha occupato tre posti della top 8, più di ogni altra coppia di inchiostri."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Liste della top 8](https://packs.ink/decks?tourney=814be002-82ce-4102-b60a-7c27be0bebc0)"
+   }
+  ]
+ }
+}

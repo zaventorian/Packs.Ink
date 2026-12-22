@@ -1,0 +1,118 @@
+{
+ "ja": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "DLC BangkokはBloodthirstyAveryが優勝",
+  "dek": "日曜日の決勝でBloodthirstyAveryがnobitaを2-0で下し、778人が参加したメインイベントを制しました。両者ともAmber/Emeraldを使用しました。",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-bangkok-2026-bloodthirstyavery.jpg",
+    "alt": "DLC Bangkokで優勝したBloodthirstyAveryのAmber/Emeraldデッキリスト",
+    "caption": "BloodthirstyAveryの優勝デッキです。"
+   },
+   {
+    "type": "ul",
+    "items": [
+     "BloodthirstyAveryの成績は14勝1敗で、大会を通じて敗れたのは1試合だけでした。",
+     "FL-rui（Amber/Sapphire）とThiagoSantana（Emerald/Steel）もトップ4に入りました。",
+     "最も使われたインクの組み合わせはEmerald/Steelで、公開リストの約4分の1でした。"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[全結果とデッキリスト](https://packs.ink/live?e=1233041)"
+   },
+   {
+    "type": "src",
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1233041)"
+   }
+  ]
+ },
+ "de": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "BloodthirstyAvery gewinnt die DLC Bangkok",
+  "dek": "BloodthirstyAvery schlug nobita am Sonntag im Finale 2-0 und gewann das Main Event mit 778 Spielern. Beide spielten Amber/Emerald.",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-bangkok-2026-bloodthirstyavery.jpg",
+    "alt": "BloodthirstyAverys siegreiche Amber/Emerald-Deckliste von der DLC Bangkok",
+    "caption": "Die Siegerliste von BloodthirstyAvery."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "BloodthirstyAvery verlor am ganzen Wochenende nur ein Match und beendete das Turnier mit 14-1.",
+     "Auch FL-rui (Amber/Sapphire) und ThiagoSantana (Emerald/Steel) kamen in die Top 4.",
+     "Emerald/Steel war das meistgespielte Tintenpaar, in rund einem Viertel der veröffentlichten Listen."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Alle Ergebnisse und Decklisten](https://packs.ink/live?e=1233041)"
+   },
+   {
+    "type": "src",
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1233041)"
+   }
+  ]
+ },
+ "fr": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "BloodthirstyAvery remporte le DLC Bangkok",
+  "dek": "BloodthirstyAvery a battu nobita 2-0 dimanche en finale et remporte le tournoi principal, qui réunissait 778 joueurs. Les deux jouaient Amber/Emerald.",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-bangkok-2026-bloodthirstyavery.jpg",
+    "alt": "La liste Amber/Emerald victorieuse de BloodthirstyAvery au DLC Bangkok",
+    "caption": "La liste gagnante de BloodthirstyAvery."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "BloodthirstyAvery n'a perdu qu'un match du week-end, pour un bilan de 14-1.",
+     "FL-rui (Amber/Sapphire) et ThiagoSantana (Emerald/Steel) ont aussi atteint le top 4.",
+     "Emerald/Steel était la paire d'encres la plus jouée, dans environ un quart des listes publiées."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Tous les résultats et decklists](https://packs.ink/live?e=1233041)"
+   },
+   {
+    "type": "src",
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1233041)"
+   }
+  ]
+ },
+ "it": {
+  "kicker": "Disney Lorcana Challenge",
+  "title": "BloodthirstyAvery vince il DLC Bangkok",
+  "dek": "Domenica BloodthirstyAvery ha battuto nobita 2-0 in finale e ha vinto il torneo principale da 778 giocatori. Entrambi giocavano Amber/Emerald.",
+  "body": [
+   {
+    "type": "img",
+    "src": "https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-bangkok-2026-bloodthirstyavery.jpg",
+    "alt": "La lista Amber/Emerald vincente di BloodthirstyAvery al DLC Bangkok",
+    "caption": "La lista vincente di BloodthirstyAvery."
+   },
+   {
+    "type": "ul",
+    "items": [
+     "BloodthirstyAvery ha perso un solo incontro in tutto il weekend, chiudendo 14-1.",
+     "Anche FL-rui (Amber/Sapphire) e ThiagoSantana (Emerald/Steel) sono arrivati nella top 4.",
+     "Emerald/Steel è stata la coppia di inchiostri più giocata, in circa un quarto delle liste pubblicate."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "[Tutti i risultati e le liste](https://packs.ink/live?e=1233041)"
+   },
+   {
+    "type": "src",
+    "text": "[Ravensburger Play](https://tcg.ravensburgerplay.com/events/1233041)"
+   }
+  ]
+ }
+}
