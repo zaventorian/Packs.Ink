@@ -9,7 +9,7 @@ tags: events
 
 **Summary.** KurtSpice beat TZ3_Leaf 3-2 in the final of Main Event 1 on Sunday, on Amber/Sapphire, to top a field of 1,633 players.
 
-![KurtSpice's winning Amber/Sapphire decklist from DLC London Main Event 1](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-london-2026-me1-kurtspice.jpg "KurtSpice's winning list.")
+![KurtSpice's winning Amber/Sapphire decklist from DLC London Main Event 1](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-london-2026-me1-kurtspice-v2.jpg "KurtSpice's winning list.")
 
 - **Main Event 1:** Ste254 and TT_Cav0 also made the top 4. Amber/Emerald was the most played ink pair, at just under a quarter of the field.
 - **Main Event 2:** 345 players, no top cut. TT_LeXtreme finished first on Amber/Emerald at 10-0-1, a point ahead of HLC_Naijul. The top 8 earn Championship invites.

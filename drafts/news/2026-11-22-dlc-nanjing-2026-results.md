@@ -9,7 +9,7 @@ tags: events
 
 **Summary.** QUEST·Douham won the 269-player Infinity Constructed event in China on Ruby/Sapphire, with Aska Rögnudóttir second on Amber/Steel.
 
-![QUEST·Douham's winning Ruby/Sapphire decklist from DLC Nanjing](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham.jpg "QUEST·Douham's winning list.")
+![QUEST·Douham's winning Ruby/Sapphire decklist from DLC Nanjing](https://umwqowkiatjjltologrd.supabase.co/storage/v1/object/public/card-art/news/dlc-nanjing-2026-douham-v2.jpg "QUEST·Douham's winning list.")
 
 - TeamKA城QUEST (Emerald/Steel) and Autumn Burchett (Amber/Steel) also made the top 4.
 - Emerald/Steel took three of the top 8 places, the most of any ink pair.
