@@ -52,6 +52,9 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   eq([C.lastMajor([q]), C.lastMajor([])], [null, null], "no major yet");
   eq([C.awaited([worlds], "2026-12-20")?.name, C.awaited([worlds, me1], "2026-12-20"), C.awaited([worlds], "2027-01-10")], ["DLC Tampa", null, null], "a stop awaits its results for a week");
   eq([C.needsLastSeason(3, [london]), C.needsLastSeason(3, [me1]), C.needsLastSeason(2, [])], [true, false, false], "the last season is read while it can still hold the newest major");
+  const top = [{ place: 1, handle: "A" }];
+  eq([1325863, 1254365, 427780, 1323660].map(id => !!C.winnerOf(ev(id, "dlc", "2026-12-19", { top }))), [false, false, true, true], "no winner where the Swiss decides it");
+  eq(C.lastMajor([ev(1325863, "dlc", "2026-12-19", { top })]).mains.length, 1, "a Swiss-only main event is still a result");
   const name = (n, x = {}) => C.ccqName(ev(1, "ccq", "2026-10-01", { name: n, ...x }));
   eq([name("Sat - 1pm - Challenege Championship Qualifier"), name("Once Upon a CCQ at Last Stand"), name("The Collector Store - $5000 Challenge Championship Qualifier"), name("x", { city: "Utrecht", country: "NL" }), C.ccqName(q)],
     ["USA", "Once Upon a CCQ at Last Stand", "The Collector Store", "Utrecht, Netherlands", "DLC Tampa"], "short CCQ names");

@@ -82,7 +82,7 @@ const PLACE_OF_ID = {
   482832: ["Bordeaux", "FR"], 492131: ["Bordeaux", "FR"], 492133: ["Bordeaux", "FR"], 499171: ["Stockholm", "SE"], 677900: ["Angers", "FR"],
   612452: ["Birmingham", "GB"], 612922: ["Indianapolis, IN", "US"], 845499: ["Anaheim, CA", "US"], 727629: ["Dallas, TX", "US"], 711394: ["Neumünster", "DE"],
   905420: ["Sevilla", "ES"], 1250386: ["Brisbane", "AU"], 1253902: ["Ravensburg", "DE"], 1196920: ["Bern", "CH"], 1016703: ["Fenton, MI", "US"],
-  1298039: ["Barcelona", "ES"], 636740: ["Oakville, ON", "CA"], 520475: ["", "US"], 1302702: ["", "US"], 349881: ["", "GB"], 266796: ["", "DE"],
+  1298039: ["Barcelona", "ES"], 636740: ["Oakville, ON", "CA"], 520475: ["", "US"], 1302702: ["Philadelphia, PA", "US"], 349881: ["", "GB"], 266796: ["", "DE"],
 };
 
 const dayOf = e => String(e.date || e.start || "").slice(0, 10);

@@ -86,7 +86,7 @@ function inks(pair, lg) {
   return `<span class="lv-ink${lg ? " lg" : ""}" title="${esc(E.pairLabel(pair))}">${pair.split("-").map(i => INK_IMG[i]
     ? `<img src="/Logos/inks/${INK_IMG[i]}.png" alt="${esc(i)}" loading="lazy">` : "").join("")}</span>`;
 }
-let NAMED = new Set(); // pairs with at least one named deck at this event (build)
+let NAMED = new Set(), ANY_DECK = false; // pairs with a named deck at this event, and whether any deck is known (build)
 const archKeyLabel = k => {
   if (!k) return "Not posted";
   const [pair, arch] = k.split("|");
@@ -259,6 +259,12 @@ async function onClick(e) {
     render();
     if (!a.hasAttribute("data-keep")) window.scrollTo(0, 0);
     return;
+  }
+  const dk = SITE && t.closest("a[href^='/decks?deck=']");
+  if (dk && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { // inside the app, without a reload
+    e.preventDefault();
+    const q = new URLSearchParams(dk.getAttribute("href").split("?")[1]);
+    return SITE.openDeck(q.get("deck"), q.get("token"));
   }
   if (a || t.closest("a[href]:not([href='#'])")) return;
   const at = (sel, attr) => { const el = t.closest(sel); return el ? el.getAttribute(attr) : null; };
@@ -531,6 +537,7 @@ function build() {
   const regs = d.regs.map(r => { const k = r[8] ? null : pkRow(r[0]); return k && k.deck ? [...r.slice(0, 8), "pk:" + k.deck] : r; });
   const m = E.buildModel({ event: d.event, regs, rounds: d.rounds, decks: EV.decks });
   NAMED = new Set([...m.players.values()].filter(p => p.archetype).map(p => p.pair));
+  ANY_DECK = [...m.players.values()].some(p => p.pair || pkPair(p.uid));
   return m;
 }
 
@@ -783,13 +790,16 @@ async function loadOneDeck(id) {
 // By archetype or by ink pair. Archetypes come from the lists, so the whole table waits for them:
 // with one list opened, one player was named and everyone else read "other".
 function deckCover(m) {
-  let field = 0, has = 0, got = 0;
+  let field = 0, has = 0, got = 0, pairs = 0;
   for (const p of m.players.values()) {
     if (p.noShow || !p.hist.length) continue;
     field++;
+    if (p.pair) pairs++;
     if (p.deck) { has++; if (EV.decks[p.deck]) got++; }
   }
-  return { can: has > 0 && has >= field / 2 && E.rulesApply(m.event.start, m.event.format), ready: has > 0 && got >= has * 0.95, has, field };
+  const most = has > 0 && has >= field / 2, can = most && E.rulesApply(m.event.start, m.event.format);
+  // `read`: worth loading unasked, for archetypes or, where nobody revealed ink pairs, for the pairs.
+  return { can, read: can || (most && pairs < field / 2), ready: has > 0 && got >= has * 0.95, has, field };
 }
 const byOf = m => { const c = deckCover(m); return c.can && c.ready && STATE.by === "arch" ? "arch" : "pair"; };
 function byToggle(m) {
@@ -1096,7 +1106,7 @@ function renderEvent(app, q) {
   const m = EV.model, ev = m.event, T = C.titleOf(ev), fin = finished(ev);
   if (!EV.partial) {
     loadSiblings(m); loadPk(m); scheduleOdds();
-    if (fin && EV.deckState === "idle" && deckCover(m).can) loadDecks({ quiet: true });
+    if (fin && EV.deckState === "idle" && deckCover(m).read) loadDecks({ quiet: true });
   }
   if (!pollTimer && !fin) startPolling(); // back from a page that stopped it
   let t = q.get("t") || "overview";
@@ -1302,7 +1312,7 @@ function championLine(m) {
   if (!cp) return "";
   const s = playerStats(m, champ), run = cutState(m).get(champ);
   return `<section class="lv-card lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em", "Winner")}</span><div class="grow"><div class="n">${esc(cp.name)}</div>
-    <div class="lv-sub">Won it with ${inks(cp.pair || pkPair(champ))} ${esc(deckOf(cp))}${s ? ` · ${esc(E.recordStr(s))} in the Swiss` : ""}${run ? `, ${run.wins}-0 in the cut` : ""}</div></div></section>`;
+    <div class="lv-sub">${deckOf(cp) ? `Won it with ${inks(cp.pair || pkPair(champ))} ${esc(deckOf(cp))}` : "Won it"}${s ? ` · ${esc(E.recordStr(s))} in the Swiss` : ""}${run ? `, ${run.wins}-0 in the cut` : ""}</div></div></section>`;
 }
 function overview(m) {
   const od = oddsNow(), st = m.standings, fin = finished(m.event) || E.champion(m) != null;
@@ -1651,7 +1661,7 @@ function followTab(m) {
 // ---------- meta ----------
 function meta(m) {
   const by = byOf(m), t = E.metaTable(m, by), cover = deckCover(m);
-  if (!t.rows.length) return `<div class="lv-card"><div class="lv-empty">${m.event.phases.some(p => p.pairs_shown) ? "Ink pairs show once round 1 is paired." : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>${goingIn(m, t)}`;
+  if (!t.rows.length) return EV.deckState === "loading" ? `<div class="lv-card"><div class="lv-load">Reading the decklists… ${fmtN(EV.deckDone)} / ${fmtN(EV.deckTotal)}</div></div>` : `<div class="lv-card"><div class="lv-empty">${m.event.phases.some(p => p.pairs_shown) ? "Ink pairs show once round 1 is paired." : "This event doesn't show ink pairs to opponents, so there may be none."}</div></div>${goingIn(m, t)}`;
   const inkShare = new Map();
   for (const r of t.rows) for (const i of r.key.split("|")[0].split("-")) if (i) inkShare.set(i, (inkShare.get(i) || 0) + r.players / 2);
   const totInk = [...inkShare.values()].reduce((a, b) => a + b, 0) || 1;
@@ -1696,7 +1706,7 @@ function matchups(m) {
   return `<div class="lv-card"><h2>Matchups<span class="lv-sp"></span>
     ${byToggle(m)}
     <span class="lv-chips">${[6, 12, 25].map(n => `<button class="lv-b ${STATE.mxMin === n ? "on" : ""}" data-set="mxMin=${n}">${n}+ games</button>`).join("")}</span></h2>
-    <div class="lv-tw"><table class="lv-mx"><thead><tr><th></th>${keys.map(k => `<th title="${esc(lab(k))}">${inks(k.split("|")[0])}${by === "arch" ? `<div class="lv-sub" style="max-width:52px;overflow:hidden;text-overflow:ellipsis">${esc(k.split("|")[1] || (NAMED.has(k.split("|")[0]) ? "other" : ""))}</div>` : ""}</th>`).join("")}</tr></thead>
+    <div class="lv-tw"><table class="lv-mx"><thead><tr><th></th>${keys.map(k => `<th title="${esc(lab(k))}">${inks(k.split("|")[0])}${by === "arch" ? `<div class="lv-sub" style="max-width:66px;font-size:11px;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis">${esc(k.split("|")[1] || (NAMED.has(k.split("|")[0]) ? "other" : ""))}</div>` : ""}</th>`).join("")}</tr></thead>
     <tbody>${keys.map(a => `<tr><th class="r" title="${esc(lab(a))}">${esc(short(a))}</th>${keys.map(b => {
       if (a === b) return `<td class="mir"></td>`;
       const c = cells[a] && cells[a][b];
@@ -1783,7 +1793,7 @@ function cutState(m) {
   }
   return out;
 }
-function deckOf(p) { return p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(p.uid)) || "Deck not posted"; }
+function deckOf(p) { return p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(p.uid)) || (ANY_DECK ? "Deck not posted" : ""); }
 
 // ---------- top cut ----------
 function top(m) {
@@ -1815,7 +1825,7 @@ function top(m) {
     analysis = `<div class="lv-grid">
       <div class="lv-card"><h2>Title odds<span class="lv-hs">every match a coin flip</span></h2><ul class="lv-list">${alive.map(([u, p]) => {
         const pl = m.players.get(u);
-        return `<li class="tap" data-player="${u}">${who(u, pl.name, pl.pair, esc(`seed ${seed.get(u) || "–"} · ${deckOf(pl)}`))}<span class="grow"></span><div class="lv-bar" style="width:90px"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b style="width:46px;text-align:right">${pctOdds(p)}</b></li>`;
+        return `<li class="tap" data-player="${u}">${who(u, pl.name, pl.pair, esc([`seed ${seed.get(u) || "–"}`, deckOf(pl)].filter(Boolean).join(" · ")))}<span class="grow"></span><div class="lv-bar" style="width:90px"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b style="width:46px;text-align:right">${pctOdds(p)}</b></li>`;
       }).join("")}</ul></div>
       <div>
         ${[...left.keys()].some(Boolean) ? `<div class="lv-card"><h2>Decks left<span class="lv-hs">${alive.length} players</span></h2><ul class="lv-list">${[...left].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li ${k ? `class="tap" data-deck="${esc(k)}" data-by="${byArch ? "arch" : "pair"}"` : ""}><span class="lv-pair">${inks(k.split("|")[0])} ${esc(lab(k))}</span><span class="grow"></span><b>${n}</b></li>`).join("")}</ul></div>` : ""}
@@ -1824,7 +1834,7 @@ function top(m) {
           const ka = keyOf(a), kb = keyOf(b);
           const c = ka && kb && ka !== kb && cells[ka] && cells[ka][kb];
           return `<li style="flex-wrap:wrap"><span class="grow" style="white-space:normal"><b>${esc(a.name)}</b> ${inks(a.pair)} vs ${inks(b.pair)} <b>${esc(b.name)}</b>
-            <div class="lv-sub">${ka === kb && ka ? "Mirror match" : c && c.n ? `${esc(lab(ka))} won ${pct(c.wr)} of ${fmtN(c.n)} matches against ${esc(lab(kb))} here` : "No games between these decks here yet"}</div></span>${mm.table != null ? `<span class="lv-pill">Table ${mm.table}</span>` : ""}</li>`;
+            <div class="lv-sub">${ka === kb && ka ? "Mirror match" : c && c.n ? `${esc(lab(ka))} won ${pct(c.wr)} of ${fmtN(c.n)} matches against ${esc(lab(kb))} here` : ka && kb ? "No games between these decks here yet" : "Decks not posted"}</div></span>${mm.table != null ? `<span class="lv-pill">Table ${mm.table}</span>` : ""}</li>`;
         }).join("")}</ul></div>` : ""}
       </div></div>`;
   }
