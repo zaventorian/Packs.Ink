@@ -334,9 +334,10 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
 - **Page** (`renderSeason`, `lv-` styles): window chips; sortable, searchable leaderboard (first 50, then Show all; the table only ever holds the top 200); circuit events list; "Meta going in" = the same `/live-api/paper` data as the event Meta tab (core, before today) plus links to `/decks?s=tournaments` and `/analytics`. With profiles off, the leaderboard says so and the meta stays.
 - **Tests**: `scripts/test_live_profiles.mjs` (windows, dates, 215 shape, real-data season checks) and `scripts/test_live_worker.mjs` (gate, 400s, cache key). 215 has not been run on Postgres (PGlite): extend `live/tools/check_213_pglite.mjs` to diff `circuit_season` against `season()` before applying.
 
-## The player window (12/21, v587)
+## The player window (12/21, v589)
 
 - Order: name and result, then the deck beside their rounds (one column under 1180px: deck, rounds, pairs faced, points, earlier events).
 - **The decklist IS the site's deck image**: `DeckPosterModal` with `embed` (`compact` under 560px: 4 a row, no prices or donuts), portaled by LiveView into one element that `placePoster()` moves back after every refill. It sits outside the `DECK-POSTER-LAYOUT` markers, so the bot's copy is unaffected. Cards are found by their `alt`. "Full image" opens the viewOnly poster over the window; only that one asks for a short link.
 - `SEQ` = the players in the list the window was opened from; previous/next and the arrow keys step through it with `replaceState`, so one Back still closes.
 - A deck with no named archetype shows its ink pair, nothing else (no ", other"). "Most played" on the overview is always the ink pair.
+- Lists kept as "Real Name (Handle)" (Indianapolis) match on either part; two entrants on one handle: the list goes to the one whose finish it names (`matchPlayers`). Known gap: Dortmund's 16 lists carry real names only, so 14 stay unmatched; never guess a person from a place.
