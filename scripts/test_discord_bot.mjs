@@ -2181,7 +2181,7 @@ const D = await mod("discord/src/data.js");
   const p0 = asked.find((a) => a.table === "tournament_results_v").params;
   eq(p0.tournament_format, "eq.core", "format -> tournament_format");
   eq(p0.deck_inks, "cs.{Emerald,Ruby}", "inks -> decks holding both");
-  eq(p0.player_name, "ilike.*bob*", "the rest -> player name");
+  eq(p0.and, '(or(player_name.ilike."*bob*",tournament_name.ilike."*bob*"))', "the rest -> the player or the event");
   eq(p0["deck_cards.card_id"], `in.(${card.p.map((p) => `"${p.id}"`).join(",")})`, "a card -> every printing of it");
   ok(/deck_cards!inner/.test(p0.select), "the card filter is an inner join");
   eq(p0.limit, 26, "one row past the page tells whether there is a next one");
@@ -2208,14 +2208,28 @@ const D = await mod("discord/src/data.js");
   // The deck box: the chosen event's decks with nothing typed, a finish, a player, inks.
   const dc = async (v) => { asked.length = 0; const c = await DK.deckChoices({ db: evDb, index }, evId, v); return { c, p: asked[0] && asked[0].params }; };
   const none = await dc("");
-  ok(none.c.length === 25 && none.c[0].name === "1st · P0 · Emerald/Ruby" && none.c[0].value === rows[0].deck_id && none.c[24].value === DK.ALL_DECKS, "deck box, nothing typed: 24 decks and “see every deck”");
+  ok(none.c.length === 25 && none.c[0].value === DK.ALL_DECKS && /^Pick up to 4/.test(none.c[0].name) && none.c[1].name === "1st · P0 · Emerald/Ruby" && none.c[1].value === rows[0].deck_id, "deck box, nothing typed: “pick up to 4”, then 24 decks");
   eq(none.p.tournament_id, "eq." + evId, "…of the event picked beside it");
   eq((await dc("5th")).p.place_rank, "eq.5", "“5th” is a finish");
   eq((await dc("top 8")).p.place_rank, "lte.8", "“top 8” is a cut");
   const pi = (await dc("amber steel bob")).p;
   ok(pi.deck_inks === "cs.{Amber,Steel}" && pi.player_name === "ilike.*bob*", "inks and a player");
   asked.length = 0;
-  ok((await DK.deckChoices({ db: evDb, index }, "wor", ""))[0].value === DK.ALL_DECKS && !asked.length, "no event picked yet: says so, reads nothing");
+  ok((await DK.deckChoices({ db: evDb, index }, "wor", ""))[0].value === DK.ALL_DECKS && !asked.length, "an event typed but not picked: says so, reads nothing");
+
+  // No event: the same box searches every event (Zaven, 12/22).
+  const any = async (v) => { asked.length = 0; const c = await DK.deckChoices({ db: evDb, index }, undefined, v); return { c, p: asked[0].params }; };
+  const all = await any("");
+  ok(all.p.tournament_id === undefined && all.p.and === undefined && all.c[1].name === "1st · P0 · Emerald/Ruby · Worlds" && all.c.length === 25, "no event, nothing typed: the newest decks, each with its event");
+  const mix = await any("core red green Tampa top 8 bob");
+  ok(mix.p.tournament_format === "eq.core" && mix.p.deck_inks === "cs.{Emerald,Ruby}" && mix.p.place_rank === "lte.8"
+    && mix.p.and === '(or(player_name.ilike."*tampa*",tournament_name.ilike."*tampa*"),or(player_name.ilike."*bob*",tournament_name.ilike."*bob*"))', "colors, a format, a finish, an event and a player together");
+  eq(mix.c[0].value, "core red green Tampa top 8 bob", "“pick up to 4” carries what was typed");
+  const yr = (await any("tampa 2026")).p;
+  ok(yr.place_rank === undefined && /2026/.test(yr.and), "a year beside a name is not a finish");
+  const yr2 = (await any("red green 2026")).p;
+  ok(yr2.place_rank === undefined && /2026/.test(yr2.and) && (await any("red green 5")).p.place_rank === "eq.5", "a year beside colors is not a finish either; “5” is");
+  ok(mix.c.every((x) => x.name.length <= 100 && x.value.length <= 100) && (await any("x".repeat(100))).c.every((x) => x.name.length <= 100 && x.value.length <= 100), "labels and values fit 100");
 
   // The command itself: autocomplete reads the event beside the deck box; a picked deck is posted
   // publicly behind a private note; "all" and typed words open the list.
@@ -2238,6 +2252,12 @@ const D = await mod("discord/src/data.js");
   asked.length = 0;
   await run(2, [evOpt, { type: 3, name: "deck", value: "bob" }]);
   eq(asked.find((a) => a.table === "tournament_results_v").params.player_name, "ilike.*bob*", "words typed without picking filter the list");
+
+  asked.length = 0;
+  const wide = await run(2, [{ type: 3, name: "deck", value: "red green" }]);
+  ok(asked[0].params.deck_inks === "cs.{Emerald,Ruby}" && asked[0].params.tournament_id === undefined && wide.sent[0].components[0].components[0].max_values === 4, "“red green” with no event: the list, up to 4 picks");
+  const lone = await run(2, [{ type: 3, name: "deck", value: rows[3].deck_id }]);
+  ok(lone.drew.length === 1 && lone.res.data.components.length === 0, "a deck picked with no event is posted");
 
   // Picking, part 1 — the deck-poster function's job (posterjob.js): each deck
   // is read again, drawn, posted on its own, publicly; a deck the public key

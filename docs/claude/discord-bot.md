@@ -631,17 +631,22 @@ the site (write some rule somewhere that if we ever change one we change both)."
     rows at a time (peak ~39 MB above the index, was ~130 MB). The function
     has 256 MB.
 - **Picking a deck (Zaven, 12/21: "it wont even show you the lists unless you
-  search a card").** `/decks tournament` has two REQUIRED boxes, `event` then
-  `deck`: Discord asks for required boxes in turn and opens their suggestions,
-  which it does not do for optional ones. `deck` reads the event beside it
-  (`deckChoices`): best finish first, narrowed by a player, a finish ("5th",
-  "top 8") or inks; last choice "See every deck" = the list. A picked deck is
+  search a card"; 12/22: event optional, search by colors or name, more than
+  one at a time).** `/decks tournament` has one REQUIRED box, `deck`: Discord
+  opens a required box's suggestions by itself, which it does not do for
+  optional ones. It searches every event (`deckChoices`, `whoParams`): inks, a
+  format, a finish ("5th", "top 8"), and words that each match the player or
+  the event ("tampa bob"). The optional `event` narrows it; the words then
+  match players only. The FIRST choice opens the list (post up to 4) and its
+  value is the typed text, so the list is the same search. After a command's
+  options change, a Discord client open since before says "Loading options
+  failed" until it reloads (Ctrl+R): that is not the bot. A picked deck is
   posted at once through `postDecks`. The private reply is a whole message
   (type 4), never a deferred one: Discord turns the first follow-up after a
   deferred reply into that reply, so the poster would come out private.
-  `/decks search` is the old search across events. The list has an ink menu
+  `/decks search` is the same search with a `card` filter. The list has an ink menu
   (`di|…`, the filter under its own prefix).
-- `/decks search`, `/decks public` and "See every deck" (`src/decks.js`): an
+- `/decks search`, `/decks public` and "Pick up to 4 from a list" (`src/decks.js`): an
   ephemeral list, 25 a page, from `tournament_results_v` / public non-tournament `decks` with
   the publishable key. `search` reads format words (core, infinity, sealed,
   coconut) and ink names or colours ("red green" = decks with Ruby AND
