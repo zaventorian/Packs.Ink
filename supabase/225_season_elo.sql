@@ -8,7 +8,9 @@
 --
 -- New functions, so the page before this one keeps circuit_standings and circuit_board. Same
 -- shapes: `score` is now the Season Elo, `elo` is still eLorcana's.
--- Worked out when asked for (the Worker caches the answer), so it can never lag the results.
+-- Replaying a season takes a second, and far longer on a busy database, against anon's 3 s limit.
+-- So the ratings are stored (rph_season_ratings) and scripts/load_rph_profiles.py calls
+-- refresh_season_elo() after every load.
 --
 -- SECURITY DEFINER over tables anon cannot read (213), pinned search_path. Idempotent; needs 219.
 
@@ -45,6 +47,36 @@ begin
   return query select t.u, round(t.v::numeric, 1) from unnest(ids, r) t(u, v);
 end $$;
 
+create table if not exists public.rph_season_ratings (
+  season int     not null,
+  uid    bigint  not null,
+  elo    numeric not null,
+  primary key (season, uid)
+);
+-- Person-level, locked like the other rph tables (213): the functions below are the only way in.
+alter table public.rph_season_ratings enable row level security;
+revoke all on public.rph_season_ratings from public, anon, authenticated;
+grant all on public.rph_season_ratings to service_role;
+drop policy if exists rph_season_ratings_service on public.rph_season_ratings;
+create policy rph_season_ratings_service on public.rph_season_ratings for all to service_role using (true) with check (true);
+
+-- Replace every season's ratings from the matches now loaded. Returns {season: players}.
+create or replace function public.refresh_season_elo()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set statement_timeout = '120s'
+as $$
+begin
+  delete from public.rph_season_ratings where season > 0;
+  insert into public.rph_season_ratings (season, uid, elo)
+    select n.s, e.uid, e.elo
+      from (select distinct public.rph_season(id, tier, start_date) s from public.rph_events where public.rph_is_circuit(id, tier)) n
+      cross join lateral public.rph_season_elo(n.s) e;
+  return (select jsonb_object_agg(season, n) from (select season, count(*) n from public.rph_season_ratings group by season) q);
+end $$;
+
 -- One season: the top 300 players, and every circuit event with its winner (and its Top 8 for the
 -- bigger ones). Entries that never played a match don't count.
 create or replace function public.season_standings(p_season int)
@@ -71,7 +103,7 @@ as $$
            (count(*) filter (where place = 1))::int wins
       from r group by r.uid
   ),
-  top as (select a.*, coalesce(s.elo, 1500.0) score from agg a left join public.rph_season_elo(p_season) s on s.uid = a.uid
+  top as (select a.*, coalesce(s.elo, 1500.0) score from agg a left join public.rph_season_ratings s on s.season = p_season and s.uid = a.uid
            order by score desc, wins desc, top8 desc, a.uid limit 300),
   rt as (select r.* from r join top t on t.uid = r.uid),
   hl as (select distinct on (uid) uid, handle from rt where handle is not null order by uid, start_date desc, event_id desc),
@@ -124,16 +156,18 @@ as $$
            (array_agg(elo_after order by start_date desc, event_id desc) filter (where elo_after is not null))[1] elo
       from k group by k.uid
   ),
-  b as (select a.*, coalesce(s.elo, 1500.0) score from agg a left join public.rph_season_elo(p_season) s on s.uid = a.uid)
+  b as (select a.*, coalesce(s.elo, 1500.0) score from agg a left join public.rph_season_ratings s on s.season = p_season and s.uid = a.uid)
   select jsonb_build_object(
     'season', p_season,
     'rows', coalesce((select jsonb_agg(jsonb_build_array(uid, handle, score, events, w, l, d, place, event_id, elo) order by score desc, uid) from b), '[]'::jsonb),
     'fields', coalesce((select jsonb_object_agg(e.id, e.players) from ev e where exists (select 1 from b where b.event_id = e.id)), '{}'::jsonb));
 $$;
 
--- Supabase grants new functions to anon by default, so the helper is revoked by name.
-revoke all on function public.rph_season_elo(int) from public, anon, authenticated;
+-- Supabase grants new functions to anon by default, so these are revoked by name.
+revoke all on function public.rph_season_elo(int), public.refresh_season_elo() from public, anon, authenticated;
+grant execute on function public.refresh_season_elo() to service_role;
 revoke all on function public.season_standings(int), public.season_board(int) from public;
 grant execute on function public.season_standings(int), public.season_board(int) to anon, authenticated;
 
+select public.refresh_season_elo();
 notify pgrst, 'reload schema';

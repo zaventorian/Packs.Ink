@@ -193,11 +193,22 @@ def post(table, rows, on_conflict, chunk):
     print()
 
 
-def _rest(method, path, headers=None):
+def _rest(method, path, headers=None, timeout=60):
     h = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}", **(headers or {})}
     req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/{path}", headers=h, method=method)
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read() or b"null")
+
+
+def refresh_season_elo():
+    """The standings' ratings, worked out again from the matches just loaded (supabase/225)."""
+    for attempt in range(3):
+        try:
+            return _rest("POST", "rpc/refresh_season_elo", {"Content-Type": "application/json"}, timeout=150)
+        except Exception as e:
+            if attempt == 2:
+                raise SystemExit(f"results are loaded, but refresh_season_elo failed: the standings still show the last ratings ({e})")
+            time.sleep(5)
 
 
 def published_events():
@@ -281,6 +292,7 @@ def main(argv=None):
         print(f"pruned {len(stale)} event(s)")
     elif stale:
         print(f"{len(stale)} stale event(s) left published (pass --prune to delete)")
+    print(f"season elo: {refresh_season_elo()}")
     print("committed")
 
 

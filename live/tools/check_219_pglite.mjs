@@ -57,6 +57,7 @@ await copy("rph_matches", "event_id,round,a,b,res", [...ms.values()].filter(Bool
 const sql = readFileSync(WT + "/supabase/219_rph_standings_and_find.sql", "utf8");
 const sql2 = readFileSync(WT + "/supabase/225_season_elo.sql", "utf8");
 await db.exec(sql); await db.exec(sql); await db.exec(sql2); await db.exec(sql2);
+await db.query("select public.refresh_season_elo()");
 await db.exec("analyze");
 log(`loaded ${evs.length} events, ${res.length} results; 219 and 225 applied twice`);
 
@@ -93,7 +94,7 @@ try { await db.query("select count(*) from public.rph_results"); } catch { denie
 const a3 = (await db.query("select public.season_board(3) s")).rows[0].s, a1 = await board(3), a2 = (await db.query("select public.rph_find('kurt') s")).rows[0].s;
 await db.exec("reset role");
 if (!denied) { fails++; console.log("DIFF anon can read rph_results"); }
-if ((await db.query("select has_function_privilege('anon', 'public.rph_season_elo(int)', 'execute') x")).rows[0].x) { fails++; console.log("DIFF anon can call rph_season_elo"); }
+if ((await db.query("select has_function_privilege('anon', 'public.rph_season_elo(int)', 'execute') or has_function_privilege('anon', 'public.refresh_season_elo()', 'execute') or has_table_privilege('anon', 'public.rph_season_ratings', 'select') x")).rows[0].x) { fails++; console.log("DIFF anon can reach the ratings behind the board"); }
 if (!a3.rows.length || !a1.leaders.length || !a2.players.length) { fails++; console.log("DIFF anon got nothing"); } else log("anon: the functions answer, tables denied");
 console.log(fails ? `${fails} difference(s)` : "219 and 225 on PGlite match the local code");
 process.exit(fails ? 1 : 0);

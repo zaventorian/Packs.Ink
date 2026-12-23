@@ -41,10 +41,11 @@ state = {"published": None, "upserts": [], "deleted": []}
 M.published_events = lambda: state["published"]
 M.post = lambda table, rows, on_conflict, chunk: state["upserts"].append((table, len(rows)))
 M.delete_events = lambda ids: state["deleted"].append(list(ids))
+M.refresh_season_elo = lambda: state.update(elo=(len(state["upserts"]), len(state["deleted"])))  # what was done before it
 
 
 def run(*args, published=None):
-    state.update(published=published, upserts=[], deleted=[])
+    state.update(published=published, upserts=[], deleted=[], elo=None)
     out, code = io.StringIO(), 0
     try:
         with contextlib.redirect_stdout(out):
@@ -62,7 +63,7 @@ def pub(*ids):
 out, code = run(published=pub(1, 2, 3, 4))
 ok("dry run lists the stale events", ("would delete: 3 " in out and "would delete: 4 " in out and "2 outside" in out), True)
 ok("dry run does not list a selected event", "would delete: 1 " in out or "would delete: 2 " in out, False)
-ok("dry run writes and deletes nothing", (state["upserts"], state["deleted"], code), ([], [], 0))
+ok("dry run writes and deletes nothing", (state["upserts"], state["deleted"], state["elo"], code), ([], [], None, 0))
 
 out, code = run("--commit", published=pub(1, 2, 3, 4))
 ok("--commit alone upserts and does NOT delete", (len(state["upserts"]) == 3, state["deleted"]), (True, []))
@@ -71,6 +72,7 @@ ok("--commit alone says the stale events remain", "2 stale event(s) left publish
 out, code = run("--commit", "--prune", published=pub(1, 2, 3, 4))
 ok("--commit --prune deletes exactly the stale ids", state["deleted"], [[3, 4]])
 ok("the upsert came first", len(state["upserts"]), 3)
+ok("season ratings are worked out last", state["elo"], (3, 1))
 
 out, code = run("--commit", "--prune", published=pub(1, 2))
 ok("nothing stale: nothing deleted", state["deleted"], [])
