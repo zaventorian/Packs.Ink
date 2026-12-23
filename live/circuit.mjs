@@ -152,7 +152,7 @@ export function ranked(leaders) {
   let at = 0;
   return [...leaders].sort((a, b) => b.score - a.score || (b.elo ?? 0) - (a.elo ?? 0) || a.uid - b.uid).map((r, i, l) => ({ ...r, rank: (at = i && l[i - 1].score === r.score ? at : i + 1) }));
 }
-/** /live-api/board's short rows (supabase/224) as the leaders /standings gives. */
+/** /live-api/board's short rows (supabase/225) as the leaders /standings gives. */
 export const boardRows = d => d.rows.map(([uid, handle, score, events, w, l, dr, place, ev, elo]) => ({ uid, handle, score, events, w, l, d: dr, elo, best: place ? { place, event_id: ev, players: d.fields[ev] } : null }));
 export const winnerOf = e => (isSwissOnly(e) ? null : (e.top || []).find(t => t.place === 1) || null);
 /** Big enough to lead a page: a tour stop, or 64 players. Store events never are. */
@@ -212,15 +212,27 @@ export const needsLastSeason = (n, events) => { const p = seasonByN(n - 1), m = 
 export const isTestEvent = e => /(^|[^a-z])test([^a-z]|$)|largeTest|^test[A-Z]/.test(String(e.name || "")) || /totally legit card shack/i.test(String(e.store || e.store_name || ""));
 
 /**
- * Finish score: how many times a finish cut the field in half, log2(players / place).
+ * Finish score, for picking someone's best finish: how many times a finish cut the field in half, log2(players / place).
  * 1st of 128 = 7.0, 7th of 2,000 = 8.2, 1st of 2,000 = 11.0. It compares finishes across field
  * sizes, which a Top 8 count cannot. Counts double where the whole field had to qualify (Worlds
  * and the championships): 1st of 38 there is not a small-event win. Null without a place.
  */
 export const finishScore = e => (e.place > 0 && e.players > 0 ? Math.max(0, Math.log2(Math.max(e.players, e.place) / e.place)) * (isInviteOnly(e) ? 2 : 1) : null);
-/** A season's score: the best five finishes added up, so playing more only helps by doing better. */
-export const SEASON_BEST = 5;
-export const seasonScore = events => events.map(finishScore).filter(x => x != null).sort((a, b) => b - a).slice(0, SEASON_BEST).reduce((a, b) => a + b, 0);
+/**
+ * Season Elo, what the standings rank by: everyone starts the season at 1500 and each match moves
+ * both players, 32 points at stake. A draw is half a win; intentional draws, double losses and byes
+ * don't count. `matches`: [{a, b, res}] in the order played. Map of uid -> rating, one decimal.
+ * The same rule in SQL: rph_season_elo (supabase/225).
+ */
+export function seasonElo(matches) {
+  const r = new Map(), S = { a: 1, b: 0, d: 0.5 };
+  for (const m of matches) {
+    const ra = r.get(m.a) ?? 1500, rb = r.get(m.b) ?? 1500;
+    const x = S[m.res] == null ? 0 : 32 * (S[m.res] - 1 / (1 + 10 ** ((rb - ra) / 400)));
+    r.set(m.a, ra + x); r.set(m.b, rb - x);
+  }
+  return new Map([...r].map(([k, v]) => [k, Math.round(v * 10) / 10]));
+}
 export const played = e => (e.w || 0) + (e.l || 0) + (e.d || 0) > 0;
 
 /**

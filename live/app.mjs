@@ -982,12 +982,12 @@ function stopCard(x, next) {
 }
 const nextStop = stops => stops.find(s => s.state === "next") || null;
 
-const SEASON_COLS = [["rank", "#", 1, "n"], ["handle", "Player", 1, ""], ["score", "Score", -1, "n"], ["best", "Best finish", -1, ""], ["events", "Events", -1, "n lv-hide-s"], ["w", "Record", -1, "n lv-hide-s"], ["elo", "Elo", -1, "n lv-hide-s"]];
+const SEASON_COLS = [["rank", "#", 1, "n"], ["handle", "Player", 1, ""], ["score", `<span class="lv-hide-s">Season </span>Elo`, -1, "n"], ["best", "Best finish", -1, ""], ["events", "Events", -1, "n lv-hide-s"], ["w", "Record", -1, "n lv-hide-s"], ["elo", "Career Elo", -1, "n lv-hide-s"]];
 const seasonVal = (r, k) => (k === "best" ? (r.best ? Math.log2(Math.max(r.best.players, 1) / r.best.place) : null) : k === "handle" ? String(r.handle || "").toLowerCase() : r[k]);
-const SCORE_NOTE = `Score adds up a player's best five finishes of the season. One finish is worth the number of times it halved the field: 1st of 128 is 7.0, 7th of 2,000 is 8.2, 1st of 2,000 is 11.0. Worlds and the championships, where everyone had to qualify, count double.`;
+const SCORE_NOTE = `<b>Season Elo</b> starts everyone at 1500, and every match at a circuit event moves both players. Beating someone rated above you is worth more, and a loss costs you. Byes and intentional draws don't count.`;
 function boardRow(r) {
   return `<tr class="hov ${isMine(r.uid) ? "me" : ""}"><td class="n rk">${r.rank}</td><td class="lv-pl"><span class="lv-nm"><b>${playerLink(r)}</b>${isMe(r.uid) ? ` <span class="lv-pill gold">you</span>` : ""}</span></td>
-    <td class="n"><b>${r.score.toFixed(1)}</b></td><td style="white-space:nowrap">${r.best ? `<a href="${href({ e: r.best.event_id, p: r.uid })}">${placeOfField(r.best)}</a>` : "–"}</td>
+    <td class="n"><b>${Math.round(r.score)}</b></td><td style="white-space:nowrap">${r.best ? `<a href="${href({ e: r.best.event_id, p: r.uid })}">${placeOfField(r.best)}</a>` : "–"}<div class="lv-sub lv-only-s">${plural(r.events, "event")}</div></td>
     <td class="n lv-hide-s">${r.events}</td><td class="n lv-hide-s">${recW(r)}</td><td class="n lv-hide-s">${r.elo == null ? "–" : Math.round(r.elo)}</td></tr>`;
 }
 const ranked = d => C.ranked(d.leaders);
@@ -1128,8 +1128,8 @@ function raceCard() {
   const n = NOW_SEASON(), d = standingsOf(n);
   if (!ready(d)) return "";
   const rows = ranked(d), top = rows.slice(0, 5), my = ME && !top.some(r => isMe(r.uid)) ? placeIn(n, ME.uid) : null, mine = my !== "loading" && my;
-  const li = r => `<li class="${isMine(r.uid) ? "me" : ""}"><a class="lv-li" href="${href({ player: r.uid })}"><span class="lv-sub" style="width:26px;text-align:center">${r.rank}</span><span class="grow"><b>${esc(r.handle)}</b>${r.best ? `<span class="lv-sub">Best: ${ord(r.best.place)} of ${fmtN(r.best.players)}</span>` : ""}</span><b class="r">${r.score.toFixed(1)}</b></a></li>`;
-  return `<section class="lv-card"><h2>${esc(C.seasonByN(n).label)} leaders<span class="lv-hs"><a href="${href({ v: "season" })}">Full standings ›</a></span></h2><ul class="lv-list">${top.map(li).join("")}${mine ? li(mine) : ""}</ul>
+  const li = r => `<li class="${isMine(r.uid) ? "me" : ""}"><a class="lv-li" href="${href({ player: r.uid })}"><span class="lv-sub" style="width:26px;text-align:center">${r.rank}</span><span class="grow"><b>${esc(r.handle)}</b>${r.best ? `<span class="lv-sub">Best: ${ord(r.best.place)} of ${fmtN(r.best.players)}</span>` : ""}</span><b class="r">${Math.round(r.score)}</b></a></li>`;
+  return `<section class="lv-card"><h2>${esc(C.seasonByN(n).label)} leaders<span class="lv-hs"><a href="${href({ v: "season" })}">Full standings ›</a></span></h2><ul class="lv-list">${top.map(li).join("")}${mine ? li(mine) : ""}</ul><p class="lv-note">Ranked by Season Elo.</p>
     ${ME ? "" : `<button class="lv-b" style="margin-top:10px" data-act="me">Pick my name</button>`}</section>`;
 }
 const goTile = (icon, big, label, p) => `<a class="lv-go" href="${href(p)}">${glyph(icon, "22px")}<span><b>${big}</b> ${label}</span></a>`;
@@ -1492,7 +1492,7 @@ function renderSeason(app, q) {
   app.innerHTML = `${playerViews("season")}${youCard()}${seasonHead("season", n, "Player standings")}
     <section class="lv-card"><h2>Standings<span class="lv-hs">Worlds, championships, DLCs and CCQs</span></h2>
       ${d === "loading" ? `<div class="lv-load">Loading the standings…</div>` : d.error ? `<div class="lv-err">The standings didn't load just now.</div>` : seasonTable(d, n)}
-      <p class="lv-note">${SCORE_NOTE} Elo is <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>'s, after the player's last rated event of the season.</p></section>`;
+      <p class="lv-note">${SCORE_NOTE} <b>Career Elo</b> is <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>'s, after the player's last rated event of the season.</p></section>`;
 }
 // ---------- qualified players ----------
 // This season: every invite earned so far (live/qualify.mjs has the events and rules). Last
@@ -2622,8 +2622,8 @@ function headline(uid, evs, st, n) {
   const best = [...cir].filter(e => e.place > 0).sort((a, b) => C.finishScore(b) - C.finishScore(a))[0];
   const shares = cir.map(PS.finishShare).filter(x => x != null).sort((a, b) => a - b), mid = shares.length ? shares[Math.floor((shares.length - 1) / 2)] : null;
   return `<div class="lv-kpis">
-    ${kpi(`${label} standing`, at === "loading" ? "…" : at ? `${ord(at.rank)} <small>of ${fmtN(st.players)}</small>` : mine.length ? "Outside top 300" : "Not yet played", mine.length ? `score ${C.seasonScore(mine).toFixed(1)} · ${plural(mine.length, "event")}` : "")}
-    ${el ? kpi("Elo", `${el.current.toFixed(0)} <small class="${moveCls(el.change)}">${signed(el.change)}</small>`, `peak ${el.peak.toFixed(0)}, ${esc(fmtDate(el.peakAt.date))}`) : ""}
+    ${kpi(`${label} standing`, at === "loading" ? "…" : at ? `${ord(at.rank)} <small>of ${fmtN(st.players)}</small>` : mine.length ? "Outside top 300" : "Not yet played", mine.length ? `${at && at !== "loading" ? `Season Elo ${Math.round(at.score)} · ` : ""}${plural(mine.length, "event")}` : "")}
+    ${el ? kpi("Career Elo", `${el.current.toFixed(0)} <small class="${moveCls(el.change)}">${signed(el.change)}</small>`, `peak ${el.peak.toFixed(0)}, ${esc(fmtDate(el.peakAt.date))}`) : ""}
     ${kpi("Circuit record", recW(s), `${pct(s.winPct, 1)} of matches · ${plural(s.events, "event")}`)}
     ${mid != null ? kpi("Usual finish", `<span style="text-transform:capitalize">${topPct(mid)}</span>`, `of the field · ${plural(s.top8, "Top 8")}${s.wins ? ` · ${plural(s.wins, "win")}` : ""}`) : ""}
     ${best ? kpi("Best finish", `${ord(best.place)} <small>of ${fmtN(best.players)}</small>`, `<a class="lv-a" href="${href({ e: best.id, p: uid })}">${esc(C.titleOf(best).full)}</a>`) : ""}</div>`;
@@ -2633,7 +2633,7 @@ function headline(uid, evs, st, n) {
 const shareText = e => (e.place && PS.finishShare(e) <= 0.5 ? topPct(PS.finishShare(e)) : "");
 function eventsTable(events, uid, { circuit = true } = {}) {
   const elo = events.some(e => e.elo_after != null), pair = events.some(e => e.pair);
-  return `<table class="lv-t"><thead><tr><th class="lv-hide-s">Date</th><th>Event</th><th class="lv-hide-s">Where</th>${pair ? `<th><span class="lv-hide-s">Ink pair</span><span class="lv-only-s">Inks</span></th>` : ""}<th>Finish</th><th class="n lv-hide-s">Record</th>${elo ? `<th class="n lv-hide-s">Elo</th>` : ""}</tr></thead>
+  return `<table class="lv-t"><thead><tr><th class="lv-hide-s">Date</th><th>Event</th><th class="lv-hide-s">Where</th>${pair ? `<th><span class="lv-hide-s">Ink pair</span><span class="lv-only-s">Inks</span></th>` : ""}<th>Finish</th><th class="n lv-hide-s">Record</th>${elo ? `<th class="n lv-hide-s">Career Elo</th>` : ""}</tr></thead>
     <tbody>${events.map(e => {
       const t = C.titleOf(e), pl = C.placeOf(e).text, venue = !C.stopOf(e) && e.store ? e.store : "", mv = e.elo_after != null ? e.elo_after - e.elo_before : null;
       return `<tr class="hov"><td class="c-date lv-sub lv-hide-s">${esc(fmtDate(e.date))}</td>
@@ -2710,13 +2710,13 @@ function h2hBlock(a, b) {
 }
 function compareCard(a, b) {
   const evA = playedEvents(a.events), evB = playedEvents(b.events), A = PS.profileStats(evA), B = PS.profileStats(evB), sh = PS.sharedEvents(evA, evB), n = NOW_SEASON();
-  const sc = evs => C.seasonScore(inCat(evs, "circuit").filter(e => C.seasonOf(e) === n));
+  const sc = p => { const at = placeIn(n, p.player.uid); return at && at !== "loading" ? Math.round(at.score) : null; }, sA = sc(a), sB = sc(b);
   const row = (label, x, y, xv, yv) => `<tr><td class="lv-sub">${label}</td><td class="n ${xv > yv ? "lv-w" : ""}">${x}</td><td class="n ${yv > xv ? "lv-w" : ""}">${y}</td></tr>`;
   const share = s => (s.circuit.avgFinish == null ? "–" : topPct(s.circuit.avgFinish));
   return `<section class="lv-card"><h2>${esc(a.player.handle)} v ${esc(b.player.handle)}<span class="lv-hs"><a href="${href({ player: a.player.uid })}">Close</a></span></h2>
     <table class="lv-t"><thead><tr><th></th><th class="n">${esc(a.player.handle)}</th><th class="n">${playerLink({ uid: b.player.uid, handle: b.player.handle })}</th></tr></thead><tbody>
-      ${row(`${C.seasonByN(n).label} score`, sc(evA).toFixed(1), sc(evB).toFixed(1), sc(evA), sc(evB))}
-      ${A.elo || B.elo ? row("Elo", A.elo ? A.elo.current.toFixed(0) : "–", B.elo ? B.elo.current.toFixed(0) : "–", A.elo ? A.elo.current : 0, B.elo ? B.elo.current : 0) : ""}
+      ${sA || sB ? row(`${C.seasonByN(n).label} Elo`, sA || "–", sB || "–", sA || 0, sB || 0) : ""}
+      ${A.elo || B.elo ? row("Career Elo", A.elo ? A.elo.current.toFixed(0) : "–", B.elo ? B.elo.current.toFixed(0) : "–", A.elo ? A.elo.current : 0, B.elo ? B.elo.current : 0) : ""}
       ${row("Circuit events", A.circuit.events, B.circuit.events, 0, 0)}
       ${row("Circuit record", `${recW(A.circuit)} · ${pct(A.circuit.winPct)}`, `${recW(B.circuit)} · ${pct(B.circuit.winPct)}`, A.circuit.winPct || 0, B.circuit.winPct || 0)}
       ${row("Average finish", share(A), share(B), -(A.circuit.avgFinish ?? 1), -(B.circuit.avgFinish ?? 1))}
@@ -2775,7 +2775,7 @@ function renderProfile(app, uid) {
         ${ME && !isMe(uid) && !vsUid ? `<a class="lv-b" href="${href({ player: uid, vs: ME.uid })}">Compare with me</a>` : ""}<button class="lv-b" data-act="copy">Copy link</button></div></div>
       ${cir.length ? `<div style="margin-top:14px">${headline(uid, evs, standingsOf(n), n)}</div>` : ""}</header>
   ${vs === "loading" ? `<section class="lv-card"><div class="lv-load">Loading the other player…</div></section>` : ready(vs) ? compareCard(got, vs) : ""}
-  ${elo || best.length > 1 ? `<div class="lv-grid">${elo ? `<section class="lv-card"><h2>Elo<span class="lv-hs">${plural(el.rated, "rated event")}</span></h2>${elo}<p class="lv-note">By <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>, an independent rating of the circuit, matched by name and record. ${matchMedia("(hover: hover)").matches ? "Hover" : "Tap"} the line for each event.</p></section>` : ""}
+  ${elo || best.length > 1 ? `<div class="lv-grid">${elo ? `<section class="lv-card"><h2>Career Elo<span class="lv-hs">${plural(el.rated, "rated event")}</span></h2>${elo}<p class="lv-note">By <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>, an independent rating of the circuit, matched by name and record. ${matchMedia("(hover: hover)").matches ? "Hover" : "Tap"} the line for each event.</p></section>` : ""}
     ${best.length > 1 ? `<section class="lv-card"><h2>Best finishes<span class="lv-hs">by place against field size</span></h2><ul class="lv-list">${best.map(resultLi(uid)).join("")}</ul></section>` : ""}</div>` : ""}
   ${cir.length ? `<section class="lv-card"><h2>Circuit events<span class="lv-sp"></span>${seasons.length > 1 ? `<span class="lv-chips"><button class="lv-b ${pick ? "" : "on"}" data-set="plSeason=0">All ${cir.length}</button>${seasons.map(k => `<button class="lv-b ${pick === k ? "on" : ""}" data-set="plSeason=${k}">Season ${k}</button>`).join("")}</span>` : ""}</h2>
     ${eventsTable(cirShown.slice(0, STATE.plCir), uid)}${moreButton("plCir", cirShown.length)}</section>` : ""}

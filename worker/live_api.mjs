@@ -10,7 +10,7 @@
 // worker/live_profiles.mjs and are OFF unless the LIVE_PROFILES var is "1" (wrangler.toml
 // [vars]); off, they answer 501 and the page hides everything profile-related. The same switch
 // gates /live-api/standings?season=N (one DLC season) and /live-api/find?q= (players + events).
-// /live-api/board?season=N is that season's standings for every player (supabase/224).
+// /live-api/board?season=N is that season's standings for every player (supabase/225).
 // /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
 // /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
@@ -96,7 +96,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
   if (kp) canon.searchParams.set("date", kp.date);
   if (sm) { canon.searchParams.set("from", sm.from); canon.searchParams.set("to", sm.to); }
-  if (sn) canon.searchParams.set("season", String(sn.n));
+  if (sn) { canon.searchParams.set("season", String(sn.n)); canon.searchParams.set("by", "elo"); } // `by`: copies kept from the old score are never served as Season Elo
   if (url.pathname === "/live-api/players" || url.pathname === "/live-api/find") canon.searchParams.set("q", (url.searchParams.get("q") || "").trim().toLowerCase());
   const key = new Request(canon.toString(), { method: "GET" });
   const hit = await cache.match(key);

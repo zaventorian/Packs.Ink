@@ -24,11 +24,19 @@ for (const [e, want] of [[{ id: 1, tier: "ccq", date: "2026-08-20" }, 3], [{ id:
 const tampa = { id: 1323660, name: "Friday - Main Event 1", tier: "dlc", date: "2026-12-18", city: "Elk Grove Village", state: "IL", country: "US" };
 eq(C.placeOf(tampa).text, "Tampa, FL", "Tampa's place"); eq(C.titleOf(tampa).full, "DLC Tampa · Main Event 1", "Tampa's title");
 
-// Score: how many times a finish halved the field, best five, invite-only events double.
+// Best finish: how many times it halved the field, invite-only events double.
 const f = (place, players, x = {}) => C.finishScore({ id: 1, tier: "dlc", name: "x", place, players, ...x });
 eq([f(1, 128), f(8, 8), f(null, 100), f(1, 128, { tier: "worlds" })], [7, 0, null, 14], "finish scores");
 eq(f(7, 2000) > f(1, 128), true, "7th of 2,000 beats 1st of 128");
-eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x", place: 1, players: 16 }))), 20, "only the best five count");
+// Season Elo: 1500 to start, 32 points a match, nothing for an intentional draw or a double loss.
+{
+  const g = (...ms) => Object.fromEntries(C.seasonElo(ms.map(([a, b, res]) => ({ a, b, res }))));
+  eq(g([1, 2, "a"]), { 1: 1516, 2: 1484 }, "season elo: even match");
+  eq(g([1, 2, "d"], [3, 4, "i"], [5, 6, "x"]), { 1: 1500, 2: 1500, 3: 1500, 4: 1500, 5: 1500, 6: 1500 }, "season elo: draws between equals, IDs and double losses move nobody");
+  const up = g([1, 2, "a"], [3, 1, "a"], [3, 4, "a"]);
+  eq(g([1, 2, "a"], [3, 1, "a"])[3] > 1516, true, "season elo: beating someone on the way up is worth more");
+  eq(Math.round(Object.values(up).reduce((x, y) => x + y, 0)), 6000, "season elo: points won are points lost");
+}
 
 // Undefeated = no losses AND there for every finished round; leaving after your last round is not a drop.
 {

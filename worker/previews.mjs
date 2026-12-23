@@ -138,7 +138,7 @@ const COMPETE_PAGES = {
   decks: ["Lorcana decks", "Every named deck with its standard list and its Top 8 lists."],
   deck: ["Lorcana deck", "The standard list, the best finishes and every matchup."],
   events: ["DLCs, CCQs and championships", "The season's calendar, winners and results."],
-  season: ["Player standings", "Every player's place this season, with score and rating."],
+  season: ["Player standings", "Every player's place this season, ranked by Season Elo."],
   qualified: ["Who is qualified", "Every player who has earned a championship or Worlds invite, and where."],
 };
 export async function competePreview(url, sbGet, sbRpc) {

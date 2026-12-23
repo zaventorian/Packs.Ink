@@ -6,7 +6,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, existsSync } from "node:fs";
 import { CIRCUIT } from "./profile_stats.mjs";
-import { categoryOf, seasonOf, finishScore, SEASON_BEST } from "./circuit.mjs";
+import { categoryOf, seasonOf, finishScore, seasonElo } from "./circuit.mjs";
 import { inviteQuery, buildQualified } from "./qualify.mjs";
 
 const RULES = JSON.parse(readFileSync(new URL("./profile_tier.json", import.meta.url), "utf8"));
@@ -88,13 +88,18 @@ function load() {
       }
     }
     // Finished matches at profile events (crawl_circuit.mjs), indexed by both players.
-    const meets = new Map();
+    const meets = new Map(), played = new Map(); // played: event id -> its matches, for Season Elo
     if (existsSync(circuitPath())) {
       const cdb = new DatabaseSync(circuitPath(), { readOnly: true });
       try {
         for (const m of cdb.prepare("select event_id, g, a, b, res from matches where a is not null and b is not null and a <> b and res in ('a','b','d','i','x')").all()) {
           const ev = events.get(m.event_id);
           if (!ev) continue;
+          // The Play Hub can list one pairing twice in a round: kept once, dropped when the copies disagree (as the loader does).
+          const pk = m.g + ":" + m.a + ":" + m.b;
+          let es = played.get(ev.id);
+          if (!es) played.set(ev.id, (es = new Map()));
+          es.set(pk, { g: m.g, a: m.a, b: m.b, res: es.has(pk) && es.get(pk).res !== m.res ? "x" : m.res });
           for (const me of [m.a, m.b]) {
             const opp = me === m.a ? m.b : m.a;
             const o = m.res === "d" || m.res === "i" ? "d" : m.res === "x" ? "x" : (m.res === "a") === (me === m.a) ? "w" : "l";
@@ -105,7 +110,7 @@ function load() {
         }
       } finally { cdb.close(); }
     }
-    cache = { path, events, byUid, handles, meets };
+    cache = { path, events, byUid, handles, meets, played };
   } finally { db.close(); }
   return cache;
 }
@@ -270,9 +275,9 @@ export async function season(from, to) {
   return { from, to, leaders: leaders.slice(0, 200), events: evs };
 }
 
-/** One DLC season (SQL: circuit_standings, supabase/219): top 300 by their best five finishes, and its events. */
+/** One DLC season (SQL: season_standings, supabase/225): top 300 by Season Elo, and its events. */
 export async function standings(n) { const s = await seasonBoard(n); return { ...s, leaders: s.leaders.slice(0, 300) }; }
-/** The same season for every player, as short rows (SQL: circuit_board, supabase/224). */
+/** The same season for every player, as short rows (SQL: season_board, supabase/225). */
 export async function board(n) {
   const { season, leaders } = await seasonBoard(n), fields = {};
   for (const r of leaders) if (r.best) fields[r.best.event_id] = r.best.players;
@@ -280,9 +285,11 @@ export async function board(n) {
 }
 async function seasonBoard(n) {
   n = Number(n);
-  const { events, byUid } = load();
+  const { events, byUid, played } = load();
   const inSeason = new Set([...events.values()].filter((e) => categoryOf(e) === "circuit" && seasonOf(e) === n).map((e) => e.id));
   const top = new Map(), leaders = [];
+  const selo = seasonElo([...inSeason].map((id) => events.get(id)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id))
+    .flatMap((e) => [...(played.get(e.id) || new Map()).values()].sort((x, y) => x.g - y.g || x.a - y.a || x.b - y.b)));
   for (const [uid, rows] of byUid) {
     const rs = rows.filter((r) => inSeason.has(r.ev.id) && r.w + r.l + r.d > 0).sort(newest);
     if (!rs.length) continue;
@@ -298,7 +305,7 @@ async function seasonBoard(n) {
     }
     fin.sort((a, b) => b.s - a.s || b.r.ev.players - a.r.ev.players || newest(a.r, b.r));
     const h = rs.find((r) => r.handle), e = rs.find((r) => r.elo), best = fin[0];
-    leaders.push({ uid, handle: h ? h.handle : null, score: Math.round(fin.slice(0, SEASON_BEST).reduce((a, f) => a + f.s, 0) * 10) / 10,
+    leaders.push({ uid, handle: h ? h.handle : null, score: selo.get(uid) ?? 1500,
       events: rs.length, w, l, d, top8, wins,
       best: best ? { place: best.r.place, players: best.r.ev.players, event_id: best.r.ev.id } : null, elo: e ? e.elo[1] : null });
   }
