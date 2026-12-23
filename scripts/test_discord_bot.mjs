@@ -2231,6 +2231,17 @@ const D = await mod("discord/src/data.js");
   ok(yr2.place_rank === undefined && /2026/.test(yr2.and) && (await any("red green 5")).p.place_rank === "eq.5", "a year beside colors is not a finish either; “5” is");
   ok(mix.c.every((x) => x.name.length <= 100 && x.value.length <= 100) && (await any("x".repeat(100))).c.every((x) => x.name.length <= 100 && x.value.length <= 100), "labels and values fit 100");
 
+  // Clicking back into a box sends the chosen line's own words: same search, same list.
+  for (const q of ["", "red green tampa", "x".repeat(100)]) {
+    const a = await any(q), b = await any(a.c[0].name);
+    ok(b.p.deck_inks === a.p.deck_inks && !/pick|list|newest/.test(b.p.and || "") && !b.c[0].name.includes("list: Pick"), `the “pick up to 4” line sent back searches ${JSON.stringify(q.slice(0, 20))} again`);
+  }
+  const wholeBack = await dc(none.c[0].name);
+  ok(wholeBack.p.player_name === undefined && wholeBack.c[0].value === DK.ALL_DECKS, "…and with an event, every deck from it");
+  asked.length = 0;
+  await DK.eventChoices(evDb, "CCQ Kadu 2026 · Dec 19, 2026 · 65 players");
+  eq(asked[0].params.and, "(name.ilike.*ccq*,name.ilike.*kadu*,name.ilike.*2026*)", "a chosen event's line sent back searches its name only");
+
   // The command itself: autocomplete reads the event beside the deck box; a picked deck is posted
   // publicly behind a private note; "all" and typed words open the list.
   const run = async (type, options) => {
