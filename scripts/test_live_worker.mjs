@@ -112,15 +112,15 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok((await get("/live-api/find?q=a", on, rpc)).status === 400, "one letter is no search");
   ok(seen.length === 0, "bad asks never reached Supabase");
   const r = await get("/live-api/standings?season=3&junk=1", on, rpc);
-  ok(r.status === 200 && (await r.json()).season === 3 && JSON.stringify(seen) === '[["circuit_standings",{"p_season":3}]]', "standings RPC: " + JSON.stringify(seen));
+  ok(r.status === 200 && (await r.json()).season === 3 && JSON.stringify(seen) === '[["season_standings",{"p_season":3}]]', "standings RPC: " + JSON.stringify(seen));
   await get("/live-api/standings?season=3", on, rpc);
   ok(seen.length === 1, "standings cached under one key");
   const brpc = async (fn, args) => { bseen.push([fn, args]); return { season: 3, fields: {}, rows: [[1, "a", 2, 1, 1, 0, 0, null, null, null]] }; }, bseen = [];
   const b = await get("/live-api/board?season=3&junk=1", on, brpc);
-  ok(b.status === 200 && (await b.json()).rows.length === 1 && JSON.stringify(bseen) === '[["circuit_board",{"p_season":3}]]', "board RPC: " + JSON.stringify(bseen));
+  ok(b.status === 200 && (await b.json()).rows.length === 1 && JSON.stringify(bseen) === '[["season_board",{"p_season":3}]]', "board RPC: " + JSON.stringify(bseen));
   await get("/live-api/board?season=3", on, brpc);
   ok(bseen.length === 1 && (await get("/live-api/board?season=99", on, brpc)).status === 400, "board cached under one key, unknown season 400");
-  ok((await get("/live-api/board?season=2", on, async () => { throw new Error("no function"); })).status === 502, "no circuit_board yet: 502, the page keeps the 300");
+  ok((await get("/live-api/board?season=2", on, async () => { throw new Error("no function"); })).status === 502, "no season_board yet: 502, the page keeps the 300");
   const fd = await (await get("/live-api/find?q=%20Just%20", on, rpc)).json();
   await get("/live-api/find?q=just", on, rpc);
   ok(fd.players.length === 1 && seen.length === 2 && seen[1][0] === "rph_find" && seen[1][1].p_q === "just", "find RPC, trimmed and lowercased: " + JSON.stringify(seen[1]));

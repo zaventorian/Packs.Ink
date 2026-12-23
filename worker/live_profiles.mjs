@@ -32,17 +32,17 @@ export async function search(q, limit = 20, sbRpc) {
     : [];
 }
 
-/** One DLC season: board and events, see supabase/219_rph_standings_and_find.sql. */
+/** One DLC season: board and events, ranked by Season Elo: supabase/225_season_elo.sql. */
 export async function standings(n, sbRpc) {
-  const d = await sbRpc("circuit_standings", { p_season: n });
-  if (!d || !Array.isArray(d.leaders)) throw new Error("circuit_standings: no answer");
+  const d = await sbRpc("season_standings", { p_season: n });
+  if (!d || !Array.isArray(d.leaders)) throw new Error("season_standings: no answer");
   return boardWins(d);
 }
 
-/** The season's standings for every player, short rows: supabase/224. */
+/** The season's standings for every player, short rows: supabase/225. */
 export async function board(n, sbRpc) {
-  const d = await sbRpc("circuit_board", { p_season: n });
-  if (!d || !Array.isArray(d.rows)) throw new Error("circuit_board: no answer");
+  const d = await sbRpc("season_board", { p_season: n });
+  if (!d || !Array.isArray(d.rows)) throw new Error("season_board: no answer");
   return d;
 }
 
