@@ -40,11 +40,20 @@ const FORMAT_OF = new Map([["core", "core"], ["infinity", "infinity"], ["inf", "
 // Words that say what is being looked for rather than narrowing it.
 const FILLER = new Set(["tourney", "tourneys", "tournament", "tournaments", "deck", "decks", "and", "with", "constructed", "super", "format", "&", "+", "/"]);
 
+// Clicking back into a box sends the chosen suggestion's own line as the
+// search: the "pick up to 4" line is read as the search it carries.
+const LIST_LINE = `Pick up to ${MAX_PICK} from a list: `, NEWEST = "the newest decks", WHOLE_EVENT = "every deck from this event";
+const typedIn = (q) => {
+  const t = String(q || "").trim();
+  if (!t.startsWith(LIST_LINE)) return t;
+  const s = t.slice(LIST_LINE.length).replace(/…$/, "");
+  return s === NEWEST || s === WHOLE_EVENT ? "" : s;
+};
 // "core red green Bob" -> {format: "core", inks: ["Emerald", "Ruby"], text: "bob"}
 export function parseSearch(raw) {
   const out = { format: null, inks: [], text: "" };
   const rest = [];
-  for (const w of String(raw || "").toLowerCase().split(/[\s,;/+&]+/).filter(Boolean)) {
+  for (const w of typedIn(raw).toLowerCase().split(/[\s,;/+&]+/).filter(Boolean)) {
     if (INK_OF.has(w)) { const ink = INK_OF.get(w); if (!out.inks.includes(ink)) out.inks.push(ink); continue; }
     if (FORMAT_OF.has(w)) { out.format = FORMAT_OF.get(w); continue; }
     if (FILLER.has(w)) continue;
@@ -259,7 +268,7 @@ export async function decksList(deps, f, page = 0) {
 // ── autocomplete: the event box ──────────────────────────────────────────
 export async function eventChoices(db, q) {
   const params = { select: "id,name,event_date,format,num_players", order: "event_date.desc,name.asc", limit: 25 };
-  const words = nameWords(q);
+  const words = nameWords(String(q || "").split(" · ")[0]);   // a chosen line sent back: its name only
   if (words.length) params.and = `(${words.map((w) => `name.ilike.*${w}*`).join(",")})`;
   const rows = await db.get("tournaments", params);
   return (rows || []).map((r) => ({
@@ -273,9 +282,9 @@ export async function eventChoices(db, q) {
 export const ALL_DECKS = "all";
 export async function deckChoices(deps, event, q) {
   if (event && !isUuid(event)) return [{ name: "Pick the event from its own suggestions, or clear that box", value: ALL_DECKS }];
-  const f = parseSearch(q), typed = String(q || "").trim();
+  const f = parseSearch(q), typed = typedIn(q);
   const { rows } = await tournamentRows(deps, { ...f, format: event ? null : f.format, event: event || null }, 0);
-  const list = rows.length ? { name: clip(`Pick up to ${MAX_PICK} from a list: ${typed || (event ? "every deck from this event" : "the newest decks")}`, 100), value: typed || ALL_DECKS }
+  const list = rows.length ? { name: clip(LIST_LINE + (typed || (event ? WHOLE_EVENT : NEWEST)), 100), value: typed || ALL_DECKS }
     : event ? { name: "No deck matches that. See every deck from this event", value: ALL_DECKS }
     : { name: "No deck matches that. Try colors, a player, an event or a finish", value: typed || ALL_DECKS };
   return [list, ...rows.slice(0, 24).map((r) => ({
