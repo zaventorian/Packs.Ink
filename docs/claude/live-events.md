@@ -12,11 +12,11 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v596: /compete, one set of fonts (2026-12-22, built, not shipped)
+## v596: /compete, one set of fonts (2026-12-22, live)
 
 - **Address**: `/compete`. Every `/live` link still works: `PATH_TO_VIEW["/live"]` opens the same page and the view sync rewrites the address, query kept. The files (`/live/app.mjs`), the API (`/live-api/`), the view key (`live`) and the bot's `/live` command keep their names. `?t=` is a tab on BOTH addresses (`getTradeShareToken` asks which view the path is; checking only the new path sent old event links to Trade Compare). No redirect in the Worker: a cached 301 would outlive a rollback.
 - **Type**: Cinzel for the title of a page, box or tile (`h1`-`h3`, `.lv-stop b`, `.lv-dk-b b`, `.lv-champ .n`); Nunito Sans for everything else. Column heads are the site's own `th`; number labels follow `.stat-card-lbl` (10px capitals); buttons 12px. A `.lv-sub` inside a heading stays Nunito.
-- **Naming a CCQ**: `C.ccqTitle(e)` for a played one ("Barcelona CCQ" + town), `C.aheadOf(row)` for a calendar row. Zaven, 12/22: a row that shows only a town doesn't say what the event is. Another league's qualifier keeps its own words and is not called a CCQ.
+- **Naming a CCQ**: `C.ccqTitle(e)` for a played one ("Barcelona CCQ" + town), `C.aheadOf(row)` for a calendar row. Zaven, 12/22: a row that shows only a town doesn't say what the event is. Another league's qualifier keeps its own words and is not called a CCQ; `C.otherLeague` keeps it off "CCQs coming up" and Home's Coming Up (v597), and it stays on `/calendar`.
 - **A CCQ's breakdown** has the winner, key numbers and Best Ofs a DLC has. Names come from the event's own roster by final place (`rosterOf`), so the meta feed still carries no players.
 - **Link previews** for bots: `competePreview` (worker/previews.mjs) names the page, event, player, finish or ink pair.
 

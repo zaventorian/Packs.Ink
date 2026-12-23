@@ -172,6 +172,8 @@ export function ccqTitle(e) {
   const own = byTown ? n.split(",")[0] : n;
   return { name: /\bccq\b|qualifier/i.test(own) ? own : `${own} CCQ`, town: byTown ? (n.includes(",") ? n : "") : p.text === n ? "" : p.text };
 }
+/** A calendar row for some other league's championship (Legendz League): on the calendar, not a CCQ. Same words as NOT_OFFICIAL in scan_ccq_candidates.py. */
+export const otherLeague = x => /german championship|national championship|league championship|legendz/i.test(String(x.title || ""));
 /**
  * A calendar row still to come: {name, town, venue}. The name always says what it is ("Berlin CCQ",
  * "DLC Milwaukee"); listings bury it ("Disney Lorcana TCG - CCQ - Berlin"). A qualifier for

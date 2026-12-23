@@ -950,7 +950,7 @@ const calendar = () => (SB ? load("calendar", 60, async () => {
 }) : []);
 const stopsOf = n => { const s = standingsOf(n), c = calendar(); return C.seasonStops(n, Array.isArray(c) ? c.filter(x => x.kind === "dlc") : [], ready(s) ? s.events : [], today()); };
 /** Qualifiers still to be played, soonest first. */
-const ccqsAhead = () => { const c = calendar(); return Array.isArray(c) ? c.filter(x => x.kind === "ccq" && x.starts_on >= today()) : []; };
+const ccqsAhead = () => { const c = calendar(); return Array.isArray(c) ? c.filter(x => x.kind === "ccq" && !C.otherLeague(x) && x.starts_on >= today()) : []; };
 const aheadLi = x => { const a = C.aheadOf(x), id = x.event_id;
   const body = `<span class="lv-day"><b>${esc(fmtDay(x.starts_on)[1])}</b>${esc(fmtDay(x.starts_on)[0])}</span><span class="grow"><b>${esc(a.name)}</b><span class="lv-sub">${esc([a.town, a.venue].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${esc(inDays(x.starts_on))}</span>`;
   return `<li>${id ? `<a class="lv-li" href="${href({ e: id })}">${body}</a>` : `<span class="lv-li">${body}</span>`}</li>`; };

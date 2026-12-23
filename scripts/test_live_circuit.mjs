@@ -108,6 +108,7 @@ eq(C.seasonScore(Array.from({ length: 7 }, () => ({ id: 1, tier: "dlc", name: "x
   eq(n("Glimmer Showdown - Season of Villainy - CCQ", "Bruis, Markt 6 · Bladel, NB, NL", "NL")[0], "Glimmer Showdown CCQ", "ahead: own name");
   eq(n("InkFest | 1st Edition - CCQ", "Lodelinsart (Charleroi), Région wallonne, BE", "BE"), ["InkFest | 1st Edition CCQ", "Lodelinsart (Charleroi), Belgium", ""], "ahead: no venue");
   eq(n("Legendz League Championship Qualifier", "Spielewelt Amberg · Amberg, BY, DE", "DE")[0], "Legendz League Championship Qualifier", "ahead: another league's qualifier is not a CCQ");
+  eq(["Legendz League Championship Qualifier", "Coliseum Card Company CCQ", "Disney Lorcana TCG - Challenge Championship Qualifier"].map(title => C.otherLeague({ title })), [true, false, false], "ahead: another league's qualifier stays off the CCQ list");
   const d = C.aheadOf({ kind: "dlc", title: "DLC Milwaukee", location: "Milwaukee, WI", country: "US" });
   eq([d.name, d.town, d.venue], ["DLC Milwaukee", "Milwaukee, WI", ""], "ahead: a DLC");
 }
