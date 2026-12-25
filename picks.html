@@ -119,8 +119,9 @@ html[data-mode="dark"] .pk-art{color:hsl(var(--h) 82% 76%);}
       day job — the rest is everything else people ask me about.
     </p>
     <p class="pk-note">
-      Every link opens an Amazon <strong>search</strong> rather than one frozen product
-      page, and that is deliberate: a hand-picked list goes out of date the week
+      The top row links straight to specific products. Every other link opens an Amazon
+      <strong>search</strong> rather than one frozen product page, and that is
+      deliberate: a hand-picked list goes out of date the week
       something is restocked, repriced or replaced, while a search always shows what is
       actually current, in stock, and at today's price. Nothing here is a review — these
       are the shelves, not a ranking. Where a card has a photo it is a TCGplayer or
@@ -165,6 +166,11 @@ function amazonSearchUrl(query, dept){
     "&i=" + encodeURIComponent(dept || "toys-and-games") +
     "&tag=" + AMAZON_TAG + "&linkCode=ll2";
 }
+/* One specific product, by ASIN: same URL shape as the app's amazonUrl. */
+function amazonProductUrl(asin){
+  return "https://www.amazon.com/dp/" + encodeURIComponent(asin) +
+    "?tag=" + AMAZON_TAG + "&linkCode=ll1";
+}
 
 /* ── Photos and illustrations ────────────────────────────────────────────────
    A photo is never Amazon's: Amazon licenses its images only through its API.
@@ -178,6 +184,8 @@ function photoUrl(it){
   return null;
 }
 var ICONS = {
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
+  bin: '<path d="M5 7.5h14"/><path d="M6.5 7.5a2 2 0 0 1 2-2.5h7a2 2 0 0 1 2 2.5"/><path d="M6 7.5l.8 12h10.4l.8-12"/><path d="M9.5 19.5v1.5h5v-1.5"/>',
   /* The arrow after "Shop on Amazon". A drawn glyph, not the arrow character:
      iOS draws that character as a blue emoji tile. */
   ext: '<path d="M5.5 18.5l13-13"/><path d="M8.5 5.5h10v10"/>',
@@ -206,8 +214,12 @@ var ICONS = {
 
 /* Sections are ordered by who is most likely to have been handed this link:
    the card people first, since that is what the rest of the site is. `hue`
-   tints the section; `icon` is the fallback glyph for a card with no photo. */
+   tints the section; `icon` is the fallback glyph for a card with no photo.
+   The first row is the exception: specific products, by `asin` instead of `q`. */
 var PICKS = [
+  {title: "Picks", icon: "star", hue: 50, items: [
+    {asin: "B07PCXYSY8", name: "Amazon Basics trash can", meta: "13.2 gal (50 L) · soft-close lid · step pedal", icon: "bin"},
+  ]},
   {title: "Lorcana & trading cards", dept: "toys-and-games", icon: "cards", hue: 38,
    note: "The full Lorcana catalogue — every set, plus sleeves and grading supplies — is on",
    // One of OUR pages, by path — the catalogue holds no URLs (the compliance
@@ -324,11 +336,11 @@ var PICKS = [
       var li = document.createElement("li");
       var a = document.createElement("a");
       a.className = "pk-card";
-      a.href = amazonSearchUrl(it.q, sec.dept);
+      a.href = it.asin ? amazonProductUrl(it.asin) : amazonSearchUrl(it.q, sec.dept);
       a.target = "_blank";
       /* sponsored + nofollow on every affiliate anchor, same as the app. */
       a.rel = "noopener nofollow sponsored";
-      a.title = it.name + " — Amazon search (affiliate link)";
+      a.title = it.name + (it.asin ? " — on Amazon (affiliate link)" : " — Amazon search (affiliate link)");
 
       var art = document.createElement("span");
       art.className = "pk-art";

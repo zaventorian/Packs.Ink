@@ -15,7 +15,10 @@ same fall-through `/ticker` relies on.
   nothing sensitive goes on it — and the page says so in its own footer, because a
   reader who thinks it is private will treat the link as safer than it is. Same posture
   as swiss.html.
-- **⚠ Every link is a tagged SEARCH, and for this page that is the whole design.** A
+- **The top row, "Picks", is the one exception to the next rule (2026-12-25, Zaven's call).**
+  Its items carry an `asin` instead of `q` and link straight to that product, tagged. Check
+  them by hand now and then: a delisted product fails silently.
+- **⚠ Every other link is a tagged SEARCH, and for this page that is the whole design.** A
   hand-picked list of "popular games" rots within weeks — the Switch 2's price moved
   from $449 to $500 on 2026-09-01, ten days before this shipped — while a category
   search always shows what is current, in stock and at today's price. It also sidesteps

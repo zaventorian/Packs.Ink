@@ -40,10 +40,11 @@ function grab(src, start, end) {
 const moduleSrc = [
   grab(page, "var AMAZON_TAG = ", ";"),
   grab(page, "function amazonSearchUrl(query, dept){", NL + "}"),
+  grab(page, "function amazonProductUrl(asin){", NL + "}"),
   grab(page, "var PICKS = [", NL + "];"),
   grab(page, "var ICONS = {", NL + "};"),
   grab(page, "function photoUrl(it){", NL + "}"),
-  "export {AMAZON_TAG, amazonSearchUrl, PICKS, ICONS, photoUrl};",
+  "export {AMAZON_TAG, amazonSearchUrl, amazonProductUrl, PICKS, ICONS, photoUrl};",
 ].join(NL);
 const m = await import("data:text/javascript," + encodeURIComponent(moduleSrc));
 
@@ -71,21 +72,31 @@ ok("a missing department still yields a usable search",
 
 // ── The catalogue ───────────────────────────────────────────────────────────
 const items = m.PICKS.flatMap((s) => s.items.map((it) => ({ ...it, dept: s.dept })));
+// An item is a search (`q`) or one specific product (`asin`), never both.
+const searches = items.filter((it) => !it.asin);
+const products = items.filter((it) => it.asin);
+const searchSections = m.PICKS.filter((s) => s.items.some((it) => !it.asin));
 ok("there are sections", m.PICKS.length >= 4, "only " + m.PICKS.length);
-ok("every section has a title, a department and items",
-  m.PICKS.every((s) => s.title && s.dept && s.items && s.items.length > 0));
-ok("every item has a name and search terms",
-  items.every((it) => it.name && it.q && it.q.trim().length > 3),
-  JSON.stringify(items.filter((it) => !it.name || !it.q).slice(0, 3)));
+ok("every section has a title and items",
+  m.PICKS.every((s) => s.title && s.items && s.items.length > 0));
+ok("every item has a name, and every search has terms",
+  items.every((it) => it.name) && searches.every((it) => it.q && it.q.trim().length > 3),
+  JSON.stringify(items.filter((it) => !it.name || (!it.asin && !it.q)).slice(0, 3)));
+ok("every product is a well-formed ASIN with no search terms",
+  products.every((it) => /^[A-Z0-9]{10}$/.test(it.asin) && !it.q),
+  JSON.stringify(products));
+ok("every product link is direct and tagged",
+  products.every((it) => m.amazonProductUrl(it.asin) ===
+    "https://www.amazon.com/dp/" + it.asin + "?tag=" + appTag + "&linkCode=ll1"));
 // A typo'd department is the quiet one: Amazon serves the page anyway, just
 // filtered to a category the product isn't in, so the link looks fine and
 // returns nothing useful.
 const DEPTS = new Set(["toys-and-games", "videogames", "electronics", "computers"]);
-ok("every department is a real Amazon slug",
-  m.PICKS.every((s) => DEPTS.has(s.dept)),
-  m.PICKS.map((s) => s.dept).filter((d) => !DEPTS.has(d)).join(", "));
-ok("every item builds a tagged link",
-  items.every((it) => m.amazonSearchUrl(it.q, it.dept).includes("tag=" + appTag)));
+ok("every search section's department is a real Amazon slug",
+  searchSections.every((s) => DEPTS.has(s.dept)),
+  searchSections.map((s) => s.dept).filter((d) => !DEPTS.has(d)).join(", "));
+ok("every search builds a tagged link",
+  searches.every((it) => m.amazonSearchUrl(it.q, it.dept).includes("tag=" + appTag)));
 const names = items.map((it) => it.name);
 ok("no two rows share a name", new Set(names).size === names.length,
   names.filter((n, i) => names.indexOf(n) !== i).join(", "));
