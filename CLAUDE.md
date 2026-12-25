@@ -1218,7 +1218,7 @@ Guards: `scripts/test_picks_page.mjs`, `test_amazon_links.mjs`.
 Covers: The grading queue is the one high-intent placement.
 
 - ⚠ "Unlisted" is THREE mechanisms and losing any one quietly puts it in Google
-- ⚠ Every link is a tagged SEARCH, and for this page that is the whole design.
+- ⚠ Every link below the top "Picks" row is a tagged SEARCH, and for this page that is the whole design.
 - ⚠ `AMAZON_TAG` is DUPLICATED from Index.html
 - ⚠ Send the PAGE, never the product links.
 - ⚠ Sources are secondary
