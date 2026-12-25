@@ -830,6 +830,7 @@ input[type="checkbox"]:disabled{opacity:0.4;cursor:not-allowed;}
   .card-detail-tabs > button{min-height:36px;}
   /* Deck readonly banner toolbar buttons (Mulligan / Export / Edit) — bump from 29px. */
   .deck-readonly-banner button{min-height:36px;}
+  .deck-readonly-banner{flex-wrap:wrap;} .deck-readonly-info{flex:1 1 calc(100% - 60px);}
 }
 /* Cards tab — multi-select bulk bar + per-tile checkbox + ephemeral toast. */
 .cards-bulk-slot{margin-bottom:10px;}
@@ -3705,6 +3706,11 @@ html[data-mode="dark"] .sc-tile-kind--lq{background:rgba(245,158,11,0.18);color:
 .sc-search-btn{padding:7px 14px;font-size:12px;font-weight:700;border:none;border-radius:6px;
   background:var(--accent);color:var(--on-accent);cursor:pointer;font-family:inherit;white-space:nowrap;}
 .sc-search-btn:hover{filter:brightness(1.07);}
+.sc-here-btn{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:6px 11px;min-height:32px;font:inherit;font-size:12px;font-weight:600;
+  border:1px solid var(--btn-border);border-radius:999px;background:transparent;color:var(--text);cursor:pointer;white-space:nowrap;}
+.sc-here-btn:hover{border-color:var(--accent);color:var(--accent);}
+.sc-here-btn:disabled{opacity:0.6;cursor:default;}
+@media (max-width:640px){.sc-here-btn{min-height:36px;}}
 .sc-radius-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
 .sc-radius-btn{padding:4px 9px;font-size:11px;font-weight:600;border-radius:999px;cursor:pointer;
   border:1px solid var(--btn-border);background:transparent;color:var(--text-dim);font-family:inherit;}
@@ -6675,7 +6681,9 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 .tournament-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
 /* "View all decks" toolbar — the events↔all-decks toggle + format/event filters. */
 .tournament-alldecks-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
-.tournament-alldecks-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
+.tournament-alldecks-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0;}
+.tournament-alldecks-filters .deck-sort-select{max-width:100%;min-width:0;}
+@media (max-width:640px){.tournament-alldecks-filters{width:100%;margin-left:0;} .tournament-alldecks-filters .deck-search-input{flex:1 1 100%;}}
 .tourney-format-seg button{font-size:12px;padding:5px 11px;}
 .tourney-density-seg button{font-size:12px;padding:5px 11px;}
 /* Ink chips repeated locally inside the all-decks view. The DecksView-wide row
@@ -6689,6 +6697,9 @@ html[data-mode="dark"] .sd-tile-price.foil{color:#c0a3ef;}
 /* Search / sort / ink chips: an event's Decks tab and the events list. */
 .tdetail-tools,.tournament-list-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;}
 .tdetail-tools .deck-ink-filter{gap:4px;}
+.tdetail-cmp{display:inline-flex;align-items:center;padding:6px 12px;min-height:32px;font-size:12px;font-weight:700;border-radius:8px;
+  border:1px solid var(--accent);color:var(--accent);text-decoration:none;white-space:nowrap;}
+.tdetail-cmp:hover{background:var(--accent-glow);}
 @media (max-width:640px){.tdetail-tools .deck-search-input,.tournament-list-tools .deck-search-input{flex:1 1 100%;}}
 .tmeta{display:flex;flex-direction:column;gap:4px;}
 .tmeta-note{font-size:12px;margin:0 0 6px;}

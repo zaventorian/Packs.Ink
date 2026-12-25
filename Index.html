@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="35", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="36", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,14 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=597">
+<link rel="stylesheet" href="styles.css?v=598">
+<!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
+     time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
+<script>
+if(/^\/(compete|live)\/?$/.test(location.pathname) && !(navigator.serviceWorker && navigator.serviceWorker.controller))
+  ["app","engine","rph","paper","pklists","profile_stats","circuit","qualify","meta","compare"].forEach(function(n){
+    var l=document.createElement("link"); l.rel="modulepreload"; l.href="/live/"+n+".mjs"; document.head.appendChild(l); });
+</script>
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
@@ -3570,6 +3577,7 @@ const UI_ICON_PATHS = {
   lock:      _icoSvg(html`<rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>`),
   trophy:    _icoSvg(html`<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`),
   compass:   _icoSvg(html`<circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/>`),
+  locate:    _icoSvg(html`<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5V6"/><path d="M12 18v3.5"/><path d="M2.5 12H6"/><path d="M18 12h3.5"/>`),
   filter:    _icoSvg(html`<path d="M3.8 4.5h16.4l-6.4 7.6v6.1l-3.6 1.8v-7.9z"/>`),
   camera:    _icoSvg(html`<path d="M4.5 7.5h3l1.5-2.4h6l1.5 2.4h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.6"/>`),
   torch:     _icoSvg(html`<path d="M9 2.8h6v3.4l1.5 2v12.5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V8.2L9 6.2z"/><path d="M7.5 9.4h9"/><path d="M12 12.4v3"/>`),
@@ -36083,6 +36091,7 @@ function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick, on
         <input class="sc-zip-input" type="text" maxLength=${40} placeholder="Postal code or town"
           title=${SC_ZIP_TITLE} value=${zip} aria-label="Postal code or town" onInput=${e=>setZip(e.target.value.slice(0,40))}/>
         <button class="sc-search-btn" type="submit">Go</button>
+        <${ScHereButton} onPlace=${q => { setZip(q); runGeo(q); }}/>
       </form>
       ${origin && html`<div class="elo-up-distopts">
         <div class="seg-toggle elo-up-seg">
@@ -53552,6 +53561,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
             </label>
             <button type="submit" class="cal-map-go" disabled=${mapBusy}>
               ${mapBusy ? "…" : _t("Zoom in")}</button>
+            <${ScHereButton} onPlace=${q => { setMapQ(q); focusHere(q); }}/>
             ${mapFocus && html`<${React.Fragment}>
               ${/* ⚠ A stepper, not a slider or a pinch: the map is a static set of
                    <img> tiles with no pan, so the honest control is the one that
@@ -53974,11 +53984,12 @@ const scRankPlaces = (rows, term, home) => {
 const scLookupPlaces = async (term, home) => {
   const q = String(term || "").trim();
   if(q.length < 2) return [];
-  const run = async (pattern) => {
-    const {data, error} = await sbClient.from("lorcana_events")
+  const run = async (pattern, col, val) => {
+    let sel = sbClient.from("lorcana_events")
       .select("city,state,country,latitude,longitude")
-      .ilike("city", pattern).not("latitude", "is", null)
-      .order("city").limit(400);
+      .ilike("city", pattern).not("latitude", "is", null);
+    if(col) sel = sel.ilike(col, val);
+    const {data, error} = await sel.order("city").limit(400);
     if(error) throw error;
     return data || [];
   };
@@ -53991,6 +54002,14 @@ const scLookupPlaces = async (term, home) => {
   if(!rows.length && /^[a-z]/i.test(q)){
     const want = fold(q);
     rows = (await run(q[0] + "%")).filter(r => fold(r.city).startsWith(want));
+  }
+  // "Chicago, IL": how "Use my location" names a place, so a link carrying it
+  // has to work for whoever opens it.
+  const m = !rows.length && q.match(/^(.+?)\s*,\s*([^,]+)$/);
+  if(m){
+    rows = await run(m[1] + "%", "state", m[2]);
+    if(!rows.length) rows = await run(m[1] + "%", "country", m[2]);
+    return scRankPlaces(rows, m[1], home);
   }
   return scRankPlaces(rows, q, home);
 };
@@ -54007,6 +54026,8 @@ const scResolveOrigin = async (query, forceCountry) => {
   const raw = String(query || "").trim();
   if(!raw) throw new Error("Enter a postal code or town.");
   const forced = String(forceCountry || "").toUpperCase();
+  const here = scSavedHere();
+  if(here && here.q === raw && (!forced || forced === here.country)) return {...here, altCountries: [], altPlaces: []};
   const home = forced || scDetectCountry();
   const cands = scPostalCandidates(raw, home);
   if(cands && cands.length){
@@ -54188,6 +54209,56 @@ const scDateChipLabel = (ymd) => {
 // Captured at module load (before any App URL-cleanup effect): did this visit
 // arrive on an event deep link? Forces the box to render even when the user has
 // hidden the home panel — otherwise shared links dead-end.
+// ── "Use my location" ──
+// ⚠ Asked only on a click, never on load. The browser's answer is rounded to
+// ~1 km and named after the nearest town in our own event list, and that NAME is
+// what goes in the place box (and so into a shared link). The coordinates stay
+// in this one key, which scResolveOrigin reads back when the box still holds it.
+// Not in the native app: it declares no location permission.
+const SC_HERE_LS = "packsink:scHere";
+const SC_CAN_LOCATE = !IS_NATIVE_APP && !!navigator.geolocation;
+const scSavedHere = () => {
+  try {
+    const h = JSON.parse(localStorage.getItem(SC_HERE_LS));
+    return h && h.q && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? h : null;
+  } catch { return null; }
+};
+const scLocate = async () => {
+  const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok,
+    e => no(new Error(e && e.code === 1
+      ? _t("Location is turned off for this site. Type a postal code or town instead.")
+      : _t("Couldn't get your location. Type a postal code or town instead."))),
+    {timeout: 10000, maximumAge: 600000}));
+  const lat = Math.round(pos.coords.latitude * 100) / 100, lng = Math.round(pos.coords.longitude * 100) / 100;
+  // Widening boxes: a metro answers in the first, and no box is ever big enough
+  // to run into the row cap and miss the nearest town.
+  for(const d of [0.1, 0.5, 2, 6]){
+    const {data, error} = await sbClient.from("lorcana_events").select("city,state,country,latitude,longitude")
+      .gte("latitude", lat - d).lte("latitude", lat + d).gte("longitude", lng - d).lte("longitude", lng + d).limit(1000);
+    if(error) throw error;
+    const near = (data || []).filter(r => r.city && r.city.length <= 30 && !r.city.includes(","))
+      .sort((a, b) => haversineMi(lat, lng, a.latitude, a.longitude) - haversineMi(lat, lng, b.latitude, b.longitude))[0];
+    if(!near) continue;
+    const city = near.city.trim(), here = {q: [city, near.state || near.country].filter(Boolean).join(", "),
+      lat, lng, city, state: near.state || "", country: near.country || ""};
+    try { localStorage.setItem(SC_HERE_LS, JSON.stringify(here)); } catch {}
+    return here;
+  }
+  throw new Error(_t("No Lorcana events near you yet. Type a postal code or town instead."));
+};
+const ScHereButton = ({onPlace}) => {
+  const [busy, setBusy] = useState(false);
+  if(!SC_CAN_LOCATE) return null;
+  const go = async () => {
+    setBusy(true);
+    try { onPlace((await scLocate()).q); }
+    catch(e){ flashToast(String(e && e.message || e), 4000); }
+    finally { setBusy(false); }
+  };
+  return html`<button type="button" class="sc-here-btn" disabled=${busy} onClick=${go}
+    title=${_t("Your browser asks first. Rounded to about a kilometer, and never saved to your account.")}>
+    ${uiIcon("locate", 13)}<span>${busy ? _t("Finding you…") : _t("Use my location")}</span></button>`;
+};
 const SC_DEEP_PARAMS = ["sczip","scc","scdist","scdate","scmode","scview"];
 let SC_DEEP_SEED = (() => {
   try {
@@ -54736,6 +54807,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
           placeholder=${_t("Postal code or town")} value=${zip} aria-label=${_t("Postal code or town")}
           onInput=${e=>setZip(e.target.value.slice(0,40))}/>
         <button class="sc-search-btn" type="submit">${_t("Search")}</button>
+        <${ScHereButton} onPlace=${q => { setZip(q); runSearch(q, radius); }}/>
       </form>
       ${origin && altPlaces.length > 0 && html`<div class="sc-alt-row">
         <button type="button" class="sc-alt-toggle" aria-expanded=${altOpen}
@@ -59425,6 +59497,9 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
   const filtersOn = pairFilter != null || !!cardFilter || !!nq || inks.size > 0;
   const clearFilters = () => { setPairFilter(null); setCardFilter(null); setQ(""); setInks(new Set()); setShown(TOURNEY_TILE_PAGE); };
   const pickGroup = (arch) => k => { setPairFilter({key: k, arch}); setCardFilter(null); setShown(TOURNEY_TILE_PAGE); setTab("decks"); };
+  // Side by side on Compete, best finish first, whatever order the page is in.
+  const cmpIds = hasCards ? visible.filter(r => r.deck_id).sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b)).slice(0, 16).map(r => r.deck_id) : [];
+  const cmpUrl = "/compete?v=compare&cmp=" + cmpIds.join(",");
   return html`<div>
     <div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
       <button onClick=${() => { _tourneyViewMemo.delete(tid); onBack(); }} style=${{fontSize:12,padding:"5px 10px"}}>${_t("← Back to Tournaments")}</button>
@@ -59489,6 +59564,11 @@ const TournamentDetailView = ({tournament, results, total, complete, loadFailed,
           <img src=${INK_ICONS[ink]} alt=${ink}/>
         </button>`)}
       </div>
+      ${cmpIds.length > 1 && html`<a class="tdetail-cmp" href=${cmpUrl} title=${_t("See the cards these lists share, and where they differ")}
+        onClick=${navHandler(() => {
+          window.history.pushState({}, "", cmpUrl);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        })}>${visible.length > cmpIds.length ? _t("Compare top {n}", {n: cmpIds.length}) : _t("Compare these {n}", {n: cmpIds.length})}</a>`}
     </div>`}
     ${tab === "decks" && filtersOn && html`<div class="tdetail-filter">
       <span class="muted">${_t("{n} of {total} decks", {n: visible.length, total: sorted.length})}</span>
@@ -66030,7 +66110,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
-const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev"];
+const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev","dk","cmp"];
 // The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
 // the page had somewhere to go; an event with no page of its own opens the calendar's window.
 const LiveTimeline = ({onOpen}) => {
@@ -66116,6 +66196,8 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     return {
       ready,
       signedIn: () => !!now.current.user,
+      locate: SC_CAN_LOCATE ? scLocate : null, // {q: "Chicago, IL", lat, lng}, after the browser asks
+      miles: haversineMi,
       signIn: () => now.current.onSignIn(),
       settings: () => now.current.onSettings(), // the settings menu, at "Your Compete player"
       cardOpen: () => !!now.current.open,
@@ -66125,6 +66207,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
       // The counts and the 60-card list behind Decks > Tournaments > Average lists.
       averages: () => fetchArchetypeCounts(),
+      averagesFrom: () => avgListsWindow().from,
       average: (counts) => {
         index();
         if(!prints) prints = avgListPrintings(of);
