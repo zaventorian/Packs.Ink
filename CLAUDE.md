@@ -80,7 +80,7 @@ node scripts/build_dist.mjs && npx wrangler@4 deploy
 
 Full notes: `docs/claude/live-events.md` (how to test with the replay dev server, ship steps, decisions).
 Profiles refresh / 213 privacy / loader prune: `docs/claude/live-data-pipeline.md`. Read before changing it.
-Guards: `scripts/test_live_circuit.mjs`, `scripts/test_live_engine.mjs`, `scripts/test_live_worker.mjs`, `scripts/test_live_profiles.mjs`, `scripts/test_live_discord.mjs`.
+Guards: `scripts/test_live_circuit.mjs`, `scripts/test_live_engine.mjs`, `scripts/test_live_compare.mjs`, `scripts/test_live_worker.mjs`, `scripts/test_live_profiles.mjs`, `scripts/test_live_discord.mjs`.
 
 - `live/rph.mjs` owns every `/live-api` route and response shape (Worker, dev server and bot share it). Account names never leave it; only event handles.
 - `live/circuit.mjs` is the only place that decides category, season, place, title and score; `supabase/219` mirrors it. Each new DLC needs its event ids in `STOPS`.

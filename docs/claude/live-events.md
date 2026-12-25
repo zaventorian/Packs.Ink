@@ -12,6 +12,14 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v598: decklists by placement, side by side, use my location (2026-12-25)
+
+- **Zaven's asks**: an event's lists in finish order ("best Blue Steel, see them in order"; it "was hard to navigate, search, filter"), and lists compared the way Ayyad does in a sheet (common and uncommon cards across every list of a deck).
+- **Decklists tab** (`?e=…&t=lists`, `listsTab`): every public list, best finish first, with one search box (player, deck or card; "blue steel" and "BY" work), a deck select (`dk`, its counts follow the other filters) and a finish select. **Finish, not record**: over two days "X-3 or better" kept a 5-3 who missed Day 2 and dropped 18th place at 11-3-1. It covers lists the Play Hub publishes and lists Packs.Ink holds (`pkRow`), so most CCQs have it. A link straight to it waits for our own lists (`listsPending`). Hidden when there are none.
+- **Side by side** (`sideBySide`, maths in `live/compare.mjs`): `&cmp=<uids>` inside an event, `?v=compare&cmp=<deck ids>` across events. Grouped as in every list / most / some / one; highlighted = a different number of copies than most of these lists. "Copy for a spreadsheet" pastes as the same table. Up to 40 lists; the button takes the top 16 unless lists are ticked. Also on a deck's page (Best lists) and on Tournaments ("Compare top 16", the filters on the page apply).
+- **Seeds**: no "seed 52" where the row already says 52nd. It stays where the two differ, or where no place is shown.
+- **Use my location** (`scLocate`, `ScHereButton` in Index.html): event finder, calendar map, Elo's upcoming list, and "Nearest to me" on CCQs coming up. Asked only on a click, rounded to ~1 km, named after the nearest town in `lorcana_events` ("Chicago, IL"). That name goes in the place box and in shared links; the coordinates stay in `packsink:scHere`. `scLookupPlaces` reads "Town, ST" so the link works for whoever opens it. Needs `geolocation=(self)` in `_headers` (it was `()`, which blocks the prompt outright). Off in the native app, which declares no location permission.
+
 ## v597: standings by Season Elo (2026-12-22)
 
 - **Zaven's call**: the best-five score rewarded playing more; he wanted "who's doing the most well this season", "more akin to elo". Everyone starts a season at 1500; each circuit match is replayed in order (date, event id, round), K = 32, a draw is half a win, intentional draws / double losses / byes are skipped. No bonus for winning an event or for Worlds.
@@ -89,7 +97,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **Archetypes or ink pairs** is one choice (`STATE.by`, remembered). It needs 95% of the published lists loaded and lists for half the field (`deckCover`); with fewer, the Cards tab says "21 of 383" and drops its win rates; one opened list used to turn everyone else into "other". Finished events load their lists quietly by themselves, also where nobody revealed ink pairs (Ghent). Amber/Emerald names are Zaven's: Songs = Circle of Life, Yelinor = Elinor, Aggro Songs.
 - **Lists belong to Packs.Ink.** `LiveView` passes `site` to `mount`: `find` (names to catalog cards, by `parseDeckText`), `openCard` (CardDetailModal over the player card), `save` (My Decks, encrypted; a line that didn't match is named, never dropped quietly), `lists` (`pk:<deck id>`: lists our Tournaments page holds when the Play Hub hides them, e.g. Tampa ME2's 21).
 - A finished event never says "Out": the round someone lost in is their finish (Top 4, Top 8).
-- Tests: `scripts/test_live_circuit.mjs` plus the four older live ones.
+- Tests: `scripts/test_live_circuit.mjs` plus the four older live ones; `scripts/test_live_compare.mjs` for the comparison (v598).
 
 ## Test it locally (no deploy, no database)
 
