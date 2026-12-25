@@ -66207,6 +66207,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
       // The counts and the 60-card list behind Decks > Tournaments > Average lists.
       averages: () => fetchArchetypeCounts(),
+      averagesFrom: () => avgListsWindow().from,
       average: (counts) => {
         index();
         if(!prints) prints = avgListPrintings(of);
