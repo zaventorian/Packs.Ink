@@ -445,10 +445,14 @@ export function matchupMatrix(model, by = "pair") {
 
 /** Players by losses after the latest round (X-0, X-1, ... ; draws do not count as losses). */
 export function recordBuckets(model) {
-  const b = new Map();
+  const b = new Map(), d2 = day2Rule(model);
+  // Someone who left after a round-1 draw is not a player with no losses. Day 1 is all anyone can be
+  // asked to finish: missing Day 2 isn't leaving. (The Play Hub only marks some who left as dropped.)
+  const done = model.lastCompleteSwiss ? model.swissRounds.indexOf(model.lastCompleteSwiss) + 1 : 0;
+  const need = Math.min(done, d2 ? d2.afterRound : done, model.standings.reduce((n, s) => Math.max(n, s.played), 0));
   for (const s of model.standings) {
     const p = model.players.get(s.uid);
-    if (!p || p.noShow || p.dropped) continue;
+    if (!p || p.noShow || p.dropped || s.played < need) continue;
     const k = Math.min(s.l, 4);
     b.set(k, (b.get(k) || 0) + 1);
   }

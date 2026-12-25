@@ -268,6 +268,13 @@
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=598">
+<!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
+     time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
+<script>
+if(/^\/(compete|live)\/?$/.test(location.pathname) && !(navigator.serviceWorker && navigator.serviceWorker.controller))
+  ["app","engine","rph","paper","pklists","profile_stats","circuit","qualify","meta","compare"].forEach(function(n){
+    var l=document.createElement("link"); l.rel="modulepreload"; l.href="/live/"+n+".mjs"; document.head.appendChild(l); });
+</script>
 <!-- Preload the six ink-shield icons so the home Following feed and other
      ink-chip surfaces don't paint a brief gap-then-pop on first visit.
      Each PNG is ~3-5 KB so the cost is negligible. FIRST VISIT ONLY: once the
