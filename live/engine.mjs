@@ -163,10 +163,11 @@ export function buildModel(data) {
       if (r1 && r1.res === "L" && !p.hist.some(h => h.g > 1)) p.noShow = true;
     }
   }
-  const model = { event: ev, players, rounds, swissRounds, cutRounds, swissPlanned, cutSize };
+  const model = { event: ev, players, rounds, swissRounds, cutRounds, swissPlanned, cutSize, finalFrom: null, cutMissing: false };
   model.current = currentRound(model);
   model.lastCompleteSwiss = [...swissRounds].reverse().find(r => r.matches && r.total > 0 && r.reported === r.total) || null;
   model.standings = standings(model, { through: Infinity, provisional: true });
+  settlePlaces(model, data.final);
   return model;
 }
 
@@ -499,6 +500,7 @@ export function bracket(model) {
  * table 1 crowned a quarterfinal winner (caught on 12/20).
  */
 export function champion(model) {
+  if (model.finalFrom) return (([...model.players.values()].find(p => p.place === 1)) || { uid: null }).uid;
   const br = bracket(model);
   const f = br[br.length - 1];
   const seated = f ? f.matches.filter(m => m.a != null && m.b != null) : [];
@@ -521,6 +523,29 @@ function cutRuns(model) {
     }
   });
   return runs;
+}
+
+/**
+ * The Play Hub's own places leave the top cut out of some finished events.
+ * - No cut matches at all (DLC Singapore 2025): its places are the Swiss order. `final` (from
+ *   /live-api/final) carries the real ones; without it `cutMissing` says nobody knows them.
+ * - The bracket is there but the places contradict it (Stockholm Open 3: an empty last phase put the
+ *   finalist 21st): the bracket decides.
+ */
+function settlePlaces(model, final) {
+  if (model.event.lifecycle !== "EVENT_FINISHED" || !model.event.phases || !model.event.phases.some(p => p.type === "cut")) return;
+  const runs = cutRuns(model), ps = [...model.players.values()];
+  if (!runs.size) {
+    for (const p of ps) p.place = null;
+    if (final) {
+      for (const [uid, place] of final.places) if (model.players.has(uid)) model.players.get(uid).place = place;
+      model.finalFrom = final.source;
+      model.cutSize = final.cut;
+    } else model.cutMissing = true;
+  } else if ([...runs.keys()].some(u => model.players.get(u).place > runs.size)) {
+    for (const p of ps) p.place = null;
+    for (const o of finalOrder(model)) model.players.get(o.uid).place = o.place;
+  }
 }
 
 /**

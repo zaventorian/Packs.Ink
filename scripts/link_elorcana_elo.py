@@ -11,9 +11,13 @@ before and after every event, but carries no RPH user ids. So, per event:
      elsewhere, when that uid is in this event with the same record.
 Writes elo(event_id, user_id, elo_id, before, after) into rph_circuit.sqlite beside the archive
 (person-level, local; scripts/load_rph_profiles.py publishes before/after per result).
+Also writes final_places.json beside the archive: the final places of events whose top cut never
+reached the Play Hub (DLC Singapore 2025: three finished cut rounds without one match, so its own
+places are the Swiss order). eLorcana has those results. A cut player is matched by name and Swiss
+record, else by a name only one player there has, and an event is used only when its whole cut matched.
 --cached re-links from the last pull (elorcana/elo_pull_latest.json) without fetching.
 """
-import argparse, json, re, sqlite3, sys, time, urllib.request
+import argparse, json, math, re, sqlite3, sys, time, urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -70,7 +74,7 @@ def pull(cache):
                 break
             page += 1
         out[t["code"]] = {"meta": t, "players": [
-            {"id": r["player"]["id"], "u": unmojibake(r["player"].get("username") or ""),
+            {"id": r["player"]["id"], "r": r.get("rank"), "u": unmojibake(r["player"].get("username") or ""),
              "w": (r.get("roundRecord") or {}).get("nbWins") or 0, "l": (r.get("roundRecord") or {}).get("nbLosses") or 0,
              "d": (r.get("roundRecord") or {}).get("nbDraws") or 0,
              "eb": r.get("playerEloBefore"), "ea": r.get("playerEloAfter")} for r in rows]}
@@ -78,6 +82,50 @@ def pull(cache):
         time.sleep(0.3)
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     return out
+
+
+def swiss_record(p, cut):
+    """A cut player's record before the cut, from their final rank and full record."""
+    rounds, r = round(math.log2(cut)), p["r"]
+    won = rounds if r == 1 else rounds - math.ceil(math.log2(r))
+    return p["w"] - won, p["l"] - (r > 1), p["d"]
+
+
+def missing_cut(el, cut, regs, linked, who, played=False):
+    """Final places for an event whose Play Hub places leave the top cut out.
+
+    played = the Play Hub has the cut's matches; then only its places can be wrong (Stockholm Open 3: an
+    empty "Grand finals" phase put the finalist 21st), and its records already include the cut.
+
+    el = eLorcana players, regs = [(uid, handle, w, l, d, place)], linked / who = elo id -> uid, here / anywhere.
+    -> None when the Play Hub already has the winner, else ({uid: [place, w, l, d, elo id]}, [names not matched]).
+    """
+    top = sorted((p for p in el if p.get("r") and p["r"] <= cut), key=lambda p: p["r"])
+    first = next(((u, h) for u, h, *_, place in regs if place == 1), None)
+    if not top or not first:
+        return None
+    if played:
+        at = {r[0]: r[5] or 0 for r in regs}
+        if not any(at.get(linked.get(p["id"]), 0) > cut for p in top):
+            return None
+    elif linked.get(top[0]["id"]) == first[0] or core(top[0]["u"]) == core(first[1]):
+        return None
+    out, lost = {}, []
+    for p in top:
+        rec, c = (p["w"], p["l"], p["d"]) if played else swiss_record(p, cut), core(p["u"])
+        same = [(u, h) for u, h, w, l, d, _ in regs if (w or 0, l or 0, d or 0) == rec and u not in out]
+        hit = ([u for u, h in same if squash(h) == squash(p["u"])] or [u for u, h in same if len(c) >= 3 and core(h) == c]
+               or [u for u, _ in same if u == who.get(p["id"])]
+               or [u for u, h in same if len(c) >= 3 and len(core(h)) >= 3 and (c in core(h) or core(h) in c)]
+               or [u for u, h, *_ in regs if squash(h) and squash(h) == squash(p["u"]) and u not in out])   # one result counted differently
+        if len(hit) == 1:
+            out[hit[0]] = [p["r"], p["w"], p["l"], p["d"], p["id"]]
+        else:
+            lost.append(p["u"])
+    rest = sorted((r for r in regs if r[0] not in out and r[5]), key=lambda r: r[5])
+    for i, (u, _, w, l, d, _) in enumerate(rest):
+        out[u] = [len(top) + 1 + i, w or 0, l or 0, d or 0, None]
+    return out, lost
 
 
 def main():
@@ -168,6 +216,29 @@ def main():
     links = {k: u for k, u in links.items() if k[1] not in split}
     if split:
         print(f"  dropped {len(split)} eLorcana ids linked to 2+ RPH accounts")
+
+    # 4. top cuts the Play Hub never got
+    fixed = {}
+    side = sqlite3.connect(str(root / "rph_circuit.sqlite"))
+    last_round = dict(side.execute("select event_id, max(g) from matches group by 1"))
+    side.close()
+    for code, eid in mapped.items():
+        cut = data[code]["meta"].get("topCut")
+        if not cut:
+            continue
+        played = (last_round.get(eid) or 0) > (data[code]["meta"].get("nbSwissRounds") or 0)
+        rs = con.execute("select user_id, handle, w, l, d, place from registrations where event_id=? and user_id is not null", (eid,)).fetchall()
+        got = missing_cut(data[code]["players"], cut, rs, {pid: u for (e, pid), u in links.items() if e == eid}, who, played)
+        if not got:
+            continue
+        rows, lost = got
+        print(f"  {'top cut misplaced' if played else 'no top cut'} on the Play Hub: {code} -> RPH {eid}, Top {cut}, {cut - len(lost)} matched" + (f"; NOT USED, unmatched: {lost}" if lost else ""))
+        if lost:
+            continue
+        links = {k: u for k, u in links.items() if k[0] != eid or u not in rows or rows[u][4] in (None, k[1])}
+        links.update({(eid, r[4]): u for u, r in rows.items() if r[4]})
+        fixed[eid] = {"source": "eLorcana", "cut": cut, "places": {u: r[:4] for u, r in rows.items()}}
+    (root / "final_places.json").write_text(json.dumps(fixed), encoding="utf-8")
 
     # write
     out = sqlite3.connect(str(root / "rph_circuit.sqlite"))

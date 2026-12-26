@@ -9260,20 +9260,41 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .elo-ss-loc{display:block;font-size:11.5px;color:var(--text-muted);}
 .elo-ss-num.met{color:var(--accent);font-weight:700;}
 .elo-ss-of{color:var(--text-muted);font-weight:400;font-size:0.85em;}
-.elo-ss-detail td{background:var(--bg-surface);text-align:left;font-size:13px;line-height:1.5;}
-.elo-ss-detail p{margin:4px 0 8px;}
-.elo-ss-sets{border-collapse:collapse;width:auto;}
-.elo-ss-table .elo-ss-sets th,.elo-ss-table .elo-ss-sets td{padding:3px 18px 3px 0;font-size:12.5px;background:none;border:0;}
 .elo-ss-table .elo-ss-inline{display:none;}
 .elo-ss-more{display:block;margin:12px auto;min-height:36px;}
 .elo-ss-note{margin:16px 0 0;color:var(--text-muted);font-size:12px;line-height:1.55;max-width:720px;}
+.elo-sp-where{margin:0 0 6px;color:var(--text-dim);font-size:13.5px;line-height:1.5;}
+.elo-sp .elo-store-title{margin:0 0 6px;}
+.elo-sp-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 16px;font-size:13.5px;}
+.elo-sp-links:empty{display:none;}
+.elo-sp a{color:var(--accent);}
+.elo-sp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;}
+.elo-sp-card{background:var(--bg-surface);border:1px solid var(--btn-border);border-radius:12px;padding:14px;font-size:13px;}
+.elo-sp-card h3{margin:0 0 8px;font-size:14px;}
+.elo-sp-card p{margin:12px 0 0;color:var(--text-dim);line-height:1.5;}
+.elo-sp-bar{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin-top:10px;font-variant-numeric:tabular-nums;}
+.elo-sp-bar>i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--btn-border);overflow:hidden;}
+.elo-sp-bar>i>i{display:block;height:100%;border-radius:3px;background:var(--text-muted);}
+.elo-sp-bar>i.met>i{background:var(--accent);}
+.elo-sp-h{margin:28px 0 10px;font-size:17px;}
+.elo-sp-week{margin:0 0 10px;font-size:13.5px;color:var(--text-dim);line-height:1.5;}
+.elo-sp-list{list-style:none;margin:0;padding:0;}
+.elo-sp-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--btn-border);font-size:13.5px;}
+.elo-sp-when{flex:0 0 185px;color:var(--text-dim);}
+.elo-sp-what{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;}
+.elo-sp small{display:block;font-size:12px;color:var(--text-muted);}
+.elo-table.elo-sp-table th,.elo-table.elo-sp-table td{text-align:left;}
+.elo-table.elo-sp-table th.num,.elo-table.elo-sp-table td.num{text-align:right;}
+.elo-sp-table td{white-space:normal;overflow-wrap:anywhere;font-size:13.5px;}
+.elo-sp-table tr.off{opacity:0.6;}
+.elo-sp-who{font-weight:700;}
 /* Phones: the badge moves under the store name so the three numbers always fit. */
 @media (max-width:600px){
   .elo-ss-of,.elo-ss-table .elo-ss-status,.elo-ss-table .elo-ss-pre{display:none;}
   .elo-ss-table .elo-ss-inline{display:inline-block;margin-top:4px;font-size:9.5px;}
   .elo-ss-table th,.elo-ss-table td{padding-left:8px;padding-right:8px;}
-  .elo-ss-table td.elo-ss-store,.elo-ss-loc,.elo-ss-detail td{white-space:normal;overflow-wrap:anywhere;}
-  .elo-ss-table .elo-ss-sets th,.elo-ss-table .elo-ss-sets td{padding-right:9px;font-size:11.5px;letter-spacing:0;overflow-wrap:normal;}
+  .elo-sp-when{flex-basis:100%;}
+  .elo-ss-table td.elo-ss-store,.elo-ss-loc{white-space:normal;overflow-wrap:anywhere;}
 }
 
 /* RPH tier badge. Legendary reads as the accent (it's the goal), Standard as a

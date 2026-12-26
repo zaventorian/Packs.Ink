@@ -100,10 +100,17 @@ def load_elo(circuit_path):
         con.close()
 
 
+def load_final_places(db_path):
+    """{event id: {source, cut, places: {uid: [place, w, l, d]}}} from scripts/link_elorcana_elo.py (optional)."""
+    p = Path(db_path).with_name("final_places.json")
+    return {int(e): {**f, "places": {int(u): r for u, r in f["places"].items()}}
+            for e, f in (json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}).items()}
+
+
 def collect(db_path, circuit_path=None):
     """-> (events, results): lists of dicts ready for upsert."""
     side = circuit_path if circuit_path is not None else str(Path(db_path).with_name("rph_circuit.sqlite"))
-    pairs, elo = load_pairs(side), load_elo(side)
+    pairs, elo, fixes = load_pairs(side), load_elo(side), load_final_places(db_path)
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
     events, results = [], []
@@ -123,9 +130,12 @@ def collect(db_path, circuit_path=None):
         # Nobody played (a deck-submission shell, a not-yet-run event): not a result.
         if not any((w or 0) + (l or 0) + (d or 0) > 0 or place for _, _, w, l, d, place in regs):
             continue
+        fix = fixes.get(id_, {})
         events.append({"id": id_, "name": name or "(unnamed event)", "start_date": start[:10], "store_name": store, "city": city,
-                       "state": state, "country": country, "players": players, "tier": tier})
+                       "state": state, "country": country, "players": players, "tier": tier,
+                       "final_from": fix.get("source"), "final_cut": fix.get("cut")})
         for uid, handle, w, l, d, place in regs:
+            place, w, l, d = fix.get("places", {}).get(uid, (place, w, l, d))
             # every row carries the same keys (PostgREST bulk upsert, PGRST102)
             results.append({"event_id": id_, "uid": uid, "handle": handle, "w": w or 0, "l": l or 0, "d": d or 0,
                             "place": place if place else None, "pair": pairs.get((id_, uid)),

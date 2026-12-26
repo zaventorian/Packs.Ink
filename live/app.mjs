@@ -607,7 +607,7 @@ async function openEvent(id) {
 function build() {
   const d = EV.data;
   const regs = d.regs.map(r => { const k = r[8] ? null : pkRow(r[0]); return k && k.deck ? [...r.slice(0, 8), "pk:" + k.deck] : r; });
-  const m = E.buildModel({ event: d.event, regs, rounds: d.rounds, decks: EV.decks });
+  const m = E.buildModel({ event: d.event, regs, rounds: d.rounds, decks: EV.decks, final: d.final });
   ANY_DECK = [...m.players.values()].some(p => p.pair || pkPair(p.uid));
   return m;
 }
@@ -646,8 +646,15 @@ async function refreshEvent(first = false) {
     EV.error = lost ? `${plural(lost, "round")} didn't load, so records and standings are incomplete. Trying again.` : null;
     rememberEvent(d.event);
     const before = EV.partial ? null : EV.model;
+    let model = build();
+    // A finished event whose cut never reached the Play Hub: Packs.Ink may hold its places.
+    if (model.cutMissing && !lost && data.final === undefined) {
+      data.final = (await getJSON(`/final/${id}`).catch(() => ({}))).final;
+      if (EV.id !== id) return;
+      if (data.final) model = build();
+    }
     EV.partial = false;
-    EV.model = build();
+    EV.model = model;
     EV.fetched = Date.now();
     refreshFollowNames(EV.model);
     if (before) watchFollowed(before, EV.model);
@@ -777,6 +784,10 @@ function cutTargets(m) {
   const def = d2 && m.cutSize === 8 && field > 64 ? 32 : m.cutSize && m.cutSize < field ? m.cutSize : list.includes(8) ? 8 : list[0];
   return { list, def };
 }
+// The top cut has results: played on the Play Hub, or its places came from elsewhere (m.finalFrom).
+const cutOn = m => !!m.finalFrom || m.cutRounds.some(r => r.matches && r.matches.length);
+const cutSource = m => m.finalFrom ? `The Play Hub has no results for this top cut. These places are from <a href="https://elorcana.com" target="_blank" rel="noopener">${esc(m.finalFrom)}</a>.`
+  : m.cutMissing ? "The Play Hub has no results for this top cut, so these are the standings after the Swiss." : "";
 const swissOver = m => m.swissRounds.length > 0 && m.swissRounds.every(r => r.status === "COMPLETE") && m.swissRounds.length >= m.swissPlanned;
 function currentTarget() {
   const m = EV.model; if (!m) return null;
@@ -1494,7 +1505,7 @@ function listsTab(m, q) {
   const loose = loosePk(m), asPublished = loose.length && loose.length === EV.pk.t.rows.filter(r => r.deck).length;
   if (!hasLists(m) || asPublished) return looseLists(m, loose) || `<div class="lv-load">Looking for lists…</div>`; // renderEvent only asks while they may still come
   if (EV.deckState === "idle") setTimeout(() => loadDecks({ quiet: true }), 0); // names the decks, and lets the box search cards
-  const stat = new Map(m.standings.map(s => [s.uid, s])), runs = m.cutRounds.some(r => r.matches && r.matches.length) ? cutState(m) : new Map();
+  const stat = new Map(m.standings.map(s => [s.uid, s])), runs = cutOn(m) ? cutState(m) : new Map();
   const all = E.finalOrder(m).map(o => ({ ...o, p: m.players.get(o.uid), s: stat.get(o.uid) })).filter(x => x.p && x.p.deck && x.s).map(x => ({ ...x, k: x.p.pair || pkPair(x.uid) || "" }));
   const ids = (q.get("cmp") || "").split(",").map(Number).filter(Boolean);
   if (ids.length > 1) return compareEvent(m, all.filter(x => ids.includes(x.uid)).slice(0, CMP_MAX));
@@ -1838,7 +1849,7 @@ function navTabs(m) {
 // While the rounds load (a big event has 15+), the roster already carries the final places.
 function firstLook(n) {
   const rows = (EV.data.regs || []).filter(r => r[7] > 0).sort((a, b) => a[7] - b[7]).slice(0, n);
-  return `${rows.length ? `<section class="lv-card"><h2>Final standings</h2><table class="lv-t"><tbody>${rows.map(r => `<tr class="tap ${isMine(r[0]) ? "me" : ""}" data-player="${r[0]}"><td class="n rk">${r[7]}</td><td class="lv-pl"><span class="lv-nm"><b>${esc(r[1])}</b></span></td><td class="n">${r[3]}-${r[4]}${r[5] ? "-" + r[5] : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
+  return `${rows.length ? `<section class="lv-card"><h2>${EV.data.event.phases.some(p => p.type === "cut") ? "Standings" : "Final standings"}</h2><table class="lv-t"><tbody>${rows.map(r => `<tr class="tap ${isMine(r[0]) ? "me" : ""}" data-player="${r[0]}"><td class="n rk">${r[7]}</td><td class="lv-pl"><span class="lv-nm"><b>${esc(r[1])}</b></span></td><td class="n">${r[3]}-${r[4]}${r[5] ? "-" + r[5] : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
     <div class="lv-load">Loading every round…</div>`;
 }
 
@@ -1987,7 +1998,7 @@ function tile(m, p, od) {
   if (!swissOver(m) && od && !(d2s === "out")) rings.push(ring(cutP ?? 0, `Top ${od.cut}`));
   if (swissOver(m) && s) {
     const cut = m.cutSize || currentTarget();
-    const run = m.cutRounds.some(r => r.matches && r.matches.length) ? cutState(m).get(p.uid) : null;
+    const run = cutOn(m) ? cutState(m).get(p.uid) : null;
     rings.push(run ? `<span class="lv-pill ${run.cls || ""}">${esc(run.text)} · seed ${s.rank}</span>`
       : s.rank <= (cut || 0) ? `<span class="lv-pill gold">Top ${cut} · #${s.rank}</span>` : `<span class="lv-pill">#${s.rank} after Swiss</span>`);
   }
@@ -2051,7 +2062,7 @@ function overview(m) {
     ${fin || und.length ? "" : kpi("Undefeated", fmtN(und.length), swissDone ? "in Swiss, draws allowed" : "draws allowed")}
     ${top && (fin || m.lastCompleteSwiss) ? kpi("Most played", `<span class="lv-pair">${inks(top.key.split("|")[0], true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   <div class="lv-grid">
-    <div><section class="lv-card"><h2>${fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${miniStandings(m, fin ? 16 : 10)}</section>
+    <div><section class="lv-card"><h2>${m.cutMissing ? "Standings after the Swiss" : fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${miniStandings(m, fin ? 16 : 10)}${cutSource(m) ? `<p class="lv-note">${cutSource(m)}</p>` : ""}</section>
       ${race}</div>
     <div>${fin || m.lastCompleteSwiss ? bestCard(m) : ""}
       ${pairs.length ? `<section class="lv-card"><h2>${by === "arch" ? "Archetypes" : "Ink pairs"}<span class="lv-sp"></span>${byToggle(m)}</h2><table class="lv-t"><thead><tr><th>${by === "arch" ? "Archetype" : "Ink pair"}</th><th>Share</th><th class="n">Win %</th></tr></thead><tbody>${pairs.map(r => `<tr class="tap" data-deck="${esc(r.key)}" data-by="${by}"><td><span class="lv-pair">${inks(r.key.split("|")[0])} <span>${esc(keyLabel(r.key, by)).replace("/", "/<wbr>")}</span></span></td>
@@ -2083,7 +2094,7 @@ function undefeatedPairs(m, und) {
 }
 function miniStandings(m, n) {
   if (!m.standings.length) return `<div class="lv-empty">Standings start after round 1 results come in.</div>`;
-  const cutStarted = m.cutRounds.some(r => r.matches && r.matches.length);
+  const cutStarted = cutOn(m);
   const stat = new Map(m.standings.map(s => [s.uid, s]));
   const runs = cutStarted ? cutState(m) : null;
   const rows = (cutStarted ? E.finalOrder(m).map(o => ({ s: stat.get(o.uid), place: o.place })) : m.standings.map(s => ({ s, place: s.rank }))).filter(x => x.s).slice(0, n);
@@ -2092,7 +2103,7 @@ function miniStandings(m, n) {
 }
 // The best-placed player on each ink pair, and whether that can still change.
 function bestPairs(m) {
-  const cutStarted = m.cutRounds.some(r => r.matches && r.matches.length);
+  const cutStarted = cutOn(m);
   const stat = new Map(m.standings.map(s => [s.uid, s]));
   const swissDone = swissOver(m);
   const done = finished(m.event) || E.champion(m) != null;
@@ -2238,7 +2249,7 @@ function standingsTab(m, q) {
   if (!m.standings.length) return `<div class="lv-card"><div class="lv-empty">Standings start after round 1 results come in.</div></div>`;
   const swissG = m.swissRounds.filter(r => r.matches && r.matches.length).map(r => r.g);
   const latest = swissG[swissG.length - 1];
-  const cutStarted = m.cutRounds.some(r => r.matches && r.matches.length);
+  const cutStarted = cutOn(m);
   let selR = Number(q.get("r")) || null;
   if (selR && !swissG.includes(selR)) selR = null;
   const finalView = cutStarted && !selR;
@@ -2261,7 +2272,7 @@ function standingsTab(m, q) {
   let lastD2 = null;
   if (d2 && !qq && !finalView) { const idx = st.findIndex(s => s.l + s.d > d2.maxLosses); if (idx > 0) lastD2 = st[idx - 1].uid; }
   const selRound = selR ? m.rounds.find(r => r.g === selR) : m.lastCompleteSwiss;
-  const title = !selR && !cutStarted && finished(m.event) ? "Final standings" : finalView ? (finished(m.event) || E.champion(m) != null ? "Final standings" : "Standings so far, top cut still playing") : selR ? `After ${roundLabel(m, selR).toLowerCase()}` : m.current && m.current.status !== "COMPLETE" ? `Standings now, ${roundLabel(m, m.current.g).toLowerCase()} reporting` : `After ${roundLabel(m, (selRound || m.current || {}).g).toLowerCase()}`;
+  const title = !selR && m.cutMissing ? "Standings after the Swiss" : !selR && !cutStarted && finished(m.event) ? "Final standings" : finalView ? (finished(m.event) || E.champion(m) != null ? "Final standings" : "Standings so far, top cut still playing") : selR ? `After ${roundLabel(m, selR).toLowerCase()}` : m.current && m.current.status !== "COMPLETE" ? `Standings now, ${roundLabel(m, m.current.g).toLowerCase()} reporting` : `After ${roundLabel(m, (selRound || m.current || {}).g).toLowerCase()}`;
   const cols = 7 + (showOdds ? 1 : 0) + (d1Open && od && od.day2 ? 1 : 0);
   let body = "";
   shown.forEach(({ s, place, seed }, i) => {
@@ -2285,7 +2296,7 @@ function standingsTab(m, q) {
       <thead><tr><th class="n">#</th><th>Player</th><th class="n">Record</th><th class="n ${showOdds ? "lv-hide-s" : ""}">Pts</th><th class="n lv-hide-s"><span data-tip="Opponents' match win %">OMW</span></th><th class="n lv-hide-s"><span data-tip="Game win %">GW</span></th><th class="n lv-hide-s"><span data-tip="Opponents' game win %">OGW</span></th>${showOdds ? `<th class="n">Top ${od.cut}</th>` : ""}${d1Open && od && od.day2 ? `<th class="n">Day 2</th>` : ""}</tr></thead>
       <tbody>${body || `<tr><td colspan="${cols}" class="lv-empty">Nobody here matches “${esc(STATE.stQ.trim())}”.</td></tr>`}</tbody></table></div>
     ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="stShow=${STATE.stShow + 300}">Show more (${rows.length - shown.length} left)</button>` : ""}
-    <div class="lv-note">${finalView ? `Final order: the top cut by how far each player got (ties broken by Swiss seed), then everyone else by Swiss standing. Record and tiebreakers are the Swiss numbers. Tap a round above for the standings after it.`
+    <div class="lv-note">${!selR && cutSource(m) ? cutSource(m) + " " : ""}${finalView ? `Final order: the top cut by how far each player got (ties broken by Swiss seed), then everyone else by Swiss standing. Record and tiebreakers are the Swiss numbers. Tap a round above for the standings after it.`
       : `Worked out from every reported result with the Play Hub's tiebreakers (match points, then OMW, game win %, OGW; percentages floored at 33%). The gold dashed line is the Top ${target || "cut"}${line ? ` (${line.line} pts now)` : ""}${lastD2 ? "; the dotted line is the last player inside Day 2 right now" : ""}.${past ? "" : " Rows update as tables report, so they can run ahead of the Play Hub's own standings page."}`}</div>
   </div>`;
 }
@@ -2463,6 +2474,10 @@ function cutState(m) {
   const total = Math.max(br.length, Math.ceil(Math.log2(m.cutSize || 8)));
   const champ = E.champion(m), over = champ != null || finished(m.event);
   const short = left => left <= 1 ? "Final" : left === 2 ? "Semis" : left === 3 ? "Quarters" : `Top ${2 ** left}`;
+  if (m.finalFrom) return new Map(E.finalOrder(m).filter(o => o.place <= m.cutSize).map(o => {
+    const lost = o.place > 1, wins = Math.log2(m.cutSize) - Math.ceil(Math.log2(o.place));
+    return [o.uid, { text: !lost ? "Champion" : o.place === 2 ? "Runner-up" : `Top ${2 ** Math.ceil(Math.log2(o.place))}`, cls: lost ? "" : "gold", out: lost, wins, losses: Number(lost), lost }];
+  }));
   const runs = new Map();
   for (const r of br) for (const mm of r.matches) for (const [u, me, them] of [[mm.a, "a", "b"], [mm.b, "b", "a"]]) {
     if (u == null) continue;
@@ -2491,15 +2506,15 @@ function top(m) {
   const champ = E.champion(m);
   const runs = cutState(m);
   const swissDone = swissOver(m);
-  const cutPaired = br.some(r => r.matches.length);
+  const cutPaired = br.some(r => r.matches.length), cutKnown = cutOn(m);
   const od = !swissDone ? oddsNow() : null;
-  const order = cutPaired ? E.finalOrder(m).filter(o => runs.has(o.uid)) : st.slice(0, cutN).map(s => ({ uid: s.uid, seed: s.rank }));
+  const order = cutKnown ? E.finalOrder(m).filter(o => runs.has(o.uid)) : st.slice(0, cutN).map(s => ({ uid: s.uid, seed: s.rank }));
   const cutPlayers = order.map(o => m.players.get(o.uid)).filter(Boolean);
   const byArch = byOf(m) === "arch";
   const keyOf = p => byArch ? (p.archetype ? `${p.pair}|${p.archetype}` : p.pair ? `${p.pair}|` : "") : p.pair || "";
   // title odds, decks left, matchups left
   let analysis = "";
-  const to = champ == null && swissDone ? E.titleOdds(m) : null;
+  const to = champ == null && swissDone && !m.cutMissing ? E.titleOdds(m) : null;
   if (to && to.size) {
     const alive = [...to].sort((a, b) => b[1] - a[1] || (seed.get(a[0]) || 99) - (seed.get(b[0]) || 99));
     const left = new Map();
@@ -2535,7 +2550,7 @@ function top(m) {
   // Everyone in the cut, best first
   const rows = order.map((o, i) => {
     const p = m.players.get(o.uid), s = playerStats(m, o.uid), run = runs.get(o.uid);
-    const status = run ? run.text : swissDone ? "Through to the cut" : od && od.cut === cutN ? `${pctOdds(od.odds.get(o.uid) ?? 0)} to make it` : "In right now";
+    const status = run ? run.text : m.cutMissing ? "" : swissDone ? "Through to the cut" : od && od.cut === cutN ? `${pctOdds(od.odds.get(o.uid) ?? 0)} to make it` : "In right now";
     return `<tr class="tap ${isMine(o.uid) ? "me" : ""}" data-player="${o.uid}"><td class="n rk">${i + 1}</td><td class="lv-pl">${who(o.uid, p.name, p.pair, esc(deckOf(p)))}</td><td>${esc(status)}${seed.get(o.uid) && seed.get(o.uid) !== i + 1 ? `<div class="lv-sub">seed ${seed.get(o.uid)}</div>` : ""}</td><td class="n">${s ? esc(E.recordStr(s)) : ""}<div class="lv-sub">${run && (run.wins || run.losses) ? `cut ${run.wins}-${run.losses}` : s ? `${s.pts} pts` : ""}</div></td></tr>`;
   }).join("");
   // footnotes: the ink on most of the cut, and who just missed it
@@ -2549,7 +2564,7 @@ function top(m) {
   return `${championLine(m)}${analysis}
   ${cutPaired ? `<div class="lv-card"><h2>Bracket</h2><div class="lv-br">${cols}</div></div>` : ""}
   <div class="lv-card"><h2>${swissDone ? `The Top ${cutN}` : `Top ${cutN} if the Swiss ended now`}<span class="lv-hs">${swissDone ? "" : `${m.swissPlanned - m.swissRounds.filter(r => r.status === "COMPLETE").length} Swiss rounds to go`}</span></h2><table class="lv-t"><tbody>${rows}</tbody></table>
-    ${notes.length ? `<div class="lv-note">${esc(notes.join(" "))}</div>` : ""}</div>`;
+    ${notes.length || cutSource(m) ? `<div class="lv-note">${[cutSource(m), esc(notes.join(" "))].filter(Boolean).join(" ")}</div>` : ""}</div>`;
 }
 
 // ---------------------------------------------------------------------------------------

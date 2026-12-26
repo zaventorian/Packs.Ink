@@ -28,17 +28,19 @@ NOW = datetime.datetime(2026, 12, 26, tzinfo=datetime.timezone.utc)
 def run(events, regs, hidden=()):
     con = sqlite3.connect(":memory:")
     con.execute("""CREATE TABLE events(id,start,display_status,event_type,store_id,store,city,state,country,
-        store_lat,store_lng,address,tz,is_test,name)""")
+        store_lat,store_lng,address,tz,is_test,name,fmt,event_status,starting)""")
     con.execute("CREATE TABLE probed(id,status)")
     con.executemany("INSERT INTO probed VALUES(?,'lorcana')", [(h,) for h in hidden])
-    con.execute("CREATE TABLE registrations(event_id,user_id,status,w,l,d,place)")
+    con.execute("CREATE TABLE registrations(event_id,user_id,status,w,l,d,place,handle)")
     for e in events:
         d = {"display_status": "complete", "event_type": "LOCALS", "store_id": 10, "store": "Shop", "city": "Town", "state": "IL",
-             "country": "US", "store_lat": 41, "store_lng": -88, "address": None, "tz": "America/Chicago", "is_test": 0, "name": "Locals", **e}
+             "country": "US", "store_lat": 41, "store_lng": -88, "address": None, "tz": "America/Chicago", "is_test": 0, "name": "Locals", "fmt": "Core Constructed", "event_status": None, "starting": None, **e}
         con.execute("INSERT INTO events VALUES(:id,:start,:display_status,:event_type,:store_id,:store,:city,:state,:country,"
-                    ":store_lat,:store_lng,:address,:tz,:is_test,:name)", d)
-    con.executemany("INSERT INTO registrations VALUES(?,?,?,?,?,?,?)", regs)
-    return {r["store_id"]: r for r in b.rollup(con, SETS, NOW)}
+                    ":store_lat,:store_lng,:address,:tz,:is_test,:name,:fmt,:event_status,:starting)", d)
+    con.executemany("INSERT INTO registrations VALUES(?,?,?,?,?,?,?,?)", [(*r, f"handle{r[1]}") for r in regs])
+    rows, pages, run.champs = b.rollup(con, SETS, NOW)
+    run.pages = {p["store_id"]: p["events"] for p in pages}
+    return {r["store_id"]: r for r in rows}
 
 
 played = lambda e, *u: [(e, x, "COMPLETE", 1, 0, 0, None) for x in u]
@@ -88,6 +90,22 @@ check("HQ, test stores, test events and future events are out; same-named branch
 check("a missing US state is read from the address", run([{"id": 1, "start": SEP, "state": None, "address": "1 Main St, Town, OH 44101, USA"}], [])[10]["state"], "OH")
 check("only totals leave the machine", set(r) - {"store_id", "store_name", "city", "state", "country", "latitude", "longitude", "seasons"}
       - {f"{w}_{k}" for w in ("pro", "l4", "c4") for k in ("events", "fans", "tickets", "reg", "pre")}, set())
+
+r = run([{"id": 1, "start": SEP, "event_status": "SCHEDULED"}, {"id": 2, "start": SEP, "event_status": "UNLISTED"}, {"id": 3, "start": SEP}], played(1, 1)[:0] + played(9, 1), hidden=(1, 2, 3))
+check("an empty event found by id counts only when it is public", r[10]["pro_events"], 1)
+won = lambda e, u: [(e, u, "COMPLETE", 3, 0, 0, 1)]
+r = run([{"id": 1, "start": SEP}, {"id": 2, "start": SEP, "display_status": "canceled"}, {"id": 3, "start": SEP},
+         {"id": 4, "start": SEP, "event_status": "UNLISTED", "name": "Private night"},
+         {"id": 5, "start": SEP, "event_status": "UNLISTED", "name": "Vine Set Championship"}, {"id": 6, "start": SEP}],
+        played(1, 1, 2) + signed(3, 1) + played(4, 1) + won(5, 9) + played(5, 1), hidden=(4, 5))[10]
+page = {i: e for i, e in enumerate(run.pages[10])}
+counted = [e for e in page.values() if e[6] != "canceled"]
+check("the page's counted events and players are the totals", (len(counted), sum(e[5] for e in counted)), (r["pro_events"], r["pro_tickets"]))
+check("every event says how it counted", sorted(e[6] for e in page.values()), ["", "", "", "canceled", "empty", "reg"])
+check("an unlisted event keeps its date and size, never its name or id", [e[:3] + e[5:6] for e in page.values() if e[0] is None], [[None, "2026-09-10", None, 1]])
+check("a Set Championship under 8 players has its winner, and only the winner", [(c["event_id"], c["uid"], c["handle"]) for c in run.champs], [(5, 9, "handle9")])
+check("Set Championships by title, any language", [b.is_set_champ(t) for t in ("Hyperia City Set Championship", "Championnat de set 14", "SETMEISTERSCHAFT - Hyperia", "Fabled Store Championship", "Winterspell Championship")], [True] * 5)
+check("...and what is not one", [b.is_set_champ(t) for t in ("World Championship Celebration: Infinity", "Set Champ Prep", "Lorcana CCQ - Championship Qualifier", "Friday Locals", None)], [False] * 5)
 
 print(f"\n{fails} FAILED" if fails else "\nall passed")
 sys.exit(1 if fails else 0)

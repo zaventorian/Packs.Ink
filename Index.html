@@ -34044,7 +34044,7 @@ function EloRankBadge({rank}){
 // are stripped when you leave for another page, and the Analytics sub-tab sync
 // drops them when you switch tools. Unregistered they followed you everywhere:
 // the 2026-09-09 store feedback arrived stamped /how-it-works?sub=stores.
-const ELO_URL_PARAMS = ["p", "e", "sub", "store"];
+const ELO_URL_PARAMS = ["p", "e", "sub", "store", "sid"];
 
 // Build a relative URL for a given Elo view target. Preserves any other query
 // params on the current URL (e.g. ?a=elo for the Analytics-pinned mount) so a
@@ -34053,7 +34053,7 @@ const ELO_URL_PARAMS = ["p", "e", "sub", "store"];
 // Targets:
 //   {tab:"leaderboard"}                → "?…" with p/e/sub cleared
 //   {tab:"tournaments"}                → "?…&sub=tournaments"
-//   {tab:"stores"}                     → "?…&sub=stores"
+//   {tab:"stores", sid:123}            → "?…&sub=stores&sid=123" (one store's page; no sid = the list)
 //   {tab:"player", playerId:123}       → "?…&p=123"
 //   {tab:"event",  eventId:456}        → "?…&e=456"
 //   {tab:"store",  store:"Foo Games"}  → "?…&store=Foo+Games"
@@ -34066,7 +34066,7 @@ function eloUrlFor(target){
   else if(target?.tab === "event" && target.eventId != null) url.searchParams.set("e", String(target.eventId));
   else if(target?.tab === "store" && target.store) url.searchParams.set("store", target.store);
   else if(target?.tab === "tournaments") url.searchParams.set("sub", "tournaments");
-  else if(target?.tab === "stores") url.searchParams.set("sub", "stores");
+  else if(target?.tab === "stores"){ url.searchParams.set("sub", "stores"); if(target.sid) url.searchParams.set("sid", String(target.sid)); }
   return url.pathname + (url.search ? url.search : "") + url.hash;
 }
 
@@ -36213,8 +36213,32 @@ function storeStanding(n, view){
   return {key: "welcome", label: "Below Standard", rank: 0, bar: std, gaps: gapsTo(std), goal: "for Standard"};
 }
 
-function EloStores({canViewStore, onStoreClick}){
-  const views = useMemo(() => STORE_VIEWS.filter(v => v.key !== "pro" || Date.now() < Date.parse(RPH_PRORATED_SHOW_UNTIL)), []);
+// The list stays mounted (hidden) behind a store's page, so Back finds the same
+// search, filters and scroll. Landing on a store's link never loads the list.
+function EloStores({sid, openStore, onBack, canViewStore, onStoreClick}){
+  const [listOn, setListOn] = useState(!sid), scrollY = useRef(0);
+  useEffect(() => {
+    const prev = document.title;
+    document.title = ELO_STORES_TITLE;
+    return () => { document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
+  }, []);
+  useLayoutEffect(() => {
+    if(!sid){ setListOn(true); if(scrollY.current) window.scrollTo(0, scrollY.current); }
+    else window.scrollTo(0, 0);
+  }, [sid]);
+  return html`<div class="elo-stores">
+    ${listOn && html`<div hidden=${!!sid}><${EloStoreList} open=${id => { scrollY.current = window.scrollY; openStore(id); }}/></div>`}
+    ${sid && html`<${EloStorePage} key=${sid} sid=${sid} onBack=${onBack} canViewStore=${canViewStore} onStoreClick=${onStoreClick}/>`}
+  </div>`;
+}
+
+const STORE_STATS_COLS = "store_id,store_name,city,state,country,updated_at," + ["pro", "l4", "c4"].map(v =>
+  ["events", "fans", "tickets", "reg", "pre"].map(k => v + "_" + k).join(",")).join(",");
+const storeViewsNow = () => STORE_VIEWS.filter(v => v.key !== "pro" || Date.now() < Date.parse(RPH_PRORATED_SHOW_UNTIL));
+const storeDay = (ymd, opts) => new Date(ymd + "T12:00:00").toLocaleDateString("en-US", opts || {month: "short", day: "numeric", year: "numeric"});
+
+function EloStoreList({open}){
+  const views = useMemo(storeViewsNow, []);
   const [view, setView] = useState(views[0].key);
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -36225,39 +36249,15 @@ function EloStores({canViewStore, onStoreClick}){
   const [[sortCol, sortDir], setSortPair] = useState(["status", "desc"]);
   const setSort = (col, dir) => setSortPair([col, dir]);
   const [limit, setLimit] = useState(ELO_STORES_PAGE);
-  const [openId, setOpenId] = useState(null);
-  const [seasons, setSeasons] = useState({});          // store_id → per-set rows, or "error"
-  const [tracked, setTracked] = useState(null);        // stores that have a scouting report
 
   useEffect(() => {
     let off = false;
-    sbFetchAll("rph_store_stats", {
-      select: "store_id,store_name,city,state,country,updated_at," + ["pro", "l4", "c4"].map(v =>
-        ["events", "fans", "tickets", "reg", "pre"].map(k => v + "_" + k).join(",")).join(","),
-      order: "store_id.asc",
-    }, null).then(d => { if(!off) setRows(d); })
+    sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS, order: "store_id.asc"}, null)
+      .then(d => { if(!off) setRows(d); })
       .catch(e => { console.error("[elo] store stats fetch failed", e); if(!off) setErr(String(e && e.message || e)); });
     return () => { off = true; };
   }, []);
-  useEffect(() => {
-    if(!canViewStore) return;
-    sbFetchAll("elo_tracked_stores", {select: "store_id", order: "store_id.asc"}, null)
-      .then(d => setTracked(new Set(d.map(t => t.store_id)))).catch(() => {});
-  }, [canViewStore]);
-  useEffect(() => {
-    const prev = document.title;
-    document.title = ELO_STORES_TITLE;
-    return () => { document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
-  }, []);
   useEffect(() => { setLimit(ELO_STORES_PAGE); }, [view, search, country, state, status]);
-
-  const toggle = (id) => {
-    setOpenId(openId === id ? null : id);
-    if(openId === id || Array.isArray(seasons[id])) return;
-    sbFetchAll("rph_store_stats", {select: "seasons", store_id: "eq." + id}, null)
-      .then(d => setSeasons(s => ({...s, [id]: d[0] ? d[0].seasons : []})))
-      .catch(() => setSeasons(s => ({...s, [id]: "error"})));
-  };
 
   const countries = useMemo(() => Array.from(new Set((rows || []).map(r => r.country).filter(Boolean)))
     .map(cc => [cc, scCountryName(cc)]).sort((a, b) => a[1].localeCompare(b[1])), [rows]);
@@ -36285,8 +36285,8 @@ function EloStores({canViewStore, onStoreClick}){
       || b.n.tickets - a.n.tickets || a.r.store_id - b.r.store_id);
   }, [rows, view, search, country, state, sortCol, sortDir]);
 
-  if(err) return html`<div class="elo-stores"><div class="elo-empty">Couldn't load store numbers: ${err}</div></div>`;
-  if(!list) return html`<div class="elo-stores"><div class="elo-loading">Loading stores…</div></div>`;
+  if(err) return html`<div class="elo-empty">Couldn't load store numbers: ${err}</div>`;
+  if(!list) return html`<div class="elo-loading">Loading stores…</div>`;
 
   const num = (n) => (n || 0).toLocaleString();
   const top = view === "pro" ? "qualify" : "clear the Legendary bars";
@@ -36297,22 +36297,7 @@ function EloStores({canViewStore, onStoreClick}){
   const sortTh = (label, col, className) => html`<${EloSortTh} label=${label} col=${col} sortCol=${sortCol} sortDir=${sortDir}
     setSort=${setSort} className=${className} numeric=${col !== "store"}/>`;
 
-  const detail = ({r, n, s}) => {
-    const per = seasons[r.store_id];
-    return html`<tr class="elo-ss-detail"><td colspan=${6}>
-      <p>${s.gaps.length ? html`${view === "pro" ? "Needed" : "Needs"} <b>${s.gaps.join(", ")}</b> ${s.goal}.` : view === "pro" ? "Clears every bar of the offer." : "Clears the events, fans and tickets bars."}
-        ${view !== "pro" && n.pre < 4 ? html` We found a prerelease for <b>${n.pre} of 4</b> sets. We can't tell which ones a store was offered, so that doesn't change its status here.` : ""}
-        ${n.reg > 0 ? html` ${num(n.reg)} of these tickets are sign-ups, from events where the store entered no results.` : ""}</p>
-      ${per === "error" ? html`<p>Couldn't load the set-by-set numbers. Close and reopen this store to try again.</p>`
-        : !per ? html`<p>Loading set by set…</p>`
-        : html`<table class="elo-ss-sets"><thead><tr><th>Set</th><th class="num">Events</th><th class="num">Fans</th><th class="num">Tickets</th><th>Prerelease</th></tr></thead>
-          <tbody>${per.map(p => html`<tr key=${p[0]}><td>${p[0]}</td><td class="num">${num(p[1])}</td><td class="num">${num(p[2])}</td><td class="num">${num(p[3])}</td><td>${p[4] ? "Yes" : "No"}</td></tr>`)}</tbody></table>`}
-      ${canViewStore && tracked && tracked.has(r.store_id) ? html`<p><${EloLink} to=${{tab: "store", store: r.store_name}} className="elo-name-btn"
-        onClick=${() => onStoreClick && onStoreClick(r.store_name)}>Store scouting report</${EloLink}></p>` : ""}
-    </td></tr>`;
-  };
-
-  return html`<div class="elo-stores">
+  return html`<div>
     <div class="elo-ss-views" role="group" aria-label="Which numbers">
       ${views.map(v => html`<button key=${v.key} class="elo-chip ${view === v.key ? "active" : ""}" aria-pressed=${view === v.key}
         onClick=${() => setView(v.key)}>${v.label}</button>`)}
@@ -36340,21 +36325,169 @@ function EloStores({canViewStore, onStoreClick}){
     ${shown.length === 0 ? html`<div class="elo-empty">No stores match.</div>` : html`
     <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table">
       <thead><tr>${sortTh("Store", "store", "elo-ss-store")}${sortTh("Status", "status", "elo-ss-status")}${sortTh("Events", "events", "num")}${sortTh("Fans", "fans", "num")}${sortTh("Tickets", "tickets", "num")}${sortTh("Prerelease", "pre", "elo-ss-pre")}</tr></thead>
-      <tbody>${shown.slice(0, limit).map(x => { const {r, n, s} = x, open = openId === r.store_id; return html`<${React.Fragment} key=${r.store_id}>
-        <tr class=${open ? "open" : ""}>
-          <td class="elo-ss-store"><button class="elo-name-btn" aria-expanded=${open} onClick=${() => toggle(r.store_id)}>${r.store_name}</button>
+      <tbody>${shown.slice(0, limit).map(x => { const {r, n, s} = x; return html`<tr key=${r.store_id}>
+          <td class="elo-ss-store"><${EloLink} to=${{tab: "stores", sid: r.store_id}} className="elo-name-btn" onClick=${() => open(r.store_id)}>${r.store_name}</${EloLink}>
             <span class="elo-ss-loc">${[r.city, r.state, country ? "" : r.country && scCountryName(r.country)].filter(Boolean).join(", ")}</span>
             <span class=${"elo-ss-inline elo-tier elo-tier--" + s.key}>${s.label}</span></td>
           <td class="elo-ss-status"><span class=${"elo-tier elo-tier--" + s.key}>${s.label}</span></td>
           ${cell(n, "events", s.bar)}${cell(n, "fans", s.bar)}${cell(n, "tickets", s.bar)}
           <td class="elo-ss-pre">${preCell(n)}</td>
-        </tr>
-        ${open ? detail(x) : ""}
-      </${React.Fragment}>`; })}</tbody>
+        </tr>`; })}</tbody>
     </table></div>
     ${shown.length > limit ? html`<button class="elo-chip elo-ss-more" onClick=${() => setLimit(limit + ELO_STORES_PAGE)}>Show more (${num(shown.length - limit)} left)</button>` : ""}`}
     <p class="elo-ss-note">${view === "pro" ? html`<b>Bars met</b>: events, fans and tickets are there, but we found no Hyperia City prerelease. ` : html`<b>*</b> We found prereleases for fewer than four of these sets. `}<b>Tickets</b> are one per player per event. <b>Fans</b> are different people. Unlisted events count; canceled ones don't, unless they have results.
       This is an estimate from public Ravensburger Play data${updated ? html`, last updated ${new Date(updated).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}` : ""}. The report in a store's own Play Hub is the final word.</p>
+  </div>`;
+}
+
+// One store: where it stands, what is coming up, who won its Set Championships,
+// and every event behind the numbers. Totals and past events are the Mon + Fri
+// rollup (227 / 228); upcoming ones are lorcana_events, refreshed daily. Not here
+// on purpose: who plays at the store. That would say where a person goes.
+const STORE_NOTES = {reg: "sign-ups only", empty: "nobody signed up", canceled: "canceled, not counted"};
+const STORE_KINDS = {sc: "Set Championship", pre: "Prerelease", prerelease: "Prerelease"};
+const STORE_PAST_PAGE = 20, STORE_NEXT_PAGE = 8;
+
+function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
+  const [d, setD] = useState(null);                    // {st, page, champs, next} or {missing} / {err}
+  const [tracked, setTracked] = useState(false);
+  const [setName, setSetName] = useState("");
+  const [canceled, setCanceled] = useState(false);
+  const [pastN, setPastN] = useState(STORE_PAST_PAGE);
+  const [nextN, setNextN] = useState(STORE_NEXT_PAGE);
+
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      const eq = "eq." + sid, since = new Date(Date.now() - 5 * 864e5).toISOString();
+      try {
+        const [st, page, next, champs] = await Promise.all([
+          sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS + ",seasons", store_id: eq}, null),
+          sbFetchAll("rph_store_pages", {select: "address,events", store_id: eq}, null),
+          sbFetchAll("lorcana_events", {select: "event_id,kind,name,start_datetime,timezone,registered_user_count,capacity,cost_cents,currency,gameplay_format,url,store_website,full_address,store_name,city,state,country,is_lq",
+            store_id: eq, start_datetime: "gte." + since, display_status: "neq.canceled", order: "start_datetime.asc"}, null).catch(() => null),
+          sbClient.rpc("store_champions", {p_store_id: sid}).then(({data, error}) => error ? null : data),
+        ]);
+        if(!off) setD({st: st[0] || null, page: page[0] || {events: []}, next, champs});
+      } catch(e){ console.error("[elo] store page failed", e); if(!off) setD({err: String(e && e.message || e)}); }
+    })();
+    return () => { off = true; };
+  }, [sid]);
+  useEffect(() => {
+    if(!canViewStore) return;
+    sbFetchAll("elo_tracked_stores", {select: "store_id", store_id: "eq." + sid}, null).then(r => setTracked(r.length > 0)).catch(() => {});
+  }, [canViewStore, sid]);
+
+  const st = d && d.st, first = d && d.next && d.next[0];
+  const name = (st && st.store_name) || (first && first.store_name) || "";
+  useEffect(() => { if(name) document.title = name + " — Lorcana Store Status — Packs.Ink"; return () => { document.title = ELO_STORES_TITLE; }; }, [name]);
+
+  const back = html`<button class="elo-back" onClick=${onBack}>← All stores</button>`;
+  if(!d) return html`<div>${back}<div class="elo-loading">Loading store…</div></div>`;
+  if(d.err) return html`<div>${back}<div class="elo-empty">Couldn't load this store: ${d.err}</div></div>`;
+  if(!st && !first) return html`<div>${back}<div class="elo-empty">We have no Lorcana events for this store.</div></div>`;
+
+  const num = (n) => (n || 0).toLocaleString();
+  const events = d.page.events, now = Date.now(), have = new Set(events.map(e => e[0]));
+  const next = (d.next || []).filter(e => Date.parse(e.start_datetime) >= now);
+  const pending = (d.next || []).filter(e => Date.parse(e.start_datetime) < now && !have.has(e.event_id)).reverse();
+  const place = [(st || first).city, (st || first).state, (st || first).country && scCountryName((st || first).country)].filter(Boolean).join(", ");
+  const address = (first && first.full_address || d.page.address || "").replace(/\s*\n\s*/g, ", ");
+  const site = safeHttpUrl((d.next || []).map(e => e.store_website).find(Boolean));
+  const when = (e) => new Date(e.start_datetime).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: e.timezone || undefined});
+
+  // The usual week: which days had people in the last eight weeks, and how many.
+  const from = new Date(now - 56 * 864e5).toISOString().slice(0, 10), days = {};
+  for(const e of events) if(e[1] >= from && e[5] > 0 && !e[3]){ const w = new Date(e[1] + "T12:00:00").getDay(); (days[w] = days[w] || []).push(e); }
+  const dates = (v) => new Set(v.map(e => e[1])).size;     // one busy weekend is not a habit
+  const week = Object.entries(days).filter(([, v]) => dates(v) >= 3).sort((a, b) => dates(b[1]) - dates(a[1]))
+    .map(([w, v]) => ({day: ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][w], avg: Math.round(v.reduce((a, e) => a + e[5], 0) / v.length)}));
+
+  const champOf = new Map((d.champs || []).map(x => [x.event_id, x]));
+  const scs = events.filter(e => e[3] === "sc" && e[5] > 0);
+  const wins = {};
+  for(const e of scs){ const x = champOf.get(e[0]); if(x) wins[x.uid] = (wins[x.uid] || 0) + 1; }
+  const seasons = st ? st.seasons : [];
+  const evLink = (id, label) => html`<a href=${"/compete?e=" + id}>${label}</a>`;
+
+  const card = (v) => {
+    const n = storeNums(st, v.key), s = storeStanding(n, v.key);
+    return html`<section key=${v.key} class="elo-sp-card">
+      <h3>${v.label}</h3>
+      <span class=${"elo-tier elo-tier--" + s.key}>${s.label}</span>
+      ${["events", "fans", "tickets"].map(k => html`<div key=${k} class="elo-sp-bar"><span>${k[0].toUpperCase() + k.slice(1)}</span>
+        <span><b>${num(n[k])}</b> / ${num(s.bar[k])}</span>
+        <i class=${n[k] >= s.bar[k] ? "met" : ""}><i style=${{width: Math.min(100, 100 * n[k] / s.bar[k]) + "%"}}></i></i></div>`)}
+      <div class="elo-sp-bar"><span>Prerelease</span><span><b>${v.key === "pro" ? (n.pre ? "Yes" : "None found") : n.pre + " of 4"}</b></span></div>
+      <p>${s.gaps.length ? html`${v.key === "pro" ? "Needed" : "Needs"} <b>${s.gaps.join(", ")}</b> ${s.goal}.` : v.key === "pro" ? "Clears every bar of the offer." : "Clears the events, fans and tickets bars."}
+        ${n.reg > 0 ? ` ${num(n.reg)} of these tickets are sign-ups, from events with no results entered.` : ""}</p>
+    </section>`;
+  };
+
+  const shownPast = events.filter(e => (canceled || e[6] !== "canceled") && (!setName || e[7] === setName));
+  const nCanceled = events.filter(e => e[6] === "canceled").length;
+
+  return html`<div class="elo-sp">
+    ${back}
+    <h2 class="elo-store-title">${name}</h2>
+    <p class="elo-sp-where">${address || place}${address && place && !address.toLowerCase().includes(((st || first).city || "\u0000").toLowerCase()) ? html`<br/>${place}` : ""}</p>
+    <p class="elo-sp-links">
+      ${address && html`<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(name + ", " + address)} target="_blank" rel="noopener">Map</a>`}
+      ${site && html`<a href=${site} target="_blank" rel="noopener nofollow">Website</a>`}
+      ${canViewStore && tracked && html`<${EloLink} to=${{tab: "store", store: name}} onClick=${() => onStoreClick && onStoreClick(name)}>Scouting report</${EloLink}>`}
+    </p>
+
+    ${st ? html`<div class="elo-sp-cards">${storeViewsNow().map(card)}</div>`
+      : html`<p class="elo-ss-note">No finished events yet, so there is no status to show.</p>`}
+    ${st && html`<p class="elo-ss-note">Both tiers also ask for a prerelease for each set.${[st.l4_pre, st.c4_pre].some(x => x < 4) ? " * We found fewer than four, and can't tell which sets the store was offered." : ""} An estimate from public Ravensburger Play data, updated ${new Date(st.updated_at).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}. The report in the store's own Play Hub is the final word.</p>`}
+
+    <h3 class="elo-sp-h">Upcoming events</h3>
+    ${week.length > 0 && html`<p class="elo-sp-week">Usually plays ${week.slice(0, 3).map((w, i) => html`<span key=${w.day}>${i ? ", " : ""}<b>${w.day}</b> (about ${w.avg} players)</span>`)}.</p>`}
+    ${d.next === null ? html`<div class="elo-empty">Couldn't load upcoming events. Try again in a minute.</div>`
+      : !next.length ? html`<div class="elo-empty">Nothing listed on Ravensburger Play right now.</div>`
+      : html`<ul class="elo-sp-list">${next.slice(0, nextN).map(e => { const cost = fmtSCCost(e.cost_cents, e.currency), url = safeHttpUrl(e.url); return html`<li key=${e.event_id}>
+          <span class="elo-sp-when">${when(e)}</span>
+          <span class="elo-sp-what">${url ? html`<a href=${url} target="_blank" rel="noopener">${e.name}</a>` : e.name}
+            <small>${[e.gameplay_format, cost, scSignupLabel(e)].filter(Boolean).join(" · ")}</small></span>
+          ${STORE_KINDS[e.kind] ? html`<span class="elo-tier elo-tier--standard">${e.is_lq ? "Local Qualifier" : STORE_KINDS[e.kind]}</span>` : ""}
+        </li>`; })}</ul>
+        ${next.length > nextN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setNextN(nextN + 20)}>Show more (${num(next.length - nextN)} left)</button>` : ""}`}
+
+    <h3 class="elo-sp-h">Set Championship winners</h3>
+    ${!scs.length ? html`<div class="elo-empty">No Set Championships found here yet.</div>` : html`
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Winner</th><th>Set</th><th>Date</th><th class="num">Players</th></tr></thead>
+      <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
+        <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner entered"}</span>` : html`
+          ${x.profile ? html`<a class="elo-sp-who" href=${"/compete?player=" + x.uid}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
+          <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}</small>`}</td>
+        <td>${e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
+    </table></div>`}
+
+    ${seasons.length > 0 && html`<h3 class="elo-sp-h">Set by set</h3>
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Set</th><th class="num">Events</th><th class="num">Fans</th><th class="num">Tickets</th><th>Prerelease</th></tr></thead>
+      <tbody>${seasons.map(p => html`<tr key=${p[0]}><td>${p[0]}</td><td class="num">${num(p[1])}</td><td class="num">${num(p[2])}</td><td class="num">${num(p[3])}</td><td>${p[4] ? "Yes" : "No"}</td></tr>`)}</tbody>
+    </table></div>`}
+
+    <h3 class="elo-sp-h">Past events</h3>
+    <div class="elo-ss-filters">
+      <select aria-label="Set" value=${setName} onChange=${e => { setSetName(e.target.value); setPastN(STORE_PAST_PAGE); }}>
+        <option value="">All sets</option>${seasons.map(p => html`<option key=${p[0]} value=${p[0]}>${p[0]}</option>`)}
+      </select>
+      ${nCanceled > 0 && html`<button class=${"elo-chip" + (canceled ? " active" : "")} aria-pressed=${canceled} onClick=${() => setCanceled(!canceled)}>Show canceled (${nCanceled})</button>`}
+    </div>
+    ${!setName && pending.length > 0 && html`<p class="elo-sp-week">Since the last update, not counted yet: ${pending.slice(0, 5).map((e, i) => html`<span key=${e.event_id}>${i ? ", " : ""}${evLink(e.event_id, e.name)}</span>`)}${pending.length > 5 ? ` and ${pending.length - 5} more` : ""}.</p>`}
+    ${!shownPast.length ? html`<div class="elo-empty">No past events.</div>` : html`
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Event</th><th>Date</th><th class="num">Players</th></tr></thead>
+      <tbody>${shownPast.slice(0, pastN).map((e, i) => html`<tr key=${i} class=${e[6] === "canceled" ? "off" : ""}>
+        <td>${e[0] ? evLink(e[0], e[2] || "Event") : html`<span class="muted">Unlisted event</span>`}
+          <small>${[STORE_KINDS[e[3]], e[4], STORE_NOTES[e[6]]].filter(Boolean).join(" · ")}</small></td>
+        <td>${storeDay(e[1])}</td><td class="num">${num(e[5])}</td></tr>`)}</tbody>
+    </table></div>
+    ${shownPast.length > pastN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setPastN(pastN + 50)}>Show more (${num(shownPast.length - pastN)} left)</button>` : ""}`}
+    <p class="elo-ss-note"><b>Tickets</b> are one per player per event. <b>Fans</b> are different people. An unlisted event counts, but we don't show its name: the store chose to hide it.</p>
   </div>`;
 }
 
@@ -36366,6 +36499,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
   const [playerId, setPlayerId] = useState(null);
   const [eventId, setEventId] = useState(null);
   const [storeKey, setStoreKey] = useState(null);
+  const [sid, setSid] = useState(null);                 // Store Status: the store whose page is open
   // Credential for the store scouting report (admins + elo_report_viewers).
   const [canViewStore, setCanViewStore] = useState(false);
   // Separate, narrower credential: the scouting team (migration 143).
@@ -36427,7 +36561,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
     if(Number.isFinite(pid)){ setPlayerId(pid); setEventId(null); setTab("player"); return; }
     if(Number.isFinite(eid)){ setEventId(eid); setPlayerId(null); setTab("event"); return; }
     if(sub === "tournaments"){ setTab("tournaments"); setPlayerId(null); setEventId(null); return; }
-    if(sub === "stores"){ setTab("stores"); setPlayerId(null); setEventId(null); return; }
+    if(sub === "stores"){ setTab("stores"); setSid(parseInt(sp.get("sid"), 10) || null); setPlayerId(null); setEventId(null); return; }
     if(sub === "upcoming"){ setTab("upcoming"); setPlayerId(null); setEventId(null); return; }
     if(sub === "scout"){ setTab("scout"); setPlayerId(null); setEventId(null); return; }
     setTab("leaderboard"); setPlayerId(null); setEventId(null);
@@ -36472,7 +36606,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
       else if(tab === "player" && playerId != null) url.searchParams.set("p", String(playerId));
       else if(tab === "event" && eventId != null) url.searchParams.set("e", String(eventId));
       else if(tab === "tournaments") url.searchParams.set("sub", "tournaments");
-      else if(tab === "stores") url.searchParams.set("sub", "stores");
+      else if(tab === "stores"){ url.searchParams.set("sub", "stores"); if(sid) url.searchParams.set("sid", String(sid)); }
       else if(tab === "upcoming") url.searchParams.set("sub", "upcoming");
       else if(tab === "scout") url.searchParams.set("sub", "scout");
       if(url.toString() !== window.location.href){
@@ -36485,7 +36619,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
         setEloDepth(d);
       }
     } catch{}
-  }, [tab, playerId, eventId, storeKey]);
+  }, [tab, playerId, eventId, storeKey, sid]);
 
   // The tab row is one horizontal scroller (see .elo-innertabs) — keep whichever
   // tab is active on screen, or landing on ?sub=scout shows a row that starts at
@@ -36545,7 +36679,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
       <nav class="elo-innertabs" ref=${tabsRef}>
         <button class=${tab==="leaderboard"||tab==="player"?"active":""} onClick=${backToLeaderboard}>Leaderboard</button>
         <button class=${tab==="tournaments"||tab==="event"?"active":""} onClick=${()=>{setTab("tournaments"); setEventId(null); setPlayerId(null);}}>Tournament Results</button>
-        <button class=${tab==="stores"?"active":""} onClick=${()=>{setTab("stores"); setEventId(null); setPlayerId(null);}}>Store Status</button>
+        <button class=${tab==="stores"?"active":""} onClick=${()=>{setTab("stores"); setSid(null); setEventId(null); setPlayerId(null);}}>Store Status</button>
         <button class=${tab==="upcoming"?"active":""} onClick=${()=>{setTab("upcoming"); setEventId(null); setPlayerId(null);}}>Upcoming SCs</button>
         ${canScout && html`<button class=${"elo-tab-scout"+(tab==="scout"?" active":"")} onClick=${()=>{setTab("scout"); setEventId(null); setPlayerId(null);}}>Scout</button>`}
       </nav>
@@ -36553,7 +36687,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
 
     ${tab==="leaderboard" && html`<${EloLeaderboard} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}
     ${tab==="tournaments" && html`<${EloTournaments} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick}/>`}
-    ${tab==="stores" && html`<${EloStores} canViewStore=${canViewStore} onStoreClick=${onStoreClick}/>`}
+    ${tab==="stores" && html`<${EloStores} sid=${sid} openStore=${setSid} onBack=${goBack(() => setSid(null))} canViewStore=${canViewStore} onStoreClick=${onStoreClick}/>`}
     ${tab==="upcoming" && html`<${EloUpcomingSCs} canViewStore=${canViewStore} canScout=${canScout} onStoreClick=${onStoreClick} onPlayerClick=${onPlayerClick} onScoutEvent=${onScoutEvent}/>`}
     ${tab==="scout" && canScout && html`<${EloRosterScout} onPlayerClick=${onPlayerClick} onOpenScout=${onScoutEvent} isEloAdmin=${isEloAdmin}/>`}
     ${tab==="player" && html`<${EloPlayerProfile} playerId=${playerId} onBack=${goBack(backToLeaderboard)} backLabel=${backLabel} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}

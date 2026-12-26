@@ -5,6 +5,7 @@
 // Person-level data: reads only, never writes, never returns account_name.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CIRCUIT } from "./profile_stats.mjs";
 import { categoryOf, seasonOf, finishScore, seasonElo } from "./circuit.mjs";
 import { inviteQuery, buildQualified } from "./qualify.mjs";
@@ -47,6 +48,15 @@ function loadElo() {
   } finally { db.close(); }
   return m;
 }
+// Final places of events whose top cut never reached the Play Hub (scripts/link_elorcana_elo.py).
+function finals() {
+  const p = join(dirname(dbPath()), "final_places.json");
+  return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
+}
+export function finalOf(id) {
+  const f = finals()[id];
+  return f ? { source: f.source, cut: f.cut, places: Object.entries(f.places).map(([u, r]) => [Number(u), ...r]).sort((a, b) => a[1] - b[1]) } : null;
+}
 export const dbAvailable = () => existsSync(dbPath());
 
 let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), handles: [[lower, uid]] }
@@ -54,7 +64,7 @@ let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), h
 function load() {
   const path = dbPath();
   if (cache && cache.path === path) return cache;
-  const pairs = loadPairs(), elo = loadElo();
+  const pairs = loadPairs(), elo = loadElo(), fixes = finals();
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const ids = RULES.test_store_ids.map(Number).join(",");
@@ -75,7 +85,9 @@ function load() {
       const ev = { id: e.id, date: String(e.start).slice(0, 10), name: e.name || "(unnamed event)", store: e.store, city: e.city,
                    state: e.state, country: e.country, players, tier };
       events.set(e.id, ev);
+      const fix = fixes[e.id] ? fixes[e.id].places : {};
       for (const r of rs) {
+        if (fix[r.user_id]) [r.place, r.w, r.l, r.d] = fix[r.user_id];
         const row = { ev, handle: r.handle || null, w: r.w || 0, l: r.l || 0, d: r.d || 0, place: r.place || null, pair: pairs.get(e.id + ":" + r.user_id) || null,
                       elo: elo.get(e.id + ":" + r.user_id) || null };
         let list = byUid.get(r.user_id);

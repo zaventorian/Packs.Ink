@@ -115,6 +115,15 @@ for (const path of ["compete", "live"]) {
 r = await get("https://packs.ink/compete?player=24587", { "User-Agent": "Mozilla/5.0 Chrome" });
 check("compete: a person gets the shell, no database call", r.status === 200 && r.meta === null && calls.length === 0, r);
 
+DB.push([/^rph_store_stats\?.*store_id=eq\.77&/, [{ store_name: "Pastimes", city: "Niles", state: "IL", country: "US", l4_events: 210, l4_fans: 1, l4_tickets: 2100 }]]);
+r = await get("https://packs.ink/elo?sub=stores&sid=77");
+check("store page: name, place, numbers, url", r.meta[T] === "Pastimes - Lorcana Store Status | Packs.Ink" && /^Niles, IL, US\. .*210 events, 1 fan, 2,100 tickets/.test(r.meta[D]) && r.meta[U] === "https://packs.ink/elo?sub=stores&sid=77", r.meta);
+r = await get("https://packs.ink/elo?sub=stores");
+check("store list: its own title, no database call", r.meta[T] === "Lorcana Store Status | Packs.Ink" && calls.length === 0, r.meta);
+r = await get("https://packs.ink/elo?sub=stores&sid=7;x");
+check("malformed store id never reaches the database", r.meta === null && calls.length === 0, calls);
+check("an unknown store, and the rest of /elo, are the plain shell", (await get("https://packs.ink/elo?sub=stores&sid=5")).meta === null && (await get("https://packs.ink/elo")).meta === null);
+
 mode = "down";
 for (const [what, url] of [["deck", `https://packs.ink/decks?deck=${DECK}`], ["tournament", `https://packs.ink/decks?tourney=${TOUR}`], ["calendar", `https://packs.ink/calendar?ce=${CAL}`], ["short code", "https://packs.ink/?d=abcdef234567"]]) {
   r = await get(url);

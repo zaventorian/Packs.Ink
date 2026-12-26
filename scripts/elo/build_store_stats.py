@@ -1,11 +1,13 @@
-"""Roll every Ravensburger Play store up into public.rph_store_stats (supabase/227).
+"""Roll every Ravensburger Play store up into public.rph_store_stats (supabase/227), and what its own
+page shows into rph_store_pages / rph_store_champs (supabase/228).
 
     python scripts/elo/build_store_stats.py            # dry run: totals and a sample, writes nothing
     python scripts/elo/build_store_stats.py --commit   # upsert, then drop stores no longer in the set
     python scripts/elo/build_store_stats.py --json out.json
 
 Source: the local RPH archive (Duels/meta/rph_db/rph.sqlite, override with --db or $RPH_DB).
-It holds who played where, so it stays on this machine; only per-store totals leave it.
+It holds who played where, so it stays on this machine. Per-store totals and event sizes leave it, and
+one name per Set Championship: the winner's public display name.
 It also holds UNLISTED events (rph_db.py sweep), which no RPH list or store feed returns.
 
 The counting rules are the Store Status tab's own:
@@ -44,10 +46,25 @@ PRE_LEAD_DAYS = 10                                    # a prerelease runs this l
 PRE_TITLE = re.compile(r"\bpre[\s\-.]?rel|\bavant[\s\-]*premi|\bpr[eé][\s\-]?lan[cç]amento|\bpresentaci[oó]n"
                        r"|\bvorab|\bprelancio|\banteprima|プレリ|先行", re.I)
 PRE_TITLE_DAYS = 28                                   # a title only counts this soon after a release
+# A Set Championship by its title, in the languages shops use. RPH's template says it outright, but the
+# archive doesn't hold it. Against lorcana_events.kind on 2026-12-26: 3,291 of 3,329 caught, 10 extra;
+# the English words alone caught 2,987.
+SC_SAID = re.compile(r"\bset\s*[-#]?\s*\d*\s*champ|champion?nat\s+(de\s+)?set|tournoi\s+de\s+set|set\s*-?\s*meisterschaft"
+                     r"|\b(store|shop)\s*champ|champ\w*\s+(store|shop)\b|campeonato\s+de(l)?\s+(set|tienda)"
+                     r"|campionato\s+(di|del)\s+(set|negozio)|店家冠軍|店舗選手権", re.I)
+SC_WORD = re.compile(r"\bchampionship|\bchampion?nat|meisterschaft|campeonato|campionato|mistrzostwa", re.I)
+SC_SET = re.compile(r"first chapter|floodborn|inklands|ursula|shimmering|azurite|archazia|jafar|fabled|fabuleux|whispers|lueurs"
+                    r"|winterspell|givresort|wilds|contrées inconnues|vine|hyp[eé]ria|\b(set|chapitre|chapter|kapitel)\s*#?\s*\d+", re.I)
+SC_NOT = re.compile(r"\bworlds?\b|celebration|\basia|europ|regional|national|continental|challenge|\bccq\b|\bdlc\b|practice"
+                    r"|prep\b|prépa|preparation|vorbereit|testing|entra[iî]n|training|訓練|\bpre[\s-]*set|\bkids?\b|weekly"
+                    r"|league night|second chance|side event|trial|road to|after ?party", re.I)
 WINDOW_SETS = 4
 TEST_STORES = {2}                                     # Ravensburger HQ
 TEST_NAME = re.compile(r"\btest(ing)? store\b", re.I)
 US_STATE = re.compile(r",\s*([A-Z]{2})\s+\d{5}")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from load_rph_profiles import tier_of  # noqa: E402  what Compete already publishes (live/profile_tier.json)
 
 
 def rest(path, method="GET", body=None, extra=None):
@@ -72,17 +89,23 @@ def mainline_sets():
     return [(r["released_at"][:10], r["name"]) for r in rows if str(r.get("code") or "").isdigit()]
 
 
+def is_set_champ(title):
+    t = title or ""
+    return bool((SC_SAID.search(t) or (SC_WORD.search(t) and SC_SET.search(t))) and not SC_NOT.search(t))
+
+
 def set_for(day, sets):
     return next((name for rel, name in sets if rel <= day), sets[-1][1])
 
 
 def rollup(con, sets, now=None):
-    """-> one dict per store with activity in any window. `sets` is newest first."""
+    """-> (totals, pages, champs): one dict per store with activity in any window, one page row for each,
+    and one row per Set Championship winner. `sets` is newest first."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     names = [n for _, n in sets]
     l4, c4 = set(names[1:1 + WINDOW_SETS]), set(names[:WINDOW_SETS])
     evs = con.execute("""SELECT id,start,display_status,event_type,store_id,store,city,state,country,
-        store_lat,store_lng,address,tz,name FROM events
+        store_lat,store_lng,address,tz,name,fmt,event_status,starting FROM events
         WHERE is_test=0 AND store_id IS NOT NULL AND start>='2025-05' AND start<=? ORDER BY start""",
                       (now.isoformat(),)).fetchall()
 
@@ -103,6 +126,11 @@ def rollup(con, sets, now=None):
                     pass
         return t.astimezone(zones[sid]).date()
 
+    first = {}
+    for eid, uid, handle, w, l, d in con.execute(
+            "SELECT event_id,user_id,handle,w,l,d FROM registrations WHERE place=1 ORDER BY event_id,user_id DESC"):
+        first[eid] = (uid, handle, w or 0, l or 0, d or 0)
+
     played, regs = collections.defaultdict(list), collections.defaultdict(list)
     for eid, uid, status, hit in con.execute("""SELECT event_id,user_id,upper(coalesce(status,'COMPLETE')),
             coalesce(place,0)>0 OR coalesce(w,0)+coalesce(l,0)+coalesce(d,0)>0 FROM registrations"""):
@@ -111,21 +139,37 @@ def rollup(con, sets, now=None):
         elif status == "COMPLETE":
             regs[eid].append(uid)
 
-    hidden = {r[0] for r in con.execute("SELECT id FROM probed WHERE status='lorcana'")}   # no list ever returned these
+    # Found by id and not plainly public (SCHEDULED). The sweep also meets public events before the list does.
+    hidden = {r[0] for r in con.execute("""SELECT p.id FROM probed p JOIN events e ON e.id=p.id
+        WHERE p.status='lorcana' AND coalesce(e.event_status,'')<>'SCHEDULED'""")}
     rel_days = [datetime.date.fromisoformat(rel) for rel, _ in sets]
 
     def titled_prerelease(title, day):
         return bool(PRE_TITLE.search(title or "")) and any(-PRE_LEAD_DAYS <= (day - r).days < PRE_TITLE_DAYS for r in rel_days)
 
     stores = {}
-    for eid, start, status, etype, sid, name, city, state, country, lat, lng, addr, _, title in evs:
-        if sid in TEST_STORES or (status == "canceled" and eid not in played) \
-                or (eid in hidden and eid not in played and eid not in regs):
+    for eid, start, status, etype, sid, name, city, state, country, lat, lng, addr, _, title, fmt, estatus, starting in evs:
+        off = status == "canceled" and eid not in played
+        if sid in TEST_STORES or (eid in hidden and eid not in played and eid not in regs):
             continue
         day = local_day(start, sid, lng)
         iso = day.isoformat()
-        s = stores.setdefault(sid, {"info": {}, "win": {}, "pre": set(), "pro_pre": False})
-        for k, v in (("store_name", name), ("city", city), ("state", state), ("country", country),
+        season = set_for(iso, sets)
+        sc = is_set_champ(title)
+        pre = etype == "PRERELEASE" or titled_prerelease(title, day)
+        people, reg = (played[eid], 0) if eid in played else (regs.get(eid, []), len(regs.get(eid, [])))
+        s = stores.setdefault(sid, {"info": {}, "win": {}, "pre": set(), "pro_pre": False, "events": [], "champs": []})
+        # The store hid an UNLISTED event: no name or link, unless Compete publishes it anyway.
+        secret = (estatus == "UNLISTED" or (estatus is None and eid in hidden)) and not sc and not tier_of(title, starting or len(people), eid)
+        s["events"].append([None if secret else eid, iso, None if secret else (title or "").strip()[:120],
+                            "sc" if sc else "pre" if pre else "", fmt or "", 0 if off else len(people),
+                            "canceled" if off else "reg" if reg else "" if people else "empty", season])
+        if off:
+            continue
+        if sc and eid in first and eid in played:
+            uid, handle, w, l, d = first[eid]
+            s["champs"].append({"event_id": eid, "store_id": sid, "uid": uid, "handle": handle, "w": w, "l": l, "d": d})
+        for k, v in (("store_name", name), ("city", city), ("state", state), ("country", country), ("address", addr),
                      ("latitude", lat), ("longitude", lng)):
             if v not in (None, ""):
                 s["info"][k] = v                      # events are oldest first: the newest value wins
@@ -133,8 +177,6 @@ def rollup(con, sets, now=None):
             m = US_STATE.search(addr or "")
             if m:
                 s["info"]["state"] = m.group(1)
-        people, reg = (played[eid], 0) if eid in played else (regs.get(eid, []), len(regs.get(eid, [])))
-        season = set_for(iso, sets)
         wins = [("s", season)]
         if season in l4:
             wins.append("l4")
@@ -148,11 +190,12 @@ def rollup(con, sets, now=None):
             c["fans"].update(people)
             c["tickets"] += len(people)
             c["reg"] += reg
-        if etype == "PRERELEASE" or titled_prerelease(title, day):
+        if pre:
             s["pre"].add(set_for((day + datetime.timedelta(days=PRE_LEAD_DAYS)).isoformat(), sets))
             if PRO_PRE[0] <= iso < PRO_PRE[1]:
                 s["pro_pre"] = True
 
+    pages, champs = [], []
     out, empty = [], {"events": 0, "fans": (), "tickets": 0, "reg": 0}
     for sid, s in sorted(stores.items()):
         i, w = s["info"], s["win"]
@@ -166,7 +209,9 @@ def rollup(con, sets, now=None):
         row["seasons"] = [[n, w[("s", n)]["events"], len(w[("s", n)]["fans"]), w[("s", n)]["tickets"], int(n in s["pre"])]
                           for n in names if ("s", n) in w]
         out.append(row)
-    return out
+        pages.append({"store_id": sid, "address": i.get("address"), "events": s["events"][::-1]})
+        champs += s["champs"]
+    return out, pages, champs
 
 
 def summary(rows):
@@ -180,17 +225,24 @@ def summary(rows):
         print(f"  {k}: {leg} Legendary, {sum(tier(r, k, 25) for r in rows) - leg} Standard")
 
 
-def commit(rows):
+def publish(table, rows, stamp, batch):
+    count = lambda: int(rest(f"{table}?select=store_id&limit=1", extra={"Prefer": "count=exact"})[0]["Content-Range"].split("/")[1])
+    have = count()
+    for i in range(0, len(rows), batch):
+        rest(table, "POST", [{**r, "updated_at": stamp} for r in rows[i:i + batch]],
+             {"Prefer": "resolution=merge-duplicates,return=minimal"})
+    rest(f"{table}?updated_at=lt.{stamp.replace('+', '%2B')}", "DELETE", extra={"Prefer": "return=minimal"})
+    print(f"published {table}: {have} rows before, {count()} after")
+
+
+def commit(rows, pages, champs):
     have = int(rest("rph_store_stats?select=store_id&limit=1", extra={"Prefer": "count=exact"})[0]["Content-Range"].split("/")[1])
     if len(rows) < have / 2:
         raise SystemExit(f"refused: {len(rows)} stores to publish, {have} live. The archive looks truncated.")
     stamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    for i in range(0, len(rows), 500):
-        rest("rph_store_stats", "POST", [{**r, "updated_at": stamp} for r in rows[i:i + 500]],
-             {"Prefer": "resolution=merge-duplicates,return=minimal"})
-    rest(f"rph_store_stats?updated_at=lt.{stamp.replace('+', '%2B')}", "DELETE", extra={"Prefer": "return=minimal"})
-    now = rest("rph_store_stats?select=store_id&limit=1", extra={"Prefer": "count=exact"})[0]["Content-Range"].split("/")[1]
-    print(f"published: {have} stores before, {now} after")
+    publish("rph_store_stats", rows, stamp, 500)       # first: the other two reference it
+    publish("rph_store_pages", pages, stamp, 200)
+    publish("rph_store_champs", champs, stamp, 1000)
 
 
 def main():
@@ -202,12 +254,15 @@ def main():
     if not (SUPABASE_URL and SERVICE_KEY):
         raise SystemExit("SUPABASE_URL / SUPABASE_SERVICE_KEY not set (scripts/.env)")
     con = sqlite3.connect(f"file:{Path(a.db).as_posix()}?mode=ro", uri=True, timeout=60)
-    rows = rollup(con, mainline_sets())
+    rows, pages, champs = rollup(con, mainline_sets())
     summary(rows)
+    small = {e[0] for p in pages for e in p["events"] if e[3] == "sc" and e[5] < 8}
+    print(f"  pages: {sum(len(p['events']) for p in pages):,} events; {len(champs):,} Set Championship winners, "
+          f"{sum(c['event_id'] in small for c in champs)} of them at events under 8 players")
     if a.json:
-        Path(a.json).write_text(json.dumps(rows), encoding="utf-8")
+        Path(a.json).write_text(json.dumps({"rows": rows, "pages": pages, "champs": champs}, ensure_ascii=False), encoding="utf-8")
     if a.commit:
-        commit(rows)
+        commit(rows, pages, champs)
     else:
         print("dry run: nothing written (pass --commit)")
 

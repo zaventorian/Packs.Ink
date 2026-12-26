@@ -14,7 +14,7 @@
     4. node live/tools/crawl_circuit.mjs (resumes; new circuit events only)  [+ -SetChamps]
     5. scripts/link_elorcana_elo.py   6. scripts/load_rph_profiles.py (dry run; lists prune candidates)
     7. live/tools/refresh_report.py (counts vs the last run, new events, pair / Elo coverage)
-    8. scripts/elo/build_store_stats.py: every store's totals for the Store Status tab (published with -Commit)
+    8. scripts/elo/build_store_stats.py: every store's totals, events and winners for Store Status (published with -Commit)
   -Commit is OFF by default and is refused when the report carries a "!!" warning.
 #>
 param(
