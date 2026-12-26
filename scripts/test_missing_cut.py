@@ -37,5 +37,10 @@ check("cut played and places inside it: nothing to fix", missing_cut(EL, 4, RPH,
 bent = [(1, "Ann", 5, 1, 0, 3), (2, "Bo", 5, 2, 0, 6), (3, "Cyrus", 6, 1, 0, 1), (4, "Di", 3, 2, 1, 4), (5, "Ed", 3, 2, 0, 5), (6, "Flo", 0, 5, 0, 2)]
 check("cut played, finalist placed outside it: fixed", {u: r[0] for u, r in missing_cut(EL, 4, bent, link, {}, played=True)[0].items()}, {3: 1, 2: 2, 1: 3, 4: 4, 6: 5, 5: 6})
 
+# The final has no result: the Play Hub ranked Bo over Cyrus itself.
+tie = [(1, "Ann", 5, 1, 0, 3), (2, "Bo", 5, 1, 1, 1), (3, "Cyrus", 5, 1, 1, 2), (4, "Di", 3, 2, 1, 4), (5, "Ed", 3, 2, 0, 5)]
+check("a final without a winner: eLorcana's counts", {u: r[0] for u, r in missing_cut(EL, 4, tie, link, {}, True, (2, 3))[0].items()}, {3: 1, 2: 2, 1: 3, 4: 4, 5: 5})
+check("...but only when the final really is undecided", missing_cut(EL, 4, tie, link, {}, True), None)
+
 print(f"\n{fails} FAILED" if fails else "\nall passed")
 sys.exit(1 if fails else 0)

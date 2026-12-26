@@ -44,7 +44,7 @@ eq("227 lets the public read and only the service role write",
 // The store's own page (228)
 const pages = read("supabase/228_rph_store_pages.sql"), ui = src.slice(src.indexOf("function EloStores("), src.indexOf("function EloView({eloPinned"));
 const url = new Function("window", src.slice(src.indexOf("const ELO_URL_PARAMS"), src.indexOf("function EloLink(")) + "\nreturn eloUrlFor;")({ location: { href: "https://packs.ink/elo?p=9&sid=4" } });
-eq("a store's link carries its id, and the list's drops it", [url({ tab: "stores", sid: 77 }), url({ tab: "stores" })].map(u => new URL(u, "https://packs.ink").search), ["?sub=stores&sid=77", "?sub=stores"]);
+eq("a store's link carries its id, and the list's drops it", [url({ tab: "stores", sid: 77 }), url({ tab: "stores" })].map(u => new URL(u, "https://packs.ink").search), ["?v=stores&sid=77", "?v=stores"]);
 eq("winners are reached only through the one-store function", [/rph_store_champs/.test(src), /revoke all on public\.rph_store_champs from public, anon, authenticated;/.test(pages), /grant [a-z, ]+ on public\.rph_store_champs to [^;]*anon/.test(pages), /where c\.store_id = p_store_id/.test(pages)], [false, true, false, true]);
 eq("the page's website link goes through safeHttpUrl", [/safeHttpUrl\(\(d\.next/.test(ui), /href=\$\{e\.(url|store_website)\}/.test(ui)], [true, false]);
 

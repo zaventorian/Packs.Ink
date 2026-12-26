@@ -184,9 +184,9 @@ export function isUnknownSpaPath(pathname) {
   return p.split("/").length === 2; // "/x" only
 }
 
-// /elo?sub=stores -> Store Status, or one store with &sid=<store id>.
+// /compete?v=stores (and its first address, /elo?sub=stores) -> Store Status, or one store with &sid=<store id>.
 export async function storePreview(url, sbGet) {
-  const page = { title: "Lorcana Store Status | Packs.Ink", image: null, url: "https://packs.ink/elo?sub=stores",
+  const page = { title: "Lorcana Store Status | Packs.Ink", image: null, url: "https://packs.ink/compete?v=stores",
     desc: "How every Lorcana store on Ravensburger Play measures up to Legendary, worldwide." };
   const sid = url.searchParams.get("sid");
   if (sid === null) return page;

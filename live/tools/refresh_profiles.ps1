@@ -12,9 +12,10 @@
     1. back up rph.sqlite (rolling, one file)      2. rph_db.py list <Days>   3. rph_db.py fetch
        then sweep (new event ids: the only way to find UNLISTED events) and recheck (unfinished ones)
     4. node live/tools/crawl_circuit.mjs (resumes; new circuit events only)  [+ -SetChamps]
-    5. scripts/link_elorcana_elo.py   6. scripts/load_rph_profiles.py (dry run; lists prune candidates)
+    5. scripts/link_elorcana_elo.py, scripts/elo/read_cuts.py (which Set Championship top cuts were played)
+    6. scripts/load_rph_profiles.py (dry run; lists prune candidates)
     7. live/tools/refresh_report.py (counts vs the last run, new events, pair / Elo coverage)
-    8. scripts/elo/read_cuts.py (which Set Championship top cuts were played), then build_store_stats.py: every store's totals, events and winners for Store Status (published with -Commit)
+    8. scripts/elo/build_store_stats.py: every store's totals, events and winners for Store Status (published with -Commit)
   -Commit is OFF by default and is refused when the report carries a "!!" warning.
 #>
 param(
@@ -72,9 +73,9 @@ if (-not $SkipRefresh) {
 $crawl = @("live/tools/crawl_circuit.mjs"); if ($SetChamps) { $crawl += @("--setchamps", "--workers", "12") }
 Step "crawl circuit" "node" $crawl | Out-Null
 Step "link eLorcana Elo" $py @("-I", "scripts/link_elorcana_elo.py") -Soft | Out-Null
+Step "Set Championship top cuts" $py @("-I", "scripts/elo/read_cuts.py") -Soft | Out-Null
 Step "loader dry run" $py @("-I", "scripts/load_rph_profiles.py") | Out-Null
 Step "report" $py @("-I", "live/tools/refresh_report.py") | Out-Null
-Step "Set Championship top cuts" $py @("-I", "scripts/elo/read_cuts.py") -Soft | Out-Null
 Step "store stats dry run" $py @("-I", "scripts/elo/build_store_stats.py") | Out-Null
 
 $warn = $script:report -split "`n" | Where-Object { $_ -match "^\s*!!" }

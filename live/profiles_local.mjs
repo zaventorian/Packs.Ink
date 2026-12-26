@@ -48,6 +48,22 @@ function loadElo() {
   } finally { db.close(); }
   return m;
 }
+// Set Championship id -> { cut, winner } from scripts/elo/read_cuts.py; truePlace mirrors true_place in load_rph_profiles.py.
+function loadCuts() {
+  const m = new Map();
+  if (!existsSync(circuitPath())) return m;
+  const db = new DatabaseSync(circuitPath(), { readOnly: true });
+  try {
+    if (db.prepare("select 1 from sqlite_master where name='cuts'").get())
+      for (const r of db.prepare("select event_id, cut, winner from cuts").all()) m.set(r.event_id, r);
+  } finally { db.close(); }
+  return m;
+}
+function truePlace(uid, place, cut, winner, wonAt) {
+  if (cut === 1) return null;
+  if (!winner || wonAt === 1) return place;
+  return uid === winner ? 1 : place && (!wonAt || place < wonAt) ? place + 1 : place;
+}
 // Final places of events whose top cut never reached the Play Hub (scripts/link_elorcana_elo.py).
 function finals() {
   const p = join(dirname(dbPath()), "final_places.json");
@@ -64,7 +80,7 @@ let cache = null; // { path, events: Map(id -> ev), byUid: Map(uid -> rows[]), h
 function load() {
   const path = dbPath();
   if (cache && cache.path === path) return cache;
-  const pairs = loadPairs(), elo = loadElo(), fixes = finals();
+  const pairs = loadPairs(), elo = loadElo(), fixes = finals(), cuts = loadCuts();
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const ids = RULES.test_store_ids.map(Number).join(",");
@@ -86,7 +102,9 @@ function load() {
                    state: e.state, country: e.country, players, tier };
       events.set(e.id, ev);
       const fix = fixes[e.id] ? fixes[e.id].places : {};
+      const c = (tier === "setchamp" && cuts.get(e.id)) || {}, wonAt = (rs.find(r => r.user_id === c.winner) || {}).place;
       for (const r of rs) {
+        r.place = truePlace(r.user_id, r.place, c.cut, c.winner, wonAt);
         if (fix[r.user_id]) [r.place, r.w, r.l, r.d] = fix[r.user_id];
         const row = { ev, handle: r.handle || null, w: r.w || 0, l: r.l || 0, d: r.d || 0, place: r.place || null, pair: pairs.get(e.id + ":" + r.user_id) || null,
                       elo: elo.get(e.id + ":" + r.user_id) || null };

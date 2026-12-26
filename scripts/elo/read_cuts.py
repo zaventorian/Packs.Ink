@@ -57,8 +57,8 @@ def judge(rounds):
     players = sorted({p for r in rounds for m in r for p in m[:2] if p})
     if not players:
         return 1, None, []
-    final = [m for m in rounds[-1] if m[0] and m[1]]     # one seated match = the final; more is an earlier round
-    return 2, final[0][2] if len(final) == 1 else None, players
+    last = [m for m in rounds[-1] if m[0] or m[1]]       # one match alone = the final; a second one, or a bye, = a semifinal
+    return 2, last[0][2] if len(last) == 1 and last[0][0] and last[0][1] else None, players
 
 
 def read(eid, kept):

@@ -101,6 +101,7 @@ check("no decided final: 1st place stands if they made the cut", (W(7, (2, None,
 import read_cuts as rc  # noqa: E402
 check("one decided match in the last cut round is the final", rc.judge([[(1, 4, 1), (2, 3, 3)], [(1, 3, 3)]]), (2, 3, [1, 2, 3, 4]))
 check("a last round of two matches is a semifinal, not a final", rc.judge([[(1, 4, 1), (2, 3, 3)]]), (2, None, [1, 2, 3, 4]))
+check("one match beside a bye is a semifinal too", rc.judge([[(1, None, None), (2, 3, 3)]]), (2, None, [1, 2, 3]))
 check("cut rounds without players were never entered", (rc.judge([[], []]), rc.judge([])), ((1, None, []), (1, None, [])))
 M = {"status": "COMPLETE", "winning_player": 5, "player_match_relationships": [{"player_order": 2, "player": {"id": 5}}, {"player_order": 1, "player": {"id": 4}}]}
 check("a match reads in seat order, and an unfinished one has no winner", (rc.seats(M), rc.seats({**M, "status": "IN_PROGRESS"})), ((4, 5, 5), (4, 5, None)))

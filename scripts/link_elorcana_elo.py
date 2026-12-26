@@ -91,11 +91,14 @@ def swiss_record(p, cut):
     return p["w"] - won, p["l"] - (r > 1), p["d"]
 
 
-def missing_cut(el, cut, regs, linked, who, played=False):
+def missing_cut(el, cut, regs, linked, who, played=False, tied=()):
     """Final places for an event whose Play Hub places leave the top cut out.
 
     played = the Play Hub has the cut's matches; then only its places can be wrong (Stockholm Open 3: an
     empty "Grand finals" phase put the finalist 21st), and its records already include the cut.
+
+    tied = the finalists' uids when the Play Hub has no winner for the final (GenCon 2026: opened and closed
+    in the same second). It ranks the two itself, so eLorcana's winner counts.
 
     el = eLorcana players, regs = [(uid, handle, w, l, d, place)], linked / who = elo id -> uid, here / anywhere.
     -> None when the Play Hub already has the winner, else ({uid: [place, w, l, d, elo id]}, [names not matched]).
@@ -104,9 +107,11 @@ def missing_cut(el, cut, regs, linked, who, played=False):
     first = next(((u, h) for u, h, *_, place in regs if place == 1), None)
     if not top or not first:
         return None
+    won = []
     if played:
         at = {r[0]: r[5] or 0 for r in regs}
-        if not any(at.get(linked.get(p["id"]), 0) > cut for p in top):
+        won = [u for u, h, *_ in regs if u in tied and core(h) == core(top[0]["u"])]
+        if not any(at.get(linked.get(p["id"]), 0) > cut for p in top) and (not won or won[0] == first[0]):
             return None
     elif linked.get(top[0]["id"]) == first[0] or core(top[0]["u"]) == core(first[1]):
         return None
@@ -118,6 +123,8 @@ def missing_cut(el, cut, regs, linked, who, played=False):
                or [u for u, _ in same if u == who.get(p["id"])]
                or [u for u, h in same if len(c) >= 3 and len(core(h)) >= 3 and (c in core(h) or core(h) in c)]
                or [u for u, h, *_ in regs if squash(h) and squash(h) == squash(p["u"]) and u not in out])   # one result counted differently
+        if won and p is top[0]:
+            hit = won
         if len(hit) == 1:
             out[hit[0]] = [p["r"], p["w"], p["l"], p["d"], p["id"]]
         else:
@@ -221,18 +228,22 @@ def main():
     fixed = {}
     side = sqlite3.connect(str(root / "rph_circuit.sqlite"))
     last_round = dict(side.execute("select event_id, max(g) from matches group by 1"))
+    ends = defaultdict(list)
+    for eid, a, b, res in side.execute("select event_id, a, b, res from matches m where g=(select max(g) from matches where event_id=m.event_id)"):
+        ends[eid].append((a, b, res))
     side.close()
     for code, eid in mapped.items():
         cut = data[code]["meta"].get("topCut")
         if not cut:
             continue
         played = (last_round.get(eid) or 0) > (data[code]["meta"].get("nbSwissRounds") or 0)
+        tied = ends[eid][0][:2] if played and len(ends[eid]) == 1 and ends[eid][0][2] not in ("a", "b") else ()
         rs = con.execute("select user_id, handle, w, l, d, place from registrations where event_id=? and user_id is not null", (eid,)).fetchall()
-        got = missing_cut(data[code]["players"], cut, rs, {pid: u for (e, pid), u in links.items() if e == eid}, who, played)
+        got = missing_cut(data[code]["players"], cut, rs, {pid: u for (e, pid), u in links.items() if e == eid}, who, played, tied)
         if not got:
             continue
         rows, lost = got
-        print(f"  {'top cut misplaced' if played else 'no top cut'} on the Play Hub: {code} -> RPH {eid}, Top {cut}, {cut - len(lost)} matched" + (f"; NOT USED, unmatched: {lost}" if lost else ""))
+        print(f"  {'no winner for the final' if tied else 'top cut misplaced' if played else 'no top cut'} on the Play Hub: {code} -> RPH {eid}, Top {cut}, {cut - len(lost)} matched" + (f"; NOT USED, unmatched: {lost}" if lost else ""))
         if lost:
             continue
         links = {k: u for k, u in links.items() if k[0] != eid or u not in rows or rows[u][4] in (None, k[1])}

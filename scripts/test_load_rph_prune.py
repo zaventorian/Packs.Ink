@@ -107,5 +107,12 @@ c2.commit(); c2.close()
 got = sorted((m["round"], m["a"], m["b"], m["res"]) for m in M.collect_matches(cdb, {1}))
 ok("collect_matches: agreeing duplicates once, conflicting dropped, unselected skipped", got, [(1, 10, 20, "d"), (3, 10, 40, "a")])
 
+# true_place: Set Championship places against the event's own top cut.
+T = lambda cut, winner, places: {u: M.true_place(u, p, cut, winner, places.get(winner)) for u, p in places.items()}
+P = {1: 1, 2: 2, 3: 3, 4: 4}
+ok("true_place: no cut, or the final agrees: untouched", (T(0, None, P), T(2, 1, P), T(2, None, P)), (P, P, P))
+ok("true_place: the final's winner moves up, those above move down", T(2, 3, P), {1: 2, 2: 3, 3: 1, 4: 4})
+ok("true_place: a cut never entered leaves no places", T(1, None, P), {1: None, 2: None, 3: None, 4: None})
+
 print("FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

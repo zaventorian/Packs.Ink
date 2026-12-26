@@ -362,7 +362,9 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   event page asks `/live-api/final/<id>` only when a finished cut has no matches, credits eLorcana,
   and without an answer says "Standings after the Swiss" and names no winner. Stockholm Open 3 is
   the other kind: the bracket is there but an empty last phase scrambled the places, so
-  `settlePlaces` (engine) goes by the bracket. Guards: `scripts/test_missing_cut.py`,
+  `settlePlaces` (engine) goes by the bracket. The GenCon 2026 CCQ is a third: its final was opened and closed in the
+  same second with no result, so the Play Hub ranked the finalists itself and put TCGPenguin over
+  Elrathion, who eLorcana has winning 9-1. Such a final takes eLorcana's places, else says so (`finalOpen`). Guards: `scripts/test_missing_cut.py`,
   `test_live_engine.mjs`, `test_live_worker.mjs`.
 - **eLorcana Elo (12/21, Zaven's OK, credited)**: `python -I scripts/link_elorcana_elo.py`
   pulls every RPH-sourced eLorcana event (Elo before/after per player), maps it to its RPH

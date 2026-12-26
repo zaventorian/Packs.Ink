@@ -270,6 +270,7 @@ async function onClick(e) {
   if (t.closest("[data-tip]") && !matchMedia("(hover: hover)").matches) { showTip(t.closest("[data-tip]")); return; }
   hideTip();
   const a = t.closest("a[href^='/compete']");
+  if (a && ST.el && ST.el.contains(a) && /[?&]v=stores/.test(a.search)) return; // the store list opens its own rows
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && !a.target) {
     e.preventDefault();
     if (a.closest(".lv-drop")) $("#lvQ").value = SQ.q = ""; // picked: the box is free for the next search
@@ -396,12 +397,12 @@ function renderBar() {
   if (!nav) return;
   const q = Q(), uid = Number(q.get("player"));
   // An event page belongs to Events, a player's page to Players, a deck's page to Decks.
-  const v = q.get("v"), at = q.get("e") ? "events" : uid ? (isMe(uid) ? "me" : "season") : { now: "now", events: "events", season: "season", qualified: "season", meta: "meta", deck: "decks", decks: "decks", compare: "decks" }[v] || "home";
+  const v = q.get("v"), at = q.get("e") ? "events" : uid ? (isMe(uid) ? "me" : "season") : { now: "now", events: "events", season: "season", qualified: "season", meta: "meta", deck: "decks", decks: "decks", compare: "decks", stores: "stores" }[v] || "home";
   const front = !q.get("e") && !(uid && !isMe(uid)) && v !== "deck" && v !== "compare" && v !== "qualified";
   const tab = (k, label, p) => `<a href="${href(p)}" ${k === at ? `class="on" aria-current="${front ? "page" : "true"}"` : ""}>${label}</a>`;
   const on = (nowEvents() || []).some(C.isBig) ? `<span class="lv-dot"></span>` : "";
-  nav.innerHTML = tab("home", "Home", {}) + tab("now", `${on}Live`, { v: "now" }) + tab("meta", "Meta", { v: "meta" }) + tab("decks", "Decks", { v: "decks" }) + tab("events", "Events", { v: "events" }) + tab("season", "Players", { v: "season" }) + (ME ? tab("me", `<span class="lv-hide-s">My page</span><span class="lv-only-s">Me</span>`, { player: ME.uid }) : "");
-  const sel = $(".on", nav); if (sel && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - (nav.clientWidth - sel.offsetWidth) / 2; // seven tabs scroll on a phone
+  nav.innerHTML = tab("home", "Home", {}) + tab("now", `${on}Live`, { v: "now" }) + tab("meta", "Meta", { v: "meta" }) + tab("decks", "Decks", { v: "decks" }) + tab("events", "Events", { v: "events" }) + tab("season", "Players", { v: "season" }) + tab("stores", "Stores", { v: "stores" }) + (ME ? tab("me", `<span class="lv-hide-s">My page</span><span class="lv-only-s">Me</span>`, { player: ME.uid }) : "");
+  const sel = $(".on", nav); if (sel && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - (nav.clientWidth - sel.offsetWidth) / 2; // eight tabs scroll on a phone
   $("#lvQ").placeholder = q.get("e") ? "Find a player here, or any player, deck or event" : "Find a player, deck or event";
 }
 function focusSearch() { const i = $("#lvQ"); if (i) { i.focus(); i.scrollIntoView({ block: "center" }); } }
@@ -565,7 +566,7 @@ export function unmount() {
   clearInterval(tickTimer); clearTimeout(searchTimer);
   stopPolling();
   if (oddsWorker) { oddsWorker.terminate(); oddsWorker = null; for (const w of oddsWaiters.values()) w({ ok: false }); oddsWaiters.clear(); }
-  dropPop(); dropPoster(); placeTimeline(true);
+  dropPop(); dropPoster(); placeTimeline(true); placeStores(true);
   if (ROOT) ROOT.innerHTML = "";
   ROOT = null;
   Object.assign(SQ, { q: "", res: null, busy: false, open: false, sel: -1, hub: null });
@@ -648,12 +649,12 @@ async function refreshEvent(first = false) {
     const before = EV.partial ? null : EV.model;
     let model = build();
     // A finished event whose cut never reached the Play Hub: Packs.Ink may hold its places.
-    if (model.cutMissing && !lost && data.final === undefined) {
+    if ((model.cutMissing || model.finalOpen) && !lost && data.final === undefined) {
       data.final = (await getJSON(`/final/${id}`).catch(() => ({}))).final;
       if (EV.id !== id) return;
       if (data.final) model = build();
     }
-    if (lost) model.cutMissing = false;                  // the cut may be in a round that didn't load
+    if (lost) model.cutMissing = model.finalOpen = false;                  // the cut may be in a round that didn't load
     EV.partial = false;
     EV.model = model;
     EV.fetched = Date.now();
@@ -786,9 +787,11 @@ function cutTargets(m) {
   return { list, def };
 }
 // The top cut has results: played on the Play Hub, or its places came from elsewhere (m.finalFrom).
-const cutOn = m => !!m.finalFrom || m.cutRounds.some(r => r.matches && r.matches.length);
-const cutSource = m => m.finalFrom ? `The Play Hub has no results for this top cut. These places are from <a href="https://elorcana.com" target="_blank" rel="noopener">${esc(m.finalFrom)}</a>.`
-  : m.cutMissing ? "The Play Hub has no results for this top cut, so these are the standings after the Swiss." : "";
+const cutOn = m => !!m.finalFrom || cutPlayed(m);
+const cutPlayed = m => m.cutRounds.some(r => r.matches && r.matches.length);
+const cutSource = m => m.finalFrom ? `The Play Hub has no result for ${cutPlayed(m) ? "the final" : "this top cut"}. These places are from <a href="https://elorcana.com" target="_blank" rel="noopener">${esc(m.finalFrom)}</a>.`
+  : m.cutMissing ? "The Play Hub has no results for this top cut, so these are the standings after the Swiss."
+  : m.finalOpen ? "The Play Hub has no winner for the final, so the order at the top is its own tiebreak." : "";
 const swissOver = m => m.swissRounds.length > 0 && m.swissRounds.every(r => r.status === "COMPLETE") && m.swissRounds.length >= m.swissPlanned;
 function currentTarget() {
   const m = EV.model; if (!m) return null;
@@ -956,14 +959,14 @@ function renderPage() {
   else if (!id) {
     stopPolling(); EV.id = null; EV.data = null; EV.model = null;
     const v = q.get("v");
-    document.title = { season: "Lorcana Player Stats & Season Standings — Packs.Ink", meta: "Lorcana Meta: Decks, Win Rates & Matchups — Packs.Ink", events: "Lorcana DLCs, CCQs & Championships — Packs.Ink",
+    if (v !== "stores") document.title = { season: "Lorcana Player Stats & Season Standings — Packs.Ink", meta: "Lorcana Meta: Decks, Win Rates & Matchups — Packs.Ink", events: "Lorcana DLCs, CCQs & Championships — Packs.Ink",
       decks: "Lorcana Decklists by Deck — Packs.Ink", compare: "Compare Lorcana Decklists — Packs.Ink", qualified: "Who Is Qualified: Lorcana Championship Invites — Packs.Ink", now: "Live Lorcana Events — Packs.Ink" }[v] || HOME_TITLE;
-    ({ season: renderSeason, meta: renderMeta, deck: renderDeck, events: renderEvents, now: renderNow, decks: renderDecks, compare: renderCompare, qualified: renderQualified }[v] || renderHub)(app, q);
+    ({ season: renderSeason, meta: renderMeta, deck: renderDeck, events: renderEvents, now: renderNow, decks: renderDecks, compare: renderCompare, qualified: renderQualified, stores: renderStores }[v] || renderHub)(app, q);
   } else if (EV.id !== id) { app.innerHTML = `<div class="lv-load">Loading event…</div>`; openEvent(id).then(() => { if (EV.id === id) startPolling(); }); }
   else if (!EV.data) app.innerHTML = EV.error ? `<div class="lv-card"><div class="lv-err">${esc(EV.error)}</div><a class="lv-b" href="${href({ v: "events" })}">Back to Events</a></div>` : `<div class="lv-load">Loading event…</div>`;
   else renderEvent(app, q);
   for (const [k, reset] of Object.entries(FILTERS)) { const el = $("#" + k); if (el) el.addEventListener("input", () => { Object.assign(STATE, reset, { [k]: el.value }); rerenderSoonFast(); }); }
-  placeTimeline();
+  placeTimeline(); placeStores();
   // On a phone the strips scroll sideways: start with the chosen one in view, and fade the edge while there is more.
   for (const s of app.querySelectorAll(".lv-head .lv-tabs,.lv-head > .lv-chips")) {
     const on = $(".on", s), cue = () => s.classList.toggle("lv-more", s.scrollWidth - s.clientWidth - s.scrollLeft > 8);
@@ -1746,6 +1749,20 @@ function placeTimeline(off) {
   const sc = TL.el.querySelector(".cal-tl-scroll");
   if (sc) sc.scrollLeft = TL.x;
 }
+// Stores: the site's own Store Status list and store pages (EloStores in Index.html), drawn into one
+// element the same way. A refresh leaves it alone, or typing in its search would lose the cursor.
+const ST = { el: null, sid: null };
+function placeStores(off) {
+  const slot = !off && $("#lvStores");
+  if (!slot) { if (ST.el) { SITE.stores(null); ST.el = null; } return; }
+  const sid = Number(Q().get("sid")) || null, isNew = !ST.el;
+  if (isNew) slot.append(ST.el = document.createElement("div"));
+  if (isNew || sid !== ST.sid) SITE.stores(ST.el, { sid: ST.sid = sid, open: id => go({ v: "stores", sid: id }), back: () => go({ v: "stores" }) });
+}
+function renderStores(app, q) {
+  if (!$("#lvStores")) app.innerHTML = `<header class="lv-head" id="lvStoresHead"><h1>Stores</h1><p class="lv-lede">How every Lorcana store on Ravensburger Play measures up to Legendary, worldwide. Pick one for its events and winners.</p></header><section class="lv-card" id="lvStores"></section>`;
+  $("#lvStoresHead").hidden = !!q.get("sid");
+}
 function renderEvents(app, q) {
   const n = (C.seasonByN(q.get("s")) || C.seasonByN(NOW_SEASON())).n, d = standingsOf(n), stops = stopsOf(n), next = nextStop(stops);
   const kinds = { all: ["All", () => true], big: ["DLCs and championships", e => e.tier !== "ccq"], ccq: ["CCQs", e => e.tier === "ccq"] };
@@ -1824,7 +1841,7 @@ function renderEvent(app, q) {
   const mine = mineList().filter(f => m.players.has(f.uid)).length;
   document.title = `${T.full} — Packs.Ink`;
   app.innerHTML = `<header class="lv-head"><div class="lv-head-r"><div><h1>${esc(T.full)}</h1>
-      <p class="lv-lede">${esc([fmtDate(String(ev.start || "").slice(0, 10)), C.placeOf(ev).text, T.stop ? "" : ev.store && ev.store.name, ev.format, players ? plural(players, "player") : ""].filter(Boolean).join(" · "))}</p>
+      <p class="lv-lede">${[esc(fmtDate(String(ev.start || "").slice(0, 10))), esc(C.placeOf(ev).text), T.stop || !ev.store ? "" : ev.store.id && ev.store.name ? `<a href="${href({ v: "stores", sid: ev.store.id })}">${esc(ev.store.name)}</a>` : esc(ev.store.name), esc(ev.format || ""), players ? plural(players, "player") : ""].filter(Boolean).join(" · ")}</p>
       <p class="lv-lede${fin ? " lv-hide-s" : ""}">${st.live ? `<span class="lv-dot"></span> ` : ""}<b>${esc(st.text)}</b>${r && r.total && !fin ? ` · ${fmtN(r.reported)} of ${fmtN(r.total)} tables reported` : ""}${fin ? "" : ` · <span class="lv-muted">updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span></span>`}${EV.data.replay ? ` <span class="lv-pill gold">replay</span>` : ""}</p>
       ${st.idle ? `<p class="lv-note">Nothing has been reported since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</p>` : ""}
       ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}</div>
@@ -2475,7 +2492,7 @@ function cutState(m) {
   const total = Math.max(br.length, Math.ceil(Math.log2(m.cutSize || 8)));
   const champ = E.champion(m), over = champ != null || finished(m.event);
   const short = left => left <= 1 ? "Final" : left === 2 ? "Semis" : left === 3 ? "Quarters" : `Top ${2 ** left}`;
-  if (m.finalFrom) return new Map(E.finalOrder(m).filter(o => o.place <= m.cutSize).map(o => {
+  if (m.finalFrom && !cutPlayed(m)) return new Map(E.finalOrder(m).filter(o => o.place <= m.cutSize).map(o => {
     const lost = o.place > 1, wins = Math.log2(m.cutSize) - Math.ceil(Math.log2(o.place));
     return [o.uid, { text: !lost ? "Champion" : o.place === 2 ? "Runner-up" : `Top ${2 ** Math.ceil(Math.log2(o.place))}`, cls: lost ? "" : "gold", out: lost, wins, losses: Number(lost), lost }];
   }));
@@ -2490,6 +2507,7 @@ function cutState(m) {
   for (const [u, d] of runs) {
     const left = total - d.wins;
     out.set(u, u === champ ? { text: "Champion", cls: "gold", out: false, ...d }
+      : m.finalFrom && left <= 1 ? { text: "Runner-up", cls: "", out: true, ...d }
       : d.lost ? { text: left <= 1 ? "Runner-up" : over ? `Top ${2 ** left}` : `Out · ${short(left)}`, cls: "", out: true, ...d }
       : { text: `In the ${short(left)}`, cls: "green", out: false, ...d });
   }

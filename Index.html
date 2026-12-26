@@ -34053,7 +34053,7 @@ const ELO_URL_PARAMS = ["p", "e", "sub", "store", "sid"];
 // Targets:
 //   {tab:"leaderboard"}                → "?…" with p/e/sub cleared
 //   {tab:"tournaments"}                → "?…&sub=tournaments"
-//   {tab:"stores", sid:123}            → "?…&sub=stores&sid=123" (one store's page; no sid = the list)
+//   {tab:"stores", sid:123}            → "/compete?v=stores&sid=123" (their home; no sid = the list)
 //   {tab:"player", playerId:123}       → "?…&p=123"
 //   {tab:"event",  eventId:456}        → "?…&e=456"
 //   {tab:"store",  store:"Foo Games"}  → "?…&store=Foo+Games"
@@ -34066,7 +34066,7 @@ function eloUrlFor(target){
   else if(target?.tab === "event" && target.eventId != null) url.searchParams.set("e", String(target.eventId));
   else if(target?.tab === "store" && target.store) url.searchParams.set("store", target.store);
   else if(target?.tab === "tournaments") url.searchParams.set("sub", "tournaments");
-  else if(target?.tab === "stores"){ url.searchParams.set("sub", "stores"); if(target.sid) url.searchParams.set("sid", String(target.sid)); }
+  else if(target?.tab === "stores") return "/compete?v=stores" + (target.sid ? "&sid=" + target.sid : "");
   return url.pathname + (url.search ? url.search : "") + url.hash;
 }
 
@@ -36220,7 +36220,7 @@ function EloStores({sid, openStore, onBack, canViewStore, onStoreClick}){
   useEffect(() => {
     const prev = document.title;
     document.title = ELO_STORES_TITLE;
-    return () => { document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
+    return () => { if(document.title === ELO_STORES_TITLE) document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
   }, []);
   useLayoutEffect(() => {
     if(sid){ window.scrollTo(0, 0); return; }
@@ -36383,7 +36383,11 @@ function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
 
   const st = d && d.st, first = d && d.next && d.next[0];
   const name = (st && st.store_name) || (first && first.store_name) || "";
-  useEffect(() => { if(name) document.title = name + " — Lorcana Store Status — Packs.Ink"; return () => { document.title = ELO_STORES_TITLE; }; }, [name]);
+  useEffect(() => {
+    if(!name) return;
+    const t = document.title = name + " — Lorcana Store Status — Packs.Ink";
+    return () => { if(document.title === t) document.title = ELO_STORES_TITLE; };   // Compete may have moved on already
+  }, [name]);
 
   const back = html`<button class="elo-back" onClick=${onBack}>← All stores</button>`;
   if(!d) return html`<div>${back}<div class="elo-loading">Loading store…</div></div>`;
@@ -36465,7 +36469,8 @@ function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
           ${x.profile ? html`<a class="elo-sp-who" href=${"/compete?player=" + x.uid}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
           <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}</small>`}</td>
         <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
-    </table></div>`}
+    </table></div>
+    <p class="elo-ss-note">When a store never enters the final, this is the Play Hub's own 1st place. When it never enters the top cut, nobody is named.</p>`}
 
     ${seasons.length > 0 && html`<h3 class="elo-sp-h">Set by set</h3>
     <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
@@ -36806,7 +36811,7 @@ function FAQView({onStartTour, onStartSiteWalk, onStartSectionTour, user}){
     <ul>
       <li><strong>Card prices</strong> — once a day, after TCGplayer publishes its daily snapshot (usually by late afternoon, U.S. Central).</li>
       <li><strong>Upcoming events</strong> near you — pulled from Ravensburger Play once a day.</li>
-      <li><strong>Store Status</strong> on the Elo page covers every Lorcana store on Ravensburger Play, unlisted events included. It updates twice a week, on Mondays and Fridays. Results a store enters late are picked up, and a canceled event only counts if the store recorded results for it.</li>
+      <li><strong>Store Status</strong>, the Stores tab under Compete, covers every Lorcana store on Ravensburger Play, unlisted events included. It updates twice a week, on Mondays and Fridays. Results a store enters late are picked up, and a canceled event only counts if the store recorded results for it.</li>
       <li><strong>Elo ratings</strong> — recalculated once a week, on Monday mornings (U.S. Central), with any new Set Championship results.</li>
     </ul>
 
@@ -65440,7 +65445,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
-const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev","dk","cmp"];
+const LIVE_URL_PARAMS = ["sid","e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev","dk","cmp"];
 // The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
 // the page had somewhere to go; an event with no page of its own opens the calendar's window.
 const LiveTimeline = ({onOpen}) => {
@@ -65511,6 +65516,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const [card, setCard] = useState(null);
   const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
   const [timeline, setTimeline] = useState(null);     // the season timeline on the Events tab: {host, onOpen}
+  const [stores, setStores] = useState(null);         // the Stores tab: {host, sid, open, back}
   const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
@@ -65535,6 +65541,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
       fullPoster: (deck) => setFullPoster(deck),
       timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
+      stores: (host, at) => setStores(host && {host, ...at}),
       // The counts and the 60-card list behind Decks > Tournaments > Average lists.
       averages: () => fetchArchetypeCounts(),
       averagesFrom: () => avgListsWindow().from,
@@ -65620,6 +65627,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       deck=${poster.deck} cardById=${site.cardById()} tournamentContext=${poster.deck.ctx}
       embed=${{compact: poster.compact, onCard: site.openCard}}/>`, poster.host)}
     ${timeline && ReactDOM.createPortal(html`<${LiveTimeline} onOpen=${timeline.onOpen}/>`, timeline.host)}
+    ${stores && ReactDOM.createPortal(html`<${EloStores} sid=${stores.sid} openStore=${stores.open} onBack=${stores.back}/>`, stores.host)}
     ${fullPoster && html`<${DeckPosterModal} viewOnly=${true}
       deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
       shareUrl=${fullPoster.page ? SITE_ORIGIN + "/?deck=" + fullPoster.page.id + (fullPoster.page.token ? "&token=" + encodeURIComponent(fullPoster.page.token) : "") : null}

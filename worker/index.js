@@ -360,8 +360,8 @@ export default {
       : (url.pathname === "/" || url.pathname === "/decks") && (sp.has("deck") || sp.has("d")) ? () => deckPreview(url, sbGet, sbRpc)
       : url.pathname === "/decks" && sp.has("tourney") ? () => tournamentPreview(url, sbGet)
       : url.pathname === "/calendar" && sp.has("ce") ? () => calendarPreview(url, sbGet)
+      : (url.pathname === "/compete" && sp.get("v") === "stores") || (url.pathname === "/elo" && sp.get("sub") === "stores") ? () => storePreview(url, sbGet)
       : url.pathname === "/compete" || url.pathname === "/live" ? () => competePreview(url, sbGet, sbRpc)
-      : url.pathname === "/elo" && sp.get("sub") === "stores" ? () => storePreview(url, sbGet)
       : null;
     if (otherPreview) {
       const plain = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));

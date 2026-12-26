@@ -202,6 +202,15 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   // About 200 Set Championships list the final's loser 1st and its winner 2nd.
   const swapped = buildModel({ ...fx, regs: fx.regs.map(r => (r[0] === champ || r[0] === runnerUp ? Object.assign([...r], { 7: r[0] === champ ? 2 : 1 }) : r)) });
   ok(champion(swapped) === champ && finalOrder(swapped)[0].uid === champ && swapped.players.get(runnerUp).place === 2, "the final's winner is 1st in the standings too");
+  // A final with no winner (GenCon 2026): no champion of our own, until places arrive from elsewhere.
+  const lastCut = String(fx.event.phases.filter(ph => ph.type === "cut").flatMap(ph => ph.rounds).at(-1).id), fr = fx.rounds[lastCut];
+  const withLast = matches => ({ ...fx, rounds: { ...fx.rounds, [lastCut]: { ...fr, matches } } });
+  const tie = withLast(fr.matches.map(m => Object.assign([...m], { 7: "d" })));
+  ok(buildModel(tie).finalOpen && champion(buildModel(tie)) == null, "a final without a winner names no champion");
+  const told = buildModel({ ...tie, final: { source: "eLorcana", cut: 8, places: [runnerUp, champ, ...fo.slice(2).map(o => o.uid)].map((u, i) => [u, i + 1, 0, 0, 0]) } });
+  ok(champion(told) === runnerUp && !told.finalOpen && told.finalFrom === "eLorcana", "...and theirs when they have one");
+  const byeToo = withLast([...fr.matches, Object.assign([...fr.matches[0]], { 1: 999999, 4: null, 7: "y" })]);
+  ok(champion(buildModel(byeToo)) == null, "one match beside a bye is a semifinal, not the final");
   // Title odds: a champion takes it all; mid-semis, a semi winner has 1/2 and two players still
   // playing their semi have 1/4 each (coin flips, one win vs two still needed).
   const to = titleOdds(full);
