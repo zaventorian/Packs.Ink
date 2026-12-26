@@ -23,7 +23,9 @@ const eq = (name, got, want) => {
 const st = (view, events, fans, tickets, pre) => storeStanding({ events, fans, tickets, reg: 0, pre }, view);
 
 eq("offer: exactly on every bar with the prerelease qualifies", [st("pro", 8, 8, 80, true).label, st("pro", 8, 8, 80, true).gaps], ["Qualifies", []]);
-eq("offer: bars met without the prerelease does not", [st("pro", 9, 9, 90, false).rank, st("pro", 9, 9, 90, false).gaps], [0, ["a Hyperia City prerelease"]]);
+eq("offer: bars met without the prerelease is its own status, never Qualifies", [st("pro", 8, 8, 80, false).label, st("pro", 8, 8, 80, false).rank, st("pro", 8, 8, 80, false).gaps], ["Bars met", 1, ["a Hyperia City prerelease"]]);
+eq("offer: short of a bar is Missed even with the prerelease", st("pro", 7, 8, 80, true).label, "Missed");
+eq("tiers carry an asterisk under four prereleases", [st("l4", 50, 50, 500, 4).label, st("l4", 50, 50, 500, 3).label, st("c4", 25, 25, 250, 0).label], ["Legendary", "Legendary*", "Standard*"]);
 eq("offer: every gap is named, singular where it is one", st("pro", 7, 6, 79, false).gaps, ["1 more event", "2 more fans", "1 more ticket", "a Hyperia City prerelease"]);
 eq("Legendary at exactly 50/50/500", st("l4", 50, 50, 500, 4).key, "legendary");
 eq("one fan short is Standard, read against Legendary", [st("l4", 50, 49, 500, 4).key, st("l4", 50, 49, 500, 4).bar.events, st("l4", 50, 49, 500, 4).gaps], ["standard", 50, ["1 more fan"]]);

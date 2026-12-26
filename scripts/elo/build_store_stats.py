@@ -13,6 +13,9 @@ The counting rules are the Store Status tab's own:
     store never entered results, and its COMPLETE registrations count instead (`reg`).
   * tickets = one per person per event; fans = distinct people over the window (a union).
   * a canceled event counts only if it has results; an event counts once it has started.
+  * a hidden event nobody signed up for doesn't count: nothing shows it ran.
+  * a prerelease is RPH's PRERELEASE type, or a title that says so near a release. French and
+    Spanish shops mostly file theirs as LOCALS ("Avant-Première"), 1,300+ of them since May 2025.
   * a store is its RPH store_id, never its name.
 Dates are the store's local dates, so an Oct 31 evening event is October everywhere.
 """
@@ -38,6 +41,9 @@ DEFAULT_DB = os.environ.get("RPH_DB") or r"C:\Users\zaven\Desktop\Duels\meta\rph
 PRO_START, PRO_END = "2026-09-01", "2026-11-01"      # local dates, end exclusive
 PRO_PRE = ("2026-10-01", "2026-12-01")               # when a prerelease can only be Hyperia City's
 PRE_LEAD_DAYS = 10                                    # a prerelease runs this long before its set, at most
+PRE_TITLE = re.compile(r"\bpre[\s\-.]?rel|\bavant[\s\-]*premi|\bpr[eé][\s\-]?lan[cç]amento|\bpresentaci[oó]n"
+                       r"|\bvorab|\bprelancio|\banteprima|プレリ|先行", re.I)
+PRE_TITLE_DAYS = 28                                   # a title only counts this soon after a release
 WINDOW_SETS = 4
 TEST_STORES = {2}                                     # Ravensburger HQ
 TEST_NAME = re.compile(r"\btest(ing)? store\b", re.I)
@@ -76,7 +82,7 @@ def rollup(con, sets, now=None):
     names = [n for _, n in sets]
     l4, c4 = set(names[1:1 + WINDOW_SETS]), set(names[:WINDOW_SETS])
     evs = con.execute("""SELECT id,start,display_status,event_type,store_id,store,city,state,country,
-        store_lat,store_lng,address,tz FROM events
+        store_lat,store_lng,address,tz,name FROM events
         WHERE is_test=0 AND store_id IS NOT NULL AND start>='2025-05' AND start<=? ORDER BY start""",
                       (now.isoformat(),)).fetchall()
 
@@ -105,9 +111,16 @@ def rollup(con, sets, now=None):
         elif status == "COMPLETE":
             regs[eid].append(uid)
 
+    hidden = {r[0] for r in con.execute("SELECT id FROM probed WHERE status='lorcana'")}   # no list ever returned these
+    rel_days = [datetime.date.fromisoformat(rel) for rel, _ in sets]
+
+    def titled_prerelease(title, day):
+        return bool(PRE_TITLE.search(title or "")) and any(-PRE_LEAD_DAYS <= (day - r).days < PRE_TITLE_DAYS for r in rel_days)
+
     stores = {}
-    for eid, start, status, etype, sid, name, city, state, country, lat, lng, addr, _ in evs:
-        if sid in TEST_STORES or (status == "canceled" and eid not in played):
+    for eid, start, status, etype, sid, name, city, state, country, lat, lng, addr, _, title in evs:
+        if sid in TEST_STORES or (status == "canceled" and eid not in played) \
+                or (eid in hidden and eid not in played and eid not in regs):
             continue
         day = local_day(start, sid, lng)
         iso = day.isoformat()
@@ -135,7 +148,7 @@ def rollup(con, sets, now=None):
             c["fans"].update(people)
             c["tickets"] += len(people)
             c["reg"] += reg
-        if etype == "PRERELEASE":
+        if etype == "PRERELEASE" or titled_prerelease(title, day):
             s["pre"].add(set_for((day + datetime.timedelta(days=PRE_LEAD_DAYS)).isoformat(), sets))
             if PRO_PRE[0] <= iso < PRO_PRE[1]:
                 s["pro_pre"] = True

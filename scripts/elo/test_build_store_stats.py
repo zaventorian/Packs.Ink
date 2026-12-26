@@ -25,16 +25,18 @@ SETS = [("2026-10-16", "Hyperia City"), ("2026-07-17", "Vine"), ("2026-05-08", "
 NOW = datetime.datetime(2026, 12, 26, tzinfo=datetime.timezone.utc)
 
 
-def run(events, regs):
+def run(events, regs, hidden=()):
     con = sqlite3.connect(":memory:")
     con.execute("""CREATE TABLE events(id,start,display_status,event_type,store_id,store,city,state,country,
-        store_lat,store_lng,address,tz,is_test)""")
+        store_lat,store_lng,address,tz,is_test,name)""")
+    con.execute("CREATE TABLE probed(id,status)")
+    con.executemany("INSERT INTO probed VALUES(?,'lorcana')", [(h,) for h in hidden])
     con.execute("CREATE TABLE registrations(event_id,user_id,status,w,l,d,place)")
     for e in events:
         d = {"display_status": "complete", "event_type": "LOCALS", "store_id": 10, "store": "Shop", "city": "Town", "state": "IL",
-             "country": "US", "store_lat": 41, "store_lng": -88, "address": None, "tz": "America/Chicago", "is_test": 0, **e}
+             "country": "US", "store_lat": 41, "store_lng": -88, "address": None, "tz": "America/Chicago", "is_test": 0, "name": "Locals", **e}
         con.execute("INSERT INTO events VALUES(:id,:start,:display_status,:event_type,:store_id,:store,:city,:state,:country,"
-                    ":store_lat,:store_lng,:address,:tz,:is_test)", d)
+                    ":store_lat,:store_lng,:address,:tz,:is_test,:name)", d)
     con.executemany("INSERT INTO registrations VALUES(?,?,?,?,?,?,?)", regs)
     return {r["store_id"]: r for r in b.rollup(con, SETS, NOW)}
 
@@ -68,6 +70,14 @@ r = run([{"id": 1, "start": "2026-10-16T23:00:00+00:00", "event_type": "PRERELEA
          {"id": 2, "start": "2026-07-10T23:00:00+00:00", "event_type": "PRERELEASE"}], [])[10]
 check("a prerelease belongs to the set it is for, even before release day", (r["pro_pre"], r["l4_pre"], r["c4_pre"]), (True, 1, 2))
 check("no Hyperia prerelease from another set's", run([{"id": 1, "start": SEP}, {"id": 2, "start": "2026-07-10T23:00:00+00:00", "event_type": "PRERELEASE"}], [])[10]["pro_pre"], False)
+
+FR = {"id": 1, "start": "2026-10-17T18:00:00+00:00", "name": "Avant-Première Hyperia City"}
+check("a prerelease filed as LOCALS counts by its title", run([FR], [])[10]["pro_pre"], True)
+check("...but not long after the release", run([{**FR, "start": "2026-11-20T18:00:00+00:00"}], [])[10]["c4_pre"], 0)
+check("a release party is not a prerelease", run([{**FR, "name": "Hyperia City Release Event"}], [])[10]["pro_pre"], False)
+
+r = run([{"id": i, "start": SEP} for i in (1, 2, 3, 4)], played(1, 1) + signed(2, 2), hidden=(1, 2, 3))[10]
+check("a hidden event counts with anyone in it, not when empty; a listed one always does", r["pro_events"], 3)
 
 r = run([{"id": 1, "start": "2025-11-08T23:00:00+00:00"}, {"id": 2, "start": "2026-11-20T23:00:00+00:00"}], [])[10]
 check("last-4-finished skips the current set, last-4-current skips the oldest", (r["l4_events"], r["c4_events"]), (1, 1))

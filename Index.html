@@ -36200,14 +36200,16 @@ function storeStanding(n, view){
   const gapsTo = (bar) => ["events", "fans", "tickets"].filter(k => n[k] < bar[k])
     .map(k => { const d = bar[k] - n[k]; return d.toLocaleString() + " more " + (d === 1 ? k.slice(0, -1) : k); });
   if(view === "pro"){
-    const gaps = gapsTo(RPH_PRORATED);
+    const gaps = gapsTo(RPH_PRORATED), met = !gaps.length;
     if(!n.pre) gaps.push("a Hyperia City prerelease");
-    return {key: gaps.length ? "welcome" : "legendary", label: gaps.length ? "Missed" : "Qualifies",
-            rank: gaps.length ? 0 : 2, bar: RPH_PRORATED, gaps, goal: "to qualify"};
+    // "Bars met": we found no prerelease, but a shop can file one under another name.
+    const [key, label, rank] = !met ? ["welcome", "Missed", 0] : n.pre ? ["legendary", "Qualifies", 2] : ["standard", "Bars met", 1];
+    return {key, label, rank, bar: RPH_PRORATED, gaps, goal: "to qualify"};
   }
   const [leg, std] = RPH_TIERS;
-  if(storeClears(n, leg)) return {key: leg.key, label: leg.label, rank: 2, bar: leg, gaps: [], goal: ""};
-  if(storeClears(n, std)) return {key: std.key, label: std.label, rank: 1, bar: leg, gaps: gapsTo(leg), goal: "for Legendary"};
+  const star = n.pre < 4 ? "*" : "";      // provisional: fewer than four prereleases found
+  if(storeClears(n, leg)) return {key: leg.key, label: leg.label + star, rank: 2, bar: leg, gaps: [], goal: ""};
+  if(storeClears(n, std)) return {key: std.key, label: std.label + star, rank: 1, bar: leg, gaps: gapsTo(leg), goal: "for Legendary"};
   return {key: "welcome", label: "Below Standard", rank: 0, bar: std, gaps: gapsTo(std), goal: "for Standard"};
 }
 
@@ -36242,6 +36244,11 @@ function EloStores({canViewStore, onStoreClick}){
     sbFetchAll("elo_tracked_stores", {select: "store_id", order: "store_id.asc"}, null)
       .then(d => setTracked(new Set(d.map(t => t.store_id)))).catch(() => {});
   }, [canViewStore]);
+  useEffect(() => {
+    const prev = document.title;
+    document.title = ELO_STORES_TITLE;
+    return () => { document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
+  }, []);
   useEffect(() => { setLimit(ELO_STORES_PAGE); }, [view, search, country, state, status]);
 
   const toggle = (id) => {
@@ -36282,7 +36289,7 @@ function EloStores({canViewStore, onStoreClick}){
   if(!list) return html`<div class="elo-stores"><div class="elo-loading">Loading stores…</div></div>`;
 
   const num = (n) => (n || 0).toLocaleString();
-  const top = view === "pro" ? "qualify" : "are Legendary";
+  const top = view === "pro" ? "qualify" : "clear the Legendary bars";
   const shown = status === "" ? list : list.filter(x => x.s.rank === Number(status));
   const updated = rows.reduce((m, r) => r.updated_at > m ? r.updated_at : m, "");
   const cell = (n, k, bar) => html`<td class=${"num elo-ss-num" + (n[k] >= bar[k] ? " met" : "")}>${num(n[k])}<span class="elo-ss-of"> / ${num(bar[k])}</span></td>`;
@@ -36325,7 +36332,7 @@ function EloStores({canViewStore, onStoreClick}){
       <select aria-label="Status" value=${status} onChange=${e => setStatus(e.target.value)}>
         <option value="">Any status</option>
         <option value="2">${view === "pro" ? "Qualifies" : "Legendary"}</option>
-        ${view === "pro" ? "" : html`<option value="1">Standard</option>`}
+        <option value="1">${view === "pro" ? "Bars met" : "Standard"}</option>
         <option value="0">${view === "pro" ? "Missed" : "Below Standard"}</option>
       </select>
     </div>
@@ -36346,7 +36353,7 @@ function EloStores({canViewStore, onStoreClick}){
       </${React.Fragment}>`; })}</tbody>
     </table></div>
     ${shown.length > limit ? html`<button class="elo-chip elo-ss-more" onClick=${() => setLimit(limit + ELO_STORES_PAGE)}>Show more (${num(shown.length - limit)} left)</button>` : ""}`}
-    <p class="elo-ss-note"><b>Tickets</b> are one per player per event. <b>Fans</b> are different people. Unlisted events count; canceled ones don't, unless they have results.
+    <p class="elo-ss-note">${view === "pro" ? html`<b>Bars met</b>: events, fans and tickets are there, but we found no Hyperia City prerelease. ` : html`<b>*</b> We found prereleases for fewer than four of these sets. `}<b>Tickets</b> are one per player per event. <b>Fans</b> are different people. Unlisted events count; canceled ones don't, unless they have results.
       This is an estimate from public Ravensburger Play data${updated ? html`, last updated ${new Date(updated).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}` : ""}. The report in a store's own Play Hub is the final word.</p>
   </div>`;
 }
@@ -65551,6 +65558,7 @@ const VIEW_TITLES = {
   live:       "Lorcana Events, Players & Seasons — Packs.Ink",
   elo:        "Chicagoland Lorcana Elo — Packs.Ink",
 };
+const ELO_STORES_TITLE = "Lorcana Store Status — Packs.Ink";   // /elo?sub=stores is worldwide, not Chicagoland
 // Analytics sub-tools get their own tab titles — every ?a= URL is shareable,
 // so the tab/bookmark should say which tool it is.
 const MARKET_SUB_TITLES = {
@@ -66500,7 +66508,8 @@ function App(){
   // for crawlers/scrapers that don't run JS; this keeps the live tab honest.
   useEffect(() => {
     try {
-      document.title = _t((view === "market" && MARKET_SUB_TITLES[marketSub]) || VIEW_TITLES[view] || VIEW_TITLES.home);
+      document.title = view === "elo" && new URLSearchParams(window.location.search).get("sub") === "stores" ? ELO_STORES_TITLE
+        : _t((view === "market" && MARKET_SUB_TITLES[marketSub]) || VIEW_TITLES[view] || VIEW_TITLES.home);
       let link = document.querySelector('link[rel="canonical"]');
       if(!link){ link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
       // An Analytics tool is its own page (own title, own ?a= link), so its
