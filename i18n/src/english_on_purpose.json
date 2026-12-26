@@ -13,7 +13,7 @@
     "NewsReview.* / NEWS_REVIEW_.*": "The /news review queue and its home tile are admin-only work tools (Zaven approves the intake's stories), like the Amazon stock check. ${a|r|st .kicker/.title} are a news story's own text: the story is translated whole into news_articles.i18n and newsLocalized() picks the reader's language, so it never goes through _t()."
   },
   "components": [
-    "Elo.*", "STORE_VIEWS", "storeStanding",
+    "Elo.*", "STORE_VIEWS", "STORE_NOTES", "STORE_KINDS", "storeStanding",
     "Scout.*",
     "SeasonReview.*",
     "FAQView",

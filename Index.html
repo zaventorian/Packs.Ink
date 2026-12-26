@@ -36223,8 +36223,11 @@ function EloStores({sid, openStore, onBack, canViewStore, onStoreClick}){
     return () => { document.title = prev === ELO_STORES_TITLE ? VIEW_TITLES.elo : prev; };
   }, []);
   useLayoutEffect(() => {
-    if(!sid){ setListOn(true); if(scrollY.current) window.scrollTo(0, scrollY.current); }
-    else window.scrollTo(0, 0);
+    if(sid){ window.scrollTo(0, 0); return; }
+    setListOn(true);
+    // Next frame: on Back the browser puts its own saved position (the top) back after this.
+    const f = scrollY.current && requestAnimationFrame(() => window.scrollTo(0, scrollY.current));
+    return () => { if(f) cancelAnimationFrame(f); };
   }, [sid]);
   return html`<div class="elo-stores">
     ${listOn && html`<div hidden=${!!sid}><${EloStoreList} open=${id => { scrollY.current = window.scrollY; openStore(id); }}/></div>`}
@@ -36439,7 +36442,7 @@ function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
 
     ${st ? html`<div class="elo-sp-cards">${storeViewsNow().map(card)}</div>`
       : html`<p class="elo-ss-note">No finished events yet, so there is no status to show.</p>`}
-    ${st && html`<p class="elo-ss-note">Both tiers also ask for a prerelease for each set.${[st.l4_pre, st.c4_pre].some(x => x < 4) ? " * We found fewer than four, and can't tell which sets the store was offered." : ""} An estimate from public Ravensburger Play data, updated ${new Date(st.updated_at).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}. The report in the store's own Play Hub is the final word.</p>`}
+    ${st && html`<p class="elo-ss-note">Both tiers also ask for a prerelease for each set.${["l4", "c4"].some(v => storeStanding(storeNums(st, v), v).label.endsWith("*")) ? " * We found fewer than four, and can't tell which sets the store was offered." : ""} An estimate from public Ravensburger Play data, updated ${new Date(st.updated_at).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}. The report in the store's own Play Hub is the final word.</p>`}
 
     <h3 class="elo-sp-h">Upcoming events</h3>
     ${week.length > 0 && html`<p class="elo-sp-week">Usually plays ${week.slice(0, 3).map((w, i) => html`<span key=${w.day}>${i ? ", " : ""}<b>${w.day}</b> (about ${w.avg} players)</span>`)}.</p>`}
