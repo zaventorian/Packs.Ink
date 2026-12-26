@@ -211,6 +211,9 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(champion(told) === runnerUp && !told.finalOpen && told.finalFrom === "eLorcana", "...and theirs when they have one");
   const byeToo = withLast([...fr.matches, Object.assign([...fr.matches[0]], { 1: 999999, 4: null, 7: "y" })]);
   ok(champion(buildModel(byeToo)) == null, "one match beside a bye is a semifinal, not the final");
+  const again = withLast(fr.matches.map(m => Object.assign([...m], m[1] === champ ? { 1: fo[2].uid } : { 4: fo[2].uid })));
+  ok(champion(buildModel(again)) == null, "a last match won by someone already out of the cut is not the final");
+  ok(!buildModel({ ...tie, event: { ...tie.event, lifecycle: "EVENT_IN_PROGRESS" } }).finalOpen, "an event still running is never called unsettled");
   // Title odds: a champion takes it all; mid-semis, a semi winner has 1/2 and two players still
   // playing their semi have 1/4 each (coin flips, one win vs two still needed).
   const to = titleOdds(full);

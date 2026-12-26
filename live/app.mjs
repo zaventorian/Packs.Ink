@@ -791,7 +791,7 @@ const cutOn = m => !!m.finalFrom || cutPlayed(m);
 const cutPlayed = m => m.cutRounds.some(r => r.matches && r.matches.length);
 const cutSource = m => m.finalFrom ? `The Play Hub has no result for ${cutPlayed(m) ? "the final" : "this top cut"}. These places are from <a href="https://elorcana.com" target="_blank" rel="noopener">${esc(m.finalFrom)}</a>.`
   : m.cutMissing ? "The Play Hub has no results for this top cut, so these are the standings after the Swiss."
-  : m.finalOpen ? "The Play Hub has no winner for the final, so the order at the top is its own tiebreak." : "";
+  : m.finalOpen ? "The Play Hub's bracket doesn't show who won the final, so 1st place here isn't certain." : "";
 const swissOver = m => m.swissRounds.length > 0 && m.swissRounds.every(r => r.status === "COMPLETE") && m.swissRounds.length >= m.swissPlanned;
 function currentTarget() {
   const m = EV.model; if (!m) return null;
@@ -1756,7 +1756,8 @@ function placeStores(off) {
   const slot = !off && $("#lvStores");
   if (!slot) { if (ST.el) { SITE.stores(null); ST.el = null; } return; }
   const sid = Number(Q().get("sid")) || null, isNew = !ST.el;
-  if (isNew) slot.append(ST.el = document.createElement("div"));
+  if (isNew) ST.el = document.createElement("div");
+  if (ST.el.parentNode !== slot) slot.append(ST.el);
   if (isNew || sid !== ST.sid) SITE.stores(ST.el, { sid: ST.sid = sid, open: id => go({ v: "stores", sid: id }), back: () => go({ v: "stores" }) });
 }
 function renderStores(app, q) {
@@ -1773,7 +1774,7 @@ function renderEvents(app, q) {
     ${here && SITE && SITE.timeline ? `<section class="lv-card"><h2>Timeline<span class="lv-hs">tap an event to open it</span></h2><div id="lvTimeline"></div></section>` : ""}
     <section class="lv-card"><h2>DLCs and championships</h2><div class="lv-stops">${stops.filter(x => !(here && SITE && SITE.timeline) || x.state !== "next" || x === next).map(x => stopCard(x, next)).join("") || `<div class="lv-load">Loading…</div>`}</div></section>
     ${ahead.length ? `<section class="lv-card"><h2>CCQs coming up<span class="lv-hs"><a href="/calendar">Full calendar ›</a></span>${SITE && SITE.locate ? `<span class="lv-sp"></span><button class="lv-b ${STATE.near ? "on" : ""}" aria-pressed="${!!STATE.near}" data-act="near">${STATE.nearBusy ? "Finding you…" : STATE.near ? `Nearest ${esc(STATE.near.q)}` : "Nearest to me"}</button>` : ""}</h2><ul class="lv-list lv-cols">${ahead.slice(0, STATE.evAhead).map(aheadLi).join("")}</ul>${ahead.length > STATE.evAhead ? `<button class="lv-b" style="margin-top:10px" data-set="evAhead=200">Show all ${ahead.length}</button>` : ""}</section>` : ""}
-    <section class="lv-card"><h2>Results<span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
+    <section class="lv-card"><h2>Results<span class="lv-hs"><a href="${href({ v: "stores" })}">Browse by store ›</a></span><span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
       ${evs.length ? `<ul class="lv-list">${evs.slice(0, STATE.seasonEv).map(eventLi).join("")}</ul>${evs.length > STATE.seasonEv ? `<button class="lv-b" style="margin-top:12px" data-set="seasonEv=1000">Show all ${evs.length}</button>` : ""}` : `<div class="${d === "loading" ? "lv-load" : "lv-empty"}">${d === "loading" ? "Loading…" : "None yet."}</div>`}</section>`;
 }
 
@@ -2509,6 +2510,7 @@ function cutState(m) {
     out.set(u, u === champ ? { text: "Champion", cls: "gold", out: false, ...d }
       : m.finalFrom && left <= 1 ? { text: "Runner-up", cls: "", out: true, ...d }
       : d.lost ? { text: left <= 1 ? "Runner-up" : over ? `Top ${2 ** left}` : `Out · ${short(left)}`, cls: "", out: true, ...d }
+      : over ? { text: left <= 1 ? "Finalist" : `Top ${2 ** left}`, cls: "", out: true, ...d }
       : { text: `In the ${short(left)}`, cls: "green", out: false, ...d });
   }
   return out;

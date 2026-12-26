@@ -506,7 +506,9 @@ function finalMatch(model) {
 export function champion(model) {
   if (model.finalFrom) return (([...model.players.values()].find(p => p.place === 1)) || { uid: null }).uid;
   const mm = finalMatch(model);
-  return !mm ? null : mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
+  const won = !mm ? null : mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
+  // Someone already beaten in the cut can't have won it: that was a third-place match, or a stand-in.
+  return won != null && bracket(model).slice(0, -1).some(r => r.matches.some(m => (m.a === won && m.res === "b") || (m.b === won && m.res === "a"))) ? null : won;
 }
 
 /** How far each player got in the top cut: wins, and whether (and in which listed round) they lost. */

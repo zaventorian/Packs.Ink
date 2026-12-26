@@ -58,7 +58,10 @@ def judge(rounds):
     if not players:
         return 1, None, []
     last = [m for m in rounds[-1] if m[0] or m[1]]       # one match alone = the final; a second one, or a bye, = a semifinal
-    return 2, last[0][2] if len(last) == 1 and last[0][0] and last[0][1] else None, players
+    won = last[0][2] if len(last) == 1 and last[0][0] and last[0][1] else None
+    if any(won in m[:2] and m[2] and m[2] != won for r in rounds[:-1] for m in r):
+        won = None                                       # already out of the cut: a third-place match, or a stand-in
+    return 2, won, players
 
 
 def read(eid, kept):
