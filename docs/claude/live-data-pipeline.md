@@ -58,7 +58,8 @@ powershell -File live\tools\refresh_profiles.ps1 -Commit [-Prune]   # PUBLISH (n
 Steps (all output to `Duels\meta\rph_db\refresh_<date>.log`, timings at the end):
 backup `rph.sqlite` -> `rph_prerefresh.sqlite` (rolling) -> `rph_db.py list <Days>` -> `rph_db.py fetch`
 -> `crawl_circuit.mjs` (resumes) -> `link_elorcana_elo.py` (soft: a failure warns, since its data is
-optional) -> `load_rph_profiles.py` dry run -> `live/tools/refresh_report.py` (counts vs
+optional) -> `load_rph_profiles.py` dry run -> `live/tools/refresh_report.py` -> `scripts/elo/read_cuts.py` (soft)
+-> `scripts/elo/build_store_stats.py` dry run (the report: counts vs
 `refresh_last.json`, new events, how many circuit events have pairs / Elo, `!!` warnings).
 `-Commit` is off by default and is **refused when the report prints a `!!` line** (selection shrank by
 2%+, fewer circuit events with pairs or Elo than last time).

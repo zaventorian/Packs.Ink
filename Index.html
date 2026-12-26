@@ -36461,10 +36461,10 @@ function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
     <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
       <thead><tr><th>Winner</th><th>Set</th><th>Date</th><th class="num">Players</th></tr></thead>
       <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
-        <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner entered"}</span>` : html`
+        <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner on record"}</span>` : html`
           ${x.profile ? html`<a class="elo-sp-who" href=${"/compete?player=" + x.uid}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
           <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}</small>`}</td>
-        <td>${e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
+        <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
     </table></div>`}
 
     ${seasons.length > 0 && html`<h3 class="elo-sp-h">Set by set</h3>

@@ -93,6 +93,17 @@ check("only totals leave the machine", set(r) - {"store_id", "store_name", "city
 
 r = run([{"id": 1, "start": SEP, "event_status": "SCHEDULED"}, {"id": 2, "start": SEP, "event_status": "UNLISTED"}, {"id": 3, "start": SEP}], played(1, 1)[:0] + played(9, 1), hidden=(1, 2, 3))
 check("an empty event found by id counts only when it is public", r[10]["pro_events"], 1)
+W = b.winner_of
+check("no top cut: 1st place won", W(7, (0, None, set())), 7)
+check("a top cut nobody entered: 1st place only led the Swiss, so no winner", W(7, (1, None, set())), None)
+check("the final beats a 1st place that contradicts it", W(7, (2, 8, {7, 8})), 8)
+check("no decided final: 1st place stands if they made the cut", (W(7, (2, None, {7, 8})), W(9, (2, None, {7, 8}))), (7, None))
+import read_cuts as rc  # noqa: E402
+check("one decided match in the last cut round is the final", rc.judge([[(1, 4, 1), (2, 3, 3)], [(1, 3, 3)]]), (2, 3, [1, 2, 3, 4]))
+check("a last round of two matches is a semifinal, not a final", rc.judge([[(1, 4, 1), (2, 3, 3)]]), (2, None, [1, 2, 3, 4]))
+check("cut rounds without players were never entered", (rc.judge([[], []]), rc.judge([])), ((1, None, []), (1, None, [])))
+M = {"status": "COMPLETE", "winning_player": 5, "player_match_relationships": [{"player_order": 2, "player": {"id": 5}}, {"player_order": 1, "player": {"id": 4}}]}
+check("a match reads in seat order, and an unfinished one has no winner", (rc.seats(M), rc.seats({**M, "status": "IN_PROGRESS"})), ((4, 5, 5), (4, 5, None)))
 won = lambda e, u: [(e, u, "COMPLETE", 3, 0, 0, 1)]
 r = run([{"id": 1, "start": SEP}, {"id": 2, "start": SEP, "display_status": "canceled"}, {"id": 3, "start": SEP},
          {"id": 4, "start": SEP, "event_status": "UNLISTED", "name": "Private night"},

@@ -98,7 +98,22 @@ def set_for(day, sets):
     return next((name for rel, name in sets if rel <= day), sets[-1][1])
 
 
-def rollup(con, sets, now=None):
+def load_cuts(db):
+    """What read_cuts.py learned about each Set Championship's top cut: {event: (cut, winner, players)}."""
+    con = sqlite3.connect(f"file:{Path(db).with_name('rph_circuit.sqlite').as_posix()}?mode=ro", uri=True, timeout=60)
+    return {e: (cut, w, set(json.loads(p))) for e, cut, w, p in con.execute("SELECT event_id,cut,winner,players FROM cuts")}
+
+
+def winner_of(first, cut):
+    """The winner's user id, or None when nobody can say. RPH's 1st place is only the Swiss leader when the
+    top cut was never entered, and now and then it contradicts the final. Same rule as the event page."""
+    state, won, players = cut or (0, None, ())
+    if state == 1:
+        return None
+    return won or (first if state == 0 or first in players else None)
+
+
+def rollup(con, sets, now=None, cuts=None):
     """-> (totals, pages, champs): one dict per store with activity in any window, one page row for each,
     and one row per Set Championship winner. `sets` is newest first."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
@@ -126,10 +141,7 @@ def rollup(con, sets, now=None):
                     pass
         return t.astimezone(zones[sid]).date()
 
-    first = {}
-    for eid, uid, handle, w, l, d in con.execute(
-            "SELECT event_id,user_id,handle,w,l,d FROM registrations WHERE place=1 ORDER BY event_id,user_id DESC"):
-        first[eid] = (uid, handle, w or 0, l or 0, d or 0)
+    first = dict(con.execute("SELECT event_id,user_id FROM registrations WHERE place=1 ORDER BY event_id,user_id DESC"))
 
     played, regs = collections.defaultdict(list), collections.defaultdict(list)
     for eid, uid, status, hit in con.execute("""SELECT event_id,user_id,upper(coalesce(status,'COMPLETE')),
@@ -166,9 +178,10 @@ def rollup(con, sets, now=None):
                             "canceled" if off else "reg" if reg else "" if people else "empty", season])
         if off:
             continue
-        if sc and eid in first and eid in played:
-            uid, handle, w, l, d = first[eid]
-            s["champs"].append({"event_id": eid, "store_id": sid, "uid": uid, "handle": handle, "w": w, "l": l, "d": d})
+        uid = winner_of(first[eid], (cuts or {}).get(eid)) if sc and eid in first and eid in played else None
+        who = uid and con.execute("SELECT handle,w,l,d FROM registrations WHERE event_id=? AND user_id=?", (eid, uid)).fetchone()
+        if who:
+            s["champs"].append({"event_id": eid, "store_id": sid, "uid": uid, "handle": who[0], **dict(zip("wld", (x or 0 for x in who[1:])))})
         for k, v in (("store_name", name), ("city", city), ("state", state), ("country", country), ("address", addr),
                      ("latitude", lat), ("longitude", lng)):
             if v not in (None, ""):
@@ -254,7 +267,7 @@ def main():
     if not (SUPABASE_URL and SERVICE_KEY):
         raise SystemExit("SUPABASE_URL / SUPABASE_SERVICE_KEY not set (scripts/.env)")
     con = sqlite3.connect(f"file:{Path(a.db).as_posix()}?mode=ro", uri=True, timeout=60)
-    rows, pages, champs = rollup(con, mainline_sets())
+    rows, pages, champs = rollup(con, mainline_sets(), cuts=load_cuts(a.db))
     summary(rows)
     small = {e[0] for p in pages for e in p["events"] if e[3] == "sc" and e[5] < 8}
     print(f"  pages: {sum(len(p['events']) for p in pages):,} events; {len(champs):,} Set Championship winners, "

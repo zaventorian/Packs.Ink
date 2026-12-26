@@ -653,6 +653,7 @@ async function refreshEvent(first = false) {
       if (EV.id !== id) return;
       if (data.final) model = build();
     }
+    if (lost) model.cutMissing = false;                  // the cut may be in a round that didn't load
     EV.partial = false;
     EV.model = model;
     EV.fetched = Date.now();
