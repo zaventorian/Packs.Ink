@@ -530,7 +530,7 @@ function cutRuns(model) {
  * - No cut matches at all (DLC Singapore 2025): its places are the Swiss order. `final` (from
  *   /live-api/final) carries the real ones; without it `cutMissing` says nobody knows them.
  * - The bracket is there but the places contradict it (Stockholm Open 3: an empty last phase put the
- *   finalist 21st): the bracket decides.
+ *   finalist 21st; ~200 Set Championships list the final's loser 1st): the bracket decides.
  */
 function settlePlaces(model, final) {
   if (model.event.lifecycle !== "EVENT_FINISHED" || !model.event.phases || !model.event.phases.some(p => p.type === "cut")) return;
@@ -542,7 +542,8 @@ function settlePlaces(model, final) {
       model.finalFrom = final.source;
       model.cutSize = final.cut;
     } else model.cutMissing = true;
-  } else if ([...runs.keys()].some(u => model.players.get(u).place > runs.size)) {
+  } else if ([...runs.keys()].some(u => model.players.get(u).place > runs.size)
+      || (champion(model) != null && model.players.get(champion(model)).place !== 1)) {
     for (const p of ps) p.place = null;
     for (const o of finalOrder(model)) model.players.get(o.uid).place = o.place;
   }
@@ -563,9 +564,10 @@ export function finalOrder(model) {
   }
   const runs = cutRuns(model);
   if (!runs.size) return st.map((s, i) => ({ uid: s.uid, place: i + 1, seed: s.rank }));
+  const won = champion(model);                           // first whatever the counts say: early cut rounds can be missing
   const inCut = [...runs.keys()].sort((a, b) => {
     const x = runs.get(a), y = runs.get(b);
-    return (y.wins - x.wins) || ((x.lostAt != null) - (y.lostAt != null)) || ((seed.get(a) || 1e9) - (seed.get(b) || 1e9));
+    return ((b === won) - (a === won)) || (y.wins - x.wins) || ((x.lostAt != null) - (y.lostAt != null)) || ((seed.get(a) || 1e9) - (seed.get(b) || 1e9));
   });
   const rest = st.filter(s => !runs.has(s.uid)).map(s => s.uid);
   return [...inCut, ...rest].map((uid, i) => ({ uid, place: i + 1, seed: seed.get(uid) || null }));

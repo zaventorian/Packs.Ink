@@ -30,7 +30,9 @@ def get(url):
             with urllib.request.urlopen(req, timeout=40) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 404):
+            if e.code == 404:
+                return {}
+            if e.code in (401, 403):
                 return None
             time.sleep(15 * (n + 1) if e.code == 429 else 2 + 3 * n)
         except Exception:
@@ -79,7 +81,7 @@ def read(eid, kept):
     rounds = []
     for _, rid in cut:
         d = get(f"{API}/tournament-rounds/{rid}/matches/paginated/?page_size=100&page=1")
-        if d is None:
+        if d is None:                        # (a round RPH no longer has answers 404: nothing in it)
             return None
         rounds.append([seats(m) for m in d.get("results") or []])
     return judge(rounds)

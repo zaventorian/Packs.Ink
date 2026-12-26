@@ -199,6 +199,9 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   const real = buildModel({ ...noCut, final: { source: "eLorcana", cut: 8, places: fo.map((o, i) => [o.uid, i + 1, 0, 0, 0]) } });
   ok(!real.cutMissing && real.finalFrom === "eLorcana" && real.cutSize === 8 && champion(real) === champ, "empty cut with places from elsewhere: champion known");
   ok(JSON.stringify(finalOrder(real).map(o => o.uid)) === JSON.stringify(fo.map(o => o.uid)), "...and the final order is theirs");
+  // About 200 Set Championships list the final's loser 1st and its winner 2nd.
+  const swapped = buildModel({ ...fx, regs: fx.regs.map(r => (r[0] === champ || r[0] === runnerUp ? Object.assign([...r], { 7: r[0] === champ ? 2 : 1 }) : r)) });
+  ok(champion(swapped) === champ && finalOrder(swapped)[0].uid === champ && swapped.players.get(runnerUp).place === 2, "the final's winner is 1st in the standings too");
   // Title odds: a champion takes it all; mid-semis, a semi winner has 1/2 and two players still
   // playing their semi have 1/4 each (coin flips, one win vs two still needed).
   const to = titleOdds(full);
