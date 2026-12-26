@@ -1,0 +1,83 @@
+"""Guards the store rollup behind the Store Status tab.
+
+    python scripts/elo/test_build_store_stats.py
+
+Every rule here fails silently: a wrong total looks like a quiet or a busy shop.
+"""
+from __future__ import annotations
+import datetime, sqlite3, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_store_stats as b  # noqa: E402
+
+fails = 0
+
+
+def check(name, got, want):
+    global fails
+    fails += got != want
+    print(("  ok   " if got == want else "  FAIL ") + name + ("" if got == want else f": got {got!r}, want {want!r}"))
+
+
+SETS = [("2026-10-16", "Hyperia City"), ("2026-07-17", "Vine"), ("2026-05-08", "Wilds"), ("2026-02-13", "Winterspell"),
+        ("2025-11-07", "Whispers"), ("2025-08-29", "Fabled")]
+NOW = datetime.datetime(2026, 12, 26, tzinfo=datetime.timezone.utc)
+
+
+def run(events, regs):
+    con = sqlite3.connect(":memory:")
+    con.execute("""CREATE TABLE events(id,start,display_status,event_type,store_id,store,city,state,country,
+        store_lat,store_lng,address,tz,is_test)""")
+    con.execute("CREATE TABLE registrations(event_id,user_id,status,w,l,d,place)")
+    for e in events:
+        d = {"display_status": "complete", "event_type": "LOCALS", "store_id": 10, "store": "Shop", "city": "Town", "state": "IL",
+             "country": "US", "store_lat": 41, "store_lng": -88, "address": None, "tz": "America/Chicago", "is_test": 0, **e}
+        con.execute("INSERT INTO events VALUES(:id,:start,:display_status,:event_type,:store_id,:store,:city,:state,:country,"
+                    ":store_lat,:store_lng,:address,:tz,:is_test)", d)
+    con.executemany("INSERT INTO registrations VALUES(?,?,?,?,?,?,?)", regs)
+    return {r["store_id"]: r for r in b.rollup(con, SETS, NOW)}
+
+
+played = lambda e, *u: [(e, x, "COMPLETE", 1, 0, 0, None) for x in u]
+signed = lambda e, *u: [(e, x, "COMPLETE", 0, 0, 0, None) for x in u]
+SEP = "2026-09-10T23:00:00+00:00"
+
+r = run([{"id": 1, "start": SEP}, {"id": 2, "start": SEP}], played(1, 1, 2) + played(2, 1, 3))[10]
+check("a regular is one fan and two tickets", (r["pro_events"], r["pro_fans"], r["pro_tickets"]), (2, 3, 4))
+
+r = run([{"id": 1, "start": SEP}, {"id": 2, "start": "2026-05-20T23:00:00+00:00"}], played(1, 1) + played(2, 1))[10]
+check("fans are a union across sets, never a sum", (r["l4_fans"], r["l4_tickets"]), (1, 2))
+
+r = run([{"id": 1, "start": SEP}], played(1, 1) + signed(1, 2, 3))[10]
+check("with results, no-shows don't count", (r["pro_tickets"], r["pro_reg"]), (1, 0))
+r = run([{"id": 1, "start": SEP}], signed(1, 1, 2) + [(1, 3, "DROPPED", 0, 0, 0, None)])[10]
+check("without results, complete sign-ups count and are marked", (r["pro_tickets"], r["pro_reg"]), (2, 2))
+
+r = run([{"id": 1, "start": SEP}, {"id": 2, "start": SEP, "display_status": "canceled"},
+         {"id": 3, "start": SEP, "display_status": "canceled"}], played(1, 1) + signed(2, 2) + played(3, 3))[10]
+check("a canceled event counts only with results", (r["pro_events"], r["pro_tickets"]), (2, 2))
+
+E = [{"id": 1, "start": "2026-11-01T04:30:00+00:00"}, {"id": 2, "start": "2026-09-01T04:30:00+00:00"}]
+check("Oct 31 11:30pm in Chicago is in, Aug 31 11:30pm is out", run(E, [])[10]["pro_events"], 1)
+T = [{**e, "tz": "Asia/Tokyo", "country": "JP", "state": None} for e in E]
+check("the same instants in Tokyo: Nov 1 is out, Sept 1 is in", run(T, [])[10]["pro_events"], 1)
+check("no time zone falls back to longitude", run([{**E[0], "tz": None}], [])[10]["pro_events"], 1)
+
+r = run([{"id": 1, "start": "2026-10-16T23:00:00+00:00", "event_type": "PRERELEASE"},
+         {"id": 2, "start": "2026-07-10T23:00:00+00:00", "event_type": "PRERELEASE"}], [])[10]
+check("a prerelease belongs to the set it is for, even before release day", (r["pro_pre"], r["l4_pre"], r["c4_pre"]), (True, 1, 2))
+check("no Hyperia prerelease from another set's", run([{"id": 1, "start": SEP}, {"id": 2, "start": "2026-07-10T23:00:00+00:00", "event_type": "PRERELEASE"}], [])[10]["pro_pre"], False)
+
+r = run([{"id": 1, "start": "2025-11-08T23:00:00+00:00"}, {"id": 2, "start": "2026-11-20T23:00:00+00:00"}], [])[10]
+check("last-4-finished skips the current set, last-4-current skips the oldest", (r["l4_events"], r["c4_events"]), (1, 1))
+
+out = run([{"id": 1, "start": SEP, "store_id": 2}, {"id": 2, "start": SEP, "is_test": 1}, {"id": 3, "start": SEP, "store_id": 4, "store": "A Test Store"},
+           {"id": 4, "start": "2027-01-05T23:00:00+00:00"}, {"id": 5, "start": SEP, "store_id": 6}, {"id": 6, "start": SEP, "store_id": 7}], [])
+check("HQ, test stores, test events and future events are out; same-named branches stay apart", sorted(out), [6, 7])
+check("a missing US state is read from the address", run([{"id": 1, "start": SEP, "state": None, "address": "1 Main St, Town, OH 44101, USA"}], [])[10]["state"], "OH")
+check("only totals leave the machine", set(r) - {"store_id", "store_name", "city", "state", "country", "latitude", "longitude", "seasons"}
+      - {f"{w}_{k}" for w in ("pro", "l4", "c4") for k in ("events", "fans", "tickets", "reg", "pre")}, set())
+
+print(f"\n{fails} FAILED" if fails else "\nall passed")
+sys.exit(1 if fails else 0)
