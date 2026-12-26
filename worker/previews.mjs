@@ -139,10 +139,20 @@ const COMPETE_PAGES = {
   deck: ["Lorcana deck", "The standard list, the best finishes and every matchup."],
   events: ["DLCs, CCQs and championships", "The season's calendar, winners and results."],
   season: ["Player standings", "Every player's place this season, ranked by Season Elo."],
+  player: ["Make a player card", "Find your Play Hub name, then copy your player card or your full report."],
   qualified: ["Who is qualified", "Every player who has earned a championship or Worlds invite, and where."],
 };
-export async function competePreview(url, sbGet, sbRpc) {
-  const q = url.searchParams, id = (k) => (/^\d{1,9}$/.test(q.get(k) || "") ? Number(q.get(k)) : null);
+/** Compete's short addresses as the page they open: /<uid>, /<uid>-<eventId>, /player. Null for any other path. */
+export function competeUrl(url) {
+  const m = /^\/(?:(\d{1,9})(?:-(\d{1,9}))?|player)\/?$/.exec(url.pathname);
+  if (!m) return url.pathname === "/compete" || url.pathname === "/live" ? url : null;
+  const to = new URL("/compete" + url.search, url.origin);
+  if (m[2]) to.searchParams.set("e", m[2]);
+  if (m[1]) to.searchParams.set(m[2] ? "p" : "player", m[1]); else to.searchParams.set("v", "player");
+  return to;
+}
+export async function competePreview(at, sbGet, sbRpc) {
+  const url = competeUrl(at), q = url.searchParams, id = (k) => (/^\d{1,9}$/.test(q.get(k) || "") ? Number(q.get(k)) : null);
   const l = /^(\d{1,9})-(\d{1,9})$/.exec(q.get("l") || "");
   const e = l ? Number(l[1]) : id("e"), uid = l ? Number(l[2]) : id("player") || (e ? id("p") : null);
   let event = null, who = null, [title, desc] = COMPETE_PAGES[q.get("v") || ""] || COMPETE_PAGES[""];
@@ -164,7 +174,7 @@ export async function competePreview(url, sbGet, sbRpc) {
     const k = /^([a-z]+)-([a-z]+)$/.exec(q.get("k") || ""), up = (s) => s[0].toUpperCase() + s.slice(1), INKS = ["amber", "amethyst", "emerald", "ruby", "sapphire", "steel"];
     if (k && INKS.includes(k[1]) && INKS.includes(k[2])) title = `${up(k[1])}/${up(k[2])}`;
   }
-  return { title: title + " | Packs.Ink", desc, image: null, url: "https://packs.ink/compete" + url.search };
+  return { title: title + " | Packs.Ink", desc, image: null, url: "https://packs.ink" + (at.pathname === "/live" ? "/compete" : at.pathname) + at.search };
 }
 
 // ── Unknown paths ───────────────────────────────────────────────────────────
@@ -175,11 +185,11 @@ export async function competePreview(url, sbGet, sbRpc) {
 // deeper path the app may read stays 200.
 export const KNOWN_SPA_PATHS = new Set([
   "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
-  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/elo", "/ticker", "/tierlist",
+  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/player", "/elo", "/ticker", "/tierlist",
   "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
 ]);
 export function isUnknownSpaPath(pathname) {
   const p = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
-  if (KNOWN_SPA_PATHS.has(p)) return false;
+  if (KNOWN_SPA_PATHS.has(p) || /^\/\d{1,9}(-\d{1,9})?$/.test(p)) return false; // digits: a player on Compete
   return p.split("/").length === 2; // "/x" only
 }

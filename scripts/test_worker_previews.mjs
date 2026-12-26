@@ -129,12 +129,21 @@ mode = "ok";
 // Unknown paths
 r = await get("https://packs.ink/definitely-not-a-page", { "User-Agent": "Mozilla/5.0" });
 check("unknown single-segment path: shell with 404 + noindex", r.status === 404 && r.meta['head'] === '<meta name="robots" content="noindex">' && r.cc === "no-store", r);
-for (const p of ["/", "/decks", "/Decks", "/price-graphing", "/how-it-works", "/help", "/scan", "/ticker", "/tierlist", "/analytics", "/news", "/elo", "/t/abc123abc123abc123abc", "/lab/x", "/decks/"]) {
+for (const p of ["/", "/decks", "/Decks", "/price-graphing", "/how-it-works", "/help", "/scan", "/ticker", "/tierlist", "/analytics", "/news", "/elo", "/t/abc123abc123abc123abc", "/lab/x", "/decks/", "/player", "/22772", "/22772-924487"]) {
   const res = await mod.default.fetch(new Request("https://packs.ink" + p, { headers: { "User-Agent": "Mozilla/5.0" } }), env, {});
   check(`known/uncertain ${p} is not a 404`, res.status !== 404, res.status);
 }
 r = await get("https://packs.ink/Logos/nope.png");
 check("a missing file is still the plain-text 404", r.status === 404 && r.meta === null);
+
+// Compete's short addresses are the pages they stand for.
+{
+  const { competeUrl } = await import(new URL("../worker/previews.mjs", import.meta.url).href), to = (p) => { const u = competeUrl(new URL("https://packs.ink" + p)); return u && u.pathname + u.search; };
+  check("/<player> is their page", to("/22772") === "/compete?player=22772", to("/22772"));
+  check("/<player>-<event> is that player at that event", to("/22772-924487") === "/compete?e=924487&p=22772", to("/22772-924487"));
+  check("/player is the card maker", to("/player") === "/compete?v=player", to("/player"));
+  check("other paths are left alone", to("/decks") === null && to("/12a") === null && to("/1234567890") === null);
+}
 
 // Drift guard: every path the app routes (VIEW_PATHS, MARKET_SUB_PATHS and the
 // PATH_TO_VIEW aliases in Index.html) must be in KNOWN_SPA_PATHS, or a new page

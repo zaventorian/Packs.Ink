@@ -1,4 +1,4 @@
-// What a player's finishes amount to: their awards, and the prize cards those places paid.
+// What a player's finishes amount to: their awards, and the cards and playmats those places paid.
 // Pure, from the event list /live-api/player/<uid> returns (newest first).
 import { categoryOf, seasonOf, titleOf, isWin, finishScore, isInviteOnly, kindOf } from "./circuit.mjs";
 
@@ -11,72 +11,96 @@ export function cutOf(e) {
   return CUTS[c === "setchamp" ? c : e.tier === "ccq" ? "ccq" : "circuit"].find(n => e.place <= n && n * 2 <= e.players) || 0;
 }
 const labelOf = (e, cut) => (cut === "win" ? "Champion" : cut === 2 && e.place === 2 ? "Runner-up" : cut === 2 ? "1st place" : cut ? `Top ${cut}` : "Competitor");
-// How far through the field it went (invite-only rooms count double), a circuit title above any
-// cut. At a store the place itself leads: a win there beats any number of Top 4s.
-const AT_STORE = { win: 3, 2: 2, 4: 1.2, 8: 0.5 };
-const worth = (e, cut) => (categoryOf(e) === "circuit" ? finishScore(e) + (cut === "win" ? 3 : 0) + (e.tier === "worlds" ? 3.5 : 0) : finishScore(e) * 0.3 + AT_STORE[cut]);
+const newer = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
+const toneOf = (e, cut) => (cut === "win" || e.place === 1 ? "gold" : cut === 2 ? "silver" : cut && cut <= 8 ? "bronze" : "plain");
 
 /**
- * Best first: [{label, cut, tone: gold|silver|bronze|plain, where, kind, n, e, all}]. Circuit finishes
- * stand alone; Set Championships of the same finish are one award with a count (locals: a regular
- * would fill the shelf with them). Playing in an invite-only event is an award by itself.
+ * Circuit finishes, best first: [{label, cut, tone: gold|silver|bronze|plain, where, kind, e}].
+ * Playing in an invite-only event is an award by itself.
  */
-export function awardsOf(events) {
-  const out = [], sets = new Map();
+export function circuitAwards(events) {
+  const out = [];
   for (const e of events) {
-    const cut = cutOf(e), circuit = categoryOf(e) === "circuit";
-    if (!cut && !(circuit && isInviteOnly(e) && (e.w || 0) + (e.l || 0) + (e.d || 0))) continue;
-    const a = { label: labelOf(e, cut), cut, tone: cut === "win" || e.place === 1 ? "gold" : cut === 2 ? "silver" : cut && cut <= 8 ? "bronze" : "plain", where: titleOf(e).full, kind: kindOf(e), n: 1, e, all: [e], worth: worth(e, cut) };
-    if (circuit) { out.push(a); continue; }
-    const g = sets.get(a.label);
-    if (g) { g.n++; g.all.push(e); if (worth(e, cut) > worth(g.e, cut)) g.e = e; } else { sets.set(a.label, a); out.push(a); }
+    const cut = cutOf(e);
+    if (categoryOf(e) !== "circuit" || (!cut && !(isInviteOnly(e) && (e.w || 0) + (e.l || 0) + (e.d || 0)))) continue;
+    out.push({ label: labelOf(e, cut), cut, tone: toneOf(e, cut), where: titleOf(e).full, kind: kindOf(e), e, worth: finishScore(e) + (cut === "win" ? 3 : 0) + (e.tier === "worlds" ? 3.5 : 0) });
   }
-  for (const g of sets.values()) { g.where = g.n > 1 ? "Set Championships" : "Set Championship"; g.worth = worth(g.e, g.cut) + Math.min(g.n, 4) * 0.2; }
-  return out.sort((a, b) => b.worth - a.worth || (a.e.date < b.e.date ? 1 : -1));
+  return out.sort((a, b) => b.worth - a.worth || newer(a.e.date, b.e.date));
+}
+/**
+ * Set Championships by the set they were for, newest first:
+ * [{set, tone, tops: [{label, cut, n, e}] best first}]. A local regular plays a dozen a season.
+ */
+export function setAwards(events) {
+  const sets = new Map(), rank = c => (c === "win" ? 1 : c);
+  for (const e of events) {
+    const cut = e.tier === "setchamp" ? cutOf(e) : 0, k = cut && kitOf(e);
+    if (!cut) continue;
+    const set = k ? k.name : "Earlier sets", s = sets.get(set) || { set, from: k ? k.from : "", tops: [] }, t = s.tops.find(x => x.label === labelOf(e, cut));
+    sets.set(set, s);
+    if (t) { t.n++; if (finishScore(e) > finishScore(t.e)) t.e = e; } else s.tops.push({ label: labelOf(e, cut), cut, tone: toneOf(e, cut), n: 1, e });
+  }
+  for (const s of sets.values()) { s.tops.sort((a, b) => rank(a.cut) - rank(b.cut) || a.e.place - b.e.place); s.tone = s.tops[0].tone; }
+  return [...sets.values()].sort((a, b) => newer(a.from, b.from));
 }
 
-// ---------- prize cards ----------
-// Only what is confirmed: the publisher's prize pages and kits, or the placement printed on graded
-// slabs. A ladder with a gap (2025-26 Top 16, Worlds, golden serials) has no line for it, and the
-// next prize down shows instead. {at: the place it is for, set, num} is a catalog card;
-// {at, mat: TCG Player product, name} a playmat.
-const DLC2 = [{ at: 32, set: "Lorcana Challenge Promo (C2)", num: "2" }, { at: 64, set: "Lorcana Challenge Promo (C2)", num: "4" }];
-const DLC3 = [{ at: 32, set: "Lorcana Challenge Promo (C3)", num: "17" }, { at: 64, set: "Lorcana Challenge Promo (C3)", num: "16" }];
-const CHAMP26 = [{ at: 16, set: "Lorcana Challenge Promo (C2)", num: "14" }, { at: 32, set: "Lorcana Challenge Promo (C2)", num: "13" }, { at: 64, set: "Lorcana Challenge Promo (C2)", num: "12" }];
-const CCQ3 = [{ at: 8, mat: 711521, name: "Mother Knows Best playmat" }, { at: 32, set: "Lorcana Challenge Promo (C3)", num: "13" }];
-// Set Championships: a foil for the Top 8, a playmat for the champion. `from` = the first day of
-// that set's window; stores run them late, so a window lasts until the next one opens.
+// ---------- prizes ----------
+// What each event paid, by place, wins or just playing. Always cumulative: a Top 8 also got the
+// Top 32 card (Zaven, 2026-12-26). Sources: the publisher's 2026 Championships page; Lorcana Player's
+// tables for the 2025-26 and 2026-27 DLCs, Worlds 2026 and the 2026-27 CCQs; the Set Championship kits.
+// Unpublished, so absent: the Asia and Brazil championships, and CCQs before 2026-27.
+//   {at: place | wins: n | neither = everyone who played, set, num}   a catalog card
+//   {.., mat: TCG Player product, name}   a playmat;  {.., mat: true, name, set, num}   one with no photo
+//   in the catalog, shown with the art it is printed with
+//   up: the foil that makes this non-foil not worth showing; gold: a one-off gilded copy; day2: label
+const C1 = "Lorcana Challenge Promo (C1)", C2 = "Lorcana Challenge Promo (C2)", C3 = "Lorcana Challenge Promo (C3)";
+const TAILOR = { at: 8, set: C1, num: "5" }; // Golden Mickey - Brave Little Tailor, serialized
+const DLC2 = [TAILOR, { at: 16, mat: true, name: "Elsa - Ice Maker playmat", set: C2, num: "2" }, { at: 32, set: C2, num: "2" }, { at: 64, set: C2, num: "4" }, { wins: 5, set: C2, num: "3" }, { set: C2, num: "1" }];
+const DLC3 = [{ at: 8, name: "Golden Hades - Dark Usurper", gold: true }, { at: 16, mat: true, name: "Madam Mim - Resourceful Trickster playmat", set: C3, num: "17" }, { at: 32, set: C3, num: "17" }, { at: 64, set: C3, num: "16" },
+  { at: 64, label: "Day 2", mat: true, name: "Be Prepared playmat", set: C3, num: "15" }, { wins: 3, set: C3, num: "15" }, { set: C3, num: "14" }];
+const CHAMP26 = [TAILOR, { at: 16, set: C2, num: "14" }, { at: 32, set: C2, num: "13" }, { at: 32, mat: 712029, name: "The Headless Horseman - Cursed Rider playmat" }, { at: 64, set: C2, num: "12" }, { at: 64, mat: 712028, name: "Down in New Orleans playmat" }, { set: C2, num: "11" }];
+const SEASON2 = ["1", "2", "3", "4", "11", "12", "13", "14", "19"]; // every foil promo of 2025-26
+const WORLDS26 = [{ at: 1, set: "Promo Set 5", num: "1", gold: true, name: "Mickey Mouse - Brave Little Prince, 1 of 1" }, TAILOR, { set: C2, num: "19" }, { mat: true, name: "Minnie Mouse - Amethyst Champion playmat", set: C2, num: "19" },
+  ...SEASON2.map(num => ({ wins: 6, set: C2, num, extra: 1 })), ...SEASON2.map(num => ({ at: 2, set: C2, num, extra: 4 })), { at: 1, set: C2, num: "19", extra: 1 }];
+const CCQ3 = [{ at: 8, mat: 711521, name: "Mother Knows Best playmat" }, { at: 32, set: C3, num: "13" }, { set: C3, num: "1", up: "13" }];
+// Set Championships: a promo for playing, its foil for the Top 8, a playmat for the champion.
+// `from` = the first day of that set's window; a store that runs one late usually says the set.
 const KITS = [
-  { from: "2025-07-01", set: "Promo Set 2", num: "33", mat: 680933, name: "Jafar - High Sultan of Lorcana playmat" },
-  { from: "2025-10-01", set: "Promo Set 3", num: "5", mat: 658430, name: "Maleficent - Monstrous Dragon playmat" },
-  { from: "2025-12-26", set: "Promo Set 3", num: "24", mat: 671747, name: "Daisy Duck - Paranormal Investigator playmat" },
-  { from: "2026-03-28", set: "Promo Set 3", num: "34", mat: 677565, name: "Tinker Bell - Snowflake Collector playmat" },
-  { from: "2026-05-29", set: "Promo Set 3", num: "54", mat: 692582, name: "Woody - Jungle Guide playmat" },
-  { from: "2026-08-28", set: "Promo Set 4", num: "16", mat: 705523, name: "If I Didn't Have You playmat" },
-  { from: "2026-12-26" }, // Hyperia City: add its foil and playmat once they are in the catalog
+  { name: "Reign of Jafar", from: "2025-07-01", set: "Promo Set 2", num: "33", mat: 680933, of: "Jafar - High Sultan of Lorcana" },
+  { name: "Fabled", from: "2025-10-01", set: "Promo Set 3", num: "5", mat: 658430, of: "Maleficent - Monstrous Dragon" },
+  { name: "Whispers in the Well", from: "2025-12-26", set: "Promo Set 3", num: "24", mat: 671747, of: "Daisy Duck - Paranormal Investigator" },
+  { name: "Winterspell", from: "2026-03-28", set: "Promo Set 3", num: "34", mat: 677565, of: "Tinker Bell - Snowflake Collector" },
+  { name: "Wilds Unknown", from: "2026-05-29", set: "Promo Set 3", num: "54", mat: 692582, of: "Woody - Jungle Guide" },
+  { name: "Attack of the Vine!", from: "2026-08-28", set: "Promo Set 4", num: "16", mat: 705523, of: "If I Didn't Have You" },
+  { name: "Hyperia City", from: "2026-12-26" }, // add its foil and playmat once they are in the catalog
 ];
-const NA_EU = new Set([886104, 924487]); // Asia's and Brazil's ladders were never published
-function ladderOf(e) {
-  if (e.tier === "setchamp") {
-    const k = [...KITS].reverse().find(x => String(e.date) >= x.from);
-    return k && k.set ? { all: true, rows: [{ at: 1, mat: k.mat, name: k.name }, { at: 8, set: k.set, num: k.num }] } : null;
-  }
-  if (categoryOf(e) !== "circuit") return null;
-  if (NA_EU.has(Number(e.id))) return { rows: CHAMP26 };
-  const s = seasonOf(e);
-  return e.tier === "dlc" ? { rows: s === 3 ? DLC3 : s === 2 ? DLC2 : [] } : e.tier === "ccq" && s === 3 ? { rows: CCQ3 } : null;
+function kitOf(e) {
+  const n = String(e.name || "").toLowerCase();
+  return KITS.find(k => n.includes(k.name.toLowerCase().replace("!", ""))) || KITS.findLast(k => String(e.date) >= k.from) || null;
 }
-/** Prize cards for these finishes, best award first: [{at, set, num, mat, name, n, e}], one per prize. */
-export function prizesOf(events) {
-  const got = new Map();
-  for (const a of awardsOf(events)) for (const e of a.all) {
-    const l = ladderOf(e);
-    if (!l || !(e.place > 0)) continue;
-    const won = l.rows.filter(r => e.place <= r.at && (r.at !== 1 || isWin(e)));
-    for (const r of l.all ? won : won.slice(0, 1)) {
-      const k = r.mat ? "m" + r.mat : r.set + r.num, x = got.get(k);
-      if (x) x.n++; else got.set(k, { ...r, n: 1, e });
-    }
+const PAID_CHAMP = new Set([886104, 924487]); // North America and Europe 2026
+function paidAt(e) {
+  if (e.tier === "setchamp") {
+    const k = kitOf(e);
+    return k && k.set ? [{ at: 1, mat: k.mat, name: `${k.of} playmat` }, { at: 8, set: k.set, num: k.num }, { set: k.set, num: String(k.num - 1), up: k.num }] : [];
   }
-  return [...got.values()];
+  if (categoryOf(e) !== "circuit") return [];
+  if (e.tier === "worlds") return String(e.date).startsWith("2026") ? WORLDS26 : [];
+  if (e.tier === "championship") return PAID_CHAMP.has(Number(e.id)) ? CHAMP26 : [];
+  const s = seasonOf(e);
+  return e.tier === "dlc" ? (s === 3 ? DLC3 : s === 2 ? DLC2 : []) : e.tier === "ccq" && s === 3 ? CCQ3 : [];
+}
+const earned = (r, e) => (r.at === 1 ? isWin(e) : r.at ? e.place > 0 && e.place <= r.at : (e.w || 0) >= (r.wins || 0));
+const depth = r => r.at || (r.wins ? 500 : 1000);
+/** Everything these finishes paid, best first: [{label, set, num, mat, name, gold, n, e}], one per prize with a count. */
+export function prizesOf(events) {
+  const got = new Map(), key = r => (r.mat === true ? "m" + r.name : r.mat ? "m" + r.mat : r.set ? r.set + "#" + r.num : r.name), rows = events.flatMap(e => paidAt(e).filter(r => earned(r, e)).map(r => [r, e]));
+  // The Worlds sets add copies to cards a player mostly has already: last, so a card keeps the place that earned it.
+  for (const [r, e] of [...rows.filter(([r]) => !r.extra), ...rows.filter(([r]) => r.extra)]) {
+    const x = got.get(key(r)), n = r.extra || 1;
+    if (!x) got.set(key(r), { ...r, n, e, label: r.label || (r.at === 1 ? "Champion" : r.at ? `Top ${r.at}` : r.wins ? `${r.wins} wins` : "Entry") });
+    else { x.n += n; }
+  }
+  const store = p => (p.e.tier === "setchamp" ? 1 : 0);
+  return [...got.values()].filter(p => !(p.up && got.has(p.set + "#" + p.up))).sort((a, b) => store(a) - store(b) || depth(a) - depth(b) || newer(a.e.date, b.e.date));
 }
