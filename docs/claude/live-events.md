@@ -12,6 +12,16 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v600: event report, player report, player card; the player page (2026-12-26)
+
+- **Zaven's asks**: a picture of a player's event to post (no ink-pair record, no points graph), Career Elo before / after and per round, "#X of Y" for the ink pair, a prettier stat bar; a player page led by their decks and awards, a gallery of prize cards, and two exports. "Points by round" is gone everywhere.
+- **Needs supabase/230 applied before the deploy** (`event_elo`: everyone's Career Elo around one event). Without it `/live-api/elo/<id>` answers 502 and the Elo cell and column stay away; nothing else changes.
+- **Elo per round is computed, not fetched** (`E.eloByRound`): eLorcana's own rule is K 36, scale 1135.77, draw = half, byes and intentional draws nothing (1,341 of its matches: no misses). Everyone's rating before the event is replayed through the rounds. One opponent without a rating = that round is what the published total leaves over; two or more = a dash for those; a player whose rounds don't add up to the total (1.5 points) gets the total only.
+- **`E.deckPlace`**: place among the same ink pair, only when 80% of the field's pairs are known; the named deck's own rank only when 80% of that pair's lists are.
+- **Pictures** (`live/report.mjs`, drawing only; `eventPicture` / `playerPicture` in app.mjs put the words together). Canvas by hand, 1.5x, fixed packs.ink colours. The QR uses whole pixels per module, or a copy shrunk by a chat app stops scanning. The link in it is always packs.ink. `sharePicture` must run inside the click (clipboard). Hero art is the deck's best-known card (`faces`: the archetype's signature card, else rare, expensive, many copies); no list = the pair's usual deck; no pair = the best prize card.
+- **Awards and prizes** (`live/awards.mjs`): Set Championships of one finish are a single award with a count. **Prize cards are shown only where the prize is confirmed** (publisher pages and kits, or the placement printed on graded slabs): 2025-26 DLC Top 32 / 64, 2026-27 DLC Top 32 / 64, the 2026 NA and European championships' Top 16 / 32 / 64, Season 3 CCQ Top 8 mat / Top 32, Set Championship Top 8 foil and champion mat since Reign of Jafar. Whether a Top 8 also got the Top 32 card isn't published, so a circuit finish shows one card: the best confirmed at or below it. Not confirmed, so absent: Worlds, 2025-26 Top 16 (Mulan?), golden serials, Asia's and Brazil's championships. **Each new set: add a row to `KITS`**; Hyperia City's is a blank waiting for its cards.
+- Off the player page: "Events a month", and "Best finishes" for anyone with an award (it said the same thing).
+
 ## v598: decklists by placement, side by side, use my location (2026-12-25)
 
 - **Zaven's asks**: an event's lists in finish order ("best Blue Steel, see them in order"; it "was hard to navigate, search, filter"), and lists compared the way Ayyad does in a sheet (common and uncommon cards across every list of a deck).
@@ -101,7 +111,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **Archetypes or ink pairs** is one choice (`STATE.by`, remembered). It needs 95% of the published lists loaded and lists for half the field (`deckCover`); with fewer, the Cards tab says "21 of 383" and drops its win rates; one opened list used to turn everyone else into "other". Finished events load their lists quietly by themselves, also where nobody revealed ink pairs (Ghent). Amber/Emerald names are Zaven's: Songs = Circle of Life, Yelinor = Elinor, Aggro Songs.
 - **Lists belong to Packs.Ink.** `LiveView` passes `site` to `mount`: `find` (names to catalog cards, by `parseDeckText`), `openCard` (CardDetailModal over the player card), `save` (My Decks, encrypted; a line that didn't match is named, never dropped quietly), `lists` (`pk:<deck id>`: lists our Tournaments page holds when the Play Hub hides them, e.g. Tampa ME2's 21).
 - A finished event never says "Out": the round someone lost in is their finish (Top 4, Top 8).
-- Tests: `scripts/test_live_circuit.mjs` plus the four older live ones; `scripts/test_live_compare.mjs` for the comparison (v598).
+- Tests: `scripts/test_live_awards.mjs` (v600), `scripts/test_live_circuit.mjs` plus the four older live ones; `scripts/test_live_compare.mjs` for the comparison (v598).
 
 ## Test it locally (no deploy, no database)
 

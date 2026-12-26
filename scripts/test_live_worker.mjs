@@ -222,6 +222,17 @@ for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
   ok(!store.has("https://packs.ink/live-api/round/555"), "partial round not cached");
 }
 
+// Career Elo around an event: ours, behind the profiles switch, one canonical key.
+{
+  const calls = [], rpc = async (fn, a) => { calls.push([fn, a]); return [[7, 1500, 1517.4]]; };
+  const ask = (path, on, f = rpc) => liveApi(new Request("https://packs.ink" + path), { LIVE_PROFILES: on }, { waitUntil() {} }, { sbRpc: f, sbGet: async () => [] });
+  const a = await ask("/live-api/elo/4242?junk=1", "1"), b = await a.json();
+  ok(a.status === 200 && b.rows[0][2] === 1517.4 && calls[0][0] === "event_elo" && calls[0][1].p_event === 4242, `elo route: ${a.status} ${JSON.stringify(b)}`);
+  ok((await ask("/live-api/elo/4243", "0")).status === 501, "elo route is off with the profiles switch");
+  ok((await ask("/live-api/elo/4244", "1", async () => { throw new Error("no such function"); })).status === 502, "elo route before migration 230: 502");
+  ok((await ask("/live-api/elo/abc", "1")).status !== 200, "elo route takes an event id only");
+}
+
 // RPH down: 502, not cached.
 stub(() => json({}, 500));
 const c = await get("/live-api/round/999");

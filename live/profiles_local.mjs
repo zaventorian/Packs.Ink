@@ -317,6 +317,13 @@ async function seasonBoard(n) {
   return { season: n, players: leaders.length, leaders, events: evs };
 }
 
+/** Career Elo before and after one event, everyone (SQL: event_elo, supabase/230). */
+export function eventElo(id) {
+  const out = [], one = (v) => Math.round(v * 10) / 10; // numeric(6,1) in Postgres
+  for (const [k, [b, a]] of loadElo()) if (k.startsWith(id + ":") && b != null && a != null) out.push([Number(k.split(":")[1]), one(b), one(a)]);
+  return out;
+}
+
 /** Players and events for the search box (SQL: rph_find, supabase/219). */
 export async function find(q) {
   const s = [...String(q ?? "")].slice(0, 40).join("").trim().toLowerCase(), n = [...s].length;

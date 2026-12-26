@@ -21,6 +21,13 @@ export async function h2h(a, b, sbRpc) {
   return Array.isArray(rows) ? rows : [];
 }
 
+/** Everyone's Career Elo before and after an event, [[uid, before, after]]; [] when unrated: supabase/230. */
+export async function eventElo(id, sbRpc) {
+  const rows = await sbRpc("event_elo", { p_event: id });
+  if (!Array.isArray(rows)) throw new Error("event_elo: no answer");
+  return rows;
+}
+
 /** Handle-prefix search (>= 2 chars, <= 50). Result: [{uid, handle, events, last_seen}]. */
 export async function search(q, limit = 20, sbRpc) {
   const s = String(q ?? "").trim();

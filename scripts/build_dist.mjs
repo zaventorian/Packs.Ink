@@ -63,6 +63,8 @@ const FILES = [
   "live/engine.mjs",
   "live/meta.mjs",
   "live/compare.mjs",
+  "live/report.mjs",
+  "live/awards.mjs",
   "live/rph.mjs",
   "live/odds_worker.mjs",
   "live/paper.mjs",
