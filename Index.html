@@ -36240,7 +36240,7 @@ const STORES_PAGE = 12;
 
 function useStoresPlace(){
   const [text, setText] = useState(() => calNearOrigin().zip);
-  const [radius, setRadiusState] = useState(() => calNearOrigin().radius);
+  const [radius, setRadiusState] = useState(() => Math.min(200, calNearOrigin().radius));   // the finder saves up to 500
   const [at, setAt] = useState(null);          // {q, lat, lng, city, state, country}
   const [alts, setAlts] = useState([]);        // the other places that name or code could mean
   const [busy, setBusy] = useState(() => scZipReady(calNearOrigin().zip));
@@ -36397,12 +36397,14 @@ function StoresEvents({near, mine, at, place, subs, kinds, setKinds, span, setSp
   const [dayList, setDayList] = useState(null);
   const today = calTodayYmd(), lq = kinds.length === 1 && kinds[0] === "lq";
   const followed = subs.subs.some(s => s.kind === "store");
-  const rows = follow && followed ? mine : near.rows;
+  const own = followed && (follow || !at);        // with no place entered, the stores you follow are all there is
+  const rows = own ? mine : near.rows;
   const picked = useMemo(() => rows.filter(e => (lq ? e.is_lq : kinds.includes(scKindOf({kind: e.rph_kind})))
     && (day === "" || new Date(e.starts_on + "T12:00:00Z").getUTCDay() === Number(day)))
     .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [rows, kinds, day]);
   const until = span === "all" ? "9999" : calAddDays(today, Number(span) - 1);
-  const shown = view === "calendar" ? picked : picked.filter(e => e.starts_on <= until);
+  const shown = view === "calendar" ? picked : picked.filter(e => e.starts_on >= today && e.starts_on <= until);
+  const later = picked.filter(e => e.starts_on > until).length;
   useEffect(() => { setN(30); }, [kinds, span, day, follow]);
   const all = kinds.length === SC_KIND_KEYS.length;
   const toggle = (k) => setKinds(lq || all ? [k] : kinds.includes(k) ? (kinds.length === 1 ? SC_KIND_KEYS.slice() : kinds.filter(x => x !== k)) : SC_KIND_KEYS.filter(x => x === k || kinds.includes(x)));
@@ -36413,7 +36415,7 @@ function StoresEvents({near, mine, at, place, subs, kinds, setKinds, span, setSp
       <div class="sc-mode-toggle sto-kinds" role="group" aria-label=${_t("Event types")}>
         ${chip(all, _t("All"), () => setKinds(SC_KIND_KEYS.slice()), _t("Show every kind of Lorcana event"))}
         ${CAL_STORE_KINDS.map(k => html`<${React.Fragment} key=${k.key}>${chip(!all && kinds.includes(k.key), _t(k.label), () => toggle(k.key), _t(k.long))}</>`)}
-        ${!(follow && followed) && chip(lq, _t("LQs"), () => setKinds(lq ? SC_KIND_KEYS.slice() : ["lq"]), _t("Only Local Qualifier Set Championships"))}
+        ${!own && chip(lq, _t("LQs"), () => setKinds(lq ? SC_KIND_KEYS.slice() : ["lq"]), _t("Only Local Qualifier Set Championships"))}
       </div>
       ${view !== "calendar" && html`<select aria-label=${_t("When")} value=${span} onChange=${e => setSpan(e.target.value)}>
         <option value="1">${_t("Today")}</option><option value="7">${_t("Next 7 days")}</option><option value="30">${_t("Next 30 days")}</option><option value="all">${_t("Any time")}</option>
@@ -36421,13 +36423,14 @@ function StoresEvents({near, mine, at, place, subs, kinds, setKinds, span, setSp
       <select aria-label=${_t("Day of the week")} value=${day} onChange=${e => setDay(e.target.value)}>
         <option value="">${_t("Any day")}</option>${[1, 2, 3, 4, 5, 6, 0].map(d => html`<option key=${d} value=${d}>${CAL_DOW_SHORT[d]}</option>`)}
       </select>
-      ${followed && html`<label class="sto-check"><input type="checkbox" checked=${follow} onChange=${e => { setFollow(e.target.checked); if(lq) setKinds(SC_KIND_KEYS.slice()); }}/> ${_t("Only stores I follow")}</label>`}
+      ${followed && at && html`<label class="sto-check"><input type="checkbox" checked=${follow} onChange=${e => { setFollow(e.target.checked); if(lq) setKinds(SC_KIND_KEYS.slice()); }}/> ${_t("Only stores I follow")}</label>`}
     </div>
-    ${!follow && near.err ? html`<p class="sto-empty">${_t("Couldn't load nearby events")}</p>`
-      : !follow && (near.busy || place.busy) ? html`<p class="sto-empty">${_t("Finding events…")}</p>`
+    ${!own && near.err ? html`<p class="sto-empty">${_t("Couldn't load nearby events")}</p>`
+      : !own && (near.busy || place.busy) ? html`<p class="sto-empty">${_t("Finding events…")}</p>`
       : view === "calendar" ? html`<${CalendarMonthView} month=${month} events=${shown} today=${today} onOpen=${onEvent} onMonth=${setMonth}
+          groupLabel=${e => _t((CAL_STORE_KINDS.find(k => k.key === e.rph_kind) || CAL_STORE_KINDS[CAL_STORE_KINDS.length - 1]).label)}
           onOpenDay=${(d, evs) => setDayList({day: d, events: evs})}/>`
-      : !shown.length ? html`<p class="sto-empty">${picked.length ? html`${_t("Nothing that soon.")} <button type="button" class="sto-link" onClick=${() => setSpan("all")}>${_t("Show {n} later on", {n: picked.length})}</button>` : _t("Nothing matches. Try another kind, another day, or a wider radius.")}</p>`
+      : !shown.length ? html`<p class="sto-empty">${later ? html`${_t("Nothing that soon.")} <button type="button" class="sto-link" onClick=${() => setSpan("all")}>${_t("Show {n} later on", {n: later})}</button>` : _t("Nothing matches. Try another kind, another day, or a wider radius.")}</p>`
       : view === "map" ? html`<${EventMapView} events=${shown} height=${SC_MAP_H_BIG} listTitle="On the map" iconOf=${e => calendarEventIcon(e)}
           labelOf=${e => calEventTitle(e)} dateOf=${e => calShortDay(e.starts_on)} subLabelOf=${e => [calEventSubtitle(e), storesWhen(e), scSignupLabel(e)].filter(Boolean).join(" · ")} onPick=${onEvent}/>`
       : html`<p class="sto-count">${_t("{n} events", {n: shown.length})}</p>
@@ -36482,17 +36485,20 @@ function StoresView({user, nonce}){
 function StoresHome({tab, view, go, open, subs}){
   const place = useStoresPlace(), {at, radius} = place;
   const focus = useMemo(() => at && {lat: at.lat, lng: at.lng, zoom: CAL_MAP_NEAR_MIN_Z}, [at]);
-  const near = useMapNearbyEvents(focus, radius, !!at);
-  const mine = useStoreCalendarEvents(subs.subs);
-  const {stores, failed} = useStoresNear(at, radius, near.rows);
+  // That lookup rounds its centre by up to 7% of the radius: ask a little wider, then trim by the true distance.
+  const near = useMapNearbyEvents(focus, Math.ceil(radius * 1.1), !!at);
+  const today = calTodayYmd(), week = calAddDays(today, 6);
+  const rows = useMemo(() => near.rows.filter(e => e.starts_on >= today && at && haversineMi(at.lat, at.lng, e.latitude, e.longitude) <= radius).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [near.rows, today, at, radius]);
+  const {stores, failed} = useStoresNear(at, radius, rows);
+  // The calendar's own list also holds yesterday, and single events pinned at shops not followed.
+  const saved = useStoreCalendarEvents(subs.subs);
+  const follows = useMemo(() => subs.subs.filter(s => s.kind === "store").sort((a, b) => String(a.label).localeCompare(String(b.label))), [subs.subs]);
+  const mine = useMemo(() => { const ids = new Set(follows.map(f => String(f.ref))); return saved.filter(e => e.starts_on >= today && ids.has(String(e.store_id))); }, [saved, follows, today]);
   const [kinds, setKinds] = useState(() => SC_KIND_KEYS.slice());
   const [span, setSpan] = useState("7");
   const [sel, setSel] = useState(null);
   const hits = useStoreNames(at && place.text.trim() === at.q ? "" : place.text);
-  const today = calTodayYmd(), week = calAddDays(today, 6);
-  const rows = useMemo(() => near.rows.filter(e => e.starts_on >= today).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [near.rows]);
   const thisWeek = rows.filter(e => e.starts_on <= week), champs = rows.filter(e => e.rph_kind === "sc" || e.rph_kind === "prerelease");
-  const follows = subs.subs.filter(s => s.kind === "store").sort((a, b) => String(a.label).localeCompare(String(b.label)));
   const list = (evs, max) => html`<ul class="cal-rows">${evs.slice(0, max).map(e => html`<${CalendarRow} key=${e.id} ev=${e} today=${today} subs=${subs} onOpen=${setSel} extra=${storesMiles(e, at)}/>`)}</ul>`;
   const waiting = near.busy || place.busy;
   return html`<div>
@@ -36515,7 +36521,7 @@ function StoresHome({tab, view, go, open, subs}){
     ${at && html`<p class="sto-at">${_t("Near {place}", {place: place.label})}${place.alts.length > 0 && html`<span> · ${_t("Not {place}?", {place: at.city})} ${place.alts.slice(0, 6).map((p, i) => html`<button key=${i} type="button" onClick=${() => place.pick(p)}>${[p.city, p.state, p.country && scCountryName(p.country)].filter(Boolean).join(", ")}</button>`)}</span>`}</p>`}
 
     ${tab === "near" && html`<div>
-      ${follows.length > 0 && html`<section class="sto-card"><h2>${_t("Your stores")}</h2><ul class="sto-mine">${follows.map(f => { const next = mine.filter(e => e.store_id === String(f.ref)).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0];
+      ${follows.length > 0 && html`<section class="sto-card"><h2>${_t("Your stores")}</h2><ul class="sto-mine">${follows.map(f => { const next = mine.filter(e => String(e.store_id) === String(f.ref)).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0];
         return html`<li key=${f.ref}><a href=${storesUrl(f.ref)} onClick=${navHandler(() => open(f.ref))}><b>${f.label || _t("Store")}</b><span>${next ? storesWhen(next) : _t("Nothing listed right now")}</span></a></li>`; })}</ul></section>`}
       ${!at ? !place.busy && html`<p class="sto-empty">${_t("Enter a town or postal code to see the stores and events around you, or type a store's name to open its page.")}</p>` : html`<div class="sto-cols">
         <div>
@@ -36532,7 +36538,7 @@ function StoresHome({tab, view, go, open, subs}){
           <${StoresNearList} stores=${stores} failed=${failed} place=${place} subs=${subs} open=${open}/></section>
       </div>`}
     </div>`}
-    ${tab === "events" && (at || follows.length ? html`<${StoresEvents} near=${near} mine=${mine} at=${at} place=${place} subs=${subs} kinds=${kinds} setKinds=${setKinds} span=${span} setSpan=${setSpan}
+    ${tab === "events" && (at || follows.length ? html`<${StoresEvents} near=${{...near, rows}} mine=${mine} at=${at} place=${place} subs=${subs} kinds=${kinds} setKinds=${setKinds} span=${span} setSpan=${setSpan}
       view=${view} setView=${v => go("events", v, true)} onEvent=${setSel}/>` : !place.busy && html`<p class="sto-empty">${_t("Enter a town or postal code to see the events around you.")}</p>`)}
     ${tab === "all" && html`<${EloStoreList} open=${open} at=${at} radius=${radius} place=${place.label}/>`}
     ${sel && html`<${CalendarDetailModal} ev=${sel} subs=${subs} onClose=${() => setSel(null)}/>`}
@@ -49614,6 +49620,7 @@ function useMapNearbyEvents(focus, radius, on){
       try {
         const {data, error} = await sbClient.rpc("get_nearby_lorcana_events", {
           p_lat: lat, p_lng: lng, p_radius_mi: radius, p_kind: null,
+          p_max_series: 2000,       // the default 400 cuts off at 200 mi around any big city (657 around Cologne)
         });
         if(error) throw error;
         // The RPC returns SERIES, and a weekly league night is one series with
@@ -51446,7 +51453,7 @@ const CAL_CELL_MAX_FULL = 4;
 // is the bug this replaces. `useMaxWidth` builds the identical
 // `(max-width: Npx)` query, so they flip on the same pixel rather than near it.
 const CAL_DENSE_PX = 700;
-const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, onMonth, compact, art}) => {
+const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, groupLabel, onMonth, compact, art}) => {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   const weeks = useMemo(() => m ? calendarMonthGrid(+m[1], +m[2], events) : [], [month, events]);
   // ⚠ Above the early return — hook order. Nothing bails before this today, and
@@ -51511,7 +51518,7 @@ const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, onMonth, co
                 aria-label=${_t("{what} on {day} - list them", {what: calGroupKindLabel(it.kind, it.events.length), day: calDayLabel(day.date)})}
                 ...${hover.bindMany(it.events, day.date)}
                 onClick=${() => { hover.close(); onOpenDay && onOpenDay(day.date, day.events); }}>
-                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${CAL_KIND_SHORT[it.kind] || _t("Event")}</span><span class="cal-chip-x">×${it.events.length}</span>
+                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${groupLabel ? groupLabel(it.events[0]) : CAL_KIND_SHORT[it.kind] || _t("Event")}</span><span class="cal-chip-x">×${it.events.length}</span>
               </button>`
             : html`<button key=${it.ev.id} type="button"
                 class=${"cal-chip" + (calEstimated(it.ev) ? " cal-chip--est" : "")}
