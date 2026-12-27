@@ -38,7 +38,7 @@ import * as C from "./circuit.mjs";
 import { REGIONS, RULES, regionName, calendarEventId } from "./qualify.mjs";
 import * as M from "./meta.mjs";
 import { compareDecks, compareGroups, compareTsv } from "./compare.mjs";
-import { circuitAwards, setAwards, prizesOf } from "./awards.mjs";
+import { circuitAwards, setAwards, setSeasons, setOf, feats, prizesOf } from "./awards.mjs";
 import { eventReport, playerReport, playerCard } from "./report.mjs";
 
 // ---------------------------------------------------------------------------------------
@@ -2460,7 +2460,9 @@ function cutNote(m, p) {
   if (E.champion(m) === p.uid) return "Champion";
   const last = cut[cut.length - 1];
   const label = roundLabel(m, last.g);
-  return last.res === "L" ? `Lost in the ${label.toLowerCase().replace(/^top/, "Top")}` : last.res === "P" ? `Playing the ${label.toLowerCase().replace(/^top/, "Top")}` : `Through the ${label.toLowerCase().replace(/^top/, "Top")}`;
+  // The round someone lost in is their finish, and that is how players say it: "Top 8".
+  if (last.res === "L") return /^final/i.test(label) ? "Runner-up" : /semi/i.test(label) ? "Top 4" : /quarter/i.test(label) ? "Top 8" : label;
+  return `${last.res === "P" ? "Playing" : "Through"} the ${label.toLowerCase().replace(/^top/, "Top")}`;
 }
 
 // Where each top-cut player stands: "In the Semis", "Out · Quarters", "Runner-up", "Champion".
@@ -2644,6 +2646,14 @@ function dropPop() {
 const popHead = (title, sub, acts = "", nav = "") => `<div class="lv-pop-h"><div class="grow"><div class="lv-pop-t">${esc(title)}</div><div class="lv-sub">${sub}</div>${acts}</div>${nav}<button class="lv-b lv-x" data-close aria-label="Close">✕</button></div>`;
 const WHATIF = new Map(); // key -> result
 const sumBar = cells => `<dl class="lv-sum">${cells.map(c => `<div class="${c.k}"><dt>${esc(c.l)}</dt><dd><b>${esc(c.v)}</b>${c.of ? ` <span>${esc(c.of)}</span>` : ""}${c.mv != null ? ` <i class="${moveCls(c.mv)}">${signed1(c.mv)}</i>` : ""}</dd>${c.n ? `<dd class="n">${c.href ? `<a href="${c.href}">${esc(c.n)}</a>` : esc(c.n)}</dd>` : ""}</div>`).join("")}</dl>`;
+/** A finished or running event's two days, when it had them and this player made the second:
+    [{l: "Day 1", rec, from, to}, …, {l: "Top cut", …}] over p.hist; null otherwise. Worlds' three Swiss phases aren't days. */
+function daysOf(m, p) {
+  const sw = m.event.phases.filter(x => x.type === "swiss");
+  if (sw.length !== 2 || !p.hist.some(h => h.type === "swiss" && h.phase === sw[1].order)) return null;
+  const part = (l, of) => { const hs = p.hist.filter(of), n = k => hs.filter(h => k.includes(h.res)).length; return { l, hs, rec: E.recordStr({ w: n("WB"), l: n("L"), d: n("D") }) }; };
+  return [part("Day 1", h => h.type === "swiss" && h.phase === sw[0].order), part("Day 2", h => h.type === "swiss" && h.phase === sw[1].order), part("Top cut", h => h.type === "cut")].filter(x => x.hs.length);
+}
 const signed1 = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(1);
 const eloCell = x => `<td class="n ${x == null ? "lv-muted" : moveCls(x)}">${x == null ? "–" : signed1(x)}</td>`;
 /** Everyone's Career Elo around a finished event, by round; null while unknown or unrated. */
@@ -2661,10 +2671,12 @@ function summaryOf(uid) {
   // Until the rounds load, the roster has the place and the record.
   const reg = !s && (EV.data.regs || []).find(x => x[0] === uid), rec = s ? E.recordStr(s) : reg && reg[3] + reg[4] + reg[5] ? E.recordStr({ w: reg[3], l: reg[4], d: reg[5] }) : "";
   const at = p.place || (s && s.rank), share = at && field ? at / field : 1, cut = cutNote(m, p);
-  out.push({ k: "main", l: p.place ? "Finish" : swissOver(m) ? "Seed" : "Standing", v: at ? ord(at) : "–", of: at && field ? `of ${fmtN(field)}` : "", n: [share <= 0.5 && field >= 16 ? topPct(share).replace("t", "T") : "", cut].filter(Boolean).join(" · ") });
+  out.push({ k: "main", l: p.place ? "Finish" : swissOver(m) ? "Seed" : "Standing", v: at ? ord(at) : "–", of: at && field ? `of ${fmtN(field)}` : "", n: cut || (share <= 0.5 && field >= 16 ? topPct(share).replace("t", "T") : "") });
   // Standings count the Swiss rounds, so a top cut's matches are named beside them.
   const cw = p.hist.filter(h => h.type === "cut" && h.res === "W").length, cl = p.hist.filter(h => h.type === "cut" && h.res === "L").length;
-  out.push({ k: "", l: cw + cl ? "Swiss record" : "Record", v: rec || "–", n: cw + cl ? `${cw}-${cl} in the top cut` : s ? `${s.pts} points` : "" });
+  const days = daysOf(m, p);
+  if (days) for (const x of days) out.push({ k: "", l: x.l === "Top cut" ? x.l : `${x.l} Swiss`, v: x.rec, n: x.l === "Day 2" ? `${rec} over both days` : "" });
+  else out.push({ k: "", l: cw + cl ? "Swiss record" : "Record", v: rec || "–", n: cw + cl ? `${cw}-${cl} in the top cut` : s ? `${s.pts} points` : "" });
   if (od && !swissOver(m)) out.push({ k: "", l: `Top ${od.cut} chance`, v: pctOdds(od.odds.get(uid) ?? 0), n: od.day2 && od.day2.has(uid) ? `Day 2: ${pctOdds(od.day2.get(uid))}` : "" });
   const dp = !EV.partial && E.deckPlace(m, uid);
   if (dp) out.push({ k: "", l: `Among ${E.pairLabel(p.pair)}`, v: `#${dp.pair.place}`, of: `of ${fmtN(dp.pair.of)}`, n: dp.deck && dp.deck.of < dp.pair.of ? `#${dp.deck.place} of ${fmtN(dp.deck.of)} on ${p.archetype}` : "" });
@@ -2707,7 +2719,7 @@ function showPlayer(uid) {
       if (Number(Q().get("p")) === uid) rerender();
     });
   }
-  const elo = (eloOf(m) || new Map()).get(uid), box = (t, body, side = "") => `<section class="lv-card"><h2>${t}${side ? `<span class="lv-hs">${side}</span>` : ""}</h2>${body}</section>`;
+  const days = daysOf(m, p), elo = (eloOf(m) || new Map()).get(uid), box = (t, body, side = "") => `<section class="lv-card"><h2>${t}${side ? `<span class="lv-hs">${side}</span>` : ""}</h2>${body}</section>`;
   popFrame(p.name, `${popHead(p.name, `${inks(p.pair || pkPair(uid))} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(uid)) || "Ink pair not posted")}${p.dropped && !finished(m.event) ? " · dropped" : ""}`, `<div class="lv-acts" style="margin-top:8px"><a class="lv-b on" href="${href({ player: uid })}">Player page ›</a>
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(p.name)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button>
       <button class="lv-b" data-act="share" data-uid="${uid}" data-name="${esc(p.name)}">Share</button>
@@ -2722,8 +2734,9 @@ function showPlayer(uid) {
         : p.deck && EV.noList.has(p.deck) ? `<div class="lv-empty">This list didn't load. <button class="lv-b" data-act="onedeck" data-id="${esc(p.deck)}">Try again</button></div>` : `<div class="lv-load">Loading the list…</div>`)}</div>
       <div>
         ${box("Rounds", p.hist.length ? `<table class="lv-t lv-rds"><thead><tr><th></th><th>Opponent</th><th class="n">Result</th>${elo && elo.by ? `<th class="n">Elo</th>` : ""}</tr></thead><tbody>${p.hist.map(h => {
+          const day = days && days.find(x => x.hs[0] === h);
           const o = h.opp != null ? m.players.get(h.opp) : null;
-          return `<tr class="${h.opp != null ? "tap " : ""}${isMine(h.opp) ? "me" : ""}"${h.opp != null ? ` data-player="${h.opp}"` : ""}><td class="lv-muted">${esc(shortRound(roundLabel(m, h.g)))}</td>
+          return `${day ? `<tr class="lv-day"><td colspan="2">${day.l}</td><td class="n">${day.rec}</td>${elo && elo.by ? "<td></td>" : ""}</tr>` : ""}<tr class="${h.opp != null ? "tap " : ""}${isMine(h.opp) ? "me" : ""}"${h.opp != null ? ` data-player="${h.opp}"` : ""}><td class="lv-muted">${esc(shortRound(roundLabel(m, h.g)))}</td>
             <td class="lv-pl">${h.opp != null ? who(h.opp, h.oppName, (o && o.pair) || h.oppPair, esc((o && o.archetype) || "")) : `<span class="lv-muted">${h.res === "B" ? "Bye" : "No opponent"}</span>`}</td>
             <td class="n ${resClass(h.res)}">${esc(resText(h))}</td>${elo && elo.by ? eloCell(elo.by.get(h.g)) : ""}</tr>`;
         }).join("")}</tbody></table>${elo && elo.by ? `<p class="lv-note">Career Elo is <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>'s. A dash: a bye, an intentional draw, or an opponent it hasn't rated.</p>` : ""}` : `<div class="${EV.partial ? "lv-load" : "lv-empty"}">${EV.partial ? "Loading every round…" : "No rounds yet."}</div>`)}
@@ -2758,23 +2771,22 @@ async function eventPicture(uid) {
   if (EV.id !== id) throw new Error("left the event");
   const m = EV.model, p = m.players.get(uid), ev = m.event, pair = p.pair || pkPair(uid), deck = deckId && EV.decks[deckId], elo = (eloOf(m) || new Map()).get(uid);
   const [fin, ...rest] = summaryOf(uid), hits = deck && SITE.find(deck.cards), face = deck && faces(deck)[0];
-  const move = x => ({ t: signed1(x), k: x > 0 ? "w" : x < 0 ? "l" : "" });
+  const days = daysOf(m, p), move = x => ({ t: signed1(x), k: x > 0 ? "w" : x < 0 ? "l" : "" });
   const day = String(ev.start || "").slice(0, 10), sig = !face && p.archetype && artOf(sigOf(pair, p.archetype));
   // Our deck image, minus its title row: the report has already said who and where.
   const list = deck && hits ? await SITE.deckShot(posterDeck(uid)).catch(() => null) : null;
   return eventReport({
     event: evShort(ev), when: [fmtDate(day), C.placeOf(ev).text, plural(m.standings.length, "player")].filter(Boolean).join(" · "),
     name: p.name, inks: pair ? pair.split("-") : [], deck: pair ? (p.archetype ? archKeyLabel(`${pair}|${p.archetype}`) : E.pairLabel(pair)) : "",
-    finish: fin, stats: rest.map(c => ({ ...c, mv: c.mv != null ? move(c.mv) : null })),
-    hasElo: !!(elo && elo.by),
-    rounds: p.hist.map(h => {
+    finish: fin, stats: rest.filter(c => rest.length < 6 || !/^Opponents/.test(c.l)).map(c => ({ ...c, mv: c.mv != null ? move(c.mv) : null })),
+    hasElo: !!(elo && elo.by), parts: (days || [{ hs: p.hist }]).map(x => ({ l: x.l, rec: x.rec, rounds: x.hs.map(h => {
       const o = h.opp != null ? m.players.get(h.opp) : null, op = (o && o.pair) || h.oppPair, x = elo && elo.by && elo.by.get(h.g);
       return { r: shortRound(roundLabel(m, h.g)), inks: op ? op.split("-") : [], name: h.opp != null ? h.oppName || (o && o.name) || "Unknown" : h.res === "B" ? "Bye" : "No opponent", dim: h.opp == null,
         deck: op ? archKeyLabel(`${op}${o && o.archetype ? "|" + o.archetype : ""}`) : "", res: resText(h), k: h.res === "W" || h.res === "B" ? "w" : h.res === "L" ? "l" : h.res === "D" ? "d" : "", elo: x == null ? null : move(x) };
-    }),
+    }) })),
     list,
     count: deck ? deck.cards.reduce((a, c) => a + c[2], 0) : 0,
-    hero: bigArt(face ? face.art : sig), url: `https://${HERE}/${uid}-${ev.id}`, make: MAKE, credit: `Results from the Play Hub${elo ? " · Career Elo by eLorcana" : ""}`,
+    hero: bigArt(face ? face.art : sig), url: `https://${HERE}/${uid}-${ev.id}`, make: MAKE,
   }, PIC);
 }
 
@@ -2860,6 +2872,8 @@ const kpi = (label, value, note = "", attrs = "") => `<div class="lv-kpi" ${attr
 
 /** The middle one of a player's circuit finishes, as a share of the field. */
 function usualFinish(evs) { const s = inCat(evs, "circuit").map(PS.finishShare).filter(x => x != null).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; }
+/** An event in few words. A store's own name for its Set Championship is a sentence, so that is the set and the store. */
+const atOf = e => (e.tier === "setchamp" && [setOf(e), e.store].filter(Boolean).join(" at ")) || evShort(e);
 /** The numbers a player's page leads with (the shape summaryOf gives), from the circuit, or from Set
     Championships for someone who only plays those. low: true = left off a picture meant to be shown off. */
 function headline(uid, evs) {
@@ -2868,8 +2882,8 @@ function headline(uid, evs) {
   const st = standingsOf(n), at = mine.length ? placeIn(n, uid) : null, label = C.seasonByN(n).label, mid = usualFinish(evs);
   const top = (circuitAwards(cir)[0] || {}).e || [...cir].filter(e => e.place > 0).sort((a, b) => C.finishScore(b) - C.finishScore(a))[0], run = [...cir].filter(C.played).sort((a, b) => b.w - a.w || a.l - b.l)[0];
   // Nobody's page opens on "489th of 560": below the middle, the best record says more.
-  if (top && (PS.finishShare(top) <= 0.5 || !run)) out.push({ k: "main", l: "Best finish", v: ord(top.place), of: `of ${fmtN(top.players)}`, n: evShort(top), href: href({ e: top.id, p: uid }) });
-  else if (run) out.push({ k: "main", l: "Best run", v: recW(run), n: evShort(run), href: href({ e: run.id, p: uid }) });
+  if (top && (PS.finishShare(top) <= 0.5 || !run)) out.push({ k: "main", l: "Best finish", v: ord(top.place), of: `of ${fmtN(top.players)}`, n: atOf(top), href: href({ e: top.id, p: uid }) });
+  else if (run) out.push({ k: "main", l: "Best run", v: recW(run), n: atOf(run), href: href({ e: run.id, p: uid }) });
   if (mine.length) { const ok = at && at !== "loading"; out.push({ k: "", l: `${label} standing`, v: at === "loading" ? "…" : ok ? ord(at.rank) : "–", of: ok && st.players ? `of ${fmtN(st.players)}` : "", n: ok ? `Season Elo ${Math.round(at.score)}` : "", low: !ok || at.rank * 2 > st.players }); }
   if (el) out.push({ k: "", l: "Career Elo", v: el.current.toFixed(0), n: `peak ${el.peak.toFixed(0)}`, low: el.current < 1500 });
   out.push({ k: "", l: store ? "Set Champ record" : "Circuit record", v: recW(s), n: s.winPct != null ? `${pct(s.winPct)} win rate` : "", low: !(s.winPct >= 0.5) });
@@ -3030,26 +3044,30 @@ const prizeCards = prizes => prizes.map(p => {
   const c = p.set && SITE && SITE.printing(p.set, p.num), img = p.mat > 1 ? matArt(p.mat) : c ? c.art : null;
   return img || p.gold ? { ...p, name: p.name || c.name, img, id: !p.mat && !p.gold && c ? c.id : null, mat: !!p.mat, crop: p.mat === true } : null;
 }).filter(Boolean);
+const PRIZE_ROWS = [["Circuit prizes", p => !p.mat && p.row === "circuit"], ["Entry promos", p => !p.mat && p.row === "entry"], ["Set Champ promos", p => !p.mat && p.row === "sets"], ["Playmats", p => p.mat]];
 function prizeShelf(prizes) {
   const all = prizeCards(prizes), row = (title, l) => (l.length ? `<h3 class="lv-h3">${title}</h3><ul class="lv-prz">${l.map(p => `<li class="${p.mat ? "mat" : ""}" ${p.id ? `data-card="${esc(p.id)}"` : ""} title="${esc(p.name)}"><span class="pic ${p.crop ? "crop" : ""} ${p.gold ? "gold" : ""}">${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">` : `<span>${esc(p.name)}</span>`}${p.n > 1 ? `<em>×${p.n}</em>` : ""}</span><b>${p.label}</b><span class="lv-sub">${esc(p.e.tier === "setchamp" ? "Set Championships" : evShort(p.e))}</span></li>`).join("")}</ul>` : "");
-  return row("Prize cards", all.filter(p => !p.mat)) + row("Playmats", all.filter(p => p.mat)) + (all.some(p => p.crop) ? `<p class="lv-note">Where we have no photo of a playmat, its card's art stands in.</p>` : "");
+  return PRIZE_ROWS.map(([title, of]) => row(title, all.filter(of))).join("") + (all.some(p => p.crop) ? `<p class="lv-note">Where we have no photo of a playmat, its card's art stands in.</p>` : "");
 }
-/** What the player card says, always their best side: {kind, hex, side, facts, rows, line}. "circuit" has
-    finishes on the circuit, "store" at Set Championships, "new" neither: where they have played, not how it went. */
-function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, promos, when }) {
-  const kind = awards.length ? "circuit" : sets.length ? "store" : "new", n = NOW_SEASON(), all = PS.sectionStats([...cir, ...sc]), good = s => s.winPct >= 0.5, one = (n, l) => (n !== 1 ? l : l === "Promos earned" ? "Promo earned" : l.slice(0, -1));
-  const won = evs.reduce((a, e) => a + (e.w || 0), 0), pairs = S.decks.length, ev = v => ({ v: fmtN(v), l: one(v, "Events") }), rate = s => good(s) && { v: pct(s.winPct), l: "Win rate" };
-  const setRow = s => ({ label: timesOf(s.tops[0]), tone: s.tone, where: s.set }), wins = sets.reduce((a, s) => a + s.tops.filter(t => t.cut === "win").reduce((b, t) => b + t.n, 0), 0), tops = sets.reduce((a, s) => a + s.tops.reduce((b, t) => b + t.n, 0), 0);
-  const ranked = rank && rank.rank * 10 <= standingsOf(n).players && { v: ord(rank.rank), l: C.seasonByN(n).label }, elo = el && el.current >= 1500 && { v: el.current.toFixed(0), l: "Elo" }, some = l => l.filter(Boolean);
-  if (kind === "circuit") return { kind, line: `Circuit Player${when}`, hex: elo || ev(cir.length), side: some([ranked, good(S) && { v: recW(S), l: "Record" }]),
-    facts: some([S.wins ? { v: fmtN(S.wins), l: one(S.wins, "Titles") } : null, S.top8 ? { v: fmtN(S.top8), l: one(S.top8, "Top 8s") } : won && { v: fmtN(won), l: one(won, "Match wins") }, elo && ev(cir.length), rate(S), wins ? { v: fmtN(wins), l: one(wins, "Set wins") } : null]).slice(0, 4),
-    rows: [...awards.slice(0, sets.length ? 5 : 7).map(a => ({ label: a.label, tone: a.tone, where: `${evShort(a.e)}, ${monthOf(a.e.date)}` })), ...sets.map(setRow)] };
-  if (kind === "store") return { kind, line: `Set Championship ${wins ? "Winner" : "Contender"}${when}`, hex: wins ? { v: fmtN(wins), l: one(wins, "Wins") } : { v: fmtN(tops), l: one(tops, "Tops") }, side: some([good(SC) && { v: recW(SC), l: "Record" }]),
-    facts: some([{ v: fmtN(sc.length), l: "Set Champs" }, { v: fmtN(sets.length), l: one(sets.length, "Sets") }, rate(SC), cir.length ? { v: fmtN(cir.length), l: one(cir.length, "Circuit events") } : { v: fmtN(won), l: one(won, "Match wins") }]), rows: sets.map(setRow) };
-  const at = e => (C.categoryOf(e) === "setchamp" ? "Set Championship" + (e.store ? ` at ${e.store}` : "") : evShort(e)), best = [...evs].filter(e => e.w > e.l).sort((a, b) => b.w - a.w || a.l - b.l)[0];
-  return { kind, line: `Lorcana Competitor${when}`, hex: ev(evs.length), side: some([rate(all)]),
-    facts: some([won && { v: fmtN(won), l: one(won, "Match wins") }, pairs && { v: fmtN(pairs), l: one(pairs, "Ink pairs") }, promos && { v: fmtN(promos), l: one(promos, "Promos earned") }]),
-    rows: [...(best ? [{ where: `Best run ${recW(best)}: ${at(best)}` }] : []), ...evs.filter(e => e !== best).slice(0, best ? 5 : 6).map(e => ({ where: `${at(e)}, ${monthOf(e.date)}` }))] };
+/** What the player card says, always their best side: {hex, side, facts, rows}. `best` = feats(): what they
+    are known for leads, the other side follows; someone with neither gets where they have played, not how it went. */
+function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, best }) {
+  const n = NOW_SEASON(), all = PS.sectionStats([...cir, ...sc]), good = s => s.winPct >= 0.5, some = l => l.filter(Boolean), num = (v, l, one = l.slice(0, -1)) => (v ? { v: fmtN(v), l: v === 1 ? one : l } : null);
+  const count = (s, cut) => s.tops.filter(t => !cut || t.cut === cut).reduce((a, t) => a + t.n, 0), wins = sets.reduce((a, s) => a + count(s, "win"), 0), tops = sets.reduce((a, s) => a + count(s), 0);
+  const won = evs.reduce((a, e) => a + (e.w || 0), 0), rate = s => good(s) && { v: pct(s.winPct), l: "Win rate" }, record = s => good(s) && { v: recW(s), l: "Record" };
+  // Day 2s or top cuts (Top 64 or better), whichever they have more of; not when it only repeats the Top 8s.
+  const cuts = awards.filter(a => a.cut).length, d2 = cir.filter(C.madeDay2).length, deep = d2 > cuts ? num(d2, "Day 2s") : cuts > S.top8 ? num(cuts, "Top cuts") : null;
+  const elo = el && el.current >= 1500 && { v: el.current.toFixed(0), l: "Elo" }, ranked = rank && rank.rank * 10 <= standingsOf(n).players && { v: ord(rank.rank), l: C.seasonByN(n).label };
+  const champs = l => { const w = l.filter(s => s.tops[0].cut === "win"), t = l.flatMap(s => s.tops); return w.length ? { label: `Champion${wins > 1 ? ` ×${wins}` : ""}`, tone: "gold", of: w } : { label: `Top ${Math.max(...t.map(x => x.cut))}${tops > 1 ? ` ×${tops}` : ""}`, tone: "bronze", of: l }; };
+  const setRow = s => ({ label: timesOf(s.tops[0]), tone: s.tone, where: `${s.set} Set Championship${s.tops[0].n > 1 ? "s" : ""}` });
+  const rows = best.rows.map(r => (r.a ? { label: r.a.label, tone: r.a.tone, where: `${evShort(r.a.e)}, ${monthOf(r.a.e.date)}` } : r.s ? setRow(r.s) : (c => ({ label: c.label, tone: c.tone, where: `Set Championships: ${c.of.map(s => s.set).join(", ")}` }))(champs(r.all))));
+  if (best.lead === "circuit") return { hex: elo || num(cir.length, "Events"), side: some([ranked, record(S)]), rows,
+    facts: some([num(S.wins, "Titles"), num(S.top8, "Top 8s"), deep, num(wins, "Set Champ wins"), rate(S), num(cir.length, "Circuit events")]).slice(0, 5) };
+  if (best.lead === "sets") return { hex: num(wins, "Wins") || num(tops, "Top cuts"), side: some([record(SC)]), rows,
+    facts: some([num(sc.length, "Set Champs"), wins && tops > wins ? num(tops, "Top cuts") : null, num(S.top8, "Circuit Top 8s"), deep && { v: deep.v, l: `Circuit ${deep.l}` }, rate(SC), num(cir.length, "Circuit events")]).slice(0, 5) };
+  const seen = new Set(sc.map(setOf)).size, run = [...evs].filter(e => e.w > e.l).sort((a, b) => b.w - a.w || a.l - b.l)[0];
+  return { hex: num(evs.length, "Events"), side: some([rate(all)]), facts: some([num(won, "Match wins", "Match win"), run && { v: recW(run), l: "Best run" }, seen > 1 && num(seen, "Sets played"), num(S.decks.length, "Ink pairs")]),
+    rows: evs.slice(0, 7).map(e => ({ label: C.kindOf(e), where: `${atOf(e)}, ${monthOf(e.date)}` })) };
 }
 async function playerPicture(uid, draw) {
   await until(() => profileOf(uid) !== "loading", 9000);
@@ -3059,22 +3077,28 @@ async function playerPicture(uid, draw) {
   if (!evs.length) throw new Error("No events on record for this player yet.");
   await until(() => !busy(), 9000);
   const cir = inCat(evs, "circuit"), sc = inCat(evs, "setchamp"), S = PS.sectionStats(cir), SC = PS.sectionStats(sc), el = PS.eloStats(cir), decks = playerDecks(uid, evs), at = placeIn(n, uid), since = monthOf(evs[evs.length - 1].date);
-  const awards = circuitAwards(evs), sets = setAwards(evs), prizes = prizeCards(prizesOf(evs)).map(p => ({ ...p, at: p.label })), cards = prizes.filter(p => !p.mat), mats = prizes.filter(p => p.mat), arts = decks.map(d => d.faces[0] && bigArt(d.faces[0].art)).filter(Boolean);
-  const words = cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, promos: cards.length, when: decks.length ? ` · Since ${since}` : "" }), soft = words.kind === "new", stats = headline(uid, evs).filter(c => !c.low).map(c => ({ ...c, mv: null }));
-  if (stats.length < 4) stats.push({ l: "Events played", v: fmtN(evs.length), n: `since ${since}` });
-  const d = {
-    ...words, name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : `Playing since ${since}`, counts: [cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : ""].filter(Boolean), since,
-    decks: decks.map(k => ({ label: k.label, inks: k.pair.split("-"), name: E.pairLabel(k.pair) + (k.arch ? ` ${k.arch}` : ""), note: soft ? evShort(k.e) : k.note || `${evShort(k.e)}, ${ord(k.e.place)}` })),
-    arts: arts.length ? arts : cards.filter(p => p.img && !p.gold).slice(0, 1).map(p => bigArt(p.img)), // no list on record: the best card they won
-    stats, awards: awards.map(a => ({ label: a.label, tone: a.tone, where: evShort(a.e), note: `${ord(a.e.place)} of ${fmtN(a.e.players)} · ${monthOf(a.e.date)}` })),
-    sets: sets.map(s => ({ set: s.set, tone: s.tone, label: timesOf(s.tops[0]), rest: s.tops.slice(1).map(timesOf).join(" · ") })), prizes,
-    elo: el && !(soft && el.current < el.start) ? { now: Math.round(el.current), peak: Math.round(el.peak), pts: el.series.map(p => p.after), start: el.start, from: monthOf(el.series[0].date), to: monthOf(el.series[el.series.length - 1].date) } : null,
-    pairs: S.decks.slice(0, 5).map(k => { const g = k.w + k.l + k.d; return { inks: k.pair.split("-"), name: E.pairLabel(k.pair), events: k.events, record: soft ? "" : recW(k), pct: g && !soft ? k.w / g : null }; }),
-    recent: cir.slice(0, 8).map(e => ({ inks: e.pair ? e.pair.split("-") : [], name: evShort(e), date: monthOf(e.date), place: soft ? "" : e.place > 0 ? ord(e.place) : "–", of: soft ? "" : `of ${fmtN(e.players)}`, record: C.played(e) ? recW(e) : "", top: e.place > 0 && e.place <= 8, elo: !soft && e.elo_after != null ? { t: signed1(e.elo_after - e.elo_before), k: e.elo_after > e.elo_before ? "w" : e.elo_after < e.elo_before ? "l" : "" } : null })),
-    url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE, credit: `Results from the Play Hub${el ? " · Career Elo by eLorcana" : ""}`,
+  const awards = circuitAwards(evs), sets = setAwards(evs), best = feats(awards, sets, 7), prizes = prizeCards(prizesOf(evs)).map(p => ({ ...p, at: p.label })), arts = decks.map(d => d.faces[0] && bigArt(d.faces[0].art)).filter(Boolean), won = prizes.find(p => !p.mat && p.img && !p.gold);
+  const base = {
+    name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : "", since, url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE,
+    arts: arts.length ? arts : won ? [bigArt(won.img)] : [], // no list on record: the best card they won
   };
-  // The card has room for one line of prizes: cards first, then a playmat.
-  return draw(draw === playerCard ? { ...d, prizes: [...cards.slice(0, mats.length ? 7 : 9), ...mats.slice(0, 2)] } : d, PIC);
+  if (draw === playerCard) return draw({ ...base, inks: decks[0] ? decks[0].pair.split("-") : [], ...cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best }) }, PIC);
+  // Someone known for Set Championships gets a report about those: no Elo, no list of circuit events.
+  const soft = best.lead === "new", local = best.lead !== "circuit" && sc.length > 0, stats = headline(uid, local ? sc : evs).filter(c => !c.low).map(c => ({ ...c, mv: null }));
+  if (stats.length < 4) stats.push({ l: "Events played", v: fmtN(evs.length), n: `since ${since}` });
+  const line = e => ({ date: monthOf(e.date), place: soft ? "" : e.place > 0 ? ord(e.place) : "–", of: soft || !(e.place > 0) ? "" : `of ${fmtN(e.players)}`, record: C.played(e) && !(soft && e.l > e.w) ? recW(e) : "", inks: e.pair ? e.pair.split("-") : [] });
+  return draw({
+    ...base, local, counts: [cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : ""].filter(Boolean),
+    decks: decks.map(k => ({ label: k.label, inks: k.pair.split("-"), name: E.pairLabel(k.pair) + (k.arch ? ` ${k.arch}` : ""), note: soft ? evShort(k.e) : k.note || `${evShort(k.e)}, ${ord(k.e.place)}` })),
+    stats, awards: awards.map(a => ({ label: a.label, tone: a.tone, where: evShort(a.e), note: `${ord(a.e.place)} of ${fmtN(a.e.players)} · ${monthOf(a.e.date)}` })),
+    sets: sets.map(s => ({ set: s.set, tone: s.tone, label: timesOf(s.tops[0]), rest: s.tops.slice(1).map(timesOf).join(" · ") })), setNote: [`${fmtN(sc.length)} played`, SC.winPct >= 0.5 ? `${pct(SC.winPct)} win rate` : ""].filter(Boolean).join(" · "),
+    prizes: PRIZE_ROWS.map(([title, of]) => ({ title, list: prizes.filter(of) })).filter(r => r.list.length),
+    elo: !local && el && !(soft && el.current < el.start) ? { now: Math.round(el.current), peak: Math.round(el.peak), pts: el.series.map(p => p.after), start: el.start, from: monthOf(el.series[0].date), to: monthOf(el.series[el.series.length - 1].date) } : null,
+    seasons: local && !soft ? setSeasons(evs).map(s => ({ set: s.set, played: s.played, record: s.w + s.l + s.d ? recW(s) : "", best: s.tops[0] ? timesOf(s.tops[0]) : "", tone: s.tone })) : [],
+    pairs: S.decks.slice(0, 5).map(k => { const g = k.w + k.l + k.d; return { inks: k.pair.split("-"), name: E.pairLabel(k.pair), events: k.events, record: soft ? "" : recW(k), pct: g && !soft ? k.w / g : null }; }),
+    recent: local ? sc.slice(0, 8).map(e => ({ ...line(e), name: atOf(e), top: e.place === 1, elo: null }))
+      : cir.slice(0, 8).map(e => ({ ...line(e), name: evShort(e), top: e.place > 0 && e.place <= 8, elo: !soft && e.elo_after != null ? { t: signed1(e.elo_after - e.elo_before), k: e.elo_after > e.elo_before ? "w" : e.elo_after < e.elo_before ? "l" : "" } : null })),
+  }, PIC);
 }
 
 const CMP = { q: "", res: null, uid: 0 }, MK = { q: "", res: null };

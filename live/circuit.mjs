@@ -129,6 +129,12 @@ function cleanName(n) {
   return t.length >= 4 ? t : n;
 }
 
+// Swiss rounds on Day 1, for the events whose second day was for those who made it (the Play Hub runs
+// it as a second Swiss phase). A player's record counts every round, so more matches than this = Day 2.
+// Worlds' three Swiss phases aren't days, and events that went straight to a cut have no Day 2 here.
+const DAY1 = new Map([[749761, 7], ...[1323660, 1325863, 1254364, 1254365, 711737, 508677, 648791, 648792, 512106, 427779, 427780, 329352, 237107, 208627].map(id => [id, 8])]);
+export const madeDay2 = e => (e.w || 0) + (e.l || 0) + (e.d || 0) > (DAY1.get(Number(e.id)) || Infinity);
+
 // Events that end with the Swiss: whoever is 1st topped the standings, nobody won a final, so no
 // page calls them a winner. This season's DLC Main Event 2 is always one; the ids are qualifiers
 // whose Play Hub phases hold no cut (checked 12/21; add new ones).
