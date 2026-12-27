@@ -37,7 +37,8 @@ const is = (l, want, msg) => ok(prize(l) === want, `${msg}: ${prize(l)}`);
 is([ev(508677, "dlc", "2026-06-19", 5, 1747)], "C1#5, mat C2#2, C2#2, C2#4, C2#3, C2#1", "a DLC pays everything below the finish too");
 is([ev(508677, "dlc", "2026-06-19", 900, 1747, { w: 2 })], "C2#1", "two wins at a Season 2 DLC: the entry card");
 is([ev(508677, "dlc", "2026-06-19", 900, 1747, { w: 3 })], "C2#3, C2#1", "three wins add Mulan (Zaven, 12/26)");
-ok(prizesOf([...life, ev(3, "ccq", "2026-11-12", 60, 120)]).map(p => p.row).join().replace(/(\w+)(,\1)+/g, "$1") === "circuit,entry,sets", "prizes come in their rows: " + prizesOf(life).map(p => p.row));
+ok(prizesOf([ev(3, "setchamp", "2026-09-12", 2, 24), ev(4, "ccq", "2026-11-12", 5, 120), ev(508677, "dlc", "2026-06-19", 5, 1747), ev(924487, "championship", "2026-09-12", 30, 200)]).map(p => p.e.tier).join().replace(/(\w+)(,\1)+/g, "$1") === "championship,dlc,ccq,setchamp", "like events together, the hardest first");
+ok(prizesOf([ev(508677, "dlc", "2026-06-19", 5, 1747), ev(1294131, "worlds", "2026-12-04", 3, 38, { w: 9 })]).find(p => p.set && p.num === "5" && p.n === 2).e.tier === "worlds", "the golden Mickey sits with the hardest event that paid it");
 is([ev(1323660, "dlc", "2026-12-18", 50, 1500)], "C3#16, mat C3#15, C3#15, C3#14", "Season 3 DLC Top 64");
 is([ev(924487, "championship", "2026-09-12", 30, 200)], "C2#13, mat 712029, C2#12, mat 712028, C2#11", "the European Championship has its own prizes, not a DLC's");
 is([ev(924487, "championship", "2026-09-12", 190, 200, { w: 0 })], "C2#11", "Stand Out for everyone who played it");
@@ -48,7 +49,7 @@ ok(prizesOf([ev(1294131, "worlds", "2026-12-04", 1, 38, { w: 10 })])[0].name.inc
 is([ev(3, "ccq", "2026-11-12", 60, 120)], "C3#1", "a CCQ entry card");
 is([ev(3, "ccq", "2026-11-12", 20, 120)], "C3#13", "its foil takes the plain card's place");
 is([ev(3, "setchamp", "2026-09-12", 1, 24)], "mat 705523, P4#16", "a store champion gets the playmat and the foil");
-is([ev(3, "setchamp", "2026-01-10", 20, 24)], "P3#23", "playing a Set Championship pays its promo");
+is([ev(3, "setchamp", "2026-01-10", 20, 24)], "", "the promo for playing a Set Championship is left out (Zaven, 12/26)");
 is([ev(3, "setchamp", "2025-05-10", 1, 24)], "", "nothing before the kits we know");
 is([ev(3, "setchamp", "2026-09-12", 2, 24), ev(4, "setchamp", "2026-09-13", 3, 24)], "P4#16 x2", "the same prize twice is one card with a count");
 

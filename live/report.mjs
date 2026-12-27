@@ -124,10 +124,10 @@ function foot(x, res, d, Y) {
 }
 /** One line of prizes, its name on the left, each with what earned it: cards upright, playmats flat. */
 function prizeRow(x, res, r, Y) {
-  const mats = r.list[0].mat, g = 12, L = 148, cols = Math.max(mats ? 5 : 8, Math.min(r.list.length, 12)), w = (IN - L - g * (cols - 1)) / cols, h = mats ? w / 1.72 : w * 1.396;
+  const mats = r.list[0].mat, g = 12, L = 148, kinds = r.list.some(p => p.kind),  cols = Math.max(mats ? 5 : 8, Math.min(r.list.length, 12)), w = (IN - L - g * (cols - 1)) / cols, h = mats ? w / 1.72 : w * 1.396;
   x.font = `700 17px ${SERIF}`; const l = wrap(x, r.title, L - 20, 3); l.forEach((s, i) => text(x, s, PAD, Y + h / 2 + 6 + (i - (l.length - 1) / 2) * 22, { size: 17, weight: 700, family: SERIF, max: L - 14 }));
-  r.list.slice(0, cols).forEach((p, i) => { const X = PAD + L + i * (w + g); prizeFace(x, p, res.pic(p.img), X, Y, w, h); cap(x, p.at + (p.n > 1 ? ` ×${p.n}` : ""), X + w / 2, Y + h + 19, { size: 11.5, color: GOLD, align: "center", max: w + g - 2 }); });
-  return Y + h + 36;
+  r.list.slice(0, cols).forEach((p, i) => { const X = PAD + L + i * (w + g); prizeFace(x, p, res.pic(p.img), X, Y, w, h); cap(x, p.at + (p.n > 1 ? ` ×${p.n}` : ""), X + w / 2, Y + h + 19, { size: 11.5, color: GOLD, align: "center", max: w + g - 2 }); if (p.kind) note(x, p.kind, X + w / 2, Y + h + 36, { size: 12.5, align: "center", max: w + g - 2 }); });
+  return Y + h + (kinds ? 54 : 36);
 }
 /** A mat nobody photographed is its card's illustration; a gilded one-off is the card washed in gold. */
 function prizeFace(x, p, im, X, Y, w, h, r = 7) {

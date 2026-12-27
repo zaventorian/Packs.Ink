@@ -46,6 +46,8 @@ export function setSeasons(events) {
 export const setAwards = events => setSeasons(events).filter(s => s.tops.length);
 /** The set an event was for, "" before the ones we know. */
 export const setOf = e => (kitOf(e) || { name: "" }).name;
+/** The promo card of the set an event was for, {set, num}, or null: a picture for a player with no list and no prize. */
+export const setCard = e => { const k = kitOf(e); return k && k.set ? { set: k.set, num: k.num } : null; };
 
 const CIRCUIT_WORTH = { win: 20, 2: 14, 4: 12, 8: 9, 16: 6, 32: 4, 64: 3 }, SET_WORTH = { win: 3, 2: 1.5, 4: 0.7, 8: 0.3 };
 /**
@@ -81,7 +83,8 @@ const SEASON2 = ["1", "2", "3", "4", "11", "12", "13", "14", "19"]; // every foi
 const WORLDS26 = [{ at: 1, set: "Promo Set 5", num: "1", gold: true, name: "Mickey Mouse - Brave Little Prince, 1 of 1" }, TAILOR, { set: C2, num: "19" }, { mat: true, name: "Minnie Mouse - Amethyst Champion playmat", set: C2, num: "19" },
   ...SEASON2.map(num => ({ wins: 6, set: C2, num, extra: 1 })), ...SEASON2.map(num => ({ at: 2, set: C2, num, extra: 4 })), { at: 1, set: C2, num: "19", extra: 1 }];
 const CCQ3 = [{ at: 8, mat: 711521, name: "Mother Knows Best playmat" }, { at: 32, set: C3, num: "13" }, { set: C3, num: "1", up: "13" }];
-// Set Championships: a promo for playing, its foil for the Top 8, a playmat for the champion.
+// Set Championships: a foil promo for the Top 8, a playmat for the champion. The plain promo everyone who
+// played got is left out (Zaven).
 // `from` = the first day of that set's window; a store that runs one late usually says the set.
 const KITS = [
   { name: "Reign of Jafar", from: "2025-07-01", set: "Promo Set 2", num: "33", mat: 680933, of: "Jafar - High Sultan of Lorcana" },
@@ -100,7 +103,7 @@ const PAID_CHAMP = new Set([886104, 924487]); // North America and Europe 2026
 function paidAt(e) {
   if (e.tier === "setchamp") {
     const k = kitOf(e);
-    return k && k.set ? [{ at: 1, mat: k.mat, name: `${k.of} playmat` }, { at: 8, set: k.set, num: k.num }, { set: k.set, num: String(k.num - 1), up: k.num }] : [];
+    return k && k.set ? [{ at: 1, mat: k.mat, name: `${k.of} playmat` }, { at: 8, set: k.set, num: k.num }] : [];
   }
   if (categoryOf(e) !== "circuit") return [];
   if (e.tier === "worlds") return String(e.date).startsWith("2026") ? WORLDS26 : [];
@@ -110,15 +113,15 @@ function paidAt(e) {
 }
 const earned = (r, e) => (r.at === 1 ? isWin(e) : r.at ? e.place > 0 && e.place <= r.at : (e.w || 0) >= (r.wins || 0));
 const depth = r => r.at || (r.wins ? 500 : 1000);
-/** Everything these finishes paid, best first: [{row: circuit|entry|sets, label, set, num, mat, name, gold, n, e}], one per prize with a count. */
+const HARDEST = ["worlds", "championship", "dlc", "ccq", "setchamp"], hard = e => HARDEST.indexOf(e.tier);
+/** Everything these finishes paid, like events together, the hardest to earn first: [{row: circuit|entry|sets, label, set, num, mat, name, gold, n, e}], one per prize with a count. */
 export function prizesOf(events) {
-  const got = new Map(), key = r => (r.mat === true ? "m" + r.name : r.mat ? "m" + r.mat : r.set ? r.set + "#" + r.num : r.name), rows = events.flatMap(e => paidAt(e).filter(r => earned(r, e)).map(r => [r, e]));
+  const got = new Map(), key = r => (r.mat === true ? "m" + r.name : r.mat ? "m" + r.mat : r.set ? r.set + "#" + r.num : r.name), rows = events.flatMap(e => paidAt(e).filter(r => earned(r, e)).map(r => [r, e])).sort((a, b) => hard(a[1]) - hard(b[1])); // a prize several events pay belongs to the hardest
   // The Worlds sets add copies to cards a player mostly has already: last, so a card keeps the place that earned it.
   for (const [r, e] of [...rows.filter(([r]) => !r.extra), ...rows.filter(([r]) => r.extra)]) {
     const x = got.get(key(r)), n = r.extra || 1;
     if (!x) got.set(key(r), { ...r, n, e, row: e.tier === "setchamp" ? "sets" : r.at || r.extra ? "circuit" : "entry", label: r.label || (r.at === 1 ? "Champion" : r.at ? `Top ${r.at}` : r.wins ? `${r.wins} wins` : "Entry") });
     else { x.n += n; }
   }
-  const store = p => (p.e.tier === "setchamp" ? 1 : 0);
-  return [...got.values()].filter(p => !(p.up && got.has(p.set + "#" + p.up))).sort((a, b) => store(a) - store(b) || depth(a) - depth(b) || newer(a.e.date, b.e.date));
+  return [...got.values()].filter(p => !(p.up && got.has(p.set + "#" + p.up))).sort((a, b) => hard(a.e) - hard(b.e) || depth(a) - depth(b) || newer(a.e.date, b.e.date));
 }
