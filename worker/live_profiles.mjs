@@ -21,6 +21,13 @@ export async function h2h(a, b, sbRpc) {
   return Array.isArray(rows) ? rows : [];
 }
 
+/** Everyone a player has met, [[uid, handle, [[event_id, round, res, pair]]]]: supabase/231. */
+export async function opponents(uid, sbRpc) {
+  const rows = await sbRpc("player_opponents", { p_uid: Number(uid) });
+  if (!Array.isArray(rows)) throw new Error("player_opponents: no answer");
+  return rows;
+}
+
 /** Everyone's Career Elo before and after an event, [[uid, before, after]]; [] when unrated: supabase/230. */
 export async function eventElo(id, sbRpc) {
   const rows = await sbRpc("event_elo", { p_event: id });

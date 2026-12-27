@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=603">
+<link rel="stylesheet" href="styles.css?v=604">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -66050,10 +66050,10 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const now = useRef({});
   Object.assign(now.current, {user, raw, onSignIn, openDeckById, onSettings, open: card || fullPoster});
   const site = useMemo(() => {
-    let of = null, rows = null, ids = new Map(), byId = null, prints = null;
+    let of = null, rows = null, ids = new Map(), byId = null, prints = null, full = null;
     const index = () => {
       if(of === now.current.raw) return;
-      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null; prints = null;
+      of = now.current.raw; ids = new Map(); rows = new Map(); byId = null; prints = null; full = null;
       for(const r of of){ if(r.card_id){ const l = rows.get(r.card_id); if(l) l.push(r); else rows.set(r.card_id, [r]); } }
     };
     const ready = () => !!(now.current.raw && now.current.raw.length);
@@ -66096,7 +66096,8 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       // The one history entry this jump gets: the deck then replaces it (deckJump, DecksView), so
       // Back returns here and not to the deck list in between.
       openDeck: (id, token) => { try { window.history.pushState({deckJump: true}, "", "/decks"); } catch {} now.current.openDeckById(id, token); },
-      // [[name, version], ...] -> [{id, img, art, rarity}|null], by the deck importer's own matching.
+      // [[name, version], ...] -> [{id, img, art, full, rarity}|null], by the deck importer's own matching.
+      // full: the same card's Enchanted, Iconic or Epic art, where it has one.
       find: (cards) => {
         if(!ready()) return null;
         index();
@@ -66104,9 +66105,10 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
         const ask = [...new Set(cards.map(line))].filter(l => !ids.has(l));
         if(ask.length){
           for(const l of ask) ids.set(l, null);
+          if(!full){ full = new Map(); for(const rar of ["Epic", "Iconic", "Enchanted"]) for(const x of now.current.raw) if(x.Rarity === rar && x.img_normal) full.set(x["Product Name"], x.img_normal); }
           for(const e of parseDeckText(ask.join("\n"), of).lines){
             const l = rows.get(e.card_id);
-            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, art: l[0].img_normal || l[0].img_small || null, rarity: l[0].Rarity || ""});
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, art: l[0].img_normal || l[0].img_small || null, full: full.get(l[0]["Product Name"]) || null, rarity: l[0].Rarity || ""});
           }
         }
         return cards.map(c => ids.get(line(c)) || null);

@@ -245,10 +245,10 @@ export async function pagesOf(fetchJson, path, { pageSize = PAGE, maxPages = MAX
 
 /** Everything the event page needs that is not per-round: header + roster. */
 export async function loadEvent(fetchJson, id) {
-  const e = await fetchJson(`${API}/events/${id}/`);
+  // Side by side, and five pages at once (a Worker may hold six connections): a DLC's roster is ~18 pages of a second each.
+  const [e, regs] = await Promise.all([fetchJson(`${API}/events/${id}/`), pagesOf(fetchJson, `events/${id}/registrations/`, { concurrency: 5 })]);
   if (!e || e._error) return { error: (e && e._error) || 502 };
   const ev = slimEvent(e);
-  const regs = await pagesOf(fetchJson, `events/${id}/registrations/`);
   if (regs.error || regs.partial) return { error: 502 };
   return { v: 1, event: ev, regs: regs.rows.map(slimRegistration), fetched: new Date().toISOString() };
 }
