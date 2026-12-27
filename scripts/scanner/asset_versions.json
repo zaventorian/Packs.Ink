@@ -30,6 +30,13 @@
    "files": {
     "scanner/text.json": "d005fea7140675be2944723b5bd7f2eef89b61ff605441b0f67d746ed1decb20"
    }
+  },
+  "art": {
+   "version_of": "ART_URL in scanner-art-worker.js",
+   "version": "?v=1",
+   "files": {
+    "scanner/art.bin": "ad7fc36421613b403c35d1d06422d4da74183618dea8ded12a262da651ba5cef"
+   }
   }
  }
 }

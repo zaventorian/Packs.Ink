@@ -2,7 +2,7 @@
 
 *Moved out of CLAUDE.md on 2026-09-30; CLAUDE.md keeps the pointer and the rules that bite.*
 
-Camera → identify → review → save. **Identification is 100% on-device**: `scanner.js` (the matcher) + OpenCV in `scanner-worker.js` (detect, rectify, and the ORB version check) + PP-OCRv3 ONNX in `scanner-ocr-worker.js`, matched against index files the browser downloads once. (`scanner-cv.js` was a dead main-thread copy of the worker's job and is gone, 2026-09-27.) No frame is ever sent anywhere to be read — say this plainly in any user-facing copy, it's the feature's best property and it's true.
+Camera → identify → review → save. **Identification is 100% on-device**: `scanner-art-worker.js` (finds the card by its picture) + `scanner.js` (the text matcher) + OpenCV in `scanner-worker.js` (detect, rectify, and the geometry checks) + PP-OCRv3 ONNX in `scanner-ocr-worker.js`, matched against index files the browser downloads once. (`scanner-cv.js` was a dead main-thread copy of the worker's job and is gone, 2026-09-27.) No frame is ever sent anywhere to be read — say this plainly in any user-facing copy, it's the feature's best property and it's true.
 
 Accuracy work (round-by-round history, replay harness, the miss taxonomy) lives in the **`project-scanner-spec` memory** — read its NEW-SESSION HANDOFF before touching the matcher. This section is only the shipping/consent surface.
 
@@ -56,7 +56,76 @@ way this breaks is silent) and checks the three copy places agree.
     Read once, anyone who had already accepted the notice got "Scanner unavailable" on
     exactly the link this route exists for.
 
+### Artwork first: the snap finds its card by the picture (v22, 2026-12-26)
+
+Up to v21 a snap was: outline the card → read its name → pick the printing from its art.
+Everything hung on the outline, and in a binder the outline was often the page or the card
+NEXT to the one aimed at. v22 asks the picture first (`artIdentify` in Index.html):
+
+1. `scanner-worker.js` `art-query` cuts the middle 72% of the frame (where people aim; no
+   outline needed), evens its contrast and takes 700 ORB features.
+2. `scanner-art-worker.js` compares them with **every card**, 150 features each
+   (`scanner/art.bin`, 10.9 MB), and ranks cards by how many agree on where the card is and
+   how it is turned. Alone this puts the right card first on ~95% of field frames and in the
+   top 8 on ~98–100%.
+3. `verify` with `focus: true` checks the shortlist by geometry. **⚠ A card whose outline
+   does not hold the aim point scores 0** (`outlineHoldsAim`), which is what refuses the
+   neighbour in a binder.
+4. `scanArtVerdict` decides, and the row lands before any text is read.
+
+- **⚠ Total inliers prove nothing here; matches INSIDE THE PICTURE do** (`inPicture`,
+  `SCAN_ART.MIN_PICTURE`). Every card of an ink shares its frame, name bar and text box, and
+  those line up perfectly on the wrong card. With the true card taken out of the candidates
+  of 350 field frames, some other card still reached 20 inliers and a 1.6x lead in **72**; its
+  matches inside the picture never passed **3** (the right card's median is 36, the bar is 6).
+- **`likely`** = 20 inliers and the lead, without that proof: glare over the picture of a card
+  whose text box is clear. It counts only when the name says the same character
+  (`scanArtAgrees`), read from the card, or by the live lock.
+- **The name is then read off the card the picture matched** (`art.card`, the photo flattened
+  by the same geometry), not off the detector's crop. Not for Locations: their reference
+  picture lies on its side.
+- Printings of one card that match about equally (a base and its Epic) are a tie for the
+  collector-number read, like art twins. Unread, the row says ≈.
+- **A text re-read overturns a live lock only when the picture could not be judged or leans to
+  another character.** v21 re-read 57 locks, changed 3, and all 3 had been right.
+- When the picture settles nothing (glare over everything, a card newer than art.bin, the
+  search failed to load), the v21 path below runs unchanged. A non-English card matches its
+  English picture and is turned away by the number line or the text check.
+- **Both matching loops are hand-assembled WASM SIMD** (`scripts/scanner/art_kernel.mjs`, no
+  toolchain; `--write` puts them in the workers). Plain JS took ~2 s a search, SIMD ~0.4 s.
+  The geometry check also drops matches that turn differently from the rest before RANSAC,
+  which was spending ~130 ms per WRONG card.
+- **Rebuild `art.bin` with the other indexes**: `fetch_cards.py` → `build_index.py` →
+  `build_text_index.py` → **`build_art_index.py`** (~8 min; needs every image in `data/img`, or
+  extra folders in `SCANNER_IMG_DIRS`), bump its `?v=` in `scanner-art-worker.js`, then
+  `test_scanner_asset_cache.mjs --update`. `test_scanner_art.mjs` fails when a card in
+  index.json is missing from it.
+- **`__scanBench(canvas, {art: false})`** is the v21 path; `{lock: card}` plays a live lock.
+  **⚠ Hold the camera off in a bench page** (`getUserMedia = () => new Promise(() => {})`): the
+  live loop on a fake camera took most of the processor and made every timing meaningless.
+  **⚠ And press the real shutter too**: the bench never saw that a snap taken before the
+  site's catalog had loaded found its card and then had no picture to compare it with
+  (`scanArtOf` now falls back to Lorcast's picture by id).
+
+- **The print's language comes off the number line** (`scanCnLang`: EN / JA / DE …), read once
+  the row is up. A picture match cannot tell a Japanese print from an English one, and foil
+  kana often does not read at all. EN also ends the job: no name read for a proven card.
+- **Measured 2026-12-26**, `__scanBench` on the 97 v21 field snaps with a hand-checked card
+  (many of them binder pages): exact card **76 → 95**, right name+version **96**, no confident
+  wrong answer, median 1.5–2.8 s on a busy, throttled laptop (never timed on a phone). On 259 older reviewed snaps: right name+version **259**, exact 244. The picture stage alone on 847 older
+  snaps nobody had reviewed: 691 proven, and on the 170 of those where it disagreed with the
+  recorded card, the picture was right every time by eye. So **`scan_samples.card_id` on an
+  unreviewed row is what the scanner SAID, not what the card was**. Known wrong labels among the
+  reviewed: 504, 551, 552, 640, 1134, 1239, 1240.
+- **What still fails**: glare or foil shine over the whole card (Enchanteds in toploaders), and
+  upside-down cards.
+
+Guarded by `node scripts/test_scanner_art.mjs`.
+
 ### Which PRINTING: the ORB version check (2026-09-26)
+
+*Since v22 this is the fallback, for snaps the picture did not settle.*
+
 
 The name read settles WHICH CHARACTER well and WHICH PRINTING badly, and colour carries
 no signal on a camera photo (41% right version on 860 field crops). After the name read,
@@ -142,18 +211,18 @@ functions in Index.html's "ORB version verification" block DECIDE. Guarded by
   then small); `test_scanner_scope.py` pins text ⊆ index. Unreleased cards carry `d` (release
   date) in text.json and lose `UNRELEASED_PENALTY` on a one-line name read until release day
   (`test_scanner_unreleased.mjs`).
-- **`packsink-scan-v1`** (`SCAN_CACHE` in sw.js) keeps the scanner's ~37 MB — PP-OCR models,
-  onnxruntime wasm, OpenCV, the indexes — ACROSS deploys, like `packsink-img-v1`. Before it,
+- **`packsink-scan-v1`** (`SCAN_CACHE` in sw.js) keeps the scanner's ~48 MB — PP-OCR models,
+  onnxruntime wasm, OpenCV, the indexes, `art.bin` — ACROSS deploys, like `packsink-img-v1`. Before it,
   every deploy made every returning scanner user download all of it again. Served cache-first
   by exact URL; a new `?v=` evicts the old entry for that path.
   - **⚠ A persistent cache turns a forgotten version bump into stale bytes FOREVER.**
     `node scripts/test_scanner_asset_cache.mjs` fails when a cached file's bytes change while
     its version stays put, and `--update` refuses to record it. Hashing folds CRLF→LF, so a
     Windows checkout and CI agree.
-  - The scanner's JS (`scanner.js`, both workers) is NOT in it — those stay network-first
+  - The scanner's JS (`scanner.js`, all three workers) is NOT in it — those stay network-first
     with the app shell, so code always updates.
   - **⚠ But bump a worker's `?v=` whenever its bytes change** (`SCAN_WORKER_URL`,
-    `OCR_WORKER_URL`, the `scanner.js` tag, all in Index.html): network-first in the SW does
+    `ART_WORKER_URL`, `OCR_WORKER_URL`, the `scanner.js` tag, all in Index.html): network-first in the SW does
     not stop an HTTP cache in between from answering for the exact URL. The OCR worker
     changed on 2026-09-26 while `OCR_WORKER_URL` still said `?v=299`; caught at the bump.
 - **OpenCV is vendored** (`vendor/opencv/opencv.js`, byte-identical to the jsDelivr build
