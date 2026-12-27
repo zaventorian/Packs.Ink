@@ -9288,6 +9288,7 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .elo-sp-table td{white-space:normal;overflow-wrap:anywhere;font-size:13.5px;}
 .elo-sp-table tr.off{opacity:0.6;}
 .elo-sp-who{font-weight:700;}
+.elo-sp-open{font-style:normal;font-weight:600;color:var(--text-dim);}
 /* Phones: the badge moves under the store name so the three numbers always fit. */
 @media (max-width:600px){
   .elo-ss-of,.elo-ss-table .elo-ss-status,.elo-ss-table .elo-ss-pre{display:none;}

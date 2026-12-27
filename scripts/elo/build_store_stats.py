@@ -181,6 +181,9 @@ def rollup(con, sets, now=None, cuts=None):
         uid = winner_of(first[eid], (cuts or {}).get(eid)) if sc and eid in first and eid in played else None
         who = uid and con.execute("SELECT handle,w,l,d FROM registrations WHERE event_id=? AND user_id=?", (eid, uid)).fetchone()
         if who:
+            state, won, _ = (cuts or {}).get(eid) or (0, None, ())
+            if state > 1 and not won:
+                s["events"][-1][6] = "open"           # a top cut was played, but nobody recorded who won the final
             s["champs"].append({"event_id": eid, "store_id": sid, "uid": uid, "handle": who[0], **dict(zip("wld", (x or 0 for x in who[1:])))})
         for k, v in (("store_name", name), ("city", city), ("state", state), ("country", country), ("address", addr),
                      ("latitude", lat), ("longitude", lng)):

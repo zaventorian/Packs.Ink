@@ -36347,7 +36347,7 @@ function EloStoreList({open}){
 // and every event behind the numbers. Totals and past events are the Mon + Fri
 // rollup (227 / 228); upcoming ones are lorcana_events, refreshed daily. Not here
 // on purpose: who plays at the store. That would say where a person goes.
-const STORE_NOTES = {reg: "sign-ups only", empty: "nobody signed up", canceled: "canceled, not counted"};
+const STORE_NOTES = {reg: "sign-ups only", empty: "nobody signed up", canceled: "canceled, not counted", open: "final not entered"};
 const STORE_KINDS = {sc: "Set Championship", pre: "Prerelease", prerelease: "Prerelease"};
 const STORE_PAST_PAGE = 20, STORE_NEXT_PAGE = 8;
 
@@ -36467,10 +36467,10 @@ function EloStorePage({sid, onBack, canViewStore, onStoreClick}){
       <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
         <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner on record"}</span>` : html`
           ${x.profile ? html`<a class="elo-sp-who" href=${"/compete?player=" + x.uid}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
-          <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}</small>`}</td>
+          <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}${e[6] === "open" ? html` · <em class="elo-sp-open">${STORE_NOTES.open}</em>` : ""}</small>`}</td>
         <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
     </table></div>
-    <p class="elo-ss-note">When a store never enters the final, this is the Play Hub's own 1st place. When it never enters the top cut, nobody is named.</p>`}
+    <p class="elo-ss-note">${scs.some(e => e[6] === "open" && champOf.has(e[0])) ? html`<b>Final not entered</b>: the store never recorded who won the final, so this is the Play Hub's own 1st place. ` : ""}When a store never enters the top cut at all, nobody is named.</p>`}
 
     ${seasons.length > 0 && html`<h3 class="elo-sp-h">Set by set</h3>
     <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">

@@ -4,7 +4,7 @@
 --   events: [[id, local date, name, kind, format, players, note, set], ...]
 --   newest first
 --     kind 'sc' | 'pre' | ''    note '' counted | 'reg' counted on sign-ups | 'empty' counted, nobody
---     in it | 'canceled' not counted
+--     in it | 'canceled' not counted | 'open' counted, but the final has no result: the winner is RPH's own 1st
 --   An UNLISTED event the site doesn't already publish has null for id and name: the store hid it, so
 --   the page says only that it ran, when, and how many played. It still counts.
 -- rph_store_champs: who won each Set Championship, any size (Zaven, 2026-12-26). Handles are the

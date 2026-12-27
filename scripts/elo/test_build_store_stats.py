@@ -25,7 +25,7 @@ SETS = [("2026-10-16", "Hyperia City"), ("2026-07-17", "Vine"), ("2026-05-08", "
 NOW = datetime.datetime(2026, 12, 26, tzinfo=datetime.timezone.utc)
 
 
-def run(events, regs, hidden=()):
+def run(events, regs, hidden=(), cuts=None):
     con = sqlite3.connect(":memory:")
     con.execute("""CREATE TABLE events(id,start,display_status,event_type,store_id,store,city,state,country,
         store_lat,store_lng,address,tz,is_test,name,fmt,event_status,starting)""")
@@ -38,7 +38,7 @@ def run(events, regs, hidden=()):
         con.execute("INSERT INTO events VALUES(:id,:start,:display_status,:event_type,:store_id,:store,:city,:state,:country,"
                     ":store_lat,:store_lng,:address,:tz,:is_test,:name,:fmt,:event_status,:starting)", d)
     con.executemany("INSERT INTO registrations VALUES(?,?,?,?,?,?,?,?)", [(*r, f"handle{r[1]}") for r in regs])
-    rows, pages, run.champs = b.rollup(con, SETS, NOW)
+    rows, pages, run.champs = b.rollup(con, SETS, NOW, cuts)
     run.pages = {p["store_id"]: p["events"] for p in pages}
     return {r["store_id"]: r for r in rows}
 
@@ -117,6 +117,10 @@ check("the page's counted events and players are the totals", (len(counted), sum
 check("every event says how it counted", sorted(e[6] for e in page.values()), ["", "", "", "canceled", "empty", "reg"])
 check("an unlisted event keeps its date and size, never its name or id", [e[:3] + e[5:6] for e in page.values() if e[0] is None], [[None, "2026-09-10", None, 1]])
 check("a Set Championship under 8 players has its winner, and only the winner", [(c["event_id"], c["uid"], c["handle"]) for c in run.champs], [(5, 9, "handle9")])
+run([{"id": i, "start": SEP, "name": "Vine Set Championship"} for i in (1, 2, 3, 4)], [x for i in (1, 2, 3, 4) for x in won(i, 9) + played(i, 1)],
+    cuts={1: (2, None, {9, 1}), 2: (2, 9, {9, 1}), 3: (1, None, set()), 4: (0, None, set())})
+check("a winner is marked only where a top cut was played and its final has no result", {e[0]: e[6] for e in run.pages[10]}, {1: "open", 2: "", 3: "", 4: ""})
+check("...and a cut nobody entered still names nobody", sorted(c["event_id"] for c in run.champs), [1, 2, 4])
 check("Set Championships by title, any language", [b.is_set_champ(t) for t in ("Hyperia City Set Championship", "Championnat de set 14", "SETMEISTERSCHAFT - Hyperia", "Fabled Store Championship", "Winterspell Championship")], [True] * 5)
 check("...and what is not one", [b.is_set_champ(t) for t in ("World Championship Celebration: Infinity", "Set Champ Prep", "Lorcana CCQ - Championship Qualifier", "Friday Locals", None)], [False] * 5)
 
