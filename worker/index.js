@@ -27,7 +27,7 @@
 // Index.html still references both.
 import { tierPreview } from "./tierlist.mjs";
 import { langAliasTarget } from "./lang_alias.mjs";
-import { deckPreview, tournamentPreview, calendarPreview, competePreview, storePreview, isUnknownSpaPath } from "./previews.mjs";
+import { deckPreview, newsPreview, tournamentPreview, calendarPreview, competePreview, competeUrl, storePreview, isUnknownSpaPath } from "./previews.mjs";
 import { liveApi } from "./live_api.mjs";
 
 // Content-addressed (the file name is the hash), so the 30-day immutable policy fits.
@@ -361,7 +361,8 @@ export default {
       : url.pathname === "/decks" && sp.has("tourney") ? () => tournamentPreview(url, sbGet)
       : url.pathname === "/calendar" && sp.has("ce") ? () => calendarPreview(url, sbGet)
       : url.pathname === "/stores" || (url.pathname === "/elo" && sp.get("sub") === "stores") ? () => storePreview(url, sbGet)
-      : url.pathname === "/compete" || url.pathname === "/live" ? () => competePreview(url, sbGet, sbRpc)
+      : url.pathname === "/news" && sp.has("na") ? () => newsPreview(url, sbGet)
+      : competeUrl(url) ? () => competePreview(url, sbGet, sbRpc)
       : null;
     if (otherPreview) {
       const plain = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));

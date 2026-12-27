@@ -15,7 +15,7 @@
 // /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve } from "../live/rph.mjs";
-import { profile, search, h2h, season, standings, board, find, qualified } from "./live_profiles.mjs";
+import { profile, search, h2h, season, standings, board, find, qualified, eventElo } from "./live_profiles.mjs";
 import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
@@ -73,11 +73,13 @@ const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, pape
 const isMeta = p => p === "/live-api/meta";
 const isDb = p => /^\/live-api\/(season|standings|board|players|find|qualified|final\/\d{1,9})$/.test(p);
 
+const ELO_RE = /^\/live-api\/elo\/(\d{1,9})$/;
+
 export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   const url = new URL(request.url);
   const cache = caches.default;
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
-  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
+  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/), em = url.pathname.match(ELO_RE);
   // Paper meta (live/paper.mjs): Packs.Ink's own tournament results, not the Play Hub.
   const pp = paperRoute(url.pathname, url.searchParams);
   // Decklists Packs.Ink holds for the event's days (live/pklists.mjs), for events whose lists
@@ -87,7 +89,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   if (url.pathname === "/live-api/season" && !sm) return toClient(reply({ error: 400 }, 400, 300));
   const bySeason = /^\/live-api\/(standings|board)$/.test(url.pathname), sn = bySeason ? seasonByN(url.searchParams.get("season")) : null;
   if (bySeason && !sn) return toClient(reply({ error: 400 }, 400, 300));
-  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || isMeta(url.pathname) || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
+  const r = pp ? { kind: "paper", ...pp } : kp ? { kind: "pklists", ...kp } : pm || hm || em || isMeta(url.pathname) || isDb(url.pathname) ? null : route(url.pathname, url.searchParams);
   // The cache key is CANONICAL: built from what the route reads, never the raw URL. With the
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
@@ -121,7 +123,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
 
 async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
   let res;
-  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
+  const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/), em = url.pathname.match(ELO_RE);
   if (r && r.kind === "paper") {
     try {
       return reply(await loadPaper(r, sbGet), 200, 6 * 3600, STALE_OK.paper);
@@ -144,7 +146,7 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
       return reply({ error: 502 }, 502, 0);
     }
   }
-  if (pm || hm || isDb(url.pathname)) {
+  if (pm || hm || em || isDb(url.pathname)) {
     if (env.LIVE_PROFILES !== "1") return reply({ error: 501 }, 501, 300);
     try {
       if (url.pathname === "/live-api/season") {
@@ -155,6 +157,8 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
         res = reply(await board(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
       } else if (url.pathname === "/live-api/qualified") {
         res = reply(await qualified(sbRpc), 200, 3600);
+      } else if (em) {
+        res = reply({ v: 1, rows: await eventElo(Number(em[1]), sbRpc) }, 200, 3600);
       } else if (url.pathname.startsWith("/live-api/final/")) {
         // Places of an event whose top cut never reached the Play Hub (supabase/229), else null.
         res = reply({ v: 1, final: (await sbRpc("event_final", { p_event_id: Number(url.pathname.split("/").pop()) })) || null }, 200, 3600);

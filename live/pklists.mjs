@@ -115,5 +115,29 @@ export function matchPlayers(players, rows) {
   return out;
 }
 
+/** What to ask the Tournaments data for when looking for one player: the longest word of each handle. */
+export const nameTerms = names => [...new Set((names || []).map(n => (String(n || "").match(/[\p{L}\p{N}]+/gu) || []).sort((a, b) => b.length - a.length)[0]).filter(t => t && t.length > 1).map(t => t.toLowerCase()))].slice(0, 6);
+const FORMATS = ["core", "infinity", "sealed"];
+/**
+ * One player's lists across everything they played: Map of event id -> rows, Core first. Pure.
+ * events: their results; names: every handle they used; rows: tournament_results_v rows. A row is theirs
+ * when the day, the field's size, the finish and the handle all agree. One list per format (Worlds had three).
+ */
+export function listsByEvent(events, names, rows) {
+  const out = new Map(), T = new Map();
+  for (const r of rows || []) if (r.deck_id && r.player_name) T.set(r.tournament_id, [...(T.get(r.tournament_id) || []), { ...r, name: r.player_name, rank: r.place_rank }]);
+  for (const e of events || []) {
+    const mine = new Map();
+    for (const l of T.values()) {
+      const gap = (Date.parse(l[0].event_date) - Date.parse(e.date)) / DAY, n = l[0].num_players;
+      if (!(gap >= -1 && gap <= 2) || !(n > 0) || Math.abs(n - e.players) > 0.02 * e.players) continue;
+      const fit = l.filter(r => placeFits(e, r)), r = names.map(name => matchPlayers([{ uid: 1, name, place: e.place }], fit).get(1)).find(Boolean);
+      if (r && !mine.has(r.tournament_format)) mine.set(r.tournament_format, r);
+    }
+    if (mine.size) out.set(e.id, [...mine.values()].sort((a, b) => FORMATS.indexOf(a.tournament_format) - FORMATS.indexOf(b.tournament_format)));
+  }
+  return out;
+}
+
 /** The Packs.Ink deck page for a row. */
 export const pkDeckUrl = r => r && r.deck ? `/decks?deck=${encodeURIComponent(r.deck)}${r.token ? `&token=${encodeURIComponent(r.token)}` : ""}` : null;

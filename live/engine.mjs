@@ -72,6 +72,10 @@ export function classifyDeck(deck, eventDate, format) {
   return { pair, archetype };
 }
 
+const RARE = { Legendary: 4, "Super Rare": 2.5, Rare: 1 };
+/** How well a card stands for its deck: rare, expensive characters played in numbers. c = [name, version, qty, inks, cost, type]. Pictures and link previews share it. */
+export const faceScore = (c, rarity) => (/character/i.test(c[5]) ? 4 : /location/i.test(c[5]) ? -6 : 0) + c[2] * 1.2 + (c[4] || 0) * 0.45 + (RARE[rarity] || 0);
+
 // ---------- model ----------
 /**
  * data = {event, regs, rounds: {roundId: slimRound}, decks?: {deckId: slimDeck}}
@@ -374,6 +378,55 @@ function mulberry32(a) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// ---------- Career Elo by round ----------
+/**
+ * What each match moved eLorcana's rating by. It publishes a rating before and after each event
+ * for everyone; its own rule fills in the rounds: 36 points at stake, a scale of 1135.77, a draw
+ * is half a win, byes and intentional draws move nobody (1,341 of its matches, 12/26: no misses).
+ *
+ * rows = [[uid, before, after]]. Returns Map uid -> {before, after, by: Map round g -> points, or
+ * null where the opponent has no rating on record}. One such round is what the total leaves over.
+ * `by` is null when the rounds don't add up to the published total: then only the total is shown.
+ */
+export function eloByRound(model, rows) {
+  const K = 36, SCALE = 1135.77, SCORE = { a: 1, b: 0, d: 0.5 }, base = new Map(rows.map(r => [r[0], r]));
+  const all = model.rounds.flatMap(r => (r.matches || []).map(m => ({ g: r.g, a: m[1], b: m[4], s: SCORE[m[7]] })))
+    .filter(m => m.s != null && m.a != null && m.b != null && (base.has(m.a) || base.has(m.b)));
+  const gap = new Map(); // uid -> {g, s, n, x}: the round against someone without a rating
+  for (const m of all) if (!base.has(m.a) || !base.has(m.b)) {
+    const u = base.has(m.a) ? m.a : m.b, o = gap.get(u);
+    if (o) o.n++; else gap.set(u, { g: m.g, s: u === m.a ? m.s : 1 - m.s, n: 1, x: 0 });
+  }
+  let cur, by;
+  // A filled gap changes the rating its later opponents met, so go round until that settles.
+  for (let pass = 0; pass < 5; pass++) {
+    cur = new Map(rows.map(r => [r[0], r[1]])); by = new Map(rows.map(r => [r[0], new Map()]));
+    const move = (u, g, x) => { cur.set(u, cur.get(u) + x); by.get(u).set(g, x); };
+    for (const m of all) {
+      if (base.has(m.a) && base.has(m.b)) {
+        const x = K * (m.s - 1 / (1 + 10 ** ((cur.get(m.b) - cur.get(m.a)) / SCALE)));
+        move(m.a, m.g, x); move(m.b, m.g, -x);
+      } else { const u = base.has(m.a) ? m.a : m.b, o = gap.get(u); if (o.n === 1) move(u, m.g, o.x); else by.get(u).set(m.g, null); }
+    }
+    for (const [u, o] of gap) if (o.n === 1) o.x += base.get(u)[2] - cur.get(u);
+  }
+  return new Map(rows.map(([u, before, after]) => {
+    const o = gap.get(u), sane = !o || o.n > 1 || (o.s === 0.5 ? Math.abs(o.x) <= K / 2 : o.s ? o.x > 0 && o.x < K : o.x < 0 && o.x > -K);
+    return [u, { before, after, by: sane && ((o && o.n > 1) || Math.abs(cur.get(u) - after) <= 1.5) ? by.get(u) : null }];
+  }));
+}
+
+/** Where a player finished among everyone on the same ink pair, and on the same named deck. */
+export function deckPlace(model, uid) {
+  const me = model.players.get(uid), field = finalOrder(model).map(o => model.players.get(o.uid)).filter(p => p && showed(p));
+  if (!me || !me.pair || field.filter(p => p.pair).length < field.length * 0.8) return null; // too few decks known to rank among
+  const at = same => { const l = field.filter(same), i = l.indexOf(me); return i < 0 ? null : { place: i + 1, of: l.length }; };
+  const pair = at(p => p.pair === me.pair);
+  // The deck's own rank only where the event's lists are public; from a handful it means nothing.
+  const mates = field.filter(p => p.pair === me.pair), named = mates.filter(p => p.archetype).length >= mates.length * 0.8;
+  return pair && { pair, deck: me.archetype && named ? at(p => p.pair === me.pair && p.archetype === me.archetype) : null };
 }
 
 // ---------- meta ----------

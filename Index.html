@@ -88,13 +88,13 @@
 <link rel="alternate" hreflang="fr" href="https://packs.ink/?hl=fr">
 <link rel="alternate" hreflang="it" href="https://packs.ink/?hl=it">
 <link rel="alternate" hreflang="x-default" href="https://packs.ink/">
-<meta property="og:image" content="https://packs.ink/og-image.png?v=3">
+<meta property="og:image" content="https://packs.ink/og-image.png?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Packs.Ink — Lorcana Card Prices, Collection &amp; Decks">
 <meta name="twitter:description" content="Daily TCGplayer prices for every Disney Lorcana card — price history and movers, graded sales, collection tracking, deck building and tournament results. Unofficial fan site.">
-<meta name="twitter:image" content="https://packs.ink/og-image.png?v=3">
+<meta name="twitter:image" content="https://packs.ink/og-image.png?v=4">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Packs.Ink","url":"https://packs.ink/","description":"Daily TCGplayer prices for every Disney Lorcana card: price history and movers, graded sales, collection tracking, deck building and tournament results. Unofficial fan site."}
 </script>
@@ -267,11 +267,11 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=602">
+<link rel="stylesheet" href="styles.css?v=603">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
-if(/^\/(compete|live)\/?$/.test(location.pathname) && !(navigator.serviceWorker && navigator.serviceWorker.controller))
+if(/^\/(compete|live|player|\d{1,9}(-\d{1,9})?)\/?$/.test(location.pathname) && !(navigator.serviceWorker && navigator.serviceWorker.controller))
   ["app","engine","rph","paper","pklists","profile_stats","circuit","qualify","meta","compare"].forEach(function(n){
     var l=document.createElement("link"); l.rel="modulepreload"; l.href="/live/"+n+".mjs"; document.head.appendChild(l); });
 </script>
@@ -66045,6 +66045,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
   const [timeline, setTimeline] = useState(null);     // the season timeline on the Events tab: {host, onOpen}
   const [fullPoster, setFullPoster] = useState(null); // the same deck, full screen, with Copy and Save
+  const [shot, setShot] = useState(null);             // the deck image being photographed for an event report: {deck, done}
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
   Object.assign(now.current, {user, raw, onSignIn, openDeckById, onSettings, open: card || fullPoster});
@@ -66067,6 +66068,18 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
       fullPoster: (deck) => setFullPoster(deck),
+      // The deck image without its title row or footer, as a picture a canvas can draw.
+      deckShot: (deck) => new Promise((ok, no) => setShot({deck, done: (good, r) => { setShot(null); if(good) createImageBitmap(r).then(ok, no); else no(r); }})),
+      // For the pictures live/report.mjs draws: art a canvas may read back, the QR, and the hand-off
+      // (clipboard on a computer, the share sheet on a phone).
+      image: (url) => loadPosterImage(proxyImg(url)),
+      // One printing by its set and number, for the golden cards (live/awards.mjs).
+      printing: (set, num) => {
+        const r = ready() && now.current.raw.find(x => x.Set === set && String(x.Number).split("/")[0] === num);
+        return r ? {id: r.card_id, name: r["Product Name"], art: r.img_normal || r.img_small || null} : null;
+      },
+      qr: tierQrMatrix,
+      deliver: deliverImage,
       timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
       openPage: goPath, // another page of the site, from a link inside this one
       // The counts and the 60-card list behind Decks > Tournaments > Average lists.
@@ -66083,7 +66096,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       // The one history entry this jump gets: the deck then replaces it (deckJump, DecksView), so
       // Back returns here and not to the deck list in between.
       openDeck: (id, token) => { try { window.history.pushState({deckJump: true}, "", "/decks"); } catch {} now.current.openDeckById(id, token); },
-      // [[name, version], ...] -> [{id, img, art}|null], by the deck importer's own matching.
+      // [[name, version], ...] -> [{id, img, art, rarity}|null], by the deck importer's own matching.
       find: (cards) => {
         if(!ready()) return null;
         index();
@@ -66093,7 +66106,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
           for(const l of ask) ids.set(l, null);
           for(const e of parseDeckText(ask.join("\n"), of).lines){
             const l = rows.get(e.card_id);
-            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, art: l[0].img_normal || l[0].img_small || null});
+            ids.set(e.source_line, {id: e.card_id, img: l[0].img_small || l[0].img_normal || null, art: l[0].img_normal || l[0].img_small || null, rarity: l[0].Rarity || ""});
           }
         }
         return cards.map(c => ids.get(line(c)) || null);
@@ -66158,6 +66171,8 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
       shareUrl=${fullPoster.page ? SITE_ORIGIN + "/?deck=" + fullPoster.page.id + (fullPoster.page.token ? "&token=" + encodeURIComponent(fullPoster.page.token) : "") : null}
       onClose=${()=>setFullPoster(null)}/>`}
+    ${shot && html`<div class="deck-shot"><${DeckPosterModal} deck=${shot.deck} cardById=${site.cardById()} tournamentContext=${shot.deck.ctx}
+      autoCopy=${true} onAutoCopyDone=${shot.done}/></div>`}
     ${card && html`<${CardDetailModal} key=${cardNavKey(card)} group=${card} theme=${theme}
       onClose=${()=>setCard(null)} onNavigate=${(g)=>setCard(g)}
       user=${user} collection=${collection} updateQty=${updateQty} onSignIn=${onSignIn}/>`}
@@ -66206,7 +66221,11 @@ const onViewPath = (view) => { try { return _normPath(window.location.pathname) 
 const MARKET_SUB_BY_PATH = Object.fromEntries(
   Object.entries(MARKET_SUB_PATHS).map(([sub, path]) => [_normPath(path), sub]));
 // The path a given (view, sub) pair should live at.
+// Compete's short addresses stay as typed: /<player id>, /<player id>-<event id> and /player.
+// live/app.mjs (SHORT) reads them, worker/previews.mjs (competeUrl) previews them.
+const COMPETE_SHORT = /^\/(\d{1,9}(-\d{1,9})?|player)\/?$/;
 const viewPathFor = (view, sub) =>
+  view === "live" && COMPETE_SHORT.test(window.location.pathname) ? window.location.pathname :
   (view === "market" && MARKET_SUB_PATHS[sub]) || VIEW_PATHS[view] || "/";
 // Every path the Analytics view can sit at, so a tool switch can tell "same
 // view, different tool" from a real view change.
@@ -66261,6 +66280,7 @@ const PATH_TO_VIEW = (() => {
   m["/faq"] = "faq";
   // Compete's address until v596: links in Discord, news stories and bookmarks. The query is kept.
   m["/live"] = "live";
+  m["/player"] = "live"; // make a player card: the address on every picture shared from Compete
   // /scan opens the card scanner over the home page — a link someone sends, the
   // home-screen shortcut (manifest.json), or a modifier-click on the Scan tab.
   // The scanner is a modal, not a view, so the path maps to home; the landing
@@ -66273,7 +66293,7 @@ function parseViewFromPath(pathname){
   // Strip trailing slash + tolerate the literal /Index.html dev URL.
   let p = pathname.replace(/\/$/, "") || "/";
   if(p === "/Index.html" || p === "/index.html") p = "/";
-  return PATH_TO_VIEW[p] || null;
+  return PATH_TO_VIEW[p] || (COMPETE_SHORT.test(p) ? "live" : null);
 }
 // A landing path the app doesn't know — a typo, a retired page, an old link —
 // falls through the SPA fallback to the home page, and the view-sync rewrites

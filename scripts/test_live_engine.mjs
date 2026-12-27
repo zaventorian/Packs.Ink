@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import {
   buildModel, standings, cutLine, cutOdds, metaTable, matchupMatrix, bestOfPairs, bracket,
   recordBuckets, ARCHETYPES, classifyDeck,
-  champion, cardStats, finalOrder, titleOdds, deckSummary,
+  champion, cardStats, finalOrder, titleOdds, deckSummary, eloByRound, deckPlace,
 } from "../live/engine.mjs";
 import { route, slimMatch, inkPairKey, rphImage, isRunning, slimListedEvent, betweenPhases } from "../live/rph.mjs";
 import { paperRoute, paperMeta, paperQueryFor } from "../live/paper.mjs";
@@ -290,6 +290,34 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   ok(slimMatch({ ...base, match_is_bye: true, player_match_relationships: [rel(1, 1)] })[7] === "y", "bye");
   ok(slimMatch({ ...base, player_match_relationships: [rel(1, 1)] })[7] === "n", "no opponent");
   ok(inkPairKey({ parts: [{ value: "Steel, amber" }] }) === "amber-steel", "ink pair key order");
+}
+
+// 5. Career Elo by round: played forward by eLorcana's rule from made-up ratings, then recovered
+//    from the before and after alone. One unrated opponent is what is left over; two are unknown.
+{
+  const data = JSON.parse(readFileSync(join(root, "live/test/fixtures/ccq_1325866.json"), "utf8")), m = buildModel(data), S = { a: 1, b: 0, d: 0.5 };
+  const start = new Map([...m.players.keys()].map((u, i) => [u, 1300 + (i * 37) % 700])), now = new Map(start), moved = new Map([...start.keys()].map(u => [u, new Map()]));
+  for (const r of m.rounds) for (const x of r.matches || []) {
+    if (S[x[7]] == null || x[1] == null || x[4] == null) continue;
+    const v = 36 * (S[x[7]] - 1 / (1 + 10 ** ((now.get(x[4]) - now.get(x[1])) / 1135.77)));
+    now.set(x[1], now.get(x[1]) + v); now.set(x[4], now.get(x[4]) - v); moved.get(x[1]).set(r.g, v); moved.get(x[4]).set(r.g, -v);
+  }
+  const rows = [...start].map(([u, b]) => [u, Math.round(b * 10) / 10, Math.round(now.get(u) * 10) / 10]);
+  const worst = (got, uids) => Math.max(...uids.flatMap(u => [...moved.get(u)].map(([g, v]) => Math.abs((got.get(u).by ? got.get(u).by.get(g) ?? 1e3 : 1e3) - v))));
+  const all = eloByRound(m, rows);
+  ok(worst(all, [...start.keys()]) < 0.1, `Elo by round recovers every match (worst ${worst(all, [...start.keys()])})`);
+  const champ = champion(m), foes = m.players.get(champ).hist.filter(h => moved.get(champ).has(h.g)), one = foes[2].opp;
+  const got = eloByRound(m, rows.filter(r => r[0] !== one)), met = foes.filter(h => h.opp === one).length;
+  ok(!got.has(one) && (met > 1 || worst(got, [champ]) < 0.4), "the round against one unrated player is what the total leaves over");
+  const two = eloByRound(m, rows.filter(r => r[0] !== foes[0].opp && r[0] !== foes[1].opp)).get(champ);
+  ok(two.by && two.by.get(foes[0].g) === null && two.by.get(foes[1].g) === null, "two unrated opponents: those rounds stay unknown");
+  ok(eloByRound(m, rows.map(r => (r[0] === champ ? [r[0], r[1], r[2] + 40] : r))).get(champ).by === null, "a total the rounds don't explain shows no rounds");
+
+  for (const [i, p] of [...m.players.values()].entries()) { p.pair = i % 2 ? "amber-steel" : "ruby-steel"; p.archetype = null; }
+  const d = deckPlace(m, champ), field = finalOrder(m).length;
+  ok(d.pair.place === 1 && d.pair.of > field * 0.4 && d.pair.of < field * 0.6 && d.deck === null, `the winner leads their ink pair (${JSON.stringify(d)})`);
+  for (const [i, p] of [...m.players.values()].entries()) if (i % 3 && p.uid !== champ) p.pair = "";
+  ok(deckPlace(m, champ) === null, "no rank among an ink pair when most of the field's decks are unknown");
 }
 
 // Every module the browser loads for /live ships in dist: a module app.mjs imports but
