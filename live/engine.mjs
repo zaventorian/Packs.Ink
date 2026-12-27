@@ -163,10 +163,11 @@ export function buildModel(data) {
       if (r1 && r1.res === "L" && !p.hist.some(h => h.g > 1)) p.noShow = true;
     }
   }
-  const model = { event: ev, players, rounds, swissRounds, cutRounds, swissPlanned, cutSize };
+  const model = { event: ev, players, rounds, swissRounds, cutRounds, swissPlanned, cutSize, finalFrom: null, cutMissing: false, finalOpen: false };
   model.current = currentRound(model);
   model.lastCompleteSwiss = [...swissRounds].reverse().find(r => r.matches && r.total > 0 && r.reported === r.total) || null;
   model.standings = standings(model, { through: Infinity, provisional: true });
+  settlePlaces(model, data.final);
   return model;
 }
 
@@ -496,15 +497,18 @@ export function bracket(model) {
 /**
  * The event's winner, or null. Only a cut round with ONE seated match is the final: RPH lists
  * cut rounds as they are paired, so the last round listed can be a quarterfinal, and taking its
- * table 1 crowned a quarterfinal winner (caught on 12/20).
+ * table 1 crowned a quarterfinal winner (caught on 12/20). One match beside a bye is a semifinal.
  */
+function finalMatch(model) {
+  const br = bracket(model), f = br[br.length - 1], ms = f ? f.matches.filter(m => m.a != null || m.b != null) : [];
+  return ms.length === 1 && ms[0].a != null && ms[0].b != null ? ms[0] : null;
+}
 export function champion(model) {
-  const br = bracket(model);
-  const f = br[br.length - 1];
-  const seated = f ? f.matches.filter(m => m.a != null && m.b != null) : [];
-  if (seated.length !== 1) return null;
-  const mm = seated[0];
-  return mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
+  if (model.finalFrom) return (([...model.players.values()].find(p => p.place === 1)) || { uid: null }).uid;
+  const mm = finalMatch(model);
+  const won = !mm ? null : mm.res === "a" ? mm.a : mm.res === "b" ? mm.b : null;
+  // Someone already beaten in the cut can't have won it: that was a third-place match, or a stand-in.
+  return won != null && bracket(model).slice(0, -1).some(r => r.matches.some(m => (m.a === won && m.res === "b") || (m.b === won && m.res === "a"))) ? null : won;
 }
 
 /** How far each player got in the top cut: wins, and whether (and in which listed round) they lost. */
@@ -524,6 +528,34 @@ function cutRuns(model) {
 }
 
 /**
+ * The Play Hub's own places leave the top cut out of some finished events.
+ * - No cut matches at all (DLC Singapore 2025): its places are the Swiss order. `final` (from
+ *   /live-api/final) carries the real ones; without it `cutMissing` says nobody knows them.
+ * - The cut was played but the final has no winner (the GenCon 2026 CCQ: opened and closed in the same
+ *   second). The Play Hub then ranks the two finalists itself. `final` decides; without it `finalOpen`.
+ * - The bracket is there but the places contradict it (Stockholm Open 3: an empty last phase put the
+ *   finalist 21st; ~200 Set Championships list the final's loser 1st): the bracket decides.
+ */
+function settlePlaces(model, final) {
+  if (model.event.lifecycle !== "EVENT_FINISHED" || !model.event.phases || !model.event.phases.some(p => p.type === "cut")) return;
+  const runs = cutRuns(model), ps = [...model.players.values()];
+  const open = runs.size > 0 && champion(model) == null;
+  if (open && !final) model.finalOpen = true;
+  if (!runs.size || (open && final)) {
+    for (const p of ps) p.place = null;
+    if (final) {
+      for (const [uid, place] of final.places) if (model.players.has(uid)) model.players.get(uid).place = place;
+      model.finalFrom = final.source;
+      model.cutSize = final.cut;
+    } else model.cutMissing = true;
+  } else if ([...runs.keys()].some(u => model.players.get(u).place > runs.size)
+      || (champion(model) != null && model.players.get(champion(model)).place !== 1)) {
+    for (const p of ps) p.place = null;
+    for (const o of finalOrder(model)) model.players.get(o.uid).place = o.place;
+  }
+}
+
+/**
  * Final placings. With a top cut under way: everyone in the cut by how far they got (more cut
  * wins first, still-alive before knocked-out, then Swiss seed), then the rest in Swiss order.
  * A finished event whose roster carries the Play Hub's own places uses those.
@@ -538,9 +570,10 @@ export function finalOrder(model) {
   }
   const runs = cutRuns(model);
   if (!runs.size) return st.map((s, i) => ({ uid: s.uid, place: i + 1, seed: s.rank }));
+  const won = champion(model);                           // first whatever the counts say: early cut rounds can be missing
   const inCut = [...runs.keys()].sort((a, b) => {
     const x = runs.get(a), y = runs.get(b);
-    return (y.wins - x.wins) || ((x.lostAt != null) - (y.lostAt != null)) || ((seed.get(a) || 1e9) - (seed.get(b) || 1e9));
+    return ((b === won) - (a === won)) || (y.wins - x.wins) || ((x.lostAt != null) - (y.lostAt != null)) || ((seed.get(a) || 1e9) - (seed.get(b) || 1e9));
   });
   const rest = st.filter(s => !runs.has(s.uid)).map(s => s.uid);
   return [...inCut, ...rest].map((uid, i) => ({ uid, place: i + 1, seed: seed.get(uid) || null }));

@@ -1,20 +1,17 @@
-// test_attendance_privacy.mjs - the Store Status tab reads attendance by
-// pseudonym only.
+// test_attendance_privacy.mjs - who played where stays out of the browser.
 //
 //     node scripts/test_attendance_privacy.mjs
 //
 // rph_event_attendance holds a name, an RPH account id and a "First L."
-// account name for every person at every scraped event. The tab only needs
-// "how many distinct people", so migration 188 adds person_key (an HMAC of
+// account name for every person at every scraped event. Migration 188 adds person_key (an HMAC of
 // the old client key under a server-side secret) and `played` (the old
 // filter, as a generated column), and 189 leaves anon exactly those plus
 // event_id and registration_status. Every way this breaks is silent:
 //
-//   1. The client selects, filters or orders on a column 189 does not grant:
-//      the tab 42501s for everybody the day 189 lands (or, before it lands,
-//      quietly keeps reading names).
+//   1. The client reads the table again. Since 2026-12-26 the tab reads store
+//      totals (rph_store_stats) and has no business with a roster.
 //   2. person_key drifts from the old key: one person becomes two, or two
-//      become one, and Unique Fans moves with nobody noticing.
+//      become one.
 //   3. `played` drifts from PLAYED in report_store_tiers.py: the tab and the
 //      offline tier report disagree about who played.
 //   4. The key becomes a plain hash of the identity, which anyone can compute
@@ -49,31 +46,9 @@ for (const c of ["best_identifier", "rph_user_id", "account_name", "final_place_
   ok(`189 does not grant ${c}`, !granted.has(c));
 ok("189 grants what the tab needs", ["event_id", "person_key", "played", "registration_status"].every(c => granted.has(c)));
 
-// ---- Index.html: every read of the table stays inside the grant
-const reads = [...src.matchAll(/sbFetchAll\("rph_event_attendance",\s*\{([\s\S]*?)\}\s*,\s*null\)/g)].map(m => m[1]);
-ok("found the two attendance reads (played pass + fallback)", reads.length === 2);
-const PARAMS = new Set(["select", "order", "or", "and", "limit", "offset"]);
-for (const [i, body] of reads.entries()) {
-  const cols = new Set();
-  for (const m of body.matchAll(/(\w+):\s*("[^"]*"|[A-Za-z_][\w.]*)/g)) {
-    const [, k, v] = m;
-    if (k === "select") v.replace(/"/g, "").split(",").forEach(c => cols.add(c.trim()));
-    else if (k === "order") v.replace(/"/g, "").split(",").forEach(c => cols.add(c.trim().split(".")[0]));
-    else if (!PARAMS.has(k)) cols.add(k);        // a column filter: played: "is.true"
-    else cols.add("<" + k + ">");                 // or= / and= would hide columns in a string
-  }
-  const bad = [...cols].filter(c => !granted.has(c));
-  ok(`read ${i + 1} touches only granted columns (${[...cols].join(", ")})`, bad.length === 0);
-}
-ok("no other code reads the table", (src.match(/["'`]rph_event_attendance["'`?]/g) || []).length === 2);
-ok("the old name-bearing select is gone", !/select:\s*"event_id,rph_user_id,best_identifier/.test(src));
+// ---- Index.html: the browser reads no attendance at all (rph_store_stats, 2026-12-26)
+ok("Index.html never reads rph_event_attendance", !/["'`]rph_event_attendance/.test(src));
 
-// ---- rphPersonKey prefers the server's key, and its fallback is what 188 hashes
-const pk = src.slice(src.indexOf("const rphPersonKey = (a) =>"), src.indexOf(".toLowerCase();", src.indexOf("const rphPersonKey = (a) =>")) + ".toLowerCase();".length);
-const rphPersonKey = new Function(pk + "\nreturn rphPersonKey;")();
-ok("person_key wins", rphPersonKey({ person_key: "abc", rph_user_id: 7, best_identifier: "X" }) === "k:abc");
-ok("fallback: account id", rphPersonKey({ rph_user_id: 7, best_identifier: "X" }) === "u:7");
-ok("fallback: folded guest name", rphPersonKey({ rph_user_id: null, best_identifier: "  Guesty " }) === "n:guesty");
 ok("188 hashes 'u:' || id", /'u:' \|\| p_user_id::text/.test(m188));
 ok("188 hashes 'n:' || lower(trimmed name)", /'n:' \|\| lower\(regexp_replace\(coalesce\(p_ident, ''\), '\^\\s\+\|\\s\+\$', '', 'g'\)\)/.test(m188));
 

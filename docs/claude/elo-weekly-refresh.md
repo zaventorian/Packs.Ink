@@ -203,16 +203,10 @@ the same table `prune_excluded()` deletes them from.
   SCs, the Scout tab, scouting sheets and the SC roster scrape, and a cut store belongs on none
   of them. Instead the Store Status consumers union it in: `scrape_store_history.store_status_ids()`
   (the daily 30-day and hourly 2-day top-ups), `scrape_event_attendance.target_events()`,
-  `report_store_tiers`, and the client.
-- **⚠ The client carries a COPY, `ELO_STATUS_ONLY_STORE_IDS`**, because the browser cannot read
-  a Python file. `test_excluded_stores.py` fails when the two disagree: an id only in the copy
-  is a row whose numbers froze the day it was cut; an id only in `elo_scope` is scraped and
-  never shown. Adding an exclusion therefore means adding the id to Index.html too.
-- **The client unions only once `elo_tracked_stores` answered.** An empty tracked list means "no
-  filter" (the pivot's fixture rule), and 15 ids would turn that into a tab of just the cut
-  stores.
-- **Their rows say "Not in Elo"** and have no store-report link: that report is built from the
-  Elo events these stores no longer have (their `elo_events` rows are `is_ignored`).
+  and `report_store_tiers`.
+- **The tab no longer needs the list** (2026-12-26): it reads `rph_store_stats`, which covers every
+  store on RPH, so a cut store is there like any other. The list still decides which cut stores the
+  history top-up and roster scrape keep reading.
 - **Several were cut before their full history was ever pulled** — Chimera, Draw 7, Fanfare,
   Gnome Games and Titan Games had history back to August 2026 only, and every roster since
   the cut was unscraped. Actions → Discover Lorcana events → `backfill_stores: status` +

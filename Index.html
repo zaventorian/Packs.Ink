@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="36", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="38", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=598">
+<link rel="stylesheet" href="styles.css?v=602">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -2134,7 +2134,7 @@ const COLLECTION_SECTION_TABS = {
 const VIEW_SHARE_LABELS = {
   home: "the home page", screener: "the Screener", history: "Price Graphing",
   market: "Analytics", cards: "Cards", collection: "your Collection",
-  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Compete",
+  decks: "Decks", faq: "How it works", elo: "the Elo board", live: "Compete", stores: "Stores",
   calendar: "the Lorcana Calendar", gear: "Lorcana on Amazon", news: "News",
 };
 // ⚠ Declared HERE, beside the label that reads it, rather than next to
@@ -3519,6 +3519,8 @@ const NAV_ICONS = {
     <rect x="6"  y="13" width="3" height="6" rx="0.4"/>
     <rect x="11" y="9"  width="3" height="10" rx="0.4"/>
     <rect x="16" y="5"  width="3" height="14" rx="0.4"/>`),
+  // Stores — a shop front, the site's own `store` glyph
+  stores: _navSvg(html`<path d="M4 9.5h16v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M3 9.5L4.8 4.3A1 1 0 0 1 5.8 3.5h12.4a1 1 0 0 1 1 .8L21 9.5a2.6 2.6 0 0 1-4.5 1.8 2.6 2.6 0 0 1-4.5 0 2.6 2.6 0 0 1-4.5 0A2.6 2.6 0 0 1 3 9.5z"/>`),
   // Compete — a trophy, the site's own `trophy` glyph
   live: _navSvg(html`<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`),
   // ? help — question mark in a circle (paired with the icon tabs)
@@ -24916,6 +24918,13 @@ const clipSeriesFrom = (series, startMs) => {
   return series.map(s => ({...s, data: (s.data||[]).filter(p => p.x >= startMs)}));
 };
 
+// The Screener's two tabs. Graphs keeps its own view and address (/price-graphing),
+// so every shared graph link and the Screener's own hand-off still land on it.
+const ScreenerTabs = ({view, go}) => html`<nav class="market-subtabs" aria-label=${_t("Screener")}>
+  ${[["screener","Table"],["history","Graphs"]].map(([v, l]) => html`<a key=${v} href=${VIEW_PATHS[v]}
+    class=${"market-subtab"+(view===v?" active":"")} aria-current=${view===v?"page":undefined}
+    onClick=${navHandler(()=>go(v))}>${_t(l)}</a>`)}
+</nav>`;
 const HISTORY_MODES = ["card","sealed","graded","set","index"];
 const HistoryView = ({raw, sets, theme, historyTarget, onConsumedHistoryTarget, sealedPrices, setsMeta, incomingCompareCards, onConsumedIncomingCompareCards, watchlists}) => {
   const tips = useContext(TipsContext);
@@ -34252,6 +34261,14 @@ function EloRankBadge({rank}){
 // drops them when you switch tools. Unregistered they followed you everywhere:
 // the 2026-09-09 store feedback arrived stamped /how-it-works?sub=stores.
 const ELO_URL_PARAMS = ["p", "e", "sub", "store"];
+// Stores (/stores): ?sid= one store's page, ?stab= the section, ?sv= how Events is drawn.
+const STORES_URL_PARAMS = ["sid", "stab", "sv"];
+const storesUrl = (sid) => "/stores" + (sid ? "?sid=" + encodeURIComponent(sid) : "");
+// To another page of the site by its address, without a reload: App and the page itself both read it back.
+const goPath = (url) => {
+  try { window.history.pushState({}, "", url); } catch {}
+  window.dispatchEvent(new PopStateEvent("popstate"));
+};
 
 // Build a relative URL for a given Elo view target. Preserves any other query
 // params on the current URL (e.g. ?a=elo for the Analytics-pinned mount) so a
@@ -34260,7 +34277,7 @@ const ELO_URL_PARAMS = ["p", "e", "sub", "store"];
 // Targets:
 //   {tab:"leaderboard"}                → "?…" with p/e/sub cleared
 //   {tab:"tournaments"}                → "?…&sub=tournaments"
-//   {tab:"stores"}                     → "?…&sub=stores"
+//   {tab:"stores", sid:123}            → "/stores?sid=123"
 //   {tab:"player", playerId:123}       → "?…&p=123"
 //   {tab:"event",  eventId:456}        → "?…&e=456"
 //   {tab:"store",  store:"Foo Games"}  → "?…&store=Foo+Games"
@@ -34273,7 +34290,7 @@ function eloUrlFor(target){
   else if(target?.tab === "event" && target.eventId != null) url.searchParams.set("e", String(target.eventId));
   else if(target?.tab === "store" && target.store) url.searchParams.set("store", target.store);
   else if(target?.tab === "tournaments") url.searchParams.set("sub", "tournaments");
-  else if(target?.tab === "stores") url.searchParams.set("sub", "stores");
+  else if(target?.tab === "stores") return storesUrl(target.sid);
   return url.pathname + (url.search ? url.search : "") + url.hash;
 }
 
@@ -36366,1016 +36383,654 @@ function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick, on
   </div>`;
 }
 
-// ── Stores tab ─────────────────────────────────────────────────────────────
-// Per-store activity across EVERY event we've ingested for that store — Set
-// Championships, but also locals, league nights, drafts, anything that came
-// through the results feed. This is deliberately NOT an SC-only view.
+// ── Store Status tab ───────────────────────────────────────────────────────
+// Every Ravensburger Play store in the world against the Legendary bars. One row
+// per store, totals only, from public.rph_store_stats (migration 227), which
+// scripts/elo/build_store_stats.py rolls up from the local RPH archive. That
+// archive is what makes UNLISTED events countable: RPH leaves them out of every
+// list and store feed, so they are only found by walking event ids
+// (rph_db.py sweep). Until 2026-12-26 the tab counted lorcana_events_history
+// here in the browser, for ~100 Chicagoland stores, and could not see them.
 //
-// Default answer, for the 4 most recent sets: how many events did this store
-// run, how many distinct players came through the door, and how many tickets
-// (seats) did that add up to. The set chips move that window and every number
-// follows them; "Per-set breakdown" splits the window into per-set columns.
-//
-// Every number is CALCULATED from public, anon-readable tables — nothing
-// store-level is stored anywhere:
-//   • lorcana_events_history → one row per event a store has run.
-//   • rph_event_attendance   → one row per person per event. The tab reads it
-//     by pseudonym only: person_key and played (migration 188), never the
-//     name, the account id or the standing (189 takes those away from anon).
-//
-// Tickets and Fans are RPH's own definitions and both are about PLAYERS, not
-// registrants: Event Tickets is "the total number of players across all events",
-// Unique Fans is "individuals that have played in at least 1 event". So the
-// attendance rows are filtered server-side down to people who actually sat down
-// — a final standing, or any recorded match. lorcana_events.registered_user_count
-// answers neither: it is pre-registration, frozen at the last listing before the
-// event ran, so it misses walk-ins and counts no-shows.
-//
-// An event nobody has scraped yet is NOT silently counted as zero — the row
-// carries how many of its events are uncovered, because a quiet zero reads
-// exactly like a quiet week. Cached 12h — except while the pro-rated counter
-// is up, when stores check it daily and the data refreshes hourly
-// (store_stats_refresh.yml), so a 12h copy would sit up to half a day behind.
-const ELO_STORES_CACHE = "packsink:elo:stores:v10";  // v10: the stores cut from Elo are back on the tab
-const ELO_STORES_TTL = 12 * 3600 * 1000;
-const ELO_STORES_TTL_LIVE = 15 * 60 * 1000;
-// v2 (2026-12-02): a fresh start so the Standard view opens on "Last 4 complete"
-// for everyone, whatever set pick was saved before the view split.
-const ELO_STORES_PREFS = "packsink:elo:stores:prefs:v2";
-const ELO_RECENT_SETS = 4;
+// The bars are Ravensburger's, verbatim. Legendary and Standard are scored over
+// four set seasons; the pro-rated offer is 1/6 of Legendary, earned in Sept and
+// Oct 2026, plus the Hyperia City prerelease. "A prerelease for every available
+// set" is shown but not scored: we don't know which sets a store was offered.
+const RPH_TIERS = [
+  {key: "legendary", label: "Legendary", events: 50, fans: 50, tickets: 500},
+  {key: "standard",  label: "Standard",  events: 25, fans: 25, tickets: 250},
+];
+const RPH_PRORATED = {events: 8, fans: 8, tickets: 80};
+// The Sept–Oct view drops out on its own after this. First set to Dec 1, which
+// hid the final numbers while stores still wanted them most (Zaven, 2026-12-02).
+const RPH_PRORATED_SHOW_UNTIL = "2027-03-01T00:00:00-06:00";
+const STORE_VIEWS = [
+  {key: "pro", label: "2027 offer (Sept–Oct)",
+   rule: "Ravensburger's one-time offer: 8 events, 8 fans and 80 tickets from Sept 1 to Oct 31, plus a Hyperia City prerelease, starts a store at Legendary in 2027."},
+  {key: "l4", label: "Last 4 finished sets",
+   rule: "Legendary takes 50 events, 50 fans and 500 tickets over four sets. Standard takes 25, 25 and 250. Both also ask for a prerelease for each set."},
+  {key: "c4", label: "Last 4 with current set",
+   rule: "The same bars, with the set being played now in place of the oldest one. These numbers are still growing."},
+];
+const ELO_STORES_PAGE = 50;
 
-// Stores cut from Elo that stay on this tab (Zaven, 2026-09-29: "add back wcc
-// and any other previous elo store we cut, so they can track progress"). Being
-// out of the rating region says where the scene plays, not anything about the
-// shop, and this tab is how a shop follows its own RPH tier progress. They are
-// NOT in elo_tracked_stores, which also gates Upcoming SCs, the Scout tab and the
-// roster scrape, so the tab adds them here. The row says so, and has no store
-// report link — that report is built from the Elo events these stores no longer
-// have.
-//
-// ⚠ A copy of elo_scope.STATUS_ONLY_STORE_IDS (every EXCLUDED_STORE_IDS entry),
-// which the history and roster scrapes read. scripts/elo/test_excluded_stores.py
-// fails when the two disagree: an id only here shows a store whose numbers stop
-// updating; an id only there is scraped and never shown.
-const ELO_STATUS_ONLY_STORE_IDS = new Set([
-  2237, 28480,                                // central Indiana
-  1550, 3663, 1646, 4495, 2519, 1325, 4809,   // Michigan
-  5392, 814, 2178, 5011, 5364, 5393,          // over a 3 h 30 m drive (5392/5393 = WorldClassCards)
-]);
+const storeClears = (n, bar) => n.events >= bar.events && n.fans >= bar.fans && n.tickets >= bar.tickets;
+const storeNums = (r, view) => ({events: r[view + "_events"], fans: r[view + "_fans"],
+  tickets: r[view + "_tickets"], reg: r[view + "_reg"], pre: r[view + "_pre"]});
 
-// "Wilds Unknown Summer 2026" → "Wilds Unknown". Season labels are
-// "<set> <tag> <year>" (see SEASON_REVIEWS); the set half is the column header.
-// Longest match wins so a future "Winterspell II" can't be eaten by "Winterspell".
-function eloSeasonSetLabel(season){
-  if(!season) return "Unsorted";
-  let best = null;
-  for(const s of MAINLINE_SETS) if(season.startsWith(s) && (!best || s.length > best.length)) best = s;
-  return best || season;
+// Where a store stands in one view: the badge, how it ranks, the bar its numbers
+// are read against (the next one up, or the one it holds), and what is missing.
+function storeStanding(n, view){
+  const gapsTo = (bar) => ["events", "fans", "tickets"].filter(k => n[k] < bar[k])
+    .map(k => { const d = bar[k] - n[k]; return d.toLocaleString() + " more " + (d === 1 ? k.slice(0, -1) : k); });
+  if(view === "pro"){
+    const gaps = gapsTo(RPH_PRORATED), met = !gaps.length;
+    if(!n.pre) gaps.push("a Hyperia City prerelease");
+    // "Bars met": we found no prerelease, but a shop can file one under another name.
+    const [key, label, rank] = !met ? ["welcome", "Missed", 0] : n.pre ? ["legendary", "Qualifies", 2] : ["standard", "Bars met", 1];
+    return {key, label, rank, bar: RPH_PRORATED, gaps, goal: "to qualify"};
+  }
+  const [leg, std] = RPH_TIERS;
+  const star = n.pre < 4 ? "*" : "";      // provisional: fewer than four prereleases found
+  if(storeClears(n, leg)) return {key: leg.key, label: leg.label + star, rank: 2, bar: leg, gaps: [], goal: ""};
+  if(storeClears(n, std)) return {key: std.key, label: std.label + star, rank: 1, bar: leg, gaps: gapsTo(leg), goal: "for Legendary"};
+  return {key: "welcome", label: "Below Standard", rank: 0, bar: std, gaps: gapsTo(std), goal: "for Standard"};
 }
 
-// Who sat down, as opposed to who merely registered, is the `played` column:
-// migration 188 stores the old filter (a standing, or any recorded match) as a
-// generated column, so the tab filters on it without being able to read the
-// standings themselves. Applied server-side so a phone is never shipped the
-// no-shows. registration_status is deliberately not part of it — that is about
-// the registration, not the attendance. Keep it identical to PLAYED in
-// scripts/elo/report_store_tiers.py (test_attendance_privacy.mjs checks).
+// ── Stores (/stores) ───────────────────────────────────────────────────────
+// Local play, where Compete is the circuit: the shops around you, what is on at
+// them, and every store's own page and Legendary status. One place, shared with
+// the event finder and the calendar (packsink:scZip / scRadius / scCountry).
+const STORES_TABS = [["near", "Near you"], ["events", "Events"], ["all", "Store status"]];
+const STORES_EVENT_VIEWS = [["list", "List"], ["calendar", "Month"], ["map", "Map"]];
+const STORES_PAGE = 12;
 
-// ── Events where nobody has a recorded result ───────────────────────────────
-// Not every store runs its pairings through RPH. Seven Out Cards took 19
-// registrations across 5 events — 4 locals and a Set Championship — and entered
-// results for none of them, so the played rule scored the shop 0 tickets and 0
-// fans for a season it demonstrably ran. Verified against RPH directly: all 5
-// rosters read HTTP 200 with their registrations intact.
-//
-// The site-wide averages hide this completely (93% of registrations carry a
-// result), because the failure is CONCENTRATED: nearly every store records
-// results, and the few that don't are zeroed outright. A per-store metric has
-// to be judged per store.
-//
-// So the rule is per EVENT, using the best evidence that event has: if anyone
-// in it has a result, only people with results count — that is the honest
-// reading, and it drops no-shows. If NOBODY does, the store never recorded
-// them, and the registrations are all we know; counting them beats calling a
-// real event empty. This does admit no-shows for those events, which is the
-// lesser error: a wrong number by a few is recoverable, a zero reads as "this
-// shop is dead" to anyone comparing it against a tier bar.
-const rphCompleteReg = (a) => {
-  const st = (a.registration_status || "").toUpperCase();
-  return !st || st === "COMPLETE";
+function useStoresPlace(){
+  const [text, setText] = useState(() => calNearOrigin().zip);
+  const [radius, setRadiusState] = useState(() => Math.min(200, calNearOrigin().radius));   // the finder saves up to 500
+  const [at, setAt] = useState(null);          // {q, lat, lng, city, state, country}
+  const [alts, setAlts] = useState([]);        // the other places that name or code could mean
+  const [busy, setBusy] = useState(() => scZipReady(calNearOrigin().zip));
+  const [err, setErr] = useState(null);
+  const seq = useRef(0);
+  const settle = (q, o, save = true) => {
+    setText(q); setAt({q, lat: o.lat, lng: o.lng, city: o.city, state: o.state, country: o.country});
+    if(save) try { localStorage.setItem(CAL_NEAR_LS_ZIP, q); if(o.country) localStorage.setItem(CAL_NEAR_LS_COUNTRY, o.country); } catch {}
+  };
+  const search = useCallback(async (raw, country, save) => {
+    const q = String(raw || "").trim();
+    if(!scZipReady(q)){ setErr(_t("Enter a postal code or town.")); return; }
+    const my = ++seq.current;
+    setBusy(true); setErr(null);
+    try {
+      const o = await scResolveOrigin(q, country);
+      if(my !== seq.current) return;
+      settle(q, o, save);
+      setAlts(o.altPlaces || []);
+      if(o.altCountries && o.altCountries.length) scCountryOptions(q, o.altCountries, o).then(opts => {
+        if(my === seq.current) setAlts(opts.filter(x => x.cc !== o.country).map(x => ({code: true, country: x.cc, city: x.city, state: x.state})));
+      }).catch(() => {});
+    } catch(e){ if(my === seq.current) setErr(String(e && e.message || e)); }
+    finally { if(my === seq.current) setBusy(false); }
+  }, []);
+  // A code is looked up again in the other country; a town is already placed, and is saved by its full name.
+  const pick = (p) => {
+    if(p.code) return search(text, p.country);
+    seq.current++; setBusy(false); setErr(null); setAlts([]);
+    settle([p.city, p.state || p.country].filter(Boolean).join(", "), p);
+  };
+  const setRadius = (r) => { setRadiusState(r); try { localStorage.setItem(CAL_NEAR_LS_RADIUS, String(r)); } catch {} };
+  // On arrival: only in the saved country, and nothing is saved. A lookup that times out falls through to
+  // the next country with that code, and one slow answer must not move someone from Texas to Paris for good.
+  useEffect(() => {
+    let cc = null; try { cc = localStorage.getItem(CAL_NEAR_LS_COUNTRY); } catch {}
+    if(scZipReady(text)) search(text, cc, false);
+  }, []);
+  const type = (v) => { setText(v); setErr(null); };
+  return {text, type, radius, setRadius, at, alts, busy, err, search, pick, label: at ? [at.city, at.state].filter(Boolean).join(", ") || at.q : ""};
+}
+
+// Stores by name, as you type. Asks both tables: a shop with nothing played yet has no totals row.
+function useStoreNames(text){
+  const [hits, setHits] = useState([]);
+  const words = String(text || "").replace(/[%_,()*"\\]/g, " ").trim().split(/\s+/).filter(Boolean);
+  const key = words.join(" ");
+  useEffect(() => {
+    setHits([]);
+    if(key.length < 3 || /^\d+$/.test(key)) return;
+    let off = false;
+    const t = setTimeout(async () => {
+      const ask = (table) => { let q = sbClient.from(table).select("store_id,store_name,city,state,country"); for(const w of words) q = q.ilike("store_name", "%" + w + "%"); return q.limit(table === "lorcana_events" ? 200 : 20); };
+      const got = await Promise.all([ask("rph_store_stats"), ask("lorcana_events")]);
+      const seen = new Map();
+      for(const {data} of got) for(const r of data || []) if(r.store_id && !seen.has(String(r.store_id))) seen.set(String(r.store_id), r);
+      if(!off) setHits([...seen.values()].slice(0, 8));
+    }, 250);
+    return () => { off = true; clearTimeout(t); };
+  }, [key]);
+  return hits;
+}
+
+// Every store around the place: its totals row, plus what it has listed. Nearest first.
+function useStoresNear(at, radius, events){
+  const [got, setGot] = useState(null);        // {key, rows} or {key, err}
+  const key = at ? `${at.lat}|${at.lng}|${radius}` : "";
+  useEffect(() => {
+    if(!at) return;
+    let off = false;
+    const la = radius / 69, lo = la / Math.max(0.15, Math.cos(at.lat * Math.PI / 180));
+    sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS, order: "store_id.asc",
+      and: `(latitude.gte.${at.lat - la},latitude.lte.${at.lat + la},longitude.gte.${at.lng - lo},longitude.lte.${at.lng + lo})`}, null)
+      .then(rows => { if(!off) setGot({key, rows}); }, e => { console.error("[stores] nearby stores failed", e); if(!off) setGot({key, err: true}); });
+    return () => { off = true; };
+  }, [key]);
+  const mine = got && got.key === key ? got : null;
+  const stores = useMemo(() => {
+    if(!at || !mine || !mine.rows) return null;
+    const by = new Map(mine.rows.map(r => [String(r.store_id), {id: r.store_id, name: r.store_name, city: r.city, state: r.state, country: r.country, latitude: r.latitude, longitude: r.longitude, st: r, evs: []}]));
+    for(const e of events){
+      if(!e.store_id) continue;
+      if(!by.has(e.store_id)) by.set(e.store_id, {id: Number(e.store_id), name: e.subtitle, place: (e.location || "").split(" · ")[1] || "", latitude: e.latitude, longitude: e.longitude, evs: []});
+      by.get(e.store_id).evs.push(e);
+    }
+    const soon = calAddDays(calTodayYmd(), 28);
+    return [...by.values()].map(s => {
+      s.evs.sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+      const days = Array.from({length: 7}, () => new Set());
+      for(const e of s.evs) if(e.starts_on <= soon) days[new Date(e.starts_on + "T12:00:00Z").getUTCDay()].add(e.starts_on);
+      return {...s, mi: haversineMi(at.lat, at.lng, s.latitude, s.longitude), days: [1, 2, 3, 4, 5, 6, 0].filter(d => days[d].size >= 2),
+        tier: s.st ? storeStanding(storeNums(s.st, "l4"), "l4") : null};
+    }).filter(s => s.mi <= radius).sort((a, b) => a.mi - b.mi);
+  }, [at, mine, events, radius]);
+  return {stores, failed: !!(mine && mine.err)};
+}
+
+const StoresFollow = ({id, name, city, state, subs}) => {
+  const on = subs.has("store", id);
+  return html`<button type="button" class=${"sto-follow" + (on ? " on" : "")} aria-pressed=${on}
+    title=${on ? _t("Unfollow this store") : _t("Follow this store")}
+    onClick=${() => {
+      if(on){ subs.remove("store", String(id)); flashToast(_t("Unfollowed {name}", {name})); }
+      else { subs.add({kind: "store", ref: String(id), label: name, meta: {city, state}}); flashToast(_t("Following {name}. Its events are on your calendar now.", {name})); }
+    }}>${on ? uiIcon("check", 14) : ""} <span>${on ? _t("Following") : _t("Follow")}</span></button>`;
 };
 
-// Distinct-person key. The server hands out person_key (migration 188): an
-// HMAC, under a secret the browser never sees, of exactly the key below — the
-// stable account id, or a guest's folded display name — so one person is one
-// key and the counts are unchanged, but nobody can turn a name into a key and
-// look them up. The fallback is that old key, for rows that carry the raw
-// columns (the guard's fixtures, a database without 188).
-const rphPersonKey = (a) => a.person_key
-  ? "k:" + a.person_key
-  : a.rph_user_id != null
-  ? "u:" + a.rph_user_id
-  : "n:" + String(a.best_identifier || "").trim().toLowerCase();
+const storesWhen = (e) => [calDayLabel(e.starts_on), calTimeLabel(e)].filter(Boolean).join(", ");
 
-async function fetchEloStoreActivity(){
-  // lorcana_events_history is EVERY event a store has run — SCs, prereleases,
-  // locals, league nights — not the SC-shaped Elo ingest. Set release dates come
-  // along because seasons have to be assigned by DATE (see eloSeasonForDate).
-  // rph_event_attendance joins on the RPH event id, the same id both carry.
-  //
-  // lorcana_events_history holds every store the global upcoming feed ever
-  // listed — ~3,000 shops worldwide — and until 2026-09-29 the whole table
-  // shipped to the phone and was filtered here: 32.8k rows to use 4.4k. The
-  // tracked ids come first now so the history is scoped server-side, which is
-  // what makes the short refresh interval during the pro-rated window
-  // affordable. An empty tracked list falls back to the whole table (and the
-  // pivot's own no-filter rule) rather than an empty tab.
-  const tracked = await sbFetchAll("elo_tracked_stores", {select: "store_id", order: "store_id.asc"}, null);
-  const trackedIds = new Set((tracked || []).map(t => t.store_id).filter(x => x != null));
-  // Only once the table answered: an empty tracked list falls back to "no
-  // filter", and 15 ids would turn that into a tab of just the cut stores.
-  if(trackedIds.size) for(const id of ELO_STATUS_ONLY_STORE_IDS) trackedIds.add(id);
-  const histParams = {
-    // display_status is how a cancelled event is told apart — see buildEloStoreActivity.
-    // last_seen_at is stamped by every history pull, so its max says how fresh the tab is.
-    select: "event_id,store_id,store_name,city,state,kind,set_name,start_datetime,display_status,last_seen_at",
-    order: "event_id.asc",
+function StoresNearList({stores, failed, place, subs, open}){
+  const [status, setStatus] = useState("");
+  const [day, setDay] = useState("");
+  const [map, setMap] = useState(false);
+  const [n, setN] = useState(STORES_PAGE);
+  if(failed) return html`<p class="sto-empty">${_t("Couldn't load stores. Try again in a minute.")}</p>`;
+  if(!stores) return html`<p class="sto-empty">${_t("Loading…")}</p>`;
+  const shown = stores.filter(s => (!status || (s.tier && s.tier.rank >= Number(status))) && (day === "" || s.days.includes(Number(day))));
+  return html`<div>
+    <div class="sto-filters">
+      <select aria-label=${_t("Status")} value=${status} onChange=${e => setStatus(e.target.value)}>
+        <option value="">${_t("Any status")}</option><option value="2">${_t("Legendary")}</option><option value="1">${_t("Standard or better")}</option>
+      </select>
+      <select aria-label=${_t("Plays on")} value=${day} onChange=${e => setDay(e.target.value)}>
+        <option value="">${_t("Any day")}</option>${[1, 2, 3, 4, 5, 6, 0].map(d => html`<option key=${d} value=${d}>${CAL_DOW_SHORT[d]}</option>`)}
+      </select>
+      <${StoresSeg} label=${_t("Result view")} value=${map ? "map" : "list"} options=${[["list", "List"], ["map", "Map"]]} onChange=${v => setMap(v === "map")}/>
+    </div>
+    ${!shown.length ? html`<p class="sto-empty">${stores.length ? _t("No stores match.") : _t("No Lorcana stores within {n} mi of {place}. Try a wider radius.", {n: place.radius, place: place.label})}</p>`
+      : map ? html`<${EventMapView} events=${shown} height=${SC_MAP_H_BIG} listTitle="On the map" iconOf=${() => ({icon: "store"})}
+          labelOf=${s => s.name} dateOf=${s => s.evs[0] ? calShortDay(s.evs[0].starts_on) : ""}
+          subLabelOf=${s => [fmtSCMiles(s.mi), s.evs[0] && storesWhen(s.evs[0])].filter(Boolean).join(" · ")} onPick=${s => open(s.id)}/>`
+      : html`<ul class="sto-list">${shown.slice(0, n).map(s => html`<li key=${s.id} class="sto-row">
+          <a class="sto-row-main" href=${storesUrl(s.id)} onClick=${navHandler(() => open(s.id))}>
+            <span class="sto-row-top"><b>${s.name}</b>${s.tier && s.tier.rank > 0 && html`<span class=${"elo-tier elo-tier--" + s.tier.key} title=${s.tier.label.endsWith("*") ? _t("So far: fewer than four prereleases found") : undefined}>${_t(s.tier.label)}</span>`}</span>
+            <span class="sto-row-sub">${[fmtSCMiles(s.mi), s.place || [s.city, s.state].filter(Boolean).join(", "), s.days.length && _t("Plays {days}", {days: s.days.map(d => CAL_DOW_SHORT[d]).join(", ")})].filter(Boolean).join(" · ")}</span>
+            <span class="sto-row-sub">${s.evs[0] ? _t("Next: {when}", {when: storesWhen(s.evs[0])}) + (s.evs.length > 1 ? " · " + _t("{n} upcoming", {n: s.evs.length}) : "") : _t("Nothing listed right now")}</span>
+          </a>
+          <${StoresFollow} id=${s.id} name=${s.name} city=${s.city} state=${s.state} subs=${subs}/>
+        </li>`)}</ul>
+        ${shown.length > n && html`<button type="button" class="sto-more" onClick=${() => setN(n + 24)}>${_t("Show more ({n} left)", {n: shown.length - n})}</button>`}`}
+  </div>`;
+}
+
+const StoresSeg = ({label, value, options, onChange}) => html`<span class="seg-toggle sto-seg" role="group" aria-label=${label}>
+  ${options.map(([k, l]) => html`<button key=${k} type="button" class=${value === k ? "active" : ""} aria-pressed=${value === k} onClick=${() => onChange(k)}>${_t(l)}</button>`)}</span>`;
+
+const storesMiles = (e, at) => at && e.latitude != null ? fmtSCMiles(haversineMi(at.lat, at.lng, e.latitude, e.longitude)) : null;
+
+function StoresEvents({near, mine, at, place, subs, kinds, setKinds, span, setSpan, view, setView, onEvent}){
+  const [day, setDay] = useState("");
+  const [follow, setFollow] = useState(false);
+  const [n, setN] = useState(30);
+  const [month, setMonth] = useState(() => calMonthOf(calTodayYmd()));
+  const [dayList, setDayList] = useState(null);
+  const today = calTodayYmd(), lq = kinds.length === 1 && kinds[0] === "lq";
+  const followed = subs.subs.some(s => s.kind === "store");
+  const own = followed && (follow || !at);        // with no place entered, the stores you follow are all there is
+  const rows = own ? mine : near.rows;
+  const picked = useMemo(() => rows.filter(e => (lq ? e.is_lq : kinds.includes(scKindOf({kind: e.rph_kind})))
+    && (day === "" || new Date(e.starts_on + "T12:00:00Z").getUTCDay() === Number(day)))
+    .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [rows, kinds, day]);
+  const until = span === "all" ? "9999" : calAddDays(today, Number(span) - 1);
+  const shown = view === "calendar" ? picked : picked.filter(e => e.starts_on >= today && e.starts_on <= until);
+  const later = picked.filter(e => e.starts_on > until).length;
+  useEffect(() => { setN(30); }, [kinds, span, day, follow]);
+  const all = kinds.length === SC_KIND_KEYS.length;
+  const toggle = (k) => setKinds(lq || all ? [k] : kinds.includes(k) ? (kinds.length === 1 ? SC_KIND_KEYS.slice() : kinds.filter(x => x !== k)) : SC_KIND_KEYS.filter(x => x === k || kinds.includes(x)));
+  const chip = (on, label, go, title) => html`<button type="button" class=${"sc-mode-btn" + (on ? " active" : "")} aria-pressed=${on} title=${title} onClick=${go}>${label}</button>`;
+  return html`<div>
+    <div class="sto-filters">
+      <${StoresSeg} label=${_t("Result view")} value=${view} options=${STORES_EVENT_VIEWS} onChange=${setView}/>
+      <div class="sc-mode-toggle sto-kinds" role="group" aria-label=${_t("Event types")}>
+        ${chip(all, _t("All"), () => setKinds(SC_KIND_KEYS.slice()), _t("Show every kind of Lorcana event"))}
+        ${CAL_STORE_KINDS.map(k => html`<${React.Fragment} key=${k.key}>${chip(!all && kinds.includes(k.key), _t(k.label), () => toggle(k.key), _t(k.long))}</>`)}
+        ${!own && chip(lq, _t("LQs"), () => setKinds(lq ? SC_KIND_KEYS.slice() : ["lq"]), _t("Only Local Qualifier Set Championships"))}
+      </div>
+      ${view !== "calendar" && html`<select aria-label=${_t("When")} value=${span} onChange=${e => setSpan(e.target.value)}>
+        <option value="1">${_t("Today")}</option><option value="7">${_t("Next 7 days")}</option><option value="30">${_t("Next 30 days")}</option><option value="all">${_t("Any time")}</option>
+      </select>`}
+      <select aria-label=${_t("Day of the week")} value=${day} onChange=${e => setDay(e.target.value)}>
+        <option value="">${_t("Any day")}</option>${[1, 2, 3, 4, 5, 6, 0].map(d => html`<option key=${d} value=${d}>${CAL_DOW_SHORT[d]}</option>`)}
+      </select>
+      ${followed && at && html`<label class="sto-check"><input type="checkbox" checked=${follow} onChange=${e => { setFollow(e.target.checked); if(lq) setKinds(SC_KIND_KEYS.slice()); }}/> ${_t("Only stores I follow")}</label>`}
+    </div>
+    ${!own && near.err ? html`<p class="sto-empty">${_t("Couldn't load nearby events")}</p>`
+      : !own && (near.busy || place.busy) ? html`<p class="sto-empty">${_t("Finding events…")}</p>`
+      : view === "calendar" ? html`<${CalendarMonthView} month=${month} events=${shown} today=${today} onOpen=${onEvent} onMonth=${setMonth}
+          groupLabel=${e => _t((CAL_STORE_KINDS.find(k => k.key === e.rph_kind) || CAL_STORE_KINDS[CAL_STORE_KINDS.length - 1]).label)}
+          onOpenDay=${(d, evs) => setDayList({day: d, events: evs})}/>`
+      : !shown.length ? html`<p class="sto-empty">${later ? html`${_t("Nothing that soon.")} <button type="button" class="sto-link" onClick=${() => setSpan("all")}>${_t("Show {n} later on", {n: later})}</button>` : _t("Nothing matches. Try another kind, another day, or a wider radius.")}</p>`
+      : view === "map" ? html`<${EventMapView} events=${shown} height=${SC_MAP_H_BIG} listTitle="On the map" iconOf=${e => calendarEventIcon(e)}
+          labelOf=${e => calEventTitle(e)} dateOf=${e => calShortDay(e.starts_on)} subLabelOf=${e => [calEventSubtitle(e), storesWhen(e), scSignupLabel(e)].filter(Boolean).join(" · ")} onPick=${onEvent}/>`
+      : html`<p class="sto-count">${_t("{n} events", {n: shown.length})}</p>
+        <ul class="cal-rows">${shown.slice(0, n).map(e => html`<${CalendarRow} key=${e.id} ev=${e} today=${today} subs=${subs} onOpen=${onEvent} extra=${storesMiles(e, at)}/>`)}</ul>
+        ${shown.length > n && html`<button type="button" class="sto-more" onClick=${() => setN(n + 60)}>${_t("Show more ({n} left)", {n: shown.length - n})}</button>`}`}
+    ${dayList && html`<${CalendarDayModal} day=${dayList.day} events=${dayList.events} onOpen=${onEvent} onClose=${() => setDayList(null)}/>`}
+  </div>`;
+}
+
+// The sections stay mounted (hidden) behind a store's page, so Back finds the same
+// search, filters and scroll. Landing on a store's link loads none of them.
+function StoresView({user, nonce}){
+  const read = () => {
+    if(!onViewPath("stores")) return {sid: null, tab: "near", view: "list"};      // a tab click: the address is still the last page's
+    const q = new URLSearchParams(window.location.search), has = (l, v) => l.some(([k]) => k === v) ? v : l[0][0];
+    return {sid: q.has("sid") ? Number(q.get("sid")) || -1 : null, tab: has(STORES_TABS, q.get("stab")), view: has(STORES_EVENT_VIEWS, q.get("sv"))};
   };
-  if(trackedIds.size) histParams.store_id = "in.(" + Array.from(trackedIds).join(",") + ")";
-  const [events, played, scans, sets] = await Promise.all([
-    sbFetchAll("lorcana_events_history", histParams, null),
-    // Ordered by every column it reads: rows that tie on all of them are
-    // indistinguishable, so range pagination returns the same multiset however
-    // the planner breaks the tie.
-    sbFetchAll("rph_event_attendance", {
-      select: "event_id,person_key",
-      played: "is.true",
-      order: "event_id.asc,person_key.asc",
-    }, null),
-    // Which events have been looked at, so "no attendance" and "not scraped
-    // yet" stay distinguishable instead of both reading as a quiet week.
-    // scraped_at moves on every read, re-reads included — the other half of
-    // "how fresh is this".
-    sbFetchAll("rph_event_attendance_scans", {select: "event_id,scraped_at", order: "event_id.asc"}, null),
-    sbFetchAll("sets", {select: "name,released_at", order: "released_at.desc"}, null),
-  ]);
-  const seasons = (sets || [])
-    .filter(x => x.released_at && MAINLINE_SETS.includes(x.name))
-    .sort((a, b) => a.released_at < b.released_at ? 1 : a.released_at > b.released_at ? -1 : 0);
-  const scanned = new Set((scans || []).map(x => x.event_id));
-  // Newest pull of either kind: an event list or a roster.
-  let updatedAt = null;
-  for(const e of events || []) if(e.last_seen_at && (!updatedAt || e.last_seen_at > updatedAt)) updatedAt = e.last_seen_at;
-  for(const s of scans || []) if(s.scraped_at && (!updatedAt || s.scraped_at > updatedAt)) updatedAt = s.scraped_at;
-  // Second pass for the events nobody has a result in — see rphCompleteReg.
-  // Derived from the played rows we just fetched rather than from the scans
-  // table's own player_count, so the client's rule stays the only rule: an
-  // event with zero played rows is one the store never recorded, and its
-  // registrations are the best evidence it has. Usually a few hundred events,
-  // so this is a small tail fetch, not a second full one.
-  const withPlay = new Set((played || []).map(a => a.event_id));
-  const noResult = Array.from(scanned).filter(id => !withPlay.has(id));
-  const proOn = rphProratedShown();
-  const [fallback, upcoming] = await Promise.all([
-    fetchEloAttendanceFor(noResult),
-    proOn ? fetchEloProUpcoming(Array.from(trackedIds)) : [],
-  ]);
-  const pro = proOn ? {start: Date.parse(RPH_PRORATED_WINDOW.start), end: Date.parse(RPH_PRORATED_WINDOW.end),
-                       now: Date.now(), preSet: RPH_PRORATED.prereleaseSet, upcoming,
-                       proxy: {start: Date.parse(RPH_PRORATED_PROXY.start), end: Date.parse(RPH_PRORATED_PROXY.end)}} : null;
-  return {...buildEloStoreActivity(events, played, fallback, scanned, seasons, trackedIds, pro), updatedAt};
-}
-
-// What the tracked stores still have on the live feed between now and the end
-// of the pro-rated window — a few hundred rows, scoped server-side so the
-// ~20k-row worldwide feed never ships. Best-effort: if it fails, the columns
-// still show everything that has run, just without the "+N on the calendar".
-async function fetchEloProUpcoming(storeIds){
-  const now = Date.now(), end = Date.parse(RPH_PRORATED_WINDOW.end);
-  if(!storeIds.length || now >= end) return [];
-  try {
-    return await sbFetchAll("lorcana_events", {
-      select: "event_id,store_id,store_name,city,state,kind,set_name,start_datetime,display_status",
-      store_id: "in.(" + storeIds.join(",") + ")",
-      and: "(start_datetime.gt." + new Date(now).toISOString() + ",start_datetime.lt." + new Date(end).toISOString() + ")",
-      order: "event_id.asc",
-    }, null);
-  } catch(e){
-    console.warn("[elo] upcoming store events fetch failed", e);
-    return [];
-  }
-}
-
-// Every stored registration for the given events, in URL-sized chunks. A bare
-// in.(...) of a few hundred ids is fine; a few thousand would exceed what the
-// proxy will accept as a query string, and this list grows with the archive.
-async function fetchEloAttendanceFor(eventIds){
-  if(!eventIds || !eventIds.length) return [];
-  const out = [];
-  for(let i = 0; i < eventIds.length; i += 200){
-    const chunk = eventIds.slice(i, i + 200);
-    const rows = await sbFetchAll("rph_event_attendance", {
-      select: "event_id,person_key,registration_status",
-      event_id: "in.(" + chunk.join(",") + ")",
-      order: "event_id.asc,person_key.asc,registration_status.asc",
-    }, null);
-    out.push(...rows);
-  }
-  return out;
-}
-
-// Which set season an event falls in, by DATE. Bucketing by the event's own
-// set_name would be wrong AND lossy: most events carry no set_name at all — a
-// Tuesday league night belongs to no set — and those are exactly the events RPH
-// tiers reward. `seasons` is newest-first, so the first release on or before the
-// event date wins.
-function eloSeasonForDate(iso, seasons){
-  if(!iso || !seasons || !seasons.length) return "";
-  const d = String(iso).slice(0, 10);
-  for(const s of seasons) if(s.released_at <= d) return s.name;
-  return seasons[seasons.length - 1].name;   // predates every tracked set
-}
-
-// Pure pivot, split out from the fetch so it can be tested against fixtures.
-// Guarded by scripts/test_elo_store_activity.mjs.
-//
-// Person keys are kept PER SEASON rather than pre-counted per store, because the
-// set filter has to be able to re-answer "how many distinct people" for any
-// window — and that is a union, never a sum.
-//
-// `played` is one row per person per event, already filtered to people who
-// actually played. `fallback` is every stored registration for the events that
-// have NO played rows at all — stores that never recorded results — and is used
-// only for those (see rphCompleteReg). `scanned` is the set of event ids
-// attendance has been pulled for; pass null to skip coverage tracking.
-//
-// `pro`, when given, also buckets the pro-rated window (see RPH_PRORATED) on
-// each store as `pro`: {start, end, now} are epoch ms, `preSet` is the
-// prerelease the offer asks for, and `upcoming` is lorcana_events rows — the
-// live feed — for what a store still has on the calendar before it closes.
-// Unlike the seasons, it is one fixed window, so its fans are counted here
-// rather than carried as person keys. `pro.proxy` ({start, end}, epoch ms) is
-// the comparison window (RPH_PRORATED_PROXY), bucketed the same way as `proxy`.
-function buildEloStoreActivity(events, played, fallback, scanned, seasons, trackedIds, pro){
-  const byStore = new Map();
-  const evAt = new Map();                 // event_id → {store, season, pro, proxy}, for the match pass
-  const used = new Map();                 // season → earliest date seen, for column order
-  const newStore = (skey, e) => {
-    const st = {key: skey, store: e.store_name, store_id: e.store_id,
-                city: e.city || null, state: e.state || null,
-                per: new Map(), pro: null, proxy: null, first_date: null, last_date: null};
-    byStore.set(skey, st);
-    return st;
+  const [at, setAt] = useState(read);
+  const {sid, tab, view} = at;
+  const [listOn, setListOn] = useState(!sid), scrollY = useRef(0);
+  const go = (next, replace) => {
+    const q = new URLSearchParams();
+    if(next.sid) q.set("sid", next.sid);
+    else { if(next.tab && next.tab !== "near") q.set("stab", next.tab); if(next.tab === "events" && next.view && next.view !== "list") q.set("sv", next.view); }
+    const s = q.toString();
+    try { window.history[replace ? "replaceState" : "pushState"]({storesIn: true}, "", "/stores" + (s ? "?" + s : "")); } catch {}
+    setAt({sid: null, tab: "near", view: "list", ...next});
   };
-  const proCell = (st) => st.pro || (st.pro = {events: 0, attendance: 0, players: new Set(),
-                                               unscanned: 0, unrecorded: 0, scheduled: 0, pre: null});
-  const proxyCell = (st) => st.proxy || (st.proxy = {events: 0, attendance: 0, players: new Set(),
-                                                     unscanned: 0, unrecorded: 0});
-  // Key on store_id, NOT the name. Two branches of a chain can share a name
-  // (and several do), and merging them would report one location's numbers as
-  // both. RPH tiers are per physical store, so the id is the identity.
-  const storeKey = (e) => e.store_id != null ? "id:" + e.store_id : "name:" + e.store_name;
-
-  // Results prove an event ran, whatever RPH now labels it. A CANCELLED event
-  // without any is not an event at all: until 2026-09-10 every one counted toward
-  // Events — 1,063 at tracked stores — and those that took pre-registrations
-  // leaked 96 tickets through the fallback below. Built up front so the event
-  // pass can ask; the tickets pass and the fallback guard read the same set.
-  const withPlay = new Set((played || []).map(a => a.event_id));
-  for(const e of events){
-    const store = e.store_name;
-    if(!store) continue;                  // storeless / online events aren't a venue
-    // Scope to the stores this scene actually tracks. An empty/absent set means
-    // "no filter" so the pivot stays usable against fixtures.
-    if(trackedIds && trackedIds.size && !trackedIds.has(e.store_id)) continue;
-    if(/^cancel{1,2}ed$/i.test(e.display_status || "") && !withPlay.has(e.event_id)) continue;
-    const skey = storeKey(e);
-    const key = eloSeasonForDate(e.start_datetime, seasons);
-    const st = byStore.get(skey) || newStore(skey, e);
-    let cell = st.per.get(key);
-    if(!cell){ cell = {events: 0, attendance: 0, players: new Set(), pre: new Set(),
-                       unscanned: 0, unrecorded: 0}; st.per.set(key, cell); }
-    cell.events++;
-    if(scanned && !scanned.has(e.event_id)) cell.unscanned++;
-    if(e.kind === "prerelease") cell.pre.add(e.set_name || key || "?");
-    // Pro-rated window. Only an event that has already run counts toward the
-    // bars — a dated history row can still be in the future — and one that
-    // hasn't is on the calendar, not in the count.
-    let proHeld = false, inProxy = false;
-    if(pro){
-      const ms = e.start_datetime ? Date.parse(e.start_datetime) : NaN;
-      // The comparison window is wholly in the past, so there is no "scheduled"
-      // half to it — an event in it counts or it doesn't.
-      if(pro.proxy && ms >= pro.proxy.start && ms < pro.proxy.end && ms <= pro.now){
-        inProxy = true;
-        const xc = proxyCell(st);
-        xc.events++;
-        if(scanned && !scanned.has(e.event_id)) xc.unscanned++;
-      }
-      if(ms >= pro.start && ms < pro.end){
-        const pc = proCell(st);
-        if(ms <= pro.now){
-          proHeld = true;
-          pc.events++;
-          if(scanned && !scanned.has(e.event_id)) pc.unscanned++;
-        } else pc.scheduled++;
-      }
-      if(e.kind === "prerelease" && e.set_name === pro.preSet){
-        const pc = proCell(st);
-        if(ms <= pro.now) pc.pre = "held";
-        else if(pc.pre !== "held") pc.pre = "scheduled";
-      }
-    }
-    evAt.set(e.event_id, {skey, season: key, pro: proHeld, proxy: inProxy});
-    const d = e.start_datetime ? String(e.start_datetime).slice(0, 10) : null;
-    if(d){
-      if(!st.first_date || d < st.first_date) st.first_date = d;
-      if(!st.last_date  || d > st.last_date)  st.last_date  = d;
-      const f = used.get(key);
-      if(f == null || d < f) used.set(key, d);
-    } else if(!used.has(key)) used.set(key, null);
-  }
-
-  // Tickets and fans in one pass: every row here is one person who played one
-  // event, so it is a ticket, and its person key joins the season's fan set.
-  // A regular who plays every week is many tickets and one fan.
-  for(const a of played){
-    const at = evAt.get(a.event_id);
-    if(!at) continue;
-    const st = byStore.get(at.skey);
-    const cell = st && st.per.get(at.season);
-    if(!cell) continue;
-    cell.attendance++;
-    cell.players.add(rphPersonKey(a));
-    if(at.pro){ st.pro.attendance++; st.pro.players.add(rphPersonKey(a)); }
-    if(at.proxy){ st.proxy.attendance++; st.proxy.players.add(rphPersonKey(a)); }
-  }
-
-  // Events nobody has a result in fall back to their registrations. Guarded on
-  // withPlay so a stray fallback row can never double-count someone who already
-  // counted through the played pass — the two sets are meant to be disjoint,
-  // and this makes that true rather than assumed.
-  for(const a of (fallback || [])){
-    if(withPlay.has(a.event_id)) continue;
-    if(!rphCompleteReg(a)) continue;
-    const at = evAt.get(a.event_id);
-    if(!at) continue;
-    const st = byStore.get(at.skey);
-    const cell = st && st.per.get(at.season);
-    if(!cell) continue;
-    cell.attendance++;
-    cell.players.add(rphPersonKey(a));
-    cell.unrecorded++;
-    if(at.pro){ st.pro.attendance++; st.pro.players.add(rphPersonKey(a)); st.pro.unrecorded++; }
-    if(at.proxy){ st.proxy.attendance++; st.proxy.players.add(rphPersonKey(a)); st.proxy.unrecorded++; }
-  }
-
-  // What each store still has on the calendar before the pro-rated window
-  // closes, off the live feed. The feed overlaps the history for anything run
-  // in the last few days, so an event the history holds at all is skipped — it
-  // was already counted above, as run or as scheduled. An event on the feed
-  // whose date has passed isn't counted as scheduled either: it ran, and it
-  // joins the count on the next daily pull, same as every other number here.
-  if(pro && pro.upcoming && pro.upcoming.length){
-    const inHistory = new Set(events.map(e => e.event_id));
-    const seen = new Set();
-    for(const e of pro.upcoming){
-      if(inHistory.has(e.event_id) || seen.has(e.event_id)) continue;
-      seen.add(e.event_id);
-      if(!e.store_name) continue;
-      if(trackedIds && trackedIds.size && !trackedIds.has(e.store_id)) continue;
-      if(/^cancel{1,2}ed$/i.test(e.display_status || "")) continue;
-      const ms = e.start_datetime ? Date.parse(e.start_datetime) : NaN;
-      if(!(ms > pro.now)) continue;
-      const inWin = ms >= pro.start && ms < pro.end;
-      const isPre = e.kind === "prerelease" && e.set_name === pro.preSet;
-      if(!inWin && !isPre) continue;
-      const skey = storeKey(e);
-      const pc = proCell(byStore.get(skey) || newStore(skey, e));
-      if(inWin) pc.scheduled++;
-      if(isPre && pc.pre !== "held") pc.pre = "scheduled";
-    }
-  }
-
-  // Newest set first, ordered by the season's own release date where we have it.
-  const relOf = new Map((seasons || []).map(s => [s.name, s.released_at]));
-  const seasonList = Array.from(used.keys())
-    .sort((a, b) => {
-      const ra = relOf.get(a) || used.get(a) || "", rb = relOf.get(b) || used.get(b) || "";
-      return ra < rb ? 1 : ra > rb ? -1 : String(b).localeCompare(String(a));
-    })
-    .map(key => ({key, label: key ? eloSeasonSetLabel(key) : "Unsorted"}));
-
-  const stores = Array.from(byStore.values()).map(st => {
-    const per = {};
-    for(const [k, c] of st.per) per[k] = {events: c.events, attendance: c.attendance,
-                                         players: Array.from(c.players), pre: Array.from(c.pre),
-                                         unscanned: c.unscanned, unrecorded: c.unrecorded};
-    const p = st.pro, x = st.proxy;
-    return {key: st.key, store: st.store, store_id: st.store_id,
-            city: st.city, state: st.state, per,
-            pro: p ? {events: p.events, attendance: p.attendance, players: p.players.size,
-                      unscanned: p.unscanned, unrecorded: p.unrecorded,
-                      scheduled: p.scheduled, pre: p.pre} : null,
-            proxy: x ? {events: x.events, attendance: x.attendance, players: x.players.size,
-                        unscanned: x.unscanned, unrecorded: x.unrecorded} : null,
-            first_date: st.first_date, last_date: st.last_date};
-  });
-  return {seasons: seasonList, stores};
+  useEffect(() => {
+    const onPop = () => { if(onViewPath("stores")) setAt(read()); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const seen = useRef(nonce);                    // the nav button, pressed while already here
+  useEffect(() => { if(seen.current !== nonce){ seen.current = nonce; if(sid || tab !== "near") go({}); window.scrollTo(0, 0); } }, [nonce]);
+  useLayoutEffect(() => {
+    if(sid){ window.scrollTo(0, 0); return; }
+    setListOn(true);
+    // Next frame: on Back the browser puts its own saved position (the top) back after this.
+    const f = scrollY.current && requestAnimationFrame(() => window.scrollTo(0, scrollY.current));
+    return () => { if(f) cancelAnimationFrame(f); };
+  }, [sid]);
+  const open = (id) => { scrollY.current = window.scrollY; go({sid: id}); };
+  const subs = useCalendarSubs(user);
+  return html`<div class="sto">
+    ${listOn && html`<div hidden=${!!sid}><${StoresHome} tab=${tab} view=${view} go=${(t, v, replace) => { scrollY.current = 0; go({tab: t, view: v || "list"}, replace); }} open=${open} subs=${subs}/></div>`}
+    ${sid && html`<${EloStorePage} key=${sid} sid=${sid} user=${user} subs=${subs}
+      onBack=${() => (window.history.state || {}).storesIn && listOn ? window.history.back() : go({})}/>`}
+  </div>`;
 }
 
-// ── Ravensburger Play Hub store tiers ──────────────────────────────────────
-// Thresholds are RPH's, verbatim, and are scored over "the four (4) most recent
-// set seasons" — which is exactly what this tab's default window is, and the
-// reason it defaults there. Any OTHER selection makes a tier verdict weaker
-// (three sets can't clear a four-set bar, ten sets clears it trivially), so the
-// legend says so rather than the column going blank — a store owner asking
-// "where would we stand over these sets" deserves the number.
-//
-// The fourth requirement — a Prerelease for every available set — is NOT scored
-// here. We know which sets a store ran a prerelease for (the Pre column), but
-// not which sets RPH considered "available" to it, so the verdict carries an
-// asterisk rather than implying something it can't reach.
-const RPH_TIERS = [
-  {key: "legendary", label: "Legendary", events: 50, players: 50, tickets: 500},
-  {key: "standard",  label: "Standard",  events: 25, players: 25, tickets: 250},
-];
-// Entry bar from the memo's "Getting Started" table. Welcome asks only for RPH
-// membership, which we can't see; Standard asks for 4 events with 4 players in
-// EACH — the per-event floor isn't checked here, so clearing this is necessary
-// but not sufficient.
-const RPH_ENTRY = {key: "entry", label: "Standard (entry)", events: 4, players: 0, tickets: 0};
+function StoresHome({tab, view, go, open, subs}){
+  const place = useStoresPlace(), {at, radius} = place;
+  const focus = useMemo(() => at && {lat: at.lat, lng: at.lng, zoom: CAL_MAP_NEAR_MIN_Z}, [at]);
+  // That lookup rounds its centre by up to 7% of the radius: ask a little wider, then trim by the true distance.
+  const near = useMapNearbyEvents(focus, Math.ceil(radius * 1.1), !!at);
+  const today = calTodayYmd(), week = calAddDays(today, 6);
+  const rows = useMemo(() => near.rows.filter(e => e.starts_on >= today && at && haversineMi(at.lat, at.lng, e.latitude, e.longitude) <= radius).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [near.rows, today, at, radius]);
+  const {stores, failed} = useStoresNear(at, radius, rows);
+  // The calendar's own list also holds yesterday, and single events pinned at shops not followed.
+  const saved = useStoreCalendarEvents(subs.subs);
+  const follows = useMemo(() => subs.subs.filter(s => s.kind === "store").sort((a, b) => String(a.label).localeCompare(String(b.label))), [subs.subs]);
+  const mine = useMemo(() => { const ids = new Set(follows.map(f => String(f.ref))); return saved.filter(e => e.starts_on >= today && ids.has(String(e.store_id))); }, [saved, follows, today]);
+  const [kinds, setKinds] = useState(() => SC_KIND_KEYS.slice());
+  const [span, setSpan] = useState("7");
+  const [sel, setSel] = useState(null);
+  const hits = useStoreNames(at && place.text.trim() === at.q ? "" : place.text);
+  const thisWeek = rows.filter(e => e.starts_on <= week), champs = rows.filter(e => e.rph_kind === "sc" || e.rph_kind === "prerelease");
+  const list = (evs, max) => html`<ul class="cal-rows">${evs.slice(0, max).map(e => html`<${CalendarRow} key=${e.id} ev=${e} today=${today} subs=${subs} onOpen=${setSel} extra=${storesMiles(e, at)}/>`)}</ul>`;
+  const waiting = near.busy || place.busy;
+  return html`<div>
+    <header class="sto-head"><h1>${_t("Stores")}</h1>
+      <p>${_t("Where to play Lorcana near you: league nights, prereleases, Set Championships, and how each store is doing.")}</p></header>
+    <nav class="market-subtabs" aria-label=${_t("Stores")}>${STORES_TABS.map(([k, l]) => html`<a key=${k} href=${"/stores" + (k === "near" ? "" : "?stab=" + k)}
+      class=${"market-subtab" + (tab === k ? " active" : "")} aria-current=${tab === k ? "page" : undefined} onClick=${navHandler(() => { if(tab !== k) go(k); })}>${_t(l)}</a>`)}</nav>
+    <form class="sto-place" onSubmit=${e => { e.preventDefault(); place.search(place.text); }}>
+      <input type="search" maxLength=${60} value=${place.text} autocomplete="off" placeholder=${_t("Town, postal code or store name")} aria-label=${_t("Town, postal code or store name")}
+        onInput=${e => place.type(e.target.value)}/>
+      <button class="sc-search-btn" type="submit">${_t("Search")}</button>
+      <select aria-label=${_t("Search radius")} value=${radius} onChange=${e => place.setRadius(Number(e.target.value))}>
+        ${[...new Set([10, 25, 50, 100, 200, radius])].sort((a, b) => a - b).map(r => html`<option key=${r} value=${r}>${_t("{n} mi", {n: r})}</option>`)}
+      </select>
+      <${ScHereButton} onPlace=${q => { place.type(q); place.search(q); }}/>
+    </form>
+    ${place.err && html`<p class="sto-empty">${hits.length ? _t("No town by that name. These stores match:") : place.err}</p>`}
+    ${hits.length > 0 && html`<ul class="sto-hits" aria-label=${_t("Stores by that name")}>${hits.map(h => html`<li key=${h.store_id}>
+      <a href=${storesUrl(h.store_id)} onClick=${navHandler(() => open(h.store_id))}>${uiIcon("store", 13)} <b>${h.store_name}</b> <span>${[h.city, h.state, h.country && scCountryName(h.country)].filter(Boolean).join(", ")}</span></a></li>`)}</ul>`}
+    ${at && html`<p class="sto-at">${_t("Near {place}", {place: place.label})}${place.alts.length > 0 && html`<span> · ${_t("Not {place}?", {place: at.city})} ${place.alts.slice(0, 6).map((p, i) => html`<button key=${i} type="button" onClick=${() => place.pick(p)}>${[p.city, p.state, p.country && scCountryName(p.country)].filter(Boolean).join(", ")}</button>`)}</span>`}</p>`}
 
-// The memo's pro-rating offer: 1/6 of the Legendary bars, earned in September
-// and October 2026, plus the Hyperia City prerelease, earns provisional
-// Legendary. Explicitly not repeated ("No additional pro-rating will occur"),
-// and it has to be held afterwards, so it's a softer bar over a much shorter
-// window, not a softer tier.
-//
-// The window is Sept + Oct and nothing else — scored off each event's own date,
-// NOT a set season. Until 2026-09-29 this was a lens that scored the most recent
-// completed set as a stand-in, which a store owner pointed out answers the
-// wrong question: what counts is what a shop runs in these two months.
-//
-// Bounds are instants in Chicago time. Every tracked store is on Central time,
-// and CDT (UTC−5) holds for the whole window — DST ends 2am Nov 1 — so a fixed
-// offset is exact. Comparing UTC dates instead would move a Monday-night Aug 31
-// event into September and an Oct 31 evening event out of October.
-const RPH_PRORATED = {key: "prorated", label: "Legendary (pro-rated)",
-                      events: 8, players: 8, tickets: 80, prereleaseSet: "Hyperia City"};
-const RPH_PRORATED_WINDOW = {start: "2026-09-01T00:00:00-05:00", end: "2026-11-01T00:00:00-05:00",
-                             label: "Sept–Oct"};
-// The highlighted Sept–Oct columns are temporary. They stay up after the window
-// closes so stores can read their final numbers, then drop out on their own;
-// delete the block once that has happened. First set to Dec 1, which hid the
-// final numbers while stores still wanted them most (Zaven, 2026-12-02: "that's
-// the most important number"), so it now runs to Mar 1.
-const RPH_PRORATED_SHOW_UNTIL = "2027-03-01T00:00:00-06:00";
-// The comparison proxy: the two months just before the offer — Vine's first
-// month (Attack of the Vine released Jul 17) and August. Same length and same
-// bars, so "would we have cleared it then" reads straight across from the live
-// columns. Zaven's ask, 2026-09-29: "a proxy to see what said stats were for
-// month b4 & first month of vine". Wholly in the past, so nothing is scheduled.
-const RPH_PRORATED_PROXY = {start: "2026-07-01T00:00:00-05:00", end: "2026-09-01T00:00:00-05:00",
-                            label: "Jul–Aug"};
-const rphProratedShown = (now = Date.now()) => now < Date.parse(RPH_PRORATED_SHOW_UNTIL);
-
-// A store's standing against the pro-rated bars. `pro` is the store's Sept–Oct
-// bucket from buildEloStoreActivity; a store with none reads as all zeroes.
-// Only events that have already RUN count toward the bars; `scheduled` is what
-// the store still has on the calendar before Oct 31, shown beside the count
-// so a shop can see whether it is on course, never added to it.
-// "12 min ago" for the callout's freshness line. Null for no timestamp, so the
-// line is simply left off rather than claiming a time it doesn't have.
-function eloUpdatedAgo(iso, now = Date.now()){
-  const t = Date.parse(iso || "");
-  if(!Number.isFinite(t)) return null;
-  const mins = Math.max(0, Math.floor((now - t) / 60000));
-  if(mins < 2) return "just now";
-  if(mins < 60) return mins + " min ago";
-  const hrs = Math.floor(mins / 60);
-  if(hrs < 36) return hrs + (hrs === 1 ? " hr ago" : " hrs ago");
-  return Math.floor(hrs / 24) + " days ago";
+    ${tab === "near" && html`<div>
+      ${follows.length > 0 && html`<section class="sto-card"><h2>${_t("Your stores")}</h2><ul class="sto-mine">${follows.map(f => { const next = mine.filter(e => String(e.store_id) === String(f.ref)).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0];
+        return html`<li key=${f.ref}><a href=${storesUrl(f.ref)} onClick=${navHandler(() => open(f.ref))}><b>${f.label || _t("Store")}</b><span>${next ? storesWhen(next) : _t("Nothing listed right now")}</span></a></li>`; })}</ul></section>`}
+      ${!at ? !place.busy && html`<p class="sto-empty">${_t("Enter a town or postal code to see the stores and events around you, or type a store's name to open its page.")}</p>` : html`<div class="sto-cols">
+        <div>
+          <section class="sto-card"><h2>${_t("This week")}</h2>
+            ${near.err ? html`<p class="sto-empty">${_t("Couldn't load nearby events")}</p>` : waiting ? html`<p class="sto-empty">${_t("Finding events…")}</p>`
+              : !thisWeek.length ? html`<p class="sto-empty">${_t("Nothing in the next 7 days.")}</p>` : list(thisWeek, 6)}
+            ${!waiting && rows.length > 0 && html`<a class="sto-all" href="/stores?stab=events" onClick=${navHandler(() => { setKinds(SC_KIND_KEYS.slice()); go("events"); })}>${_t("All events near you")} ›</a>
+              <a class="sto-all" href="/stores?stab=events&sv=calendar" onClick=${navHandler(() => { setKinds(SC_KIND_KEYS.slice()); go("events", "calendar"); })}>${_t("Month view")} ›</a>`}
+          </section>
+          ${!waiting && champs.length > 0 && html`<section class="sto-card"><h2>${_t("Set Championships and prereleases")}</h2>${list(champs, 5)}
+            ${champs.length > 5 && html`<a class="sto-all" href="/stores?stab=events" onClick=${navHandler(() => { setKinds(["sc", "prerelease"]); setSpan("all"); go("events"); })}>${_t("See all {n}", {n: champs.length})} ›</a>`}</section>`}
+        </div>
+        <section class="sto-card"><h2>${_t("Stores near you")}${stores && html` <small>${stores.length}</small>`}</h2>
+          <${StoresNearList} stores=${stores} failed=${failed} place=${place} subs=${subs} open=${open}/></section>
+      </div>`}
+    </div>`}
+    ${tab === "events" && (at || follows.length ? html`<${StoresEvents} near=${{...near, rows}} mine=${mine} at=${at} place=${place} subs=${subs} kinds=${kinds} setKinds=${setKinds} span=${span} setSpan=${setSpan}
+      view=${view} setView=${v => go("events", v, true)} onEvent=${setSel}/>` : !place.busy && html`<p class="sto-empty">${_t("Enter a town or postal code to see the events around you.")}</p>`)}
+    ${tab === "all" && html`<${EloStoreList} open=${open} at=${at} radius=${radius} place=${place.label}/>`}
+    ${sel && html`<${CalendarDetailModal} ev=${sel} subs=${subs} onClose=${() => setSel(null)}/>`}
+  </div>`;
 }
 
-function rphProratedTotals(pro){
-  const p = pro || {};
-  const events = p.events || 0, attendance = p.attendance || 0, players = p.players || 0;
-  const pre = p.pre === "held" ? "held" : p.pre === "scheduled" ? "scheduled" : null;
-  const b = RPH_PRORATED;
-  const gaps = [];
-  if(events < b.events)       gaps.push(`${b.events - events} more event${b.events - events === 1 ? "" : "s"}`);
-  if(players < b.players)     gaps.push(`${b.players - players} more fan${b.players - players === 1 ? "" : "s"}`);
-  if(attendance < b.tickets)  gaps.push(`${b.tickets - attendance} more ticket${b.tickets - attendance === 1 ? "" : "s"}`);
-  return {events, attendance, players, scheduled: p.scheduled || 0,
-          unscanned: p.unscanned || 0, unrecorded: p.unrecorded || 0,
-          pre, preRank: pre === "held" ? 2 : pre === "scheduled" ? 1 : 0,
-          clears: gaps.length === 0, gaps};
-}
+const STORE_STATS_COLS = "store_id,store_name,city,state,country,latitude,longitude,updated_at," + ["pro", "l4", "c4"].map(v =>
+  ["events", "fans", "tickets", "reg", "pre"].map(k => v + "_" + k).join(",")).join(",");
+const storeViewsNow = () => STORE_VIEWS.filter(v => v.key !== "pro" || Date.now() < Date.parse(RPH_PRORATED_SHOW_UNTIL));
+const storeDay = (ymd, opts) => new Date(ymd + "T12:00:00").toLocaleDateString("en-US", opts || {month: "short", day: "numeric", year: "numeric"});
 
-// What a Welcome-tier store still needs for Standard, so the badge explains
-// itself instead of just reading as a failure.
-function rphShortfall(t){
-  const s = RPH_TIERS[1];
-  const gaps = [];
-  if(t.events < s.events)        gaps.push(`${s.events - t.events} more events`);
-  if(t.players < s.players)      gaps.push(`${s.players - t.players} more fans`);
-  if(t.attendance < s.tickets)   gaps.push(`${s.tickets - t.attendance} more tickets`);
-  return gaps.length ? "Short of Standard by " + gaps.join(", ") : "Meets Standard";
-}
-
-// Highest tier whose every numeric bar is cleared. Welcome is the floor — it
-// asks only for RPH membership, which we can't see and don't need to.
-// All three numeric bars are scored now that Fans is a real head count off
-// rph_event_attendance rather than the Elo-ingest floor it used to be. The
-// prerelease requirement is still unverified, hence the asterisk in the UI.
-function rphTierFor(t){
-  for(const tier of RPH_TIERS){
-    if(t.events >= tier.events && t.players >= tier.players && t.attendance >= tier.tickets) return tier;
-  }
-  return null;
-}
-
-// Roll one store up over the selected sets. Players is a UNION across those
-// sets, never a sum — a regular who plays all four is one person.
-function eloStoreTotals(store, seasonKeys){
-  let events = 0, attendance = 0;
-  const players = new Set();
-  const pre = new Set();
-  let unscanned = 0, unrecorded = 0;
-  for(const k of seasonKeys){
-    const c = store.per[k];
-    if(!c) continue;
-    events += c.events; attendance += c.attendance;
-    unscanned += (c.unscanned || 0); unrecorded += (c.unrecorded || 0);
-    for(const id of c.players) players.add(id);
-    for(const p of (c.pre || [])) pre.add(p);
-  }
-  return {events, attendance, players: players.size, pre: pre.size, unscanned, unrecorded,
-          avg: events ? Math.round((attendance / events) * 10) / 10 : 0};
-}
-
-function EloStores({canViewStore, onStoreClick}){
-  const [data, setData] = useState(null);
+let _storeStatsAll = null;                       // the whole table, once per visit: switching tabs must not fetch it again
+function EloStoreList({open, at, radius, place}){
+  const views = useMemo(storeViewsNow, []);
+  const [view, setView] = useState(views[0].key);
+  const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
   const [search, setSearch] = useState("");
-  const prefs0 = useMemo(() => { try { return JSON.parse(localStorage.getItem(ELO_STORES_PREFS) || "null") || {}; } catch { return {}; } }, []);
-  // "recent" follows the newest N sets as new ones land; "custom" pins an
-  // explicit pick. Storing the mode rather than only the keys is what makes a
-  // saved "last 4" still mean last 4 after the next set releases.
-  const [scopeMode, setScopeMode] = useState(
-    ["all", "custom", "recent"].includes(prefs0.mode) ? prefs0.mode : "complete");
-  const [customKeys, setCustomKeys] = useState(Array.isArray(prefs0.keys) ? prefs0.keys : []);
-  const [breakdown, setBreakdown] = useState(!!prefs0.breakdown);
-  const [showBars, setShowBars] = useState(prefs0.showBars !== false);
-  // Pro-rating is scored on its own fixed window (Sept–Oct 2026), so it is a
-  // highlighted column group of its own rather than a mode of the set chips:
-  // every store sees its four-set tier and its Sept–Oct standing side by side.
-  // While it's up it leads the sort as well — who is clearing it is the question
-  // stores are asking these few weeks.
-  const proShown = useMemo(() => rphProratedShown(), []);
-  // Two views (Zaven, 2026-12-02): "Pro-rated for 2027" — the Sept–Oct offer,
-  // which decides who starts 2027 Legendary — leads; "Standard · 2027 onward" is
-  // the four-set-season view with the set chips. Not saved: the tab always opens
-  // on the pro-rated numbers while they're up.
-  const [view, setView] = useState(proShown ? "pro" : "std");
-  const proOn = proShown && view === "pro";
-  const [sortCol, setSortCol] = useState(proShown ? "pro_status" : "attendance");
-  const [sortDir, setSortDir] = useState("desc");
-  const setSort = (col, dir) => { setSortCol(col); setSortDir(dir); };
-  const pickView = (v) => { setView(v); setSort(v === "pro" ? "pro_status" : "attendance", "desc"); };
+  const [country, setCountry] = useState("");
+  const [state, setState] = useState("");
+  const [status, setStatus] = useState("");
+  const [local, setLocal] = useState(false);
+  const [[sortCol, sortDir], setSortPair] = useState(["status", "desc"]);
+  const setSort = (col, dir) => setSortPair([col, dir]);
+  const [limit, setLimit] = useState(ELO_STORES_PAGE);
 
   useEffect(() => {
-    try { localStorage.setItem(ELO_STORES_PREFS, JSON.stringify({mode: scopeMode, keys: customKeys, breakdown, showBars})); } catch {}
-  }, [scopeMode, customKeys, breakdown, showBars]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const cached = readJsonCache(ELO_STORES_CACHE, rphProratedShown() ? ELO_STORES_TTL_LIVE : ELO_STORES_TTL);
-    if(cached && !cached.stale && cached.data){ setData(cached.data); return; }
-    (async () => {
-      try {
-        const built = await fetchEloStoreActivity();
-        if(cancelled) return;
-        writeJsonCache(ELO_STORES_CACHE, built);
-        setData(built);
-      } catch(e){
-        console.error("[elo] store activity fetch failed", e);
-        if(cancelled) return;
-        if(cached && cached.data) setData(cached.data);   // stale beats nothing
-        else setErr(String(e && e.message || e));
-      }
-    })();
-    return () => { cancelled = true; };
+    let off = false;
+    if(!_storeStatsAll) _storeStatsAll = sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS, order: "store_id.asc"}, null)
+      .catch(e => { _storeStatsAll = null; throw e; });
+    _storeStatsAll.then(d => { if(!off) setRows(d); })
+      .catch(e => { console.error("[elo] store stats fetch failed", e); if(!off) setErr(String(e && e.message || e)); });
+    return () => { off = true; };
   }, []);
+  useEffect(() => { setLimit(ELO_STORES_PAGE); }, [view, search, country, state, status, local]);
 
-  const seasons = data ? data.seasons : [];
-  // seasons is newest-first, so "recent" is just the head of it.
-  const baseKeys = useMemo(() => {
-    if(!seasons.length) return [];
-    if(scopeMode === "all") return seasons.map(s => s.key);
-    // "complete" skips the newest set — it's still in progress, so counting it
-    // drags every store down against bars written for finished seasons.
-    if(scopeMode === "complete" || !scopeMode){
-      const from = seasons.length > ELO_RECENT_SETS ? 1 : 0;
-      return seasons.slice(from, from + ELO_RECENT_SETS).map(s => s.key);
-    }
-    if(scopeMode === "custom"){
-      const want = new Set(customKeys);
-      const hit = seasons.filter(s => want.has(s.key)).map(s => s.key);
-      if(hit.length) return hit;                       // a pinned set that no longer exists just drops out
-    }
-    return seasons.slice(0, ELO_RECENT_SETS).map(s => s.key);
-  }, [seasons, scopeMode, customKeys]);
-  const selectedKeys = baseKeys;
-  const selected = useMemo(() => new Set(selectedKeys), [selectedKeys]);
+  const countries = useMemo(() => Array.from(new Set((rows || []).map(r => r.country).filter(Boolean)))
+    .map(cc => [cc, scCountryName(cc)]).sort((a, b) => a[1].localeCompare(b[1])), [rows]);
+  const states = useMemo(() => country ? Array.from(new Set((rows || [])
+    .filter(r => r.country === country && r.state).map(r => r.state))).sort() : [], [rows, country]);
 
-  const toggleSeason = (key) => {
-    const next = new Set(selectedKeys);
-    // Same invariant as the home movers' chip groups: the last active chip
-    // can't be switched off, or the only way back is the chip you just used
-    // to empty the table.
-    if(next.has(key)){ if(next.size === 1) return; next.delete(key); }
-    else next.add(key);
-    setScopeMode("custom");
-    setCustomKeys(seasons.filter(s => next.has(s.key)).map(s => s.key));
-  };
-
-  const rows = useMemo(() => {
-    if(!data) return null;
-    const q = search.trim().toLowerCase();
-    const out = data.stores
-      .map(s => {
-        const t = eloStoreTotals(s, selectedKeys);
-        const tier = rphTierFor(t);
-        const p = proShown ? rphProratedTotals(s.pro) : null;
-        const x = proShown ? rphProratedTotals(s.proxy) : null;
-        return {...s, t, p, x, tier, tierRank: tier ? (tier.key === "legendary" ? 2 : 1) : 0};
-      })
-      // Each view lists the stores active in its own window: the pro-rated view
-      // anyone with Sept–Oct (or Jul–Aug proxy) activity, whatever the set chips
-      // say; the Standard view anyone who ran something in the chosen sets.
-      .filter(s => proOn
-        ? (s.p.events > 0 || s.p.scheduled > 0 || s.x.events > 0)
-        : s.t.events > 0)
-      .filter(s => !q || s.store.toLowerCase().includes(q));
-    // Per-set columns sort under a "<metric>:<season>" key, the pro-rated ones
-    // under "pro_<field>" and the proxy under "prx_<field>"; everything else is
-    // either the store name or a field on the rolled-up totals.
-    const valOf = (r) => {
-      if(sortCol.startsWith("prx_")) return r.x ? r.x[sortCol.slice(4)] : 0;
-      if(sortCol.startsWith("pro_")){
-        if(!r.p) return 0;
-        // Status ranks by how many of the three bars are cleared, then by the
-        // prerelease, then by tickets — so "nearly there" sorts above "idle".
-        if(sortCol === "pro_status") return (3 - r.p.gaps.length) * 1e7 + r.p.preRank * 1e6 + r.p.attendance;
-        return r.p[sortCol.slice(4)];
-      }
-      const i = sortCol.indexOf(":");
-      if(i < 0){
-        if(sortCol === "store") return r.store;
-        if(sortCol === "tier") return r.tierRank;
-        return r.t[sortCol];
-      }
-      const cell = r.per[sortCol.slice(i + 1)];
-      return cell ? cell[sortCol.slice(0, i) === "ev" ? "events" : "attendance"] : 0;
-    };
-    const dir = sortDir === "asc" ? 1 : -1;
-    return out.sort((a, b) => {
-      const av = valOf(a), bv = valOf(b);
-      if(typeof av === "string" || typeof bv === "string") return String(av || "").localeCompare(String(bv || "")) * dir;
-      return ((av || 0) - (bv || 0)) * dir;
-    });
-  }, [data, search, sortCol, sortDir, selectedKeys, proShown, proOn]);
-
-  // The headline for the callout, over EVERY tracked store — not the searched
-  // subset — so typing a name into the box doesn't change "how many clear it".
-  const proSummary = useMemo(() => {
-    if(!data || !proShown) return null;
-    const s = {active: 0, clears: 0, reach: 0, pre: 0, proxyActive: 0, proxyClears: 0};
-    for(const st of data.stores){
-      const x = rphProratedTotals(st.proxy);
-      if(x.events){ s.proxyActive++; if(x.clears) s.proxyClears++; }
-      const p = rphProratedTotals(st.pro);
-      if(!p.events && !p.scheduled && !p.pre) continue;
-      s.active++;
-      if(p.clears) s.clears++;
-      else if(p.events < RPH_PRORATED.events && p.events + p.scheduled >= RPH_PRORATED.events) s.reach++;
-      if(p.pre) s.pre++;
-    }
-    return s;
-  }, [data, proShown]);
-
-  const totals = useMemo(() => {
+  const list = useMemo(() => {
     if(!rows) return null;
-    const t = {events: 0, attendance: 0, per: {},
-               pro: {events: 0, attendance: 0, scheduled: 0, pre: 0, clears: 0},
-               proxy: {events: 0, attendance: 0, clears: 0}};
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const out = [];
     for(const r of rows){
-      t.events += r.t.events; t.attendance += r.t.attendance;
-      if(r.p){
-        t.pro.events += r.p.events; t.pro.attendance += r.p.attendance;
-        t.pro.scheduled += r.p.scheduled;
-        if(r.p.pre) t.pro.pre++;
-        if(r.p.clears) t.pro.clears++;
+      const n = storeNums(r, view);
+      if(!n.events && !words.length) continue;      // searched by name, a quiet store still answers
+      if(local && at && haversineMi(at.lat, at.lng, r.latitude, r.longitude) > radius) continue;
+      if(country && r.country !== country) continue;
+      if(state && r.state !== state) continue;
+      if(words.length){
+        const hay = [r.store_name, r.city, r.state].filter(Boolean).join(" ").toLowerCase();
+        if(!words.every(w => hay.includes(w))) continue;
       }
-      if(r.x){
-        t.proxy.events += r.x.events; t.proxy.attendance += r.x.attendance;
-        if(r.x.clears) t.proxy.clears++;
-      }
-      for(const k of selectedKeys){
-        const c = r.per[k];
-        if(!c) continue;
-        const cell = t.per[k] || (t.per[k] = {events: 0, attendance: 0});
-        cell.events += c.events; cell.attendance += c.attendance;
-      }
+      out.push({r, n, s: storeStanding(n, view)});
     }
-    return t;
-  }, [rows, selectedKeys]);
+    const val = (x) => sortCol === "status" ? x.s.rank * 1e7 + x.n.tickets : sortCol === "pre" ? Number(x.n.pre) : x.n[sortCol];
+    const dir = sortDir === "asc" ? 1 : -1;
+    return out.sort((a, b) => (sortCol === "store" ? a.r.store_name.localeCompare(b.r.store_name) : val(a) - val(b)) * dir
+      || b.n.tickets - a.n.tickets || a.r.store_id - b.r.store_id);
+  }, [rows, view, search, country, state, sortCol, sortDir, local, at, radius]);
 
-  if(err) return html`<div class="elo-stores"><div class="elo-empty">Couldn't load store activity: ${err}</div></div>`;
-  if(!rows) return html`<div class="elo-stores"><div class="elo-loading">Crunching store activity…</div></div>`;
+  if(err) return html`<div class="elo-empty">Couldn't load store numbers: ${err}</div>`;
+  if(!list) return html`<div class="elo-loading">Loading stores…</div>`;
 
   const num = (n) => (n || 0).toLocaleString();
-  // "12 / 25" against whichever bar is in play, so the gap is readable without
-  // arithmetic. Green once cleared.
-  const prog = (got, need) => need
-    ? html`<span class=${"elo-prog " + (got >= need ? "met" : "")}>${num(got)}<span class="elo-prog-sep">/</span>${num(need)}</span>`
-    : num(got);
-  const cols = (!proOn && breakdown && selectedKeys.length >= 2) ? seasons.filter(s => selected.has(s.key)) : [];
-  const scopeLabel = selectedKeys.length === seasons.length ? "all sets"
-    : selectedKeys.length === 1 ? (seasons.find(s => s.key === selectedKeys[0]) || {}).label
-    : selectedKeys.length + " sets";
-  // Only a genuinely huge table needs the height cap — see the CSS note.
-  const wide = cols.length > ELO_RECENT_SETS;
-  // Which bar the progress cells count toward: the NEXT rung, so a store
-  // already clearing Standard is shown its Legendary gap.
-  const barFor = (r) => {
-    if(!showBars) return null;
-    return (r.t.events >= RPH_TIERS[1].events && r.t.players >= RPH_TIERS[1].players
-            && r.t.attendance >= RPH_TIERS[1].tickets) ? RPH_TIERS[0] : RPH_TIERS[1];
+  const top = view === "pro" ? "qualify" : "clear the Legendary bars";
+  const shown = status === "" ? list : list.filter(x => x.s.rank === Number(status));
+  const updated = rows.reduce((m, r) => r.updated_at > m ? r.updated_at : m, "");
+  const cell = (n, k, bar) => html`<td class=${"num elo-ss-num" + (n[k] >= bar[k] ? " met" : "")}>${num(n[k])}<span class="elo-ss-of"> / ${num(bar[k])}</span></td>`;
+  const preCell = (n) => view === "pro" ? (n.pre ? "Yes" : "No") : n.pre + " of 4";
+  const sortTh = (label, col, className) => html`<${EloSortTh} label=${label} col=${col} sortCol=${sortCol} sortDir=${sortDir}
+    setSort=${setSort} className=${className} numeric=${col !== "store"}/>`;
+
+  return html`<div>
+    <div class="elo-ss-views" role="group" aria-label="Which numbers">
+      ${views.map(v => html`<button key=${v.key} class="elo-chip ${view === v.key ? "active" : ""}" aria-pressed=${view === v.key}
+        onClick=${() => setView(v.key)}>${v.label}</button>`)}
+    </div>
+    <p class="elo-ss-rule">${views.find(v => v.key === view).rule}</p>
+    <div class="elo-ss-filters">
+      <input class="elo-search" type="search" placeholder="Store or city" aria-label="Search by store or city"
+        value=${search} onInput=${e => setSearch(e.target.value)}/>
+      <select aria-label="Country" value=${country} onChange=${e => { setCountry(e.target.value); setState(""); }}>
+        <option value="">All countries</option>
+        ${countries.map(([cc, name]) => html`<option key=${cc} value=${cc}>${name}</option>`)}
+      </select>
+      ${states.length > 1 ? html`<select aria-label="State or region" value=${state} onChange=${e => setState(e.target.value)}>
+        <option value="">All regions</option>
+        ${states.map(s => html`<option key=${s} value=${s}>${s}</option>`)}
+      </select>` : ""}
+      <select aria-label="Status" value=${status} onChange=${e => setStatus(e.target.value)}>
+        <option value="">Any status</option>
+        <option value="2">${view === "pro" ? "Qualifies" : "Legendary"}</option>
+        <option value="1">${view === "pro" ? "Bars met" : "Standard"}</option>
+        <option value="0">${view === "pro" ? "Missed" : "Below Standard"}</option>
+      </select>
+      ${at && html`<label class="sto-check"><input type="checkbox" checked=${local} onChange=${e => setLocal(e.target.checked)}/> Within ${radius} mi of ${place}</label>`}
+    </div>
+    <p class="elo-ss-count"><b>${num(list.filter(x => x.s.rank === 2).length)}</b> of ${num(list.length)} stores ${top}</p>
+    ${shown.length === 0 ? html`<div class="elo-empty">No stores match.</div>` : html`
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table">
+      <thead><tr>${sortTh("Store", "store", "elo-ss-store")}${sortTh("Status", "status", "elo-ss-status")}${sortTh("Events", "events", "num")}${sortTh("Fans", "fans", "num")}${sortTh("Tickets", "tickets", "num")}${sortTh("Prerelease", "pre", "elo-ss-pre")}</tr></thead>
+      <tbody>${shown.slice(0, limit).map(x => { const {r, n, s} = x; return html`<tr key=${r.store_id}>
+          <td class="elo-ss-store"><${EloLink} to=${{tab: "stores", sid: r.store_id}} className="elo-name-btn" onClick=${() => open(r.store_id)}>${r.store_name}</${EloLink}>
+            <span class="elo-ss-loc">${[r.city, r.state, country ? "" : r.country && scCountryName(r.country)].filter(Boolean).join(", ")}</span>
+            <span class=${"elo-ss-inline elo-tier elo-tier--" + s.key}>${s.label}</span></td>
+          <td class="elo-ss-status"><span class=${"elo-tier elo-tier--" + s.key}>${s.label}</span></td>
+          ${cell(n, "events", s.bar)}${cell(n, "fans", s.bar)}${cell(n, "tickets", s.bar)}
+          <td class="elo-ss-pre">${preCell(n)}</td>
+        </tr>`; })}</tbody>
+    </table></div>
+    ${shown.length > limit ? html`<button class="elo-chip elo-ss-more" onClick=${() => setLimit(limit + ELO_STORES_PAGE)}>Show more (${num(shown.length - limit)} left)</button>` : ""}`}
+    <p class="elo-ss-note">${view === "pro" ? html`<b>Bars met</b>: events, fans and tickets are there, but we found no Hyperia City prerelease. ` : html`<b>*</b> We found prereleases for fewer than four of these sets. `}<b>Tickets</b> are one per player per event. <b>Fans</b> are different people. Unlisted events count; canceled ones don't, unless they have results.
+      This is an estimate from public Ravensburger Play data${updated ? html`, last updated ${new Date(updated).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}` : ""}. The report in a store's own Play Hub is the final word.</p>
+  </div>`;
+}
+
+// One store: where it stands, what is coming up, who won its Set Championships,
+// and every event behind the numbers. Totals and past events are the Mon + Fri
+// rollup (227 / 228); upcoming ones are lorcana_events, refreshed daily. Not here
+// on purpose: who plays at the store. That would say where a person goes.
+const STORE_NOTES = {reg: "sign-ups only", empty: "nobody signed up", canceled: "canceled, not counted", open: "final not entered"};
+const STORE_KINDS = {sc: "Set Championship", pre: "Prerelease", prerelease: "Prerelease"};
+const STORE_PAST_PAGE = 20, STORE_NEXT_PAGE = 8;
+
+function EloStorePage({sid, user, subs, onBack}){
+  const [d, setD] = useState(null);                    // {st, page, champs, next} or {missing} / {err}
+  const [tracked, setTracked] = useState(false);       // the scouting report, for the few who may read it
+  const [setName, setSetName] = useState("");
+  const [canceled, setCanceled] = useState(false);
+  const [pastN, setPastN] = useState(STORE_PAST_PAGE);
+  const [nextN, setNextN] = useState(STORE_NEXT_PAGE);
+
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      const eq = "eq." + sid, since = new Date(Date.now() - 5 * 864e5).toISOString();
+      try {
+        const [st, page, next, champs] = await Promise.all([
+          sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS + ",seasons", store_id: eq}, null),
+          sbFetchAll("rph_store_pages", {select: "address,events", store_id: eq}, null),
+          sbFetchAll("lorcana_events", {select: "event_id,kind,name,start_datetime,timezone,registered_user_count,capacity,cost_cents,currency,gameplay_format,url,store_website,full_address,store_name,city,state,country,is_lq",
+            store_id: eq, start_datetime: "gte." + since, display_status: "neq.canceled", order: "start_datetime.asc"}, null).catch(() => null),
+          sbClient.rpc("store_champions", {p_store_id: sid}).then(({data, error}) => error ? null : data),
+        ]);
+        if(!off) setD({st: st[0] || null, page: page[0] || {events: []}, next, champs});
+      } catch(e){ console.error("[elo] store page failed", e); if(!off) setD({err: String(e && e.message || e)}); }
+    })();
+    return () => { off = true; };
+  }, [sid]);
+  useEffect(() => {
+    if(!user) return;
+    let off = false;
+    (async () => {
+      const {data} = await sbClient.rpc("can_view_store_report");
+      if(data && (await sbFetchAll("elo_tracked_stores", {select: "store_id", store_id: "eq." + sid}, null)).length && !off) setTracked(true);
+    })().catch(() => {});
+    return () => { off = true; };
+  }, [user, sid]);
+
+  const st = d && d.st, first = d && d.next && d.next[0];
+  const name = (st && st.store_name) || (first && first.store_name) || "";
+  useEffect(() => {
+    if(!name) return;
+    const t = document.title = name + " — Lorcana Store — Packs.Ink";
+    return () => { if(document.title === t) document.title = _t(VIEW_TITLES.stores); };   // another page may have set its own already
+  }, [name]);
+
+  const back = html`<button class="elo-back" onClick=${onBack}>← Stores</button>`;
+  if(!d) return html`<div>${back}<div class="elo-loading">Loading store…</div></div>`;
+  if(d.err) return html`<div>${back}<div class="elo-empty">Couldn't load this store: ${d.err}</div></div>`;
+  if(!st && !first) return html`<div>${back}<div class="elo-empty">We have no Lorcana events for this store.</div></div>`;
+
+  const num = (n) => (n || 0).toLocaleString();
+  const events = d.page.events, now = Date.now(), have = new Set(events.map(e => e[0]));
+  const next = (d.next || []).filter(e => Date.parse(e.start_datetime) >= now);
+  const pending = (d.next || []).filter(e => Date.parse(e.start_datetime) < now && !have.has(e.event_id)).reverse();
+  const place = [(st || first).city, (st || first).state, (st || first).country && scCountryName((st || first).country)].filter(Boolean).join(", ");
+  const address = (first && first.full_address || d.page.address || "").replace(/\s*\n\s*/g, ", ");
+  const site = safeHttpUrl((d.next || []).map(e => e.store_website).find(Boolean));
+  const when = (e) => new Date(e.start_datetime).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: e.timezone || undefined});
+
+  // The usual week: which days had people in the last eight weeks, and how many.
+  const from = new Date(now - 56 * 864e5).toISOString().slice(0, 10), days = {};
+  for(const e of events) if(e[1] >= from && e[5] > 0 && !e[3]){ const w = new Date(e[1] + "T12:00:00").getDay(); (days[w] = days[w] || []).push(e); }
+  const dates = (v) => new Set(v.map(e => e[1])).size;     // one busy weekend is not a habit
+  const week = Object.entries(days).filter(([, v]) => dates(v) >= 3).sort((a, b) => dates(b[1]) - dates(a[1]))
+    .map(([w, v]) => ({day: ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][w], avg: Math.round(v.reduce((a, e) => a + e[5], 0) / v.length)}));
+
+  const champOf = new Map((d.champs || []).map(x => [x.event_id, x]));
+  const scs = events.filter(e => e[3] === "sc" && e[5] > 0);
+  const wins = {};
+  for(const e of scs){ const x = champOf.get(e[0]); if(x) wins[x.uid] = (wins[x.uid] || 0) + 1; }
+  const seasons = st ? st.seasons : [];
+  const inApp = (url) => ({href: url, onClick: navHandler(() => goPath(url))});
+  const evLink = (id, label) => html`<a ...${inApp("/compete?e=" + id)}>${label}</a>`;
+
+  const card = (v) => {
+    const n = storeNums(st, v.key), s = storeStanding(n, v.key);
+    return html`<section key=${v.key} class="elo-sp-card">
+      <h3>${v.label}</h3>
+      <span class=${"elo-tier elo-tier--" + s.key}>${s.label}</span>
+      ${["events", "fans", "tickets"].map(k => html`<div key=${k} class="elo-sp-bar"><span>${k[0].toUpperCase() + k.slice(1)}</span>
+        <span><b>${num(n[k])}</b> / ${num(s.bar[k])}</span>
+        <i class=${n[k] >= s.bar[k] ? "met" : ""}><i style=${{width: Math.min(100, 100 * n[k] / s.bar[k]) + "%"}}></i></i></div>`)}
+      <div class="elo-sp-bar"><span>Prerelease</span><span><b>${v.key === "pro" ? (n.pre ? "Yes" : "None found") : n.pre + " of 4"}</b></span></div>
+      <p>${s.gaps.length ? html`${v.key === "pro" ? "Needed" : "Needs"} <b>${s.gaps.join(", ")}</b> ${s.goal}.` : v.key === "pro" ? "Clears every bar of the offer." : "Clears the events, fans and tickets bars."}
+        ${n.reg > 0 ? ` ${num(n.reg)} of these tickets are sign-ups, from events with no results entered.` : ""}</p>
+    </section>`;
   };
 
-  const totalsHead = html`<${React.Fragment}>
-    <${EloSortTh} label="Events"  col="events"     sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-tot" numeric=${true}/>
-    <${EloSortTh} label="Tickets" col="attendance" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-tot" numeric=${true}/>
-    <${EloSortTh} label="Fans"    col="players"    sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-tot" numeric=${true}/>
-    <${EloSortTh} label="Pre"     col="pre"        sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-tot" numeric=${true}/>
-    <${EloSortTh} label="Avg"     col="avg"        sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-tot" numeric=${true}/>
-    <${EloSortTh} label="RPH tier" col="tier"       sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="elo-stores-tier-th" numeric=${true}/>
-  </${React.Fragment}>`;
-  // How many columns totalsHead draws. The group row above it spanned 5 of these
-  // 6, so with the per-set breakdown on every set's label sat one column to the
-  // left and the last Tickets column had no label at all.
-  const TOTALS_COLS = 6;
+  const shownPast = events.filter(e => (canceled || e[6] !== "canceled") && (!setName || e[7] === setName));
+  const nCanceled = events.filter(e => e[6] === "canceled").length;
 
-  // ── Pro-rated (Sept–Oct) ──
-  const proEnd = Date.parse(RPH_PRORATED_WINDOW.end);
-  const proOpen = Date.now() < proEnd;
-  const proDaysLeft = Math.max(0, Math.ceil((proEnd - Date.now()) / 86400000));
-  const proHead = html`<${React.Fragment}>
-    <${EloSortTh} label="Events"  col="pro_events"     sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-pro-col elo-stores-pro-first" numeric=${true}/>
-    <${EloSortTh} label="Tickets" col="pro_attendance" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-pro-col" numeric=${true}/>
-    <${EloSortTh} label="Fans"    col="pro_players"    sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-pro-col" numeric=${true}/>
-    <${EloSortTh} label="Hyperia pre" col="pro_preRank" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="elo-stores-pro-col" numeric=${true}/>
-    <${EloSortTh} label="Status"  col="pro_status"     sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="elo-stores-pro-col" numeric=${true}/>
-  </${React.Fragment}>`;
-  const PRO_COLS = 5;
-  // The Jul–Aug comparison: same bars, deliberately NOT highlighted — it is the
-  // yardstick, the live columns are the stat.
-  const proxyHead = html`<${React.Fragment}>
-    <${EloSortTh} label="Events"  col="prx_events"     sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num elo-stores-prx-first" numeric=${true}/>
-    <${EloSortTh} label="Tickets" col="prx_attendance" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
-    <${EloSortTh} label="Fans"    col="prx_players"    sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
-  </${React.Fragment}>`;
-  const PROXY_COLS = 3;
-  const updatedAgo = data && eloUpdatedAgo(data.updatedAt);
-  const proStatus = (p) => {
-    if(p.clears && p.pre === "held") return html`<span class="elo-tier elo-tier--legendary"
-      title="Events, fans and tickets all clear the pro-rated bars in Sept–Oct, and the store ran the ${RPH_PRORATED.prereleaseSet} prerelease.">Qualifies</span>`;
-    if(p.clears) return html`<span class="elo-tier elo-tier--standard"
-      title=${"Events, fans and tickets all clear the pro-rated bars. " + (p.pre === "scheduled"
-        ? `The ${RPH_PRORATED.prereleaseSet} prerelease is on the calendar — it qualifies once that runs.`
-        : `Still needs a ${RPH_PRORATED.prereleaseSet} prerelease, and none is on the calendar.`)}>Bars met</span>`;
-    return html`<span class="elo-tier elo-tier--welcome" title=${"Needs " + p.gaps.join(", ")
-      + (p.scheduled ? ` — ${p.scheduled} more event${p.scheduled === 1 ? "" : "s"} on the calendar before Oct 31` : "")
-      + (p.pre ? "" : `; no ${RPH_PRORATED.prereleaseSet} prerelease on the calendar`) + "."}>${proOpen ? "Not yet" : "Missed"}</span>`;
-  };
-  const proPre = (p) => p.pre === "held"
-    ? html`<span class="elo-prog met" title="Ran the ${RPH_PRORATED.prereleaseSet} prerelease.">Held</span>`
-    : p.pre === "scheduled"
-      ? html`<span title="A ${RPH_PRORATED.prereleaseSet} prerelease is on the store's calendar.">Booked</span>`
-      : html`<span class="muted" title="No ${RPH_PRORATED.prereleaseSet} prerelease on the store's calendar.">—</span>`;
-  const twoRowHead = proOn || (breakdown && cols.length > 0);
+  return html`<div class="elo-sp">
+    ${back}
+    <h2 class="elo-store-title">${name}</h2>
+    <p class="elo-sp-where">${address || place}${address && place && !address.toLowerCase().includes(((st || first).city || "\u0000").toLowerCase()) ? html`<br/>${place}` : ""}</p>
+    <p class="elo-sp-links">
+      ${address && html`<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(name + ", " + address)} target="_blank" rel="noopener">Map</a>`}
+      ${site && html`<a href=${site} target="_blank" rel="noopener nofollow">Website</a>`}
+      ${tracked && html`<a ...${inApp("/elo?store=" + encodeURIComponent(name))}>Scouting report</a>`}
+      <${StoresFollow} id=${sid} name=${name} city=${(st || first).city} state=${(st || first).state} subs=${subs}/>
+    </p>
 
-  return html`<div class="elo-stores">
-    ${proShown ? html`<div class="elo-stores-setbar elo-stores-viewbar" role="group" aria-label="Store view">
-      <button class="elo-chip ${proOn?"active":""}" aria-pressed=${proOn} onClick=${()=>pickView("pro")}
-        title="Ravensburger's one-off Sept–Oct offer: the numbers that decide provisional Legendary going into 2027.">Pro-rated for 2027</button>
-      <button class="elo-chip ${!proOn?"active":""}" aria-pressed=${!proOn} onClick=${()=>pickView("std")}
-        title="Keeping a tier from 2027 on: events, fans and tickets over the last four set seasons.">Standard · 2027 onward</button>
-    </div>` : ""}
-    ${proOn && proSummary ? html`<section class="elo-stores-pro" aria-label="Pro-rated Legendary, Sept–Oct">
-      <div class="elo-stores-pro-top">
-        <span class="elo-stores-pro-kicker">Pro-rated Legendary · Sept 1 – Oct 31</span>
-        <span class="elo-stores-pro-when">${proOpen
-          ? (proDaysLeft <= 1 ? "Last day" : proDaysLeft + " days left")
-          : "Closed Oct 31 — final numbers"}${updatedAgo ? html`<span class="elo-stores-pro-fresh"
-            title="Store events and rosters are pulled from Ravensburger Play every hour while the offer runs; an event counts once the store has entered its results."> · updated ${updatedAgo}</span>` : ""}</span>
-      </div>
-      <div class="elo-stores-pro-stats">
-        <div class="elo-stores-pro-stat"><b>${proSummary.clears}</b><span>of ${proSummary.active} active stores clear
-          all three bars</span></div>
-        ${proOpen ? html`<div class="elo-stores-pro-stat"><b>${proSummary.reach}</b><span>more reach ${RPH_PRORATED.events} events
-          with what's on their calendar</span></div>` : ""}
-        <div class="elo-stores-pro-stat"><b>${proSummary.pre}</b><span>${proOpen ? "have" : "ran"} a ${RPH_PRORATED.prereleaseSet}
-          ${" "}prerelease${proOpen ? " held or booked" : ""}</span></div>
-        <div class="elo-stores-pro-stat elo-stores-pro-stat--proxy"><b>${proSummary.proxyClears}</b><span>of ${proSummary.proxyActive} would
-          have cleared the bars in ${RPH_PRORATED_PROXY.label}</span></div>
-      </div>
-      <p class="elo-stores-pro-note">Ravensburger's one-off offer: <b>${RPH_PRORATED.events}</b> events,
-        ${" "}<b>${RPH_PRORATED.players}</b> unique fans and <b>${RPH_PRORATED.tickets}</b> tickets run between
-        ${" "}<b>Sept 1 and Oct 31</b>, plus a <b>${RPH_PRORATED.prereleaseSet}</b> prerelease, earns provisional
-        Legendary — no further pro-rating follows, and the status has to be held afterwards. The highlighted columns
-        count only events that have already run, by their date, whatever sets are picked below; <b>+N</b> is what a
-        store still has on the calendar before Oct 31. <b>${RPH_PRORATED_PROXY.label}</b> is the yardstick: the same bars
-        over the two months before the offer — Vine's first month and August.</p>
-    </section>` : ""}
-    <p class="elo-stores-intro">Every event a store has run on Ravensburger Play — Set Championships, prereleases, locals,
-      league nights — grouped by the shop and bucketed into set seasons by date. <strong>Tickets</strong> counts everyone who
-      actually played, one per person per event, so a regular who shows up weekly is a ticket each week.${" "}
-      <strong>Fans</strong> is how many distinct people that was. Both come from each event's own roster. Where a store
-      entered results, only people with a result count; where it never did, everyone who registered counts instead —
-      marked <span class="elo-stores-gap">~</span> — because a shop that runs events without recording pairings is not a
-      shop nobody attended. <strong>Pre</strong> is how many sets the store ran a prerelease for. The tier verdict scores
-      events, fans and tickets; prereleases carry the asterisk. A cancelled event isn't counted unless the store
-      recorded results for it. Stores marked <span class="elo-stores-outside elo-stores-outside--inline">Not in Elo</span>${" "}
-      are outside the Chicagoland rating region: they're listed so they can follow their own tier progress, and their
-      events don't count toward anyone's rating.</p>
-    <p class="elo-stores-fresh">${proShown
-      ? html`<${React.Fragment}>Store events and rosters refresh from Ravensburger Play every hour while the pro-rated offer
-        runs, so an event shows up an hour or so after the store enters its results.</>`
-      : html`<${React.Fragment}>Store events and rosters refresh from Ravensburger Play once a day, so an event usually
-        shows up the day after it runs.</>`}${proOn ? "" : html`<${React.Fragment}>${" "}<strong>Last ${ELO_RECENT_SETS} complete</strong> leaves out the set still running;
-      pick <strong>Incl. current</strong> to see this season.</>`}</p>
+    ${st ? html`<div class="elo-sp-cards">${storeViewsNow().map(card)}</div>`
+      : html`<p class="elo-ss-note">No finished events yet, so there is no status to show.</p>`}
+    ${st && html`<p class="elo-ss-note">Both tiers also ask for a prerelease for each set.${["l4", "c4"].some(v => storeStanding(storeNums(st, v), v).label.endsWith("*")) ? " * We found fewer than four, and can't tell which sets the store was offered." : ""} An estimate from public Ravensburger Play data, updated ${new Date(st.updated_at).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}. The report in the store's own Play Hub is the final word.</p>`}
 
-    ${!proOn ? html`<${React.Fragment}>
-    <div class="elo-stores-req">
-      <strong>Maintaining a tier</strong> over four set seasons —${" "}
-        <b>Standard</b>: ${RPH_TIERS[1].events} events · ${RPH_TIERS[1].players} unique fans · ${RPH_TIERS[1].tickets} tickets ·
-        a prerelease for every available set. <b>Legendary</b>: ${RPH_TIERS[0].events} · ${RPH_TIERS[0].players} · ${RPH_TIERS[0].tickets} · same prereleases.${" "}
-        <b>Entry</b> to Standard is ${RPH_ENTRY.events} events with 4 players in each.
-      ${selectedKeys.length !== ELO_RECENT_SETS ? html`<span class="elo-stores-req-warn">You've picked ${selectedKeys.length} set${selectedKeys.length===1?"":"s"}, not ${ELO_RECENT_SETS} — the bars are written for a four-season window, so read the verdict accordingly.</span>` : ""}
+    <h3 class="elo-sp-h">Upcoming events</h3>
+    ${week.length > 0 && html`<p class="elo-sp-week">Usually plays ${week.slice(0, 3).map((w, i) => html`<span key=${w.day}>${i ? ", " : ""}<b>${w.day}</b> (about ${w.avg} players)</span>`)}.</p>`}
+    ${d.next === null ? html`<div class="elo-empty">Couldn't load upcoming events. Try again in a minute.</div>`
+      : !next.length ? html`<div class="elo-empty">Nothing listed on Ravensburger Play right now.</div>`
+      : html`<ul class="elo-sp-list">${next.slice(0, nextN).map(e => { const cost = fmtSCCost(e.cost_cents, e.currency), url = safeHttpUrl(e.url); return html`<li key=${e.event_id}>
+          <span class="elo-sp-when">${when(e)}</span>
+          <span class="elo-sp-what">${url ? html`<a href=${url} target="_blank" rel="noopener">${e.name}</a>` : e.name}
+            <small>${[e.gameplay_format, cost, scSignupLabel(e)].filter(Boolean).join(" · ")}</small></span>
+          ${STORE_KINDS[e.kind] ? html`<span class="elo-tier elo-tier--standard">${e.is_lq ? "Local Qualifier" : STORE_KINDS[e.kind]}</span>` : ""}
+        </li>`; })}</ul>
+        ${next.length > nextN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setNextN(nextN + 20)}>Show more (${num(next.length - nextN)} left)</button>` : ""}`}
+
+    <h3 class="elo-sp-h">Set Championship winners</h3>
+    ${!scs.length ? html`<div class="elo-empty">No Set Championships found here yet.</div>` : html`
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Winner</th><th>Set</th><th>Date</th><th class="num">Players</th></tr></thead>
+      <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
+        <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner on record"}</span>` : html`
+          ${x.profile ? html`<a class="elo-sp-who" ...${inApp("/compete?player=" + x.uid)}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
+          <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}${e[6] === "open" ? html` · <em class="elo-sp-open">${STORE_NOTES.open}</em>` : ""}</small>`}</td>
+        <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
+    </table></div>
+    <p class="elo-ss-note">${scs.some(e => e[6] === "open" && champOf.has(e[0])) ? html`<b>Final not entered</b>: the store never recorded who won the final, so this is the Play Hub's own 1st place. ` : ""}When a store never enters the top cut at all, nobody is named.</p>`}
+
+    ${seasons.length > 0 && html`<h3 class="elo-sp-h">Set by set</h3>
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Set</th><th class="num">Events</th><th class="num">Fans</th><th class="num">Tickets</th><th>Prerelease</th></tr></thead>
+      <tbody>${seasons.map(p => html`<tr key=${p[0]}><td>${p[0]}</td><td class="num">${num(p[1])}</td><td class="num">${num(p[2])}</td><td class="num">${num(p[3])}</td><td>${p[4] ? "Yes" : "No"}</td></tr>`)}</tbody>
+    </table></div>`}
+
+    <h3 class="elo-sp-h">Past events</h3>
+    <div class="elo-ss-filters">
+      <select aria-label="Set" value=${setName} onChange=${e => { setSetName(e.target.value); setPastN(STORE_PAST_PAGE); }}>
+        <option value="">All sets</option>${seasons.map(p => html`<option key=${p[0]} value=${p[0]}>${p[0]}</option>`)}
+      </select>
+      ${nCanceled > 0 && html`<button class=${"elo-chip" + (canceled ? " active" : "")} aria-pressed=${canceled} onClick=${() => setCanceled(!canceled)}>Show canceled (${nCanceled})</button>`}
     </div>
-    <div class="elo-stores-setbar">
-      <span class="elo-stores-setlbl">Sets</span>
-      <button class="elo-chip ${scopeMode==="complete"?"active":""}" onClick=${()=>setScopeMode("complete")}
-        title="The ${ELO_RECENT_SETS} most recent FINISHED sets — skips the set currently running, whose season is still filling up. Rolls forward on its own as sets release.">Last ${ELO_RECENT_SETS} complete</button>
-      <button class="elo-chip ${scopeMode==="recent"?"active":""}" onClick=${()=>setScopeMode("recent")}
-        title="The ${ELO_RECENT_SETS} most recent sets, including the one currently running.">Incl. current</button>
-      <button class="elo-chip ${scopeMode==="all"?"active":""}" onClick=${()=>setScopeMode("all")}>All</button>
-      <span class="elo-stores-setdiv"></span>
-      ${seasons.map(s => html`<button key=${s.key} class="elo-chip elo-chip--set ${selected.has(s.key)?"active":""}"
-        title=${s.key || "Events with no set recorded"}
-        onClick=${()=>toggleSeason(s.key)}>${s.label}</button>`)}
-    </div>
-    </>` : ""}
-
-    <div class="elo-toolbar">
-      ${!proOn ? html`<${React.Fragment}>
-      <label class="elo-stores-toggle" title=${selectedKeys.length < 2 ? "Pick more than one set to break it down." : ""}>
-        <input type="checkbox" checked=${breakdown && selectedKeys.length >= 2} disabled=${selectedKeys.length < 2}
-               onChange=${e => setBreakdown(e.target.checked)}/>
-        Per-set breakdown
-      </label>
-      <label class="elo-stores-toggle">
-        <input type="checkbox" checked=${showBars}
-               onChange=${e => setShowBars(e.target.checked)}/>
-        Show progress to next tier
-      </label>
-      </>` : ""}
-      <div class="elo-toolbar-right">
-        <input class="elo-search" type="text" placeholder="Search store…"
-               value=${search} onInput=${e => setSearch(e.target.value)}/>
-      </div>
-    </div>
-    <div class="elo-count">${proOn
-      ? `${rows.length} stores · Sept–Oct · ${num(totals.pro.events)} events · ${num(totals.pro.attendance)} tickets`
-      : `${rows.length} stores · ${scopeLabel} · ${num(totals.events)} events · ${num(totals.attendance)} tickets`}</div>
-    ${rows.length === 0 ? html`<div class="elo-empty">${proOn ? "No stores match." : "No stores ran anything in the sets you've picked."}</div>` : html`
-    <div class="elo-table-wrap elo-stores-wrap ${wide?"elo-stores-wrap--wide":""}">
-      <table class="elo-table elo-stores-table">
-        <thead>
-          ${twoRowHead ? html`<${React.Fragment}>
-            <tr>
-              <${EloSortTh} label="Store" col="store" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort}
-                className="elo-stores-name" numeric=${false} rowspan=${2}/>
-              ${proOn ? html`<th colspan=${PRO_COLS} class="elo-stores-grp elo-stores-grp--pro"
-                title="Pro-rated Legendary: events that ran Sept 1 – Oct 31, against ${RPH_PRORATED.events} / ${RPH_PRORATED.players} / ${RPH_PRORATED.tickets}. Independent of the set chips.">Pro-rated · ${RPH_PRORATED_WINDOW.label}</th>
-              <th colspan=${PROXY_COLS} class="elo-stores-grp elo-stores-grp--prx"
-                title="The same pro-rated bars over the two months before the offer (Jul 1 – Aug 31): Vine's first month and August. A yardstick, not part of the offer.">Proxy · ${RPH_PRORATED_PROXY.label}</th>`
-                : html`<th colspan=${TOTALS_COLS} class="elo-stores-grp elo-stores-grp--tot">${scopeLabel}</th>`}
-              ${cols.map(s => html`<th key=${s.key} colspan=${2} class="elo-stores-grp">${s.label}</th>`)}
-            </tr>
-            <tr>
-              ${proOn ? proHead : ""}
-              ${proOn ? proxyHead : totalsHead}
-              ${cols.map(s => html`<${React.Fragment} key=${s.key}>
-                <${EloSortTh} label="Events"  col=${"ev:" + s.key} sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
-                <${EloSortTh} label="Tickets" col=${"at:" + s.key} sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort} className="num" numeric=${true}/>
-              </${React.Fragment}>`)}
-            </tr>
-          </${React.Fragment}>` : html`<tr>
-            <${EloSortTh} label="Store" col="store" sortCol=${sortCol} sortDir=${sortDir} setSort=${setSort}
-              className="elo-stores-name" numeric=${false}/>
-            ${totalsHead}
-          </tr>`}
-        </thead>
-        <tbody>
-          ${rows.map(r => { const outside = ELO_STATUS_ONLY_STORE_IDS.has(r.store_id); return html`<tr key=${r.key || r.store}>
-            <td class="elo-stores-name">${canViewStore && !outside
-              ? html`<${EloLink} to=${{tab:"store", store:r.store}} className="elo-name-btn elo-stores-nametxt"
-                  title=${r.store} onClick=${() => onStoreClick && onStoreClick(r.store)}>${r.store}</${EloLink}>`
-              : html`<span class="elo-stores-nametxt" title=${r.store}>${r.store}</span>`}
-              ${(r.city || r.state) ? html`<span class="elo-stores-loc">${[r.city, r.state].filter(Boolean).join(", ")}</span>` : ""}
-              ${outside ? html`<span class="elo-stores-outside"
-                title="Outside the Chicagoland Elo region. The store is listed here so it can follow its RPH tier progress; its events don't count toward Elo ratings.">Not in Elo</span>` : ""}</td>
-            ${proOn ? html`<${React.Fragment}>
-              <td class="num elo-stores-pro-col elo-stores-pro-first">${prog(r.p.events, RPH_PRORATED.events)}${r.p.scheduled
-                ? html`<span class="elo-stores-sched" title=${r.p.scheduled + " more on the store's calendar before Oct 31 — not counted until they run."}>+${r.p.scheduled}</span>` : ""}${r.p.unscanned
-                ? html`<span class="elo-stores-gap" title=${r.p.unscanned + " of these events have no roster pulled yet, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
-              <td class="num elo-stores-pro-col"><strong>${prog(r.p.attendance, RPH_PRORATED.tickets)}</strong>${r.p.unrecorded
-                ? html`<span class="elo-stores-gap" title=${r.p.unrecorded + " of these came from events where the store took registrations but never entered results, so they are counted as registered rather than confirmed played."}>~</span>` : ""}</td>
-              <td class="num elo-stores-pro-col" title="Distinct people who played at this store Sept 1 – Oct 31.">${prog(r.p.players, RPH_PRORATED.players)}</td>
-              <td class="elo-stores-pro-col">${proPre(r.p)}</td>
-              <td class="elo-stores-pro-col">${proStatus(r.p)}</td>
-            </>` : ""}
-            ${proOn ? html`<${React.Fragment}>
-              <td class="num elo-stores-prx-first">${prog(r.x.events, RPH_PRORATED.events)}${r.x.unscanned
-                ? html`<span class="elo-stores-gap" title=${r.x.unscanned + " of these events have no roster pulled, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
-              <td class="num">${prog(r.x.attendance, RPH_PRORATED.tickets)}${r.x.unrecorded
-                ? html`<span class="elo-stores-gap" title=${r.x.unrecorded + " of these came from events where the store took registrations but never entered results, so they are counted as registered rather than confirmed played."}>~</span>` : ""}</td>
-              <td class="num" title="Distinct people who played at this store Jul 1 – Aug 31.">${prog(r.x.players, RPH_PRORATED.players)}</td>
-            </>` : html`<${React.Fragment}>
-            <td class="num elo-stores-tot">${prog(r.t.events, barFor(r) && barFor(r).events)}${r.t.unscanned
-              ? html`<span class="elo-stores-gap" title=${r.t.unscanned + " of these events have no roster pulled yet, so nobody from them is counted in Tickets or Fans."}>†</span>` : ""}</td>
-            <td class="num elo-stores-tot"><strong>${prog(r.t.attendance, barFor(r) && barFor(r).tickets)}</strong>${r.t.unrecorded
-              ? html`<span class="elo-stores-gap" title=${r.t.unrecorded + " of these came from events where the store took registrations but never entered results, so they are counted as registered rather than confirmed played."}>~</span>` : ""}</td>
-            <td class="num elo-stores-tot" title="Distinct people who played at this store across the selected sets — a union, so a regular counts once no matter how many events they played.">${prog(r.t.players, barFor(r) && barFor(r).players)}</td>
-            <td class="num elo-stores-tot" title="Distinct sets this store ran a prerelease for. RPH wants one per available set.">${r.t.pre || 0}</td>
-            <td class="num elo-stores-tot">${r.t.avg}</td>
-            <td class="elo-stores-tiercell">${r.tier
-                ? html`<span class=${"elo-tier elo-tier--" + r.tier.key}
-                    title="Events, fans and tickets all clear the ${r.tier.label} bar. The prerelease requirement isn't verified here, so this is provisional.">${r.tier.label}*</span>`
-                : html`<span class="elo-tier elo-tier--welcome" title=${rphShortfall(r.t)}>Welcome</span>`}</td>
-            </>`}
-            ${cols.map(s => {
-              const c = r.per[s.key];
-              return html`<${React.Fragment} key=${s.key}>
-                <td class="num">${c ? num(c.events) : html`<span class="muted">—</span>`}</td>
-                <td class="num">${c ? num(c.attendance) : html`<span class="muted">—</span>`}</td>
-              </${React.Fragment}>`;
-            })}
-          </tr>`; })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td class="elo-stores-name"><span class="elo-stores-nametxt">${rows.length === data.stores.length ? "All stores" : "Shown stores"}</span></td>
-            ${proOn ? html`<${React.Fragment}>
-              <td class="num elo-stores-pro-col elo-stores-pro-first">${num(totals.pro.events)}${totals.pro.scheduled
-                ? html`<span class="elo-stores-sched">+${num(totals.pro.scheduled)}</span>` : ""}</td>
-              <td class="num elo-stores-pro-col">${num(totals.pro.attendance)}</td>
-              <td class="num elo-stores-pro-col"><span class="muted" title="Distinct players can't be summed across stores — the same person plays at several.">—</span></td>
-              <td class="elo-stores-pro-col" title="Stores with a ${RPH_PRORATED.prereleaseSet} prerelease held or booked.">${num(totals.pro.pre)}</td>
-              <td class="elo-stores-pro-col" title="Stores clearing all three pro-rated bars.">${num(totals.pro.clears)} clear</td>
-              <td class="num elo-stores-prx-first" title=${num(totals.proxy.clears) + " of these stores would have cleared all three bars in " + RPH_PRORATED_PROXY.label + "."}>${num(totals.proxy.events)}</td>
-              <td class="num">${num(totals.proxy.attendance)}</td>
-              <td class="num"><span class="muted" title="Distinct players can't be summed across stores — the same person plays at several.">—</span></td>
-            </>` : html`<${React.Fragment}>
-            <td class="num elo-stores-tot">${num(totals.events)}</td>
-            <td class="num elo-stores-tot">${num(totals.attendance)}</td>
-            <td class="num elo-stores-tot"><span class="muted" title="Distinct players can't be summed across stores — the same person plays at several.">—</span></td>
-            <td class="num elo-stores-tot"></td>
-            <td class="num elo-stores-tot">${totals.events ? Math.round((totals.attendance / totals.events) * 10) / 10 : 0}</td>
-            <td class="elo-stores-tiercell"></td>
-            </>`}
-            ${cols.map(s => {
-              const c = totals.per[s.key];
-              return html`<${React.Fragment} key=${s.key}>
-                <td class="num">${c ? num(c.events) : "—"}</td>
-                <td class="num">${c ? num(c.attendance) : "—"}</td>
-              </${React.Fragment}>`;
-            })}
-          </tr>
-        </tfoot>
-      </table>
-    </div>`}
+    ${!setName && pending.length > 0 && html`<p class="elo-sp-week">Since the last update, not counted yet: ${pending.slice(0, 5).map((e, i) => html`<span key=${e.event_id}>${i ? ", " : ""}${evLink(e.event_id, e.name)}</span>`)}${pending.length > 5 ? ` and ${pending.length - 5} more` : ""}.</p>`}
+    ${!shownPast.length ? html`<div class="elo-empty">No past events.</div>` : html`
+    <div class="elo-table-wrap elo-ss-wrap"><table class="elo-table elo-ss-table elo-sp-table">
+      <thead><tr><th>Event</th><th>Date</th><th class="num">Players</th></tr></thead>
+      <tbody>${shownPast.slice(0, pastN).map((e, i) => html`<tr key=${i} class=${e[6] === "canceled" ? "off" : ""}>
+        <td>${e[0] ? evLink(e[0], e[2] || "Event") : html`<span class="muted">Unlisted event</span>`}
+          <small>${[STORE_KINDS[e[3]], e[4], STORE_NOTES[e[6]]].filter(Boolean).join(" · ")}</small></td>
+        <td>${storeDay(e[1])}</td><td class="num">${num(e[5])}</td></tr>`)}</tbody>
+    </table></div>
+    ${shownPast.length > pastN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setPastN(pastN + 50)}>Show more (${num(shownPast.length - pastN)} left)</button>` : ""}`}
+    <p class="elo-ss-note"><b>Tickets</b> are one per player per event. <b>Fans</b> are different people. An unlisted event counts, but we don't show its name: the store chose to hide it.</p>
   </div>`;
 }
 
 function EloView({eloPinned, setEloPinned, user, onSignIn}){
-  // Inner tab state: leaderboard | tournaments | stores | upcoming | player | event | store
-  // Synced to URL params: ?sub=tournaments|stores|upcoming|scout, ?p=<id>, ?e=<id>, ?store=<name>
+  // Inner tab state: leaderboard | tournaments | upcoming | player | event | store
+  // Synced to URL params: ?sub=tournaments|upcoming|scout, ?p=<id>, ?e=<id>, ?store=<name>
   // (Avoid ?t=… — Packs.Ink already uses that for Trade tokens.)
   const [tab, setTab] = useState("leaderboard");
   const [playerId, setPlayerId] = useState(null);
@@ -37442,7 +37097,6 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
     if(Number.isFinite(pid)){ setPlayerId(pid); setEventId(null); setTab("player"); return; }
     if(Number.isFinite(eid)){ setEventId(eid); setPlayerId(null); setTab("event"); return; }
     if(sub === "tournaments"){ setTab("tournaments"); setPlayerId(null); setEventId(null); return; }
-    if(sub === "stores"){ setTab("stores"); setPlayerId(null); setEventId(null); return; }
     if(sub === "upcoming"){ setTab("upcoming"); setPlayerId(null); setEventId(null); return; }
     if(sub === "scout"){ setTab("scout"); setPlayerId(null); setEventId(null); return; }
     setTab("leaderboard"); setPlayerId(null); setEventId(null);
@@ -37487,7 +37141,6 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
       else if(tab === "player" && playerId != null) url.searchParams.set("p", String(playerId));
       else if(tab === "event" && eventId != null) url.searchParams.set("e", String(eventId));
       else if(tab === "tournaments") url.searchParams.set("sub", "tournaments");
-      else if(tab === "stores") url.searchParams.set("sub", "stores");
       else if(tab === "upcoming") url.searchParams.set("sub", "upcoming");
       else if(tab === "scout") url.searchParams.set("sub", "scout");
       if(url.toString() !== window.location.href){
@@ -37559,7 +37212,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
       <nav class="elo-innertabs" ref=${tabsRef}>
         <button class=${tab==="leaderboard"||tab==="player"?"active":""} onClick=${backToLeaderboard}>Leaderboard</button>
         <button class=${tab==="tournaments"||tab==="event"?"active":""} onClick=${()=>{setTab("tournaments"); setEventId(null); setPlayerId(null);}}>Tournament Results</button>
-        <button class=${tab==="stores"?"active":""} onClick=${()=>{setTab("stores"); setEventId(null); setPlayerId(null);}}>Store Status</button>
+        <button onClick=${()=>goPath("/stores?stab=all")}>Store Status</button>
         <button class=${tab==="upcoming"?"active":""} onClick=${()=>{setTab("upcoming"); setEventId(null); setPlayerId(null);}}>Upcoming SCs</button>
         ${canScout && html`<button class=${"elo-tab-scout"+(tab==="scout"?" active":"")} onClick=${()=>{setTab("scout"); setEventId(null); setPlayerId(null);}}>Scout</button>`}
       </nav>
@@ -37567,7 +37220,6 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
 
     ${tab==="leaderboard" && html`<${EloLeaderboard} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}
     ${tab==="tournaments" && html`<${EloTournaments} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick}/>`}
-    ${tab==="stores" && html`<${EloStores} canViewStore=${canViewStore} onStoreClick=${onStoreClick}/>`}
     ${tab==="upcoming" && html`<${EloUpcomingSCs} canViewStore=${canViewStore} canScout=${canScout} onStoreClick=${onStoreClick} onPlayerClick=${onPlayerClick} onScoutEvent=${onScoutEvent}/>`}
     ${tab==="scout" && canScout && html`<${EloRosterScout} onPlayerClick=${onPlayerClick} onOpenScout=${onScoutEvent} isEloAdmin=${isEloAdmin}/>`}
     ${tab==="player" && html`<${EloPlayerProfile} playerId=${playerId} onBack=${goBack(backToLeaderboard)} backLabel=${backLabel} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}
@@ -37597,8 +37249,9 @@ function FAQView({onStartTour, onStartSiteWalk, onStartSectionTour, user}){
     <p><strong>You arrange the home page yourself.</strong> Hit <em>Edit layout</em> at the very bottom of the home page (or the same entry in the profile menu) to show, hide, reorder and re-column every section, including the mover banners. It saves per browser, so your phone and your desktop can be laid out differently. <em>Reset</em> puts everything back.</p>
     <p><strong>Click a section's heading</strong> — News, Following, Tournament Results, Toolbox, Recent set EV, Your Collection — to go deeper. On a wide screen it takes you to that section's own page (Tournament Results opens the Tournaments tab, Recent set EV opens Expected Value). On a phone or a narrow window it opens the box on its own over the page instead, with a <em>Copy link to this section</em> button, so you can send someone the tournament box rather than "scroll down on the home page". The heading is an ordinary link either way, so ctrl/⌘-click opens it in a new tab and right-click offers <em>Copy link address</em> without opening anything.</p>
     <p><strong>Screener</strong> — every tracked card as a sortable financial-database-style table. Filter by set, rarity, ink, price band, and movement window (1D / 1W / 1M / 3M / 6M / 1Y).</p>
-    <p><strong>Graphs</strong> (Price Graphing) — per-card history charts. Multi-select on the Screener to open a Compare view that overlays several cards on one chart.</p>
+    <p><strong>Graphs</strong> (Price Graphing) — a tab inside the Screener: per-card history charts. Multi-select on the Screener to open a Compare view that overlays several cards on one chart.</p>
     <p><strong>Calendar</strong> — set releases, Challenges and qualifiers, plus the events at stores you follow, as a list, a month, a timeline or a map. Export any of it to your own calendar (.ics or Google).</p>
+    <p><strong>Stores</strong> — local play. Enter a town or postal code to see this week's events and the shops around you, or type a shop's name to open its page: what is coming up, past events, Set Championship winners and its status. Follow a shop and its events go on your calendar.</p>
     <p><strong>Analytics</strong> — calculator-y tools: Expected Value (EV) per box, a Trade Compare tool that values both sides of a trade, a Set Breakdown of average card prices and where box value lives, Playset Cost, a pack/box Simulator with bulk odds, Swiss Odds (Monte Carlo cut-line odds for tournament Swiss rounds), a Lore Tracker and a Dice Tray for the table, and a Stream Ticker overlay for streamers. Its <em>Overview</em> tab lists every tool and what it answers. Sealed pricing lives in the Screener's Sealed mode.</p>
     <p><strong>Cards</strong> — browseable visual catalog of every card with filters for ink, rarity, set, and a free-text smart search.</p>
     <p><strong>Collection</strong> — what you own. Five sections — Cards, Sealed, Graded, Playmats, and Pins & Counters — with set-by-set completion tracking, value over time, and per-section sharing.</p>
@@ -37683,7 +37336,7 @@ function FAQView({onStartTour, onStartSiteWalk, onStartSectionTour, user}){
     <ul>
       <li><strong>Card prices</strong> — once a day, after TCGplayer publishes its daily snapshot (usually by late afternoon, U.S. Central).</li>
       <li><strong>Upcoming events</strong> near you — pulled from Ravensburger Play once a day.</li>
-      <li><strong>Store activity</strong> on the Chicagoland Elo board's <em>Store Status</em> tab — each store's events, and who played in them, are pulled from Ravensburger Play once a day, so an event usually shows up the day after it runs. Results a store enters a few days late are picked up too, and a cancelled event only counts if the store recorded results for it. The tab opens on the last four <em>finished</em> set seasons; choose <em>Incl. current</em> to see this season.</li>
+      <li><strong>Store status</strong>, on the Stores page, covers every Lorcana store on Ravensburger Play, unlisted events included. It updates twice a week, on Mondays and Fridays. Results a store enters late are picked up, and a canceled event only counts if the store recorded results for it.</li>
       <li><strong>Elo ratings</strong> — recalculated once a week, on Monday mornings (U.S. Central), with any new Set Championship results.</li>
     </ul>
 
@@ -50174,6 +49827,7 @@ function useMapNearbyEvents(focus, radius, on){
       try {
         const {data, error} = await sbClient.rpc("get_nearby_lorcana_events", {
           p_lat: lat, p_lng: lng, p_radius_mi: radius, p_kind: null,
+          p_max_series: 2000,       // the default 400 cuts off at 200 mi around any big city (657 around Cologne)
         });
         if(error) throw error;
         // The RPC returns SERIES, and a weekly league night is one series with
@@ -50184,7 +49838,7 @@ function useMapNearbyEvents(focus, radius, on){
           for(const oc of (sr.occurrences || [])){
             const entry = calendarStoreEntry({...sr, ...oc, event_id: oc.event_id,
               name: oc.name || sr.name, start_datetime: oc.start_datetime,
-              end_datetime: oc.end_datetime}, {near: true, distance_mi: sr.distance_mi});
+              end_datetime: oc.end_datetime}, {near: true, distance_mi: sr.distance_mi, is_lq: !!oc.is_lq});
             if(entry) out.push(entry);
           }
         }
@@ -51020,7 +50674,7 @@ const CalendarModalFoot = ({ev, subs}) => {
   </div>`;
 };
 
-const CalendarRow = ({ev, today, subs, onOpen, art}) => {
+const CalendarRow = ({ev, today, subs, onOpen, art, extra}) => {
   const k = CALENDAR_KIND_BY_KEY.get(ev.kind);
   // Line two is the event's own name — "Core Constructed" under "Dice Dojo".
   // It REPLACES the kind label rather than sitting beside it: a set row's
@@ -51028,7 +50682,7 @@ const CalendarRow = ({ev, today, subs, onOpen, art}) => {
   // plural category name in a sentence about one event. Where there is no
   // subtitle the kind is the only label available, so it shows then — except on
   // a store row, where "My stores" is the filter you are already looking at.
-  const meta = [calEventSubtitle(ev) || (ev.kind === "store" ? null : (k && k.label)), calTimeLabel(ev), scSignupLabel(ev)]
+  const meta = [calEventSubtitle(ev) || (ev.kind === "store" ? null : (k && k.label)), calTimeLabel(ev), scSignupLabel(ev), extra]
     .filter(Boolean).join(" · ");
   return html`<li class="cal-row">
     <div class="cal-row-main" role="button" tabIndex="0"
@@ -51936,6 +51590,8 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
         })}>${uiIcon("trophy", 13)} ${CAL_D(ev.starts_on) > calTodayYmd() ? _t("Event page") : _t("Results and standings")}</a>`}
         ${link && html`<a class="cal-modal-cta" href=${link} target="_blank" rel="noopener noreferrer">
           ${_t("More details")} ${extIcon()}</a>`}
+        ${ev.kind === "store" && ev.store_id && html`<a class="cal-modal-link" href=${storesUrl(ev.store_id)}
+          onClick=${navHandler(() => { onClose(); goPath(storesUrl(ev.store_id)); })}>${uiIcon("store", 13)} ${_t("Store page")}</a>`}
         ${/* A prerelease date is only useful once you know where to play it, and
              the event finder is already on the home page in exactly that mode. */
           isPrerelease && onFindEvents && html`<button type="button" class="cal-modal-cta"
@@ -52004,7 +51660,7 @@ const CAL_CELL_MAX_FULL = 4;
 // is the bug this replaces. `useMaxWidth` builds the identical
 // `(max-width: Npx)` query, so they flip on the same pixel rather than near it.
 const CAL_DENSE_PX = 700;
-const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, onMonth, compact, art}) => {
+const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, groupLabel, onMonth, compact, art}) => {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   const weeks = useMemo(() => m ? calendarMonthGrid(+m[1], +m[2], events) : [], [month, events]);
   // ⚠ Above the early return — hook order. Nothing bails before this today, and
@@ -52069,7 +51725,7 @@ const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, onMonth, co
                 aria-label=${_t("{what} on {day} - list them", {what: calGroupKindLabel(it.kind, it.events.length), day: calDayLabel(day.date)})}
                 ...${hover.bindMany(it.events, day.date)}
                 onClick=${() => { hover.close(); onOpenDay && onOpenDay(day.date, day.events); }}>
-                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${CAL_KIND_SHORT[it.kind] || _t("Event")}</span><span class="cal-chip-x">×${it.events.length}</span>
+                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${groupLabel ? groupLabel(it.events[0]) : CAL_KIND_SHORT[it.kind] || _t("Event")}</span><span class="cal-chip-x">×${it.events.length}</span>
               </button>`
             : html`<button key=${it.ev.id} type="button"
                 class=${"cal-chip" + (calEstimated(it.ev) ? " cal-chip--est" : "")}
@@ -66412,6 +66068,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
       fullPoster: (deck) => setFullPoster(deck),
       timeline: (host, onOpen) => setTimeline(host && {host, onOpen}),
+      openPage: goPath, // another page of the site, from a link inside this one
       // The counts and the 60-card list behind Decks > Tournaments > Average lists.
       averages: () => fetchArchetypeCounts(),
       averagesFrom: () => avgListsWindow().from,
@@ -66526,6 +66183,7 @@ const VIEW_PATHS = {
   gear:       "/gear",
   news:       "/news",
   calendar:   "/calendar",
+  stores:     "/stores",   // local play: nearby stores and their events, every store's page and status
   live:       "/compete",  // Compete: events, players and seasons (the files behind it are in /live/)
   elo:        "/elo",   // hidden — Chicagoland Lorcana Elo leaderboard (no nav entry)
 };
@@ -66569,6 +66227,7 @@ const VIEW_TITLES = {
   gear:       "Lorcana on Amazon — Packs.Ink",
   news:       "Lorcana News — Packs.Ink",
   calendar:   "Lorcana Release & Event Calendar — Packs.Ink",
+  stores:     "Lorcana Stores & Local Events — Packs.Ink",
   live:       "Lorcana Events, Players & Seasons — Packs.Ink",
   elo:        "Chicagoland Lorcana Elo — Packs.Ink",
 };
@@ -67307,6 +66966,12 @@ function App(){
         } catch {}
         return "screener";
       }
+      // Store Status lived on the Elo page until 12/26. Rewritten here, before Stores mounts and reads it.
+      const q = new URLSearchParams(window.location.search);
+      if(q.get("sub") === "stores" && (v === "elo" || (v === "market" && initialUrlParams.a === "elo"))){
+        window.history.replaceState(window.history.state, "", storesUrl(q.get("sid")) + (q.get("sid") ? "" : "?stab=all"));
+        return "stores";
+      }
       return v;
     }
     catch { return "home"; }
@@ -67448,7 +67113,7 @@ function App(){
                            "ck","cv","cm","cr","cq","cspan","cn","cg",
                            "cmap","cmr","cms","cmk","ce",
                            ...ELO_URL_PARAMS, ...SC_DEEP_PARAMS, ...TICKER_PARAM_KEYS,
-                           ...LIVE_URL_PARAMS,
+                           ...LIVE_URL_PARAMS, ...STORES_URL_PARAMS,
                            ...TIER_URL_KEYS];
       // Each view "owns" the deep-link params it actually consumes — those
       // survive a same-view strip so /decks?tourney=<id> deep-links + ctrl-
@@ -67482,6 +67147,7 @@ function App(){
                              "cmap","cmr","cms","cmk","ce"]),
         // live/app.mjs reads and writes these itself (LIVE_URL_PARAMS).
         live:       new Set(LIVE_URL_PARAMS),
+        stores:     new Set(STORES_URL_PARAMS),
       };
       // At /ticker the ticker's own settings belong to the page — ?g= and ?m=
       // included, which Price Graphing and the Screener own everywhere else.
@@ -70106,11 +69772,10 @@ function App(){
   }, [loadFromSupabase]);
 
   // Two-row tab layout: "my stuff" on top (Collection / Cards / Decks),
-  // "market intel" on bottom (Screener / Price Graphing / Analytics). Home
+  // "market intel" on bottom (Screener / Analytics), then Stores. Home
   // tab removed — the logo on the left is the home click target.
-  const TABS_BOTTOM = canScan
-    ? [["screener","Screener"],["history","Price Graphing","Graphs"],["market","Analytics"],["scan","Scan"]]
-    : [["screener","Screener"],["history","Price Graphing","Graphs"],["market","Analytics"]];
+  // Graphs has no chip since 12/26: it is a tab inside the Screener (ScreenerTabs), and Stores took its place.
+  const TABS_BOTTOM = [["screener","Screener"],["market","Analytics"],["stores","Stores"], ...(canScan ? [["scan","Scan"]] : [])];
   // ⚠ A FOURTH chip on row 2 — and row 2 is the one with the long labels, so
   // it did not fit: measured at 375px the tabs box has 211px of usable width
   // and row 2 wanted 256, leaving CALENDAR hanging 53px past the edge. The row
@@ -70125,15 +69790,10 @@ function App(){
   // full 8.5px type. The NINTH (Compete) stands left of both rows and is as tall as the two
   // (Zaven, 12/22). That costs both rows its width, so they are balanced to the same length:
   // Calendar rides in row 1 and Scan in row 2. A tenth chip would have to replace one.
-  // The third element is a SHORT label for the chip only: "Price Graphing" is the
-  // one label that wraps to two lines, and it is still the title, so hover and a
-  // screen reader (as the description) say the full name (the SetHeading rule —
-  // never drop the real name out of reach just because the visible text got
-  // shorter). ⚠ No aria-label on a tab: the visible label IS its name, so a voice
-  // user saying "click Graphs" reaches it. An aria-label of "Price Graphing" over
-  // "Graphs" (and "Scan a card (beta)" over "BETA Scan") broke that (WCAG 2.5.3).
+  // ⚠ No aria-label on a tab: the visible label IS its name, so a voice user saying
+  // "click Scan" reaches it. "Scan a card (beta)" over "BETA Scan" broke that (WCAG 2.5.3).
   const TABS_TOP    = [["collection","Collection"],["cards","Cards"],["decks","Decks"],["calendar","Calendar"]];
-  const renderTab = ([v,l,short]) => {
+  const renderTab = ([v,l]) => {
     // The scanner is a modal, but /scan opens it (LANDED_ON_SCAN), so the tab
     // is an <a href> like every other: a modifier-click opens the scanner in a
     // new tab and "Copy link address" hands someone the camera directly.
@@ -70145,12 +69805,12 @@ function App(){
       <span class="nav-tab-icon">${NAV_ICONS.scan}<span class="nav-tab-beta" aria-hidden="true">${_t("BETA")}</span></span>
       <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
-    return html`<a key=${v} class=${"nav-tab"+(v==="live"?" nav-tab--tall":"")+(view===v?" active":"")}
+    return html`<a key=${v} class=${"nav-tab"+(v==="live"?" nav-tab--tall":"")+(view===v||(v==="screener"&&view==="history")?" active":"")}
       href=${VIEW_PATHS[v] || "/"}
       onClick=${navHandler(()=>onTabClick(v))}
       title=${_t(l)}>
       <span class="nav-tab-icon">${NAV_ICONS[v]}</span>
-      <span class="nav-tab-label">${_t(short || l)}</span>
+      <span class="nav-tab-label">${_t(l)}</span>
     </a>`;
   };
 
@@ -70633,9 +70293,11 @@ function App(){
       incomingDeckSection=${incomingDeckSection}
       onConsumedIncomingDeckSection=${() => setIncomingDeckSection(null)}
       onSignIn=${signIn} theme=${theme}/>`}
+    ${view==="stores"&&html`<${StoresView} user=${user} nonce=${tabClickNonce}/>`}
     ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce} raw=${raw} theme=${theme}
       collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}
       onSettings=${()=>setSettingsOpen("compete")}/>`}
+    ${viewsReady&&(view==="screener"||view==="history")&&html`<${ScreenerTabs} view=${view} go=${onTabClick}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
       historyTarget=${historyTarget}

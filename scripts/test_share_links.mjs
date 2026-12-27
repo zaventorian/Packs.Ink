@@ -61,7 +61,7 @@ const PATH_TO_VIEW = {
   "/analytics": "market", "/cards": "cards", "/collection": "collection",
   "/decks": "decks", "/how-it-works": "faq", "/elo": "elo",
   "/calendar": "calendar", "/ticker": "market", "/tierlist": "market",
-  "/gear": "gear", "/news": "news", "/compete": "live",
+  "/gear": "gear", "/news": "news", "/compete": "live", "/stores": "stores",
 };
 
 const moduleSrc = [

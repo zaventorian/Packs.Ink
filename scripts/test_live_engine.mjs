@@ -188,6 +188,32 @@ for (const bad of ["/live-api/event/../users", "/live-api/rph/anything", "/live-
   if (rph.length === 8) ok(JSON.stringify(fo.slice(0, 8).map(o => o.uid)) === JSON.stringify(rph), `final order top 8 = the Play Hub's places (${fo.slice(0, 8).map(o => o.uid)} vs ${rph})`);
   const cutSet = new Set(fo.slice(0, full.cutSize).map(o => o.uid));
   ok(fo.slice(full.cutSize).every((o, i, a) => !cutSet.has(o.uid) && (i === 0 || (o.seed || 0) > (a[i - 1].seed || 0))), "final order: the rest in Swiss order");
+  // The Play Hub's places against its own bracket: when they contradict it, the bracket decides.
+  const runnerUp = fo[1].uid, far = full.players.size;
+  const bent = buildModel({ ...fx, regs: fx.regs.map(r => (r[0] === runnerUp ? Object.assign([...r], { 7: far }) : r)) });
+  ok(finalOrder(bent)[1].uid === runnerUp && bent.players.get(runnerUp).place === 2, "a finalist the Play Hub places last is still 2nd");
+  // A finished cut without one match: nobody is called the winner, until real places arrive.
+  const noCut = { ...fx, rounds: Object.fromEntries(Object.entries(fx.rounds).filter(([id]) => !fx.event.phases.some(ph => ph.type === "cut" && ph.rounds.some(r => String(r.id) === id)))) };
+  const gap = buildModel(noCut);
+  ok(gap.cutMissing && champion(gap) == null && ![...gap.players.values()].some(p => p.place), "empty cut: no champion, no final places");
+  const real = buildModel({ ...noCut, final: { source: "eLorcana", cut: 8, places: fo.map((o, i) => [o.uid, i + 1, 0, 0, 0]) } });
+  ok(!real.cutMissing && real.finalFrom === "eLorcana" && real.cutSize === 8 && champion(real) === champ, "empty cut with places from elsewhere: champion known");
+  ok(JSON.stringify(finalOrder(real).map(o => o.uid)) === JSON.stringify(fo.map(o => o.uid)), "...and the final order is theirs");
+  // About 200 Set Championships list the final's loser 1st and its winner 2nd.
+  const swapped = buildModel({ ...fx, regs: fx.regs.map(r => (r[0] === champ || r[0] === runnerUp ? Object.assign([...r], { 7: r[0] === champ ? 2 : 1 }) : r)) });
+  ok(champion(swapped) === champ && finalOrder(swapped)[0].uid === champ && swapped.players.get(runnerUp).place === 2, "the final's winner is 1st in the standings too");
+  // A final with no winner (GenCon 2026): no champion of our own, until places arrive from elsewhere.
+  const lastCut = String(fx.event.phases.filter(ph => ph.type === "cut").flatMap(ph => ph.rounds).at(-1).id), fr = fx.rounds[lastCut];
+  const withLast = matches => ({ ...fx, rounds: { ...fx.rounds, [lastCut]: { ...fr, matches } } });
+  const tie = withLast(fr.matches.map(m => Object.assign([...m], { 7: "d" })));
+  ok(buildModel(tie).finalOpen && champion(buildModel(tie)) == null, "a final without a winner names no champion");
+  const told = buildModel({ ...tie, final: { source: "eLorcana", cut: 8, places: [runnerUp, champ, ...fo.slice(2).map(o => o.uid)].map((u, i) => [u, i + 1, 0, 0, 0]) } });
+  ok(champion(told) === runnerUp && !told.finalOpen && told.finalFrom === "eLorcana", "...and theirs when they have one");
+  const byeToo = withLast([...fr.matches, Object.assign([...fr.matches[0]], { 1: 999999, 4: null, 7: "y" })]);
+  ok(champion(buildModel(byeToo)) == null, "one match beside a bye is a semifinal, not the final");
+  const again = withLast(fr.matches.map(m => Object.assign([...m], m[1] === champ ? { 1: fo[2].uid } : { 4: fo[2].uid })));
+  ok(champion(buildModel(again)) == null, "a last match won by someone already out of the cut is not the final");
+  ok(!buildModel({ ...tie, event: { ...tie.event, lifecycle: "EVENT_IN_PROGRESS" } }).finalOpen, "an event still running is never called unsettled");
   // Title odds: a champion takes it all; mid-semis, a semi winner has 1/2 and two players still
   // playing their semi have 1/4 each (coin flips, one win vs two still needed).
   const to = titleOdds(full);

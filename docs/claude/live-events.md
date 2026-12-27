@@ -354,6 +354,18 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch).
   Compare lists every meeting (round, result, both decks); the Circuit view lists most-played
   opponents. Set Championships have no match rows (not crawled), so H2H is circuit-only.
+- **Top cuts the Play Hub never got (12/26)**: DLC Singapore 2025, DLC Hong Kong 2026 and the Stone
+  Mountain CCQ finished with no bracket there, so its "final" places are the Swiss order and the
+  site crowned the Swiss leader. `link_elorcana_elo.py` finds such events itself and writes the real places to
+  `final_places.json` beside the archive (only when the whole cut matched by name and Swiss
+  record); the loader applies them to `rph_results` and sets `final_from` / `final_cut` (229). The
+  event page asks `/live-api/final/<id>` only when a finished cut has no matches, credits eLorcana,
+  and without an answer says "Standings after the Swiss" and names no winner. Stockholm Open 3 is
+  the other kind: the bracket is there but an empty last phase scrambled the places, so
+  `settlePlaces` (engine) goes by the bracket. The GenCon 2026 CCQ is a third: its final was opened and closed in the
+  same second with no result, so the Play Hub ranked the finalists itself and put TCGPenguin over
+  Elrathion, who eLorcana has winning 9-1. Such a final takes eLorcana's places, else says so (`finalOpen`). Guards: `scripts/test_missing_cut.py`,
+  `test_live_engine.mjs`, `test_live_worker.mjs`.
 - **eLorcana Elo (12/21, Zaven's OK, credited)**: `python -I scripts/link_elorcana_elo.py`
   pulls every RPH-sourced eLorcana event (Elo before/after per player), maps it to its RPH
   event (elo_event_map.json, else the RPH event within 2 days sharing the most name+record
