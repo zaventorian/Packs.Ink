@@ -2,7 +2,7 @@
 //   node scripts/test_live_pklists.mjs
 // Cases come from the real 12/18-12/20 weekend (Tampa ME1/ME2/CCQ, Conflux), checked on 12/21:
 // ME1 matched 1,372 of 1,388 imported lists, ME2 21/21, Conflux 119/120, the CCQ (not imported) none.
-import { pklistsRoute, loadPkLists, pickTournament, matchPlayers, handleKey, pkDeckUrl } from "../live/pklists.mjs";
+import { pklistsRoute, loadPkLists, pickTournament, matchPlayers, handleKey, pkDeckUrl, nameTerms, listsByEvent } from "../live/pklists.mjs";
 
 let passed = 0, failed = 0;
 const check = (ok, msg) => { if (ok) passed++; else { failed++; console.log("FAIL  " + msg); } };
@@ -68,6 +68,14 @@ check(tag(NAIJUL, [{ uid: 1, name: "IKO_Naijul", place: 40 }]) === "[]", "same h
 check(tag(NAIJUL, [{ uid: 1, name: "IKO_Naijul", place: 2 }, { uid: 2, name: "Naijul", place: 90 }]) === "[]", "two players on one bare handle: neither");
 check(pkDeckUrl({ deck: "abc", token: "t 1" }) === "/decks?deck=abc&token=t%201", "deck url with token");
 check(pkDeckUrl({ deck: null }) === null, "no deck, no url");
+
+// One player's lists across their events
+check(nameTerms(["IHT_Alex Dane", "Alex Dane", "X"]).join() === "alex", "asks for the longest word of a handle: " + nameTerms(["IHT_Alex Dane", "Alex Dane", "X"]));
+const row = (t, name, rank, n, fmt = "core", date = "2026-12-04") => ({ tournament_id: t, event_date: date, tournament_format: fmt, num_players: n, place: String(rank), place_rank: rank, player_name: name, deck_id: `${t}-${name}` });
+const mine = (rows) => (listsByEvent([{ id: 1, date: "2026-12-04", place: 3, players: 38 }], ["IHT_Ada"], rows).get(1) || []).map(r => r.deck_id).join();
+check(mine([row("c", "Ada", 3, 38)]) === "c-Ada", "the team prefix may be missing");
+check(mine([row("i", "Ada", 3, 38, "infinity"), row("s", "Ada", 3, 38, "sealed"), row("c", "Ada", 3, 38)]) === "c-Ada,i-Ada,s-Ada", "one list per format, Core first (Worlds)");
+check(mine([row("c", "Ada", 9, 38)]) === "" && mine([row("c", "Ada", 3, 60)]) === "" && mine([row("c", "Ada", 3, 38, "core", "2026-11-20")]) === "" && mine([row("c", "Bea", 3, 38)]) === "", "another finish, size, date or name: not theirs");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

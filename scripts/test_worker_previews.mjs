@@ -31,7 +31,7 @@ const DECK = "618bb7a4-8b15-4c7e-a9b3-d7940e13306c", TDECK = "a75a17da-40df-4510
 const TOUR = "de834fa7-4361-4545-bfaa-4df3d16327bd", CAL = "e416a18c-ca6e-4c5b-a10c-d7089c74eaab";
 
 // path+query of every Supabase call -> canned JSON (or a thrower / a hang)
-let mode = "ok", calls = [];
+let mode = "ok", calls = [], slow = null, profileEvents = [];
 const DB = [
   [/^decks\?.*id=eq\.618bb7a4.*visibility=eq\.public/, [{ name: "Amber/Emerald", inks: ["Amber", "Emerald"] }]],
   [/^decks\?.*id=eq\.a75a17da.*visibility=eq\.public/, [{ name: "e1:SECRETBLOB", inks: null }]],
@@ -46,12 +46,12 @@ globalThis.fetch = async (u, init) => {
   const s = String(u).replace(/^https:\/\/[^/]+\/rest\/v1\//, "");
   calls.push(s);
   if (mode === "down") throw new Error("down");
-  if (mode === "hang") return new Promise(() => {});
+  if (mode === "hang" || (slow && slow.test(s))) return new Promise(() => {});
   if (s.startsWith("rpc/resolve_deck_short_code")) {
     const code = JSON.parse(init.body).p_code;
     return Response.json(code === "abcdef234567" ? [{ deck_id: DECK, share_token: null }] : []);
   }
-  if (s.startsWith("rpc/player_profile")) return Response.json(JSON.parse(init.body).p_uid === 24587 ? { player: { uid: 24587, handle: "Jsho" } } : null);
+  if (s.startsWith("rpc/player_profile")) return Response.json(JSON.parse(init.body).p_uid === 24587 ? { player: { uid: 24587, handle: "Jsho" }, events: profileEvents } : null);
   for (const [re, rows] of DB) if (re.test(s)) return Response.json(rows);
   return Response.json([]);
 };
@@ -125,6 +125,38 @@ check("Stores: its own title, no database call", r.meta[T] === "Lorcana Stores &
 r = await get("https://packs.ink/elo?sub=stores&sid=7;x");
 check("malformed store id never reaches the database", r.meta === null && calls.length === 0, calls);
 check("an unknown store, and the rest of /elo, are the plain shell", (await get("https://packs.ink/elo?sub=stores&sid=5")).meta === null && (await get("https://packs.ink/elo")).meta === null);
+
+// Pictures: the deck's best-known card, the winner's for a tournament or an event, the player's latest list, a story's own
+{
+  const I = 'meta[property="og:image"]', A = "crd_" + "a".repeat(32), B = "crd_" + "b".repeat(32), pic = (n) => `https://tcgplayer-cdn.tcgplayer.com/product/${n}_in_1000x1000.jpg`;
+  const res = { tournament_id: "t", tournament_name: "DLC Tampa 2026 - Main Event 1", event_date: "2026-12-18", tournament_format: "core", num_players: 1516, place: "1st", place_rank: 1, player_name: "Jsho", deck_id: TDECK, deck_visibility: "public" };
+  const add = [
+    [/^deck_cards\?.*deck_id=eq\.(618bb7a4|a75a17da)/, [{ card_id: A, quantity: 4 }, { card_id: B + "::foil", quantity: 4 }, { card_id: "e1:SECRET", quantity: 4 }]],
+    [/^cards\?.*id=in\./, [{ id: A, name: "Song", version: null, cost: 9, card_type: "Action - Song", rarity: "Common", tcgplayer_product_id: 11 }, { id: B, name: "Demona", version: "X", cost: 6, card_type: "Character", rarity: "Legendary", tcgplayer_product_id: 22 }]],
+    [/^tournament_results_v\?.*(ilike|event_date=gte)/, [res]],
+    [/^lorcana_events\?.*event_id=eq\.1323660/, [{ name: "Disney Lorcana Challenge Tampa Main Event 1", start_datetime: "2026-12-18T14:00:00+00:00", timezone: "America/New_York" }]],
+    [/^news_articles\?.*slug=eq\.tokyo-story&status=eq\.published/, [{ title: "Tokyo fills", dek: "By lottery.", body: [{ type: "p", text: "x" }, { type: "img", src: "Logos/news/a.jpg" }] }]],
+  ];
+  DB.unshift(...add); profileEvents = [{ id: 1323660, date: "2026-12-18", place: 1, players: 1516 }];
+  const at = async (q) => (await get("https://packs.ink" + q)).meta;
+  let m = await at(`/decks?deck=${DECK}`);
+  check("a deck shows its best-known card, not its priciest song", m[I] === pic(22) && !JSON.stringify(calls).includes("SECRET"), m);
+  check("a picture of unknown size drops the banner's", m['meta[property="og:image:width"]'] === "<removed>", m);
+  DB.unshift([/^tournament_results_v\?.*tournament_id=eq\..*place_rank=eq\.1/, [res]]);
+  check("a tournament shows the winner's card", (await at(`/decks?tourney=${TOUR}`))[I] === pic(22));
+  DB[0][1] = [{ ...res, deck_visibility: "private" }];
+  m = await at(`/decks?tourney=${TOUR}`);
+  check("a winner's private list is never opened", m[T].startsWith("Disney Lorcana World") && !m[I] && !calls.some((c) => c.startsWith("deck_cards")), calls);
+  DB.shift();
+  check("an event shows the winner's card", (await at("/compete?e=1323660"))[I] === pic(22));
+  check("a player shows their latest list's card", (await at("/24587"))[I] === pic(22) && (await at("/24587-1323660"))[I] === pic(22));
+  m = await at("/news?na=tokyo-story");
+  check("a story: title, line, its own picture", m[T] === "Tokyo fills | Packs.Ink" && m[D] === "By lottery." && m[I] === "https://packs.ink/Logos/news/a.jpg" && m[U] === "https://packs.ink/news?na=tokyo-story", m);
+  check("an unknown or malformed story is the plain shell", (await at("/news?na=nope-nope")) === null && (await at("/news?na=A;b")) === null);
+  slow = /^deck_cards/; const t1 = Date.now(); m = await at(`/decks?deck=${DECK}`); slow = null;
+  check("a slow picture costs the picture, not the title", m && m[T] === "Amber/Emerald | Packs.Ink" && !m[I] && Date.now() - t1 < 1500, m);
+  DB.splice(0, add.length); profileEvents = [];
+}
 
 mode = "down";
 for (const [what, url] of [["deck", `https://packs.ink/decks?deck=${DECK}`], ["tournament", `https://packs.ink/decks?tourney=${TOUR}`], ["calendar", `https://packs.ink/calendar?ce=${CAL}`], ["short code", "https://packs.ink/?d=abcdef234567"]]) {

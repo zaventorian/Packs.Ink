@@ -72,6 +72,10 @@ export function classifyDeck(deck, eventDate, format) {
   return { pair, archetype };
 }
 
+const RARE = { Legendary: 4, "Super Rare": 2.5, Rare: 1 };
+/** How well a card stands for its deck: rare, expensive characters played in numbers. c = [name, version, qty, inks, cost, type]. Pictures and link previews share it. */
+export const faceScore = (c, rarity) => (/character/i.test(c[5]) ? 4 : /location/i.test(c[5]) ? -6 : 0) + c[2] * 1.2 + (c[4] || 0) * 0.45 + (RARE[rarity] || 0);
+
 // ---------- model ----------
 /**
  * data = {event, regs, rounds: {roundId: slimRound}, decks?: {deckId: slimDeck}}

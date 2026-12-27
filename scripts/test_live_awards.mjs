@@ -1,5 +1,6 @@
-// Guards for awards and prize cards (live/awards.mjs). Run: node scripts/test_live_awards.mjs
-import { circuitAwards, setAwards, setSeasons, feats, prizesOf, cutOf } from "../live/awards.mjs";
+// Guards for awards and golden cards (live/awards.mjs). Run: node scripts/test_live_awards.mjs
+import { circuitAwards, setAwards, setSeasons, feats, eventWall, badgeText, goldenTop, goldenCards, cutOf } from "../live/awards.mjs";
+import { STOPS } from "../live/circuit.mjs";
 
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.error("FAIL", msg); } };
@@ -32,26 +33,28 @@ ok(best([1, 2, 3, 4, 5, 6, 7].map(i => dlc(i, 5)).concat(win(1, SETS[0]), win(1,
 ok(best([dlc(1, 60), ...SETS.flatMap(d => win(2, d))]) === "sets:ssssssa", "a store regular's sets lead, the circuit keeps a line");
 ok(best([ev(1, "dlc", "2026-06-19", 900, 1747)]) === "new:", "neither");
 
-const prize = l => prizesOf(l).map(p => `${p.mat ? "mat " : ""}${typeof p.mat === "number" ? p.mat : p.set ? p.set.replace(/^.*\((\w+)\)$/, "$1").replace("Promo Set ", "P") + "#" + p.num : p.name}${p.n > 1 ? " x" + p.n : ""}`).join(", ");
-const is = (l, want, msg) => ok(prize(l) === want, `${msg}: ${prize(l)}`);
-is([ev(508677, "dlc", "2026-06-19", 5, 1747)], "C1#5, mat C2#2, C2#2, C2#4, C2#3, C2#1", "a DLC pays everything below the finish too");
-is([ev(508677, "dlc", "2026-06-19", 900, 1747, { w: 2 })], "C2#1", "two wins at a Season 2 DLC: the entry card");
-is([ev(508677, "dlc", "2026-06-19", 900, 1747, { w: 3 })], "C2#3, C2#1", "three wins add Mulan (Zaven, 12/26)");
-ok(prizesOf([ev(3, "setchamp", "2026-09-12", 2, 24), ev(4, "ccq", "2026-11-12", 5, 120), ev(508677, "dlc", "2026-06-19", 5, 1747), ev(924487, "championship", "2026-09-12", 30, 200)]).map(p => p.e.tier).join().replace(/(\w+)(,\1)+/g, "$1") === "championship,dlc,ccq,setchamp", "like events together, the hardest first");
-ok(prizesOf([ev(508677, "dlc", "2026-06-19", 5, 1747), ev(1294131, "worlds", "2026-12-04", 3, 38, { w: 9 })]).find(p => p.set && p.num === "5" && p.n === 2).e.tier === "worlds", "the golden Mickey sits with the hardest event that paid it");
-is([ev(1323660, "dlc", "2026-12-18", 50, 1500)], "C3#16, mat C3#15, C3#15, C3#14", "Season 3 DLC Top 64");
-is([ev(924487, "championship", "2026-09-12", 30, 200)], "C2#13, mat 712029, C2#12, mat 712028, C2#11", "the European Championship has its own prizes, not a DLC's");
-is([ev(924487, "championship", "2026-09-12", 190, 200, { w: 0 })], "C2#11", "Stand Out for everyone who played it");
-is([ev(903021, "championship", "2026-09-05", 3, 66)], "", "Asia's prizes were never published: nothing");
-is([ev(1294131, "worlds", "2026-12-04", 30, 38, { w: 4 })], "C2#19, mat C2#19", "everyone at Worlds got Minnie and her playmat");
-ok(prizesOf([ev(1294131, "worlds", "2026-12-04", 14, 38, { w: 6 })]).filter(p => p.set.includes("(C2)") && !p.mat).length === 9, "6-5 at Worlds adds every Season 2 foil");
-ok(prizesOf([ev(1294131, "worlds", "2026-12-04", 1, 38, { w: 10 })])[0].name.includes("1 of 1"), "the World Champion's 1 of 1 leads");
-is([ev(3, "ccq", "2026-11-12", 60, 120)], "C3#1", "a CCQ entry card");
-is([ev(3, "ccq", "2026-11-12", 20, 120)], "C3#13", "its foil takes the plain card's place");
-is([ev(3, "setchamp", "2026-09-12", 1, 24)], "mat 705523, P4#16", "a store champion gets the playmat and the foil");
-is([ev(3, "setchamp", "2026-01-10", 20, 24)], "", "the promo for playing a Set Championship is left out (Zaven, 12/26)");
-is([ev(3, "setchamp", "2025-05-10", 1, 24)], "", "nothing before the kits we know");
-is([ev(3, "setchamp", "2026-09-12", 2, 24), ev(4, "setchamp", "2026-09-13", 3, 24)], "P4#16 x2", "the same prize twice is one card with a count");
+const wall = eventWall([...life, ev(5, "ccq", "2026-06-19", 90, 120), ev(6, "ccq", "2026-06-20", 3, 120), ev(508677 + 1e6, "dlc", "2026-08-19", 1200, 1747)]);
+ok(wall.map(x => x.label || "-").join() === "Top 32,Top 4,Competitor,-", "every DLC is on the wall, a CCQ only with an award, no stores, no bold word for a finish that has none: " + wall.map(x => x.label || "-").join());
+
+// Golden cards: Top 8 in North America and Europe, Top 4 elsewhere, none at a Season 3 Main Event 2 (Zaven, 12/26).
+const gold = (id, tier, date, more) => goldenTop(ev(id, tier, date, 1, 1000, more));
+for (const [id, want, what] of [[508677, 8, "a Season 2 DLC"], [1323660, 8, "Tampa Main Event 1"], [1325863, 0, "Tampa Main Event 2"], [1254365, 0, "London Main Event 2"]]) ok(gold(id, "dlc", "2026-06-19") === want, `${what} pays the Top ${want}: ${gold(id, "dlc", "2026-06-19")}`);
+ok(STOPS.filter(s => ["SG", "HK", "TW", "PH", "TH", "AU", "BR"].includes(s.cc)).flatMap(s => Object.keys(s.ev).map(id => gold(Number(id), "dlc", s.from))).every(n => n === 4 || n === 0), "Asia, Australia and Brazil: the Top 4");
+ok(gold(886104, "championship", "2026-09-05") === 8 && gold(924487, "championship", "2026-09-12") === 8, "the North American and European Championships: the Top 8");
+ok(gold(903021, "championship", "2026-09-05") === 0 && gold(943122, "championship", "2026-09-05") === 0, "the Asia and Brazil championships never said who got one: nothing");
+ok(gold(3, "ccq", "2026-11-12") === 0 && gold(3, "setchamp", "2026-09-12") === 0, "never a CCQ or a Set Championship");
+const got = l => goldenCards(l).map(t => `${t.k}${t.n > 1 ? " x" + t.n : ""}`).join(), wc = (place, w) => ev(1294131, "worlds", "2026-12-04", place, 38, { w });
+ok(got([ev(508677, "dlc", "2026-06-19", 8, 1747), ev(924487, "championship", "2026-09-12", 7, 200)]) === "mickey x2", "two golden Mickeys");
+ok(got([ev(508677, "dlc", "2026-06-19", 9, 1747)]) === "", "9th is outside it");
+ok(got([ev(1323660, "dlc", "2026-12-18", 8, 1500)]) === "hades", "Season 3 gives the golden Hades");
+ok(got([wc(3, 9)]) === "mickey" && got([wc(30, 6)]) === "", "Worlds: the golden Mickey for the Top 8 and nothing else on show (Zaven)");
+
+const says = (id, tier, date, more) => { const b = badgeText(ev(id, tier, date, 1, 100, more)); return `${b.top}/${b.sub}/${b.year}`; };
+ok(says(237107, "dlc", "2025-10-24") === "Milwaukee/Wisconsin/2025" && says(329352, "dlc", "2026-01-09") === "Richmond/Virginia/2026", "a badge reads like the organiser's own");
+ok(says(208627, "dlc", "2025-10-03") === "Bologna/Italy/2025" && says(267998, "dlc", "2025-11-29") === "Singapore//2025" && says(343964, "dlc", "2026-01-31") === "Hong Kong//2026", "city and country, a city-state once");
+ok(says(1294131, "worlds", "2026-12-04") === "World/Championship/2026" && says(886104, "championship", "2026-08-28") === "North American/Championship/2026", "a championship says which one");
+ok(says(275747, "ccq", "2026-02-01") === "Las Vegas/CCQ/2026" && says(520475, "ccq", "2026-02-01") === "CCQ/USA/2026", "a CCQ says CCQ");
+ok(STOPS.filter(s => s.cc === "US" && !/Championship/.test(s.name)).every(s => badgeText(ev(Object.keys(s.ev)[0], "dlc", s.from, 1, 100)).sub.length > 3), "every US stop has its state's name (US in awards.mjs)");
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
 console.log("live awards: all checks passed");

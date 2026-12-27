@@ -122,21 +122,21 @@ function foot(x, res, d, Y) {
   text(x, "Create your own", PAD, Y + 68, { size: 27, weight: 700, family: SERIF }); text(x, d.make, PAD, Y + 104, { size: 27, weight: 800, color: GOLD });
   return Y + 26 + q + 40;
 }
-/** One line of prizes, its name on the left, each with what earned it: cards upright, playmats flat. */
-function prizeRow(x, res, r, Y) {
-  const mats = r.list[0].mat, g = 12, L = 148, kinds = r.list.some(p => p.kind),  cols = Math.max(mats ? 5 : 8, Math.min(r.list.length, 12)), w = (IN - L - g * (cols - 1)) / cols, h = mats ? w / 1.72 : w * 1.396;
-  x.font = `700 17px ${SERIF}`; const l = wrap(x, r.title, L - 20, 3); l.forEach((s, i) => text(x, s, PAD, Y + h / 2 + 6 + (i - (l.length - 1) / 2) * 22, { size: 17, weight: 700, family: SERIF, max: L - 14 }));
-  r.list.slice(0, cols).forEach((p, i) => { const X = PAD + L + i * (w + g); prizeFace(x, p, res.pic(p.img), X, Y, w, h); cap(x, p.at + (p.n > 1 ? ` ×${p.n}` : ""), X + w / 2, Y + h + 19, { size: 11.5, color: GOLD, align: "center", max: w + g - 2 }); if (p.kind) note(x, p.kind, X + w / 2, Y + h + 36, { size: 12.5, align: "center", max: w + g - 2 }); });
-  return Y + h + (kinds ? 54 : 36);
-}
-/** A mat nobody photographed is its card's illustration; a gilded one-off is the card washed in gold. */
-function prizeFace(x, p, im, X, Y, w, h, r = 7) {
-  x.save(); rr(x, X, Y, w, h, r); x.clip();
-  if (!im) { const g = x.createLinearGradient(X, Y, X + w, Y + h); g.addColorStop(0, "#f7dc8b"); g.addColorStop(0.5, "#b98324"); g.addColorStop(1, "#f0c75e"); x.fillStyle = p.gold ? g : "#2c1d40"; x.fillRect(X, Y, w, h); const z = w / 8.4; x.font = `700 ${z}px ${SERIF}`; wrap(x, p.name, w - z * 1.4, 5).forEach((l, i) => text(x, l, X + w / 2, Y + h * 0.36 + i * z * 1.3, { size: z, weight: 700, family: SERIF, color: p.gold ? "#2b1a05" : DIM, align: "center", max: w - z })); }
-  else if (p.crop) art(x, im, X - w * 0.16, Y - h * 0.22, w * 1.22, h * 1.27); // past the card's cost
-  else if (p.mat) { const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), a = im.naturalWidth * k, b = im.naturalHeight * k; x.drawImage(im, X + (w - a) / 2, Y + (h - b) / 2, a, b); }
-  else { x.drawImage(im, X, Y, w, h); if (p.gold) { x.globalCompositeOperation = "color"; x.fillStyle = "#d9a02c"; x.fillRect(X, Y, w, h); x.globalCompositeOperation = "source-over"; } }
-  x.restore();
+/** Golden cards and Worlds extras, three to a line: the card, its name and count, where it was won. */
+function trophyRow(x, res, l, Y) {
+  const cw = (IN - 32) / 3, rh = 122, w = 72, h = 100;
+  l.forEach((t, i) => {
+    const X = PAD + (i % 3) * (cw + 16), T = Y + Math.floor(i / 3) * (rh + 10), im = res.pic(t.img);
+    x.fillStyle = METAL.gold + "17"; rr(x, X, T, cw, rh, 12); x.fill(); x.strokeStyle = METAL.gold + "55"; x.lineWidth = 1.2; x.stroke();
+    x.save(); rr(x, X + 12, T + 11, w, h, 5); x.clip();
+    if (im) x.drawImage(im, X + 12, T + 11, w, h);
+    if (t.gold) { x.globalCompositeOperation = im ? "color" : "source-over"; const g = x.createLinearGradient(X, T, X + w, T + h); g.addColorStop(0, "#f7dc8b"); g.addColorStop(0.5, "#c08a26"); g.addColorStop(1, "#f0c75e"); x.fillStyle = g; x.fillRect(X + 12, T + 11, w, h); }
+    x.restore();
+    x.font = `600 13.5px ${SERIF}`; const where = wrap(x, t.where, cw - w - 44, 3), L = X + w + 28, top = T + rh / 2 - where.length * 9;
+    text(x, t.name + (t.n > 1 ? ` ×${t.n}` : ""), L, top + 2, { size: 18, weight: 700, family: SERIF, color: METAL.gold, max: cw - w - 40 });
+    where.forEach((s, k) => note(x, s, L, top + 25 + k * 18, { size: 13.5, max: cw - w - 40 }));
+  });
+  return Y + Math.ceil(l.length / 3) * (rh + 10) - 10;
 }
 
 /**
@@ -191,7 +191,7 @@ export async function eventReport(d, io) {
 
 /**
  * A player's record on one sheet. d = {name, since, counts: [], decks: [{label, inks, name, note}],
- *   arts: [url] one or two card pictures, stats, awards: [{label, tone, where, note}], sets: [{set, tone, label, rest}], prizes: [{title, list: [{name, img, mat, crop, gold, n, at}]}], local: known for Set Championships,
+ *   arts: [url] one or two card pictures, stats, badge: url, wall: [{tone, badge: {top, sub, year}, head, note, when}], played, sets: [{set, tone, label, rest}], trophies: [{name, img, gold, n, where}], local: known for Set Championships,
  *   elo: {now, peak, pts, start, from, to}|null, seasons: [{set, played, record, best, tone}], setNote, pairs, recent, url, make}
  */
 const METAL = { gold: "#f0c75e", silver: "#c4cfdd", bronze: "#dc9f6b", plain: "#a79bb8" };
@@ -212,7 +212,7 @@ function lineChart(x, e, X, Y, w, h) {
   const k = v.indexOf(hi); for (const i of new Set([k, v.length - 1])) { x.fillStyle = CREAM; x.beginPath(); x.arc(px(i), py(v[i]), 5, 0, 7); x.fill(); }
 }
 export async function playerReport(d, io) {
-  const res = await gather(io, d.url, [...d.arts, ...d.prizes.flatMap(p => p.list.map(q => q.img))]);
+  const res = await gather(io, d.url, [...d.arts, d.badge, ...d.trophies.map(t => t.img)]);
   return sheet(d.decks[0] ? d.decks[0].inks : ["amethyst"], x => {
     const top0 = 264 + 66 * d.decks.length; // where the names of their decks end
     heroArt(x, d.arts.map(res.pic), top0 + 34);
@@ -225,17 +225,22 @@ export async function playerReport(d, io) {
     });
     let y = d.stats.length ? strip(x, d.stats, top0) : top0;
     const circuit = () => {
-      if (!d.awards.length) return;
-      const l = d.awards.slice(0, 8), more = d.awards.length - l.length, cw = (IN - 16) / 2, rh = 82;
-      y = heading(x, "Circuit awards", more > 0 ? `and ${more} more` : "", y + 52);
-      l.forEach((a, i) => {
-        const X = PAD + (i % 2) * (cw + 16), Y = y + Math.floor(i / 2) * rh;
-        x.fillStyle = METAL[a.tone] + "1c"; rr(x, X, Y, cw, rh - 10, 12); x.fill(); x.strokeStyle = METAL[a.tone] + "55"; x.lineWidth = 1.2; x.stroke();
-        medal(x, X + 36, Y + (a.tone === "plain" ? 36 : 28), 21, a);
-        const lw = text(x, a.label, X + 72, Y + 31, { size: 21, weight: 700, family: SERIF, color: a.tone === "plain" ? CREAM : METAL[a.tone] });
-        note(x, a.note, X + cw - 14, Y + 30, { size: 13.5, align: "right", max: cw - lw - 100 }); text(x, a.where, X + 72, Y + 55, { size: 16, weight: 700, color: CREAM, max: cw - 86 });
+      if (!d.wall.length) return;
+      const n = 6, g = 12, cw = (IN - (n - 1) * g) / n, im = res.pic(d.badge), k = 140 / 603, bh = 722 * k;
+      y = heading(x, "Circuit", d.played > d.wall.length ? `and ${d.played - d.wall.length} more` : "", y + 52) + 4;
+      d.wall.forEach((a, i) => {
+        const L = PAD + (i % n) * (cw + g) + (cw - 140) / 2, M = L + 306 * k, c = a.tone === "plain" ? CREAM : METAL[a.tone], b = a.badge;
+        if (i && i % n === 0) y += bh + 82;
+        if (im) x.drawImage(im, L, y, 140, bh);
+        // the event, inside its badge (603 x 722 units, as on the page)
+        const say = (s, X, Y, z, color = "#fff", max = 405) => { const t = String(s).toUpperCase(), q = fit(x, t, max * k, z * k, 5, 800, SANS); text(x, t, L + X * k, y + Y * k, { size: q, weight: 800, align: "center", color }); };
+        say(b.top, 306, b.sub ? 418 : 436, 58); if (b.sub) say(b.sub, 306, 464, 37);
+        say(b.year.slice(0, 2), 209, 528, 40, "#e3c88f"); say(b.year.slice(2), 402, 528, 40, "#e3c88f");
+        text(x, a.head, M, y + bh + 24, { size: fit(x, a.head, cw - 4, 22, 13), weight: 700, family: SERIF, color: c, align: "center" });
+        note(x, a.note, M, y + bh + 43, { size: 14, align: "center", max: cw - 2 });
+        note(x, a.when, M, y + bh + 60, { size: fit(x, a.when, cw - 2, 12.5, 9.5, 600), align: "center", max: cw });
       });
-      y += Math.ceil(l.length / 2) * rh - 10;
+      y += bh + 68;
     }, stores = () => {
       if (!d.sets.length) return;
       const l = d.sets.slice(0, 6), cw = (IN - 32) / 3, rh = l.some(a => a.rest) ? 102 : 82;
@@ -250,7 +255,7 @@ export async function playerReport(d, io) {
       y += Math.ceil(l.length / 3) * rh - 10;
     };
     for (const f of d.local ? [stores, circuit] : [circuit, stores]) f(); // what they are known for comes first
-    if (d.prizes.length) { y = heading(x, "Prizes", "", y + 52) + 4; for (const row of d.prizes) y = prizeRow(x, res, row, y); y -= 12; }
+    if (d.trophies.length) y = trophyRow(x, res, d.trophies, heading(x, "Golden cards", "", y + 52));
     const elo = d.elo && d.elo.pts.length > 1 ? d.elo : null, left = elo || d.seasons.length;
     if (left || d.pairs.length) {
       const both = left && d.pairs.length, cw = both ? (IN - 40) / 2 : IN, top = y + 52, title = (s, X) => text(x, s, X, top, { size: 24, weight: 700, family: SERIF, color: GOLD }); let a = top, b = top;

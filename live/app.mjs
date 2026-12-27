@@ -32,13 +32,13 @@
 import * as E from "./engine.mjs";
 import { betweenPhases, isRunning } from "./rph.mjs";
 import { paperQueryFor } from "./paper.mjs";
-import { pickTournament, matchPlayers, handleKey, placeFits, pkDeckUrl } from "./pklists.mjs";
+import { pickTournament, matchPlayers, handleKey, placeFits, pkDeckUrl, nameTerms, listsByEvent } from "./pklists.mjs";
 import * as PS from "./profile_stats.mjs";
 import * as C from "./circuit.mjs";
 import { REGIONS, RULES, regionName, calendarEventId } from "./qualify.mjs";
 import * as M from "./meta.mjs";
 import { compareDecks, compareGroups, compareTsv } from "./compare.mjs";
-import { circuitAwards, setAwards, setSeasons, setOf, setCard, feats, prizesOf } from "./awards.mjs";
+import { circuitAwards, eventWall, badgeText, setAwards, setSeasons, setOf, setCard, feats, goldenCards } from "./awards.mjs";
 import { eventReport, playerReport, playerCard } from "./report.mjs";
 
 // ---------------------------------------------------------------------------------------
@@ -360,7 +360,7 @@ function act(name, el) {
   if (name === "pick") { const id = el.getAttribute("data-id"), s = PICK.set; if (!s.delete(id)) s.add(id); return rerender(); }
   if (name === "unpick") { PICK.set.clear(); return rerender(); }
   if (name === "cmptsv") return copyText(compareTsv(CMP_NOW.cmp, CMP_NOW.heads), "Table copied. Paste it into a spreadsheet.", "Copy this table");
-  if (name === "lsave") return saveDeck(el, listTitle(LIST), listText(LIST.deck), id => LIST_SAVED.set(LIST.id, id));
+  if (name === "lsave") return saveDeck(el, listTitle(LIST), listText(LIST.deck), id => LIST_SAVED.set(LIST.id || LIST.l, id));
   if (name === "lcopy") return copyText(listText(LIST.deck), "Decklist copied.");
   if (name === "limage") return SITE.fullPoster(listPoster());
   if (name === "report") return sharePicture(eventPicture(uid), "event-report", "Event report copied. Paste it anywhere.");
@@ -1434,12 +1434,13 @@ function circuitEvent(id) {
 function finishAt(l) {
   const m = /^(\d{4,9})-(\d{1,9})$/.exec(l);
   if (m) {
-    const e = circuitEvent(Number(m[1])), uid = Number(m[2]);
+    const uid = Number(m[2]), p = profileOf(uid), mine = ready(p) ? p.events.find(x => x.id === Number(m[1])) : null, e = circuitEvent(Number(m[1])) || (p === "loading" ? p : mine);
     if (!e || e === "loading") return e;
-    const t = (e.top || []).find(x => x.uid === uid), p = profileOf(uid), mine = ready(p) ? p.events.find(x => x.id === e.id) : null, r = listOf(e, uid);
+    const t = (e.top || []).find(x => x.uid === uid), r = listOf(e, uid);
     if (!t && !mine) return p === "loading" ? p : null;
+    const hub = !r && mine && mine.pair && listsAt(e) !== "loading" ? deckAt(mine, uid) : null; // nobody's Top 16: the Play Hub's own copy
     return { uid, eid: e.id, name: t ? t.handle : p.player.handle, event: C.stopOf(e) ? C.titleOf(e).full : `${C.ccqName(e)} CCQ`, date: e.date, place: ord((t || mine).place), players: e.players, pair: (t && t.pair) || (mine && mine.pair) || pairOf(r && r.inks),
-      rec: mine && C.played(mine) ? recW(mine) : "", id: r && r.deck, token: r && r.token, format: r ? r.format : "core", wait: listsAt(e) === "loading" };
+      rec: mine && C.played(mine) ? recW(mine) : "", hub, id: r && r.deck, token: r && r.token, format: r ? r.format : "core", wait: listsAt(e) === "loading" };
   }
   if (!SB || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(l)) return null;
   const got = load("row:" + l, 1440, async () => { const { data, error } = await SB.from("tournament_results_v").select(FIN_COLS).eq("deck_id", l).limit(1); if (error) throw error; return data || []; });
@@ -1452,18 +1453,18 @@ function finishAt(l) {
 let LIST = null; // the finish on screen, for its buttons
 const LIST_SAVED = new Map();
 const listTitle = f => [f.name, f.event, f.place].filter(Boolean).join(" - ");
-const listPoster = () => ({ id: "pk:" + LIST.id, page: { id: LIST.id, token: LIST.token }, cards: SITE.find(LIST.deck.cards).map((h, i) => h && { card_id: h.id, quantity: LIST.deck.cards[i][2] }).filter(Boolean),
+const listPoster = () => ({ id: LIST.id ? "pk:" + LIST.id : LIST.hub.id, page: LIST.id ? { id: LIST.id, token: LIST.token } : null, cards: SITE.find(LIST.deck.cards).map((h, i) => h && { card_id: h.id, quantity: LIST.deck.cards[i][2] }).filter(Boolean),
   ctx: { tournament_name: LIST.event, place: LIST.place, num_players: LIST.players || null, player_name: LIST.name, tournament_format: LIST.format, event_date: LIST.date } });
 function showList(l) {
   const f = LIST = finishAt(l), wrap = (t, sub, acts, body) => popFrame(t, `${popHead(t, sub, acts, stepper(l))}${body}`);
   if (f === "loading") return wrap("Decklist", "", "", `<div class="lv-load">Loading…</div>`);
   if (!f) return wrap("Decklist", "", "", `<div class="lv-empty">This list isn't public, or the link is incomplete.</div>`);
-  const d = f.id && SITE ? cardsOf(f.id) : null, has = ready(d) && d.cards.length, hits = has && SITE.find(d.cards), saved = LIST_SAVED.get(f.id);
-  f.deck = has ? d : null;
+  const d = f.hub ? (ready(f.hub) ? f.hub.deck : f.hub) : f.id && SITE ? cardsOf(f.id) : null, has = ready(d) && d.cards.length, hits = has && SITE.find(d.cards), saved = LIST_SAVED.get(f.id || l);
+  f.deck = has ? d : null; f.l = l;
   const v = has ? E.classifyDeck(d, f.date, f.format).archetype : "";
   wrap(f.name, `${inks(f.pair)} ${esc([E.pairLabel(f.pair), v].filter(Boolean).join(" "))}<div><b class="lv-star">${esc(f.place)}</b>${f.players ? ` of ${fmtN(f.players)}` : ""} · ${esc(f.event)} · ${esc(fmtDate(f.date))}${f.rec ? ` · ${f.rec}` : ""}</div>`,
     `<div class="lv-acts" style="margin-top:8px">${f.uid ? `<a class="lv-b on" href="${href({ player: f.uid })}">Player page ›</a>` : ""}${f.eid ? `<a class="lv-b" href="${href({ e: f.eid })}">Event ›</a>` : f.tid ? `<a class="lv-b" href="/decks?tourney=${encodeURIComponent(f.tid)}">Event ›</a>` : ""}${f.pair && Q().get("v") !== "deck" ? `<a class="lv-b" href="${deckHref(f.pair, v)}">This deck ›</a>` : ""}</div>`,
-    has ? `<div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b" data-act="lsave" title="Save to my decks">Save</button>`}<button class="lv-b" data-act="lcopy">Copy list</button>${hits ? `<button class="lv-b" data-act="limage">Image</button>` : ""}<a class="lv-b" href="${esc(pkDeckUrl({ deck: f.id, token: f.token }))}">Deck page ›</a></div>
+    has ? `<div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b" data-act="lsave" title="Save to my decks">Save</button>`}<button class="lv-b" data-act="lcopy">Copy list</button>${hits ? `<button class="lv-b" data-act="limage">Image</button>` : ""}${f.id ? `<a class="lv-b" href="${esc(pkDeckUrl({ deck: f.id, token: f.token }))}">Deck page ›</a>` : ""}</div>
       ${hits ? `<div class="lv-poster" data-list="1"></div>` : `<div class="lv-load">Loading the cards…</div>`}`
       : d === "loading" || f.wait ? `<div class="lv-load">Loading the list…</div>` : d && d.error ? `<div class="lv-err">The list didn't load just now.</div>`
       : `<div class="lv-empty">No public list for this one.</div>`);
@@ -1963,7 +1964,7 @@ function weekendLinks(m, tab) {
 }
 
 const STATE = { aliveShow: 8, fwQ: "", fwG: "all", stQ: "", stShow: 100, prQ: "", prShow: 120, by: store.get("by", "arch"), mxMin: 12, cdQ: "", cdSort: "decks", cdShow: 60,
-  seasonQ: "", seasonShow: 25, seasonSort: "rank", seasonDir: 1, seasonKind: "all", seasonEv: 12, plSeason: 0, plAw: innerWidth <= 640 ? 4 : 8, plCir: 15, plSc: 5, plOther: false,
+  seasonQ: "", seasonShow: 25, seasonSort: "rank", seasonDir: 1, seasonKind: "all", seasonEv: 12, plSeason: 0, plAw: innerWidth <= 640 ? 9 : 16, plLi: innerWidth <= 640 ? 4 : 6, plCir: 15, plSc: 5, plOther: false,
   mCut: "bo3-all", mSort: "ev", mSrc: "ev", dkFin: 10, dkAll: 0, evAhead: 8, near: null, nearBusy: false, qlQ: "", qlShow: 50, qlEv: 10, dkSort: "best", hubEv: 0, boAll: 0,
   liQ: "", liRec: "", liShow: 50, dkQ: "", cmpDiff: 0 };
 function downloadCsv(m) {
@@ -2777,13 +2778,12 @@ function sharePicture(blob, kind, copied) {
   SITE.deliver(blob, { name: `packsink-${kind}.png`, copiedMsg: copied });
 }
 const bigArt = u => (u ? u.replace("/normal/", "/large/").replace("/small/", "/large/") : null);
-/** A deck's cards, the ones it is known by first: the card its archetype is named for, then the
-    rare, expensive characters it plays the most copies of. Each {name, qty, img, art}. */
+/** A deck's cards, the ones it is known by first: the rare, expensive characters it plays the
+    most copies of. Each {name, qty, img, art}. */
 function faces(deck) {
   const hits = SITE && SITE.find(deck.cards);
   if (!hits) return [];
-  const { pair, archetype } = E.classifyDeck(deck, today(), "core"), sig = archetype && sigOf(pair, archetype), RARE = { Legendary: 4, "Super Rare": 2.5, Rare: 1 };
-  return deck.cards.map((c, i) => ({ name: c[0] + (c[1] ? " - " + c[1] : ""), qty: c[2], h: hits[i], score: (c[0] + (c[1] ? " - " + c[1] : "") === sig ? 50 : 0) + (/character/i.test(c[5]) ? 4 : /location/i.test(c[5]) ? -6 : 0) + c[2] * 1.2 + (c[4] || 0) * 0.45 + ((hits[i] && RARE[hits[i].rarity]) || 0) }))
+  return deck.cards.map((c, i) => ({ name: c[0] + (c[1] ? " - " + c[1] : ""), qty: c[2], h: hits[i], score: E.faceScore(c, hits[i] && hits[i].rarity) }))
     .filter(c => c.h && c.h.art).sort((a, b) => b.score - a.score).map(c => ({ name: c.name, qty: c.qty, img: c.h.img, art: c.h.art }));
 }
 const until = async (ok, ms) => { for (const t = Date.now(); !ok() && Date.now() - t < ms;) await new Promise(r => setTimeout(r, 120)); };
@@ -2819,7 +2819,7 @@ function stepper(uid) {
   const i = SEQ.indexOf(uid);
   if (i < 0 || SEQ.length < 2) return "";
   const b = (d, l, g) => `<button class="lv-b lv-x" data-step="${d}" aria-label="${l}" title="${l}" ${SEQ[i + d] ? "" : "disabled"}>${g}</button>`;
-  return `<span class="lv-seq">${b(-1, "Previous player", "‹")}<span class="lv-sub">${i + 1} of ${SEQ.length}</span>${b(1, "Next player", "›")}</span>`;
+  return `<span class="lv-seq">${b(-1, "Previous", "‹")}<span class="lv-sub">${i + 1} of ${SEQ.length}</span>${b(1, "Next", "›")}</span>`;
 }
 function step(d) {
   const k = Q().get("e") ? "p" : "l", at = SEQ.indexOf(k === "p" ? Number(Q().get("p")) : Q().get("l")), next = SEQ[at + d];
@@ -3033,8 +3033,22 @@ function careerStrip(uid) {
 }
 
 // ---------- the top of a player's page: what they play, and what they have won ----------
-/** The list a player brought to an event: the Play Hub's, else the one our Tournaments page holds. {deck} or {}. */
-const deckAt = (e, uid) => load(`deckat/${e.id}/${uid}`, 240, async () => {
+/** The lists our Tournaments data holds for a player: Map of event id -> rows, or "loading". One question for a whole career. */
+const listsOf = (uid, player, evs) => (SB ? load(`lists/${uid}`, 60, async () => {
+  const names = [player.handle, ...(player.handles || []).map(h => h.handle)].filter(Boolean), ask = nameTerms(names);
+  if (!ask.length) return new Map();
+  const { data, error } = await SB.from("tournament_results_v").select(FIN_COLS).or(ask.map(t => `player_name.ilike.*${t}*`).join(",")).order("event_date", { ascending: false }).limit(1000);
+  if (error) throw error;
+  return listsByEvent(evs, names, data);
+}) : new Map());
+/** What a player played, each event with its `lists`; those also tell the ink pair where the Play Hub posted none. `wait`: still asking. */
+function eventsOf(uid, got) {
+  const evs = playedEvents(got.events), held = listsOf(uid, got.player, evs);
+  if (held === "loading") return evs.map(e => ({ ...e, wait: true }));
+  return ready(held) ? evs.map(e => { const l = held.get(e.id); return l ? { ...e, lists: l, pair: e.pair || pairOf(l[0].deck_inks) } : e; }) : evs;
+}
+/** The list a player brought to an event: the one our Tournaments page holds, else the Play Hub's. {id, deck} or {}. */
+const deckAt = (e, uid) => e.wait ? "loading" : e.lists ? load(`deckpk/${e.lists[0].deck_id}`, 240, async () => { const id = "pk:" + e.lists[0].deck_id; return { id, deck: (await fetchLists([id]))[id] || null }; }) : load(`deckat/${e.id}/${uid}`, 240, async () => {
   const { event: ev, regs } = await getJSON(`/event/${e.id}`), me = regs.find(r => r[0] === uid);
   let id = me && me[8];
   if (me && !id) {
@@ -3042,7 +3056,7 @@ const deckAt = (e, uid) => load(`deckat/${e.id}/${uid}`, 240, async () => {
     const row = t && matchPlayers(regs.map(r => ({ uid: r[0], name: r[1], place: r[7] })), t.rows).get(uid);
     if (row && row.deck) id = "pk:" + row.deck;
   }
-  return { deck: id ? (await fetchLists([id]))[id] || null : null };
+  return { id, deck: id ? (await fetchLists([id]))[id] || null : null };
 });
 /** Their latest deck and the one they play most, from circuit events: [{label, pair, e, note, deck, faces}].
     One entry when they are the same ink pair. */
@@ -3050,7 +3064,7 @@ function playerDecks(uid, evs) {
   const cir = inCat(evs, "circuit"), last = cir.find(e => e.pair), top = PS.sectionStats(cir).decks[0];
   if (!last) return [];
   const same = top.pair === last.pair, at = (e, label, note) => {
-    const got = deckAt(e, uid), deck = ready(got) ? got.deck : null, cls = deck && E.classifyDeck(deck, e.date, "core"), named = !deck && got !== "loading" && archsOf().find(a => a.k === e.pair);
+    const got = deckAt(e, uid), deck = ready(got) ? got.deck : null, cls = deck && E.classifyDeck(deck, e.date, e.lists ? e.lists[0].tournament_format : "core"), named = !deck && got !== "loading" && archsOf().find(a => a.k === e.pair);
     const own = deck ? faces(deck) : [], art = own.length ? null : named && artOf(named.sig); // no list: the card that ink pair's usual deck is known by
     return { label, note, pair: e.pair, e, arch: cls && cls.pair === e.pair ? cls.archetype : null, busy: got === "loading", faces: own.length ? own : art ? [{ name: named.sig, img: art, art }] : [] };
   };
@@ -3058,6 +3072,18 @@ function playerDecks(uid, evs) {
   if (same) return [at(last, top.events > 1 ? "Latest and most played" : "Latest deck", often)];
   const e = cir.find(x => x.pair === top.pair);
   return [at(last, "Latest deck", ""), at(e, "Most played", often)];
+}
+// Does the Play Hub show this player's list? A known ink pair doesn't say so: London and Tampa's
+// Main Event 2 took their lists down afterwards. False until it has answered.
+const hubHas = (e, uid) => { const h = load(`hubhas/${e.id}/${uid}`, 240, async () => { const me = (await getJSON(`/event/${e.id}`)).regs.find(r => r[0] === uid); return { yes: !!(me && me[8]) }; }); return ready(h) && h.yes; };
+/** Every list on record, newest first, each a tap away. */
+function listsCard(uid, evs) {
+  const rows = evs.flatMap(e => e.lists ? e.lists.map(r => ({ e, pair: pairOf(r.deck_inks), id: r.deck_id, l: r.deck_id, f: r.tournament_format })) : e.pair && !e.wait && hubHas(e, uid) ? [{ e, pair: e.pair, l: `${e.id}-${uid}` }] : []);
+  if (!rows.length) return "";
+  const ids = rows.map(r => r.id).filter(Boolean), of = SITE && SITE.ready() && ids.length ? load(`names/${uid}/${ids.length}`, 240, () => SITE.lists(ids.map(id => "pk:" + id))) : null;
+  const row = r => { const d = r.id && ready(of) && of["pk:" + r.id], v = d ? E.classifyDeck(d, r.e.date, r.f).archetype || "" : "", t = r.f && r.f !== "core" ? r.f[0].toUpperCase() + r.f.slice(1) : "";
+    return `<li class="lv-st">${cover(listHref(r.l), `List from ${evShort(r.e)}${t ? `, ${t}` : ""}`, r.l)}<span class="lv-fp"><b>${r.e.place > 0 ? ord(r.e.place) : "–"}</b><span class="lv-sub">of ${fmtN(r.e.players)}</span></span><span class="grow"><b class="lv-pair">${r.pair ? `${inks(r.pair)} <span>${esc([E.pairLabel(r.pair), v].filter(Boolean).join(" "))}</span>` : `<span>${t || "Deck"}</span>`}${t && r.pair ? ` <span class="lv-pill">${t}</span>` : ""}</b><span class="lv-sub">${esc(r.e.tier === "setchamp" ? atOf(r.e) : evShort(r.e))} · ${esc(fmtDate(r.e.date))}</span></span><span class="lv-b">View list</span></li>`; };
+  return `<section class="lv-card"><h2>Decklists<span class="lv-hs">${rows.length}</span></h2><ul class="lv-list">${rows.slice(0, STATE.plLi).map(row).join("")}</ul>${moreButton("plLi", rows.length)}</section>`;
 }
 const inkWash = pair => `linear-gradient(135deg,${pair.split("-").map(i => INK_COLOR[i]).join(",")})`;
 /** The picture beside the name: the latest deck's card, split with the most played one's. */
@@ -3068,21 +3094,25 @@ function portrait(decks) {
 const playerDeck = uid => d => `<a class="lv-pd" href="${href({ e: d.e.id, p: uid })}" style="--a:${INK_COLOR[d.pair.split("-")[0]]};--b:${INK_COLOR[d.pair.split("-")[1]] || INK_COLOR[d.pair.split("-")[0]]}">
     <span class="lv-fan">${d.faces.slice(0, 3).reverse().map(c => `<img src="${esc(c.img || c.art)}" alt="">`).join("")}</span>
     <span class="grow"><span class="lv-sub">${d.label}</span><b>${esc(E.pairLabel(d.pair))}${d.arch ? ` ${esc(d.arch)}` : ""}</b><span class="lv-sub">${inks(d.pair)} ${esc(d.note || `${evShort(d.e)}, ${ord(d.e.place)}`)}</span></span></a>`;
-const awardTile = uid => a => `<li class="${a.tone}"><a href="${href({ e: a.e.id, p: uid })}"><i>${glyph(a.cut === "win" ? "trophy" : "medal", "26px")}</i><span><b>${a.label}</b><span>${esc(evShort(a.e))}</span><small>${ord(a.e.place)} of ${fmtN(a.e.players)} · ${esc(monthOf(a.e.date))}</small></span></a></li>`;
+const BADGE = "/Logos/compete/challenge-badge.webp";
+const wide = (t, max) => Math.min(max, Math.round(405 / (0.7 * Math.max(1, t.length))));
+/** The official Challenge badge with the event's own place and year in it. */
+function badgeSvg(e) {
+  const b = badgeText(e), top = b.top.toUpperCase(), sub = b.sub.toUpperCase(), z = wide(top, 58);
+  return `<svg viewBox="0 0 603 722" aria-hidden="true"><image href="${BADGE}" width="603" height="722"/><text x="306" y="${sub ? 418 : 436}" font-size="${z}" fill="#fff">${esc(top)}</text>${sub ? `<text x="306" y="464" font-size="${wide(sub, 37)}" fill="#fff" letter-spacing="2">${esc(sub)}</text>` : ""}<text x="209" y="528" font-size="40" fill="#e3c88f">${b.year.slice(0, 2)}</text><text x="402" y="528" font-size="40" fill="#e3c88f">${b.year.slice(2)}</text></svg>`;
+}
+/** Under a badge: how it went in bold (the award, else the place itself), the place, and which event that weekend. */
+const wallWords = a => { const p = a.e.place > 0 ? ord(a.e.place) : "", of = p && `of ${fmtN(a.e.players)}`, t = C.titleOf(a.e), own = a.e.tier !== "ccq" && t.stop && t.title !== t.stop.name && t.title !== "Main Event" ? t.title : "", mon = monthOf(a.e.date); return { head: a.label || p, note: a.label ? `${p} ${of}`.trim() : of, when: own ? `${own} · ${mon.split(" ")[0]}` : mon }; }; // the badge has the year
+const wallTile = uid => a => { const w = wallWords(a); return `<li class="${a.tone}"><a href="${href({ e: a.e.id, p: uid })}" title="${esc(evShort(a.e))}" aria-label="${esc([evShort(a.e), w.head, w.note, monthOf(a.e.date)].filter(Boolean).join(", "))}">${badgeSvg(a.e)}<b>${w.head}</b><small>${w.note}</small><small>${esc(w.when)}</small></a></li>`; };
 const timesOf = t => t.label + (t.n > 1 ? ` ×${t.n}` : "");
 /** One set's Set Championships: the best finish leads, the others follow it. */
 const setTile = uid => s => `<li class="${s.tone}"><a href="${href({ e: s.tops[0].e.id, p: uid })}"><i>${glyph(s.tops[0].cut === "win" ? "trophy" : "medal", "26px")}</i><span><b>${timesOf(s.tops[0])}</b><span>${esc(s.set)}</span>${s.tops[1] ? `<small>${s.tops.slice(1).map(timesOf).join(" · ")}</small>` : ""}</span></a></li>`;
-const matArt = pid => `https://tcgplayer-cdn.tcgplayer.com/product/${pid}_400w.jpg`;
-/** Prizes ready to show: + {img or null, id (catalog card) or null, mat: bool, crop: the card's art stands in for a mat nobody photographed}. */
-const prizeCards = prizes => prizes.map(p => {
-  const c = p.set && SITE && SITE.printing(p.set, p.num), img = p.mat > 1 ? matArt(p.mat) : c ? c.art : null;
-  return img || p.gold ? { ...p, name: p.name || c.name, img, id: !p.mat && !p.gold && c ? c.id : null, mat: !!p.mat, crop: p.mat === true } : null;
-}).filter(Boolean);
-const PRIZE_ROWS = [["Circuit prizes", p => !p.mat && p.row === "circuit"], ["Entry promos", p => !p.mat && p.row === "entry"], ["Set Champ promos", p => !p.mat && p.row === "sets"], ["Playmats", p => p.mat]];
-function prizeShelf(prizes) {
-  const all = prizeCards(prizes), row = (title, l) => (l.length ? `<h3 class="lv-h3">${title}</h3><ul class="lv-prz">${l.map(p => `<li class="${p.mat ? "mat" : ""}" ${p.id ? `data-card="${esc(p.id)}"` : ""} title="${esc(p.name)}"><span class="pic ${p.crop ? "crop" : ""} ${p.gold ? "gold" : ""}">${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">` : `<span>${esc(p.name)}</span>`}${p.n > 1 ? `<em>×${p.n}</em>` : ""}</span><b>${p.label}</b><span class="lv-sub">${esc(p.e.tier === "setchamp" ? setOf(p.e) : evShort(p.e))}</span></li>`).join("")}</ul>` : "");
-  return PRIZE_ROWS.map(([title, of]) => row(title, all.filter(of))).join("") + (all.some(p => p.crop) ? `<p class="lv-note">Where we have no photo of a playmat, its card's art stands in.</p>` : "");
-}
+/** Golden cards and Worlds extras ready to show: + {id, img, where}. */
+const trophyCards = evs => goldenCards(evs).map(t => {
+  const c = t.set && SITE && SITE.printing(t.set, t.num);
+  return { ...t, id: c && !t.gold ? c.id : null, img: c ? c.art : null, where: [...new Set(t.at.map(e => (e.tier === "worlds" ? "Worlds" : e.tier === "championship" ? evShort(e) : C.stopOf(e).name)))].join(", ") };
+}).filter(t => t.img || t.k === "hades");
+const trophyShelf = l => (l.length ? `<h3 class="lv-h3">Golden cards</h3><ul class="lv-tro">${l.map(t => `<li${t.id ? ` data-card="${esc(t.id)}"` : ""}><span class="pic${t.gold ? " gold" : ""}">${t.img ? `<img src="${esc(t.img)}" alt="" loading="lazy">` : ""}</span><span><b>${esc(t.name)}${t.n > 1 ? ` ×${t.n}` : ""}</b><small>${esc(t.where)}</small></span></li>`).join("")}</ul>` : "");
 /** What the player card says, always their best side: {hex, side, facts, rows}. `best` = feats(): what they
     are known for leads, the other side follows; someone with neither gets where they have played, not how it went. */
 function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, best }) {
@@ -3107,14 +3137,15 @@ async function playerPicture(uid, draw) {
   await until(() => profileOf(uid) !== "loading", 9000);
   const got = profileOf(uid);
   if (!ready(got)) throw new Error("This player didn't load just now. Try again in a moment.");
-  const evs = playedEvents(got.events), n = NOW_SEASON(), busy = () => !SITE.ready() || playerDecks(uid, evs).some(d => d.busy || (!d.faces.length && avgOf() === "loading")) || (inCat(evs, "circuit").some(e => C.seasonOf(e) === n) && placeIn(n, uid) === "loading");
+  await until(() => listsOf(uid, got.player, playedEvents(got.events)) !== "loading", 6000);
+  const evs = eventsOf(uid, got), n = NOW_SEASON(), busy = () => !SITE.ready() || playerDecks(uid, evs).some(d => d.busy || (!d.faces.length && avgOf() === "loading")) || (inCat(evs, "circuit").some(e => C.seasonOf(e) === n) && placeIn(n, uid) === "loading");
   if (!evs.length) throw new Error("No events on record for this player yet.");
   await until(() => !busy(), 9000);
   const cir = inCat(evs, "circuit"), sc = inCat(evs, "setchamp"), S = PS.sectionStats(cir), SC = PS.sectionStats(sc), el = PS.eloStats(cir), decks = playerDecks(uid, evs), at = placeIn(n, uid), since = monthOf(evs[evs.length - 1].date);
-  const awards = circuitAwards(evs), sets = setAwards(evs), best = feats(awards, sets, 7), prizes = prizeCards(prizesOf(evs)).map(p => ({ ...p, at: p.label, kind: p.row === "sets" ? "" : p.e.tier === "setchamp" ? "Set Champ" : C.kindOf(p.e) })), arts = decks.map(d => d.faces[0] && bigArt(d.faces[0].art)).filter(Boolean), won = prizes.find(p => !p.mat && p.img && !p.gold), promo = sc.map(setCard).find(Boolean), alt = won ? won.img : promo && (SITE.printing(promo.set, promo.num) || {}).art;
+  const awards = circuitAwards(evs), sets = setAwards(evs), best = feats(awards, sets, 7), trophy = trophyCards(evs), arts = decks.map(d => d.faces[0] && bigArt(d.faces[0].art)).filter(Boolean), promo = evs.map(setCard).find(Boolean), alt = promo && (SITE.printing(promo.set, promo.num) || {}).art;
   const base = {
     name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : "", since, url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE,
-    arts: arts.length ? arts : alt ? [bigArt(alt)] : [], // no list on record: the best card they won, or their latest set's promo
+    arts: arts.length ? arts : alt ? [bigArt(alt)] : [], // no list on record: the promo of the last set they played
   };
   if (draw === playerCard) return draw({ ...base, inks: decks[0] ? decks[0].pair.split("-") : [], ...cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best }) }, PIC);
   // Someone known for Set Championships gets a report about those: no Elo, no list of circuit events.
@@ -3124,9 +3155,9 @@ async function playerPicture(uid, draw) {
   return draw({
     ...base, local, counts: [cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : ""].filter(Boolean),
     decks: decks.map(k => ({ label: k.label, inks: k.pair.split("-"), name: E.pairLabel(k.pair) + (k.arch ? ` ${k.arch}` : ""), note: soft ? evShort(k.e) : k.note || `${evShort(k.e)}, ${ord(k.e.place)}` })),
-    stats, awards: awards.map(a => ({ label: a.label, tone: a.tone, where: evShort(a.e), note: `${ord(a.e.place)} of ${fmtN(a.e.players)} · ${monthOf(a.e.date)}` })),
+    stats, wall: eventWall(evs).slice(0, 12).map(a => ({ tone: a.tone, badge: badgeText(a.e), ...wallWords(a) })), played: eventWall(evs).length,
     sets: sets.map(s => ({ set: s.set, tone: s.tone, label: timesOf(s.tops[0]), rest: s.tops.slice(1).map(timesOf).join(" · ") })), setNote: [`${fmtN(sc.length)} played`, SC.winPct >= 0.5 ? `${pct(SC.winPct)} win rate` : ""].filter(Boolean).join(" · "),
-    prizes: PRIZE_ROWS.map(([title, of]) => ({ title, list: prizes.filter(of) })).filter(r => r.list.length),
+    badge: BADGE, trophies: trophy,
     elo: !local && el && !(soft && el.current < el.start) ? { now: Math.round(el.current), peak: Math.round(el.peak), pts: el.series.map(p => p.after), start: el.start, from: monthOf(el.series[0].date), to: monthOf(el.series[el.series.length - 1].date) } : null,
     seasons: local && !soft ? setSeasons(evs).map(s => ({ set: s.set, played: s.played, record: s.w + s.l + s.d ? recW(s) : "", best: s.tops[0] ? timesOf(s.tops[0]) : "", tone: s.tone })) : [],
     pairs: S.decks.slice(0, 5).map(k => { const g = k.w + k.l + k.d; return { inks: k.pair.split("-"), name: E.pairLabel(k.pair), events: k.events, record: soft ? "" : recW(k), pct: g && !soft ? k.w / g : null }; }),
@@ -3165,15 +3196,15 @@ function renderProfile(app, uid) {
       : got.error === 404 ? "No circuit events or Set Championships on record for this player yet." : "This player didn't load just now. Try again in a moment."}</div></section>`;
     return;
   }
-  const { player } = got, evs = playedEvents(got.events), name = player.handle || `Player ${uid}`;
+  const { player } = got, evs = eventsOf(uid, got), name = player.handle || `Player ${uid}`;
   document.title = `${name} — Packs.Ink`;
   const cir = inCat(evs, "circuit"), sc = inCat(evs, "setchamp"), other = inCat(evs, "else"), S = PS.sectionStats(cir), SC = PS.sectionStats(sc), el = PS.eloStats(cir);
   const seasons = [...new Set(cir.map(C.seasonOf))].sort((a, b) => b - a), pick = seasons.includes(STATE.plSeason) ? STATE.plSeason : 0;
   const cirShown = pick ? cir.filter(e => C.seasonOf(e) === pick) : cir;
   const vsUid = Number(Q().get("vs")) || null, vs = vsUid && vsUid !== uid ? profileOf(vsUid) : null;
-  const awards = circuitAwards(evs), sets = setAwards(evs), prizes = prizesOf(evs), decks = playerDecks(uid, evs), { lead } = feats(awards, sets, 7), sum = pageHeadline(uid, evs, sc, lead), bySet = setSeasons(evs);
+  const awards = circuitAwards(evs), sets = setAwards(evs), decks = playerDecks(uid, evs), { lead } = feats(awards, sets, 7), sum = pageHeadline(uid, evs, sc, lead), bySet = setSeasons(evs);
   const cuts = awards.filter(a => a.cut).length, h3 = (t, side) => `<h3 class="lv-h3">${t}${side ? ` <span class="lv-sub">${side}</span>` : ""}</h3>`;
-  const won = [awards.length ? `${h3("Circuit", tally([[S.wins, "title"], [S.top8, "Top 8"], [cuts > S.top8 ? cuts : 0, "top cut"], [cir.filter(C.madeDay2).length, "Day 2"]]))}<ul class="lv-aws">${awards.slice(0, STATE.plAw).map(awardTile(uid)).join("")}</ul>${moreButton("plAw", awards.length)}` : "",
+  const wall = eventWall(evs), won = [wall.length ? `${h3("Circuit", tally([[S.wins, "title"], [S.top8, "Top 8"], [cuts > S.top8 ? cuts : 0, "top cut"], [cir.filter(C.madeDay2).length, "Day 2"]]))}<ul class="lv-wall">${wall.slice(0, STATE.plAw).map(wallTile(uid)).join("")}</ul>${moreButton("plAw", wall.length)}` : "",
     sets.length ? `${h3("Set Championships", tally([[SC.wins, "win"], [SC.top8, "Top 8"]]))}<ul class="lv-aws">${sets.map(setTile(uid)).join("")}</ul>` : ""];
   if (lead === "sets") won.reverse();
   const best = awards.length ? [] : cir.filter(e => e.place > 0).sort((a, b) => C.finishScore(b) - C.finishScore(a)).slice(0, 5); // the awards already say it
@@ -3191,9 +3222,10 @@ function renderProfile(app, uid) {
       ${decks.length ? `<div class="lv-pds">${decks.map(playerDeck(uid)).join("")}</div>` : ""}</header>
   ${sum.length ? sumBar(sum) : ""}
   ${vs === "loading" ? `<section class="lv-card"><div class="lv-load">Loading the other player…</div></section>` : ready(vs) ? compareCard(got, vs) : ""}
-  ${awards.length || sets.length || prizes.length ? `<section class="lv-card lv-won"><h2>${awards.length || sets.length ? "Awards" : "Collected"}</h2>${won.join("")}${prizeShelf(prizes)}</section>` : ""}
+  ${wall.length || sets.length ? `<section class="lv-card lv-won"><h2>Awards</h2>${won.join("")}${trophyShelf(trophyCards(evs))}</section>` : ""}
   ${elo || S.decks.length || best.length > 1 ? `<div class="lv-grid">${elo ? `<section class="lv-card"><h2>Career Elo<span class="lv-hs">${plural(el.rated, "rated event")}</span></h2>${elo}<p class="lv-note">By <a href="https://elorcana.com" target="_blank" rel="noopener">eLorcana</a>, an independent rating of the circuit, matched by name and record. ${matchMedia("(hover: hover)").matches ? "Hover" : "Tap"} the line for each event.</p></section>` : ""}
     ${decksCard(S)}${best.length > 1 ? `<section class="lv-card"><h2>Best finishes</h2><ul class="lv-list">${best.map(resultLi(uid)).join("")}</ul></section>` : ""}</div>` : ""}
+  ${listsCard(uid, evs)}
   ${lead === "circuit" || !sc.length ? cirBlock + formBlock + setBlock : setBlock + cirBlock + formBlock}
   ${other.length ? `<details class="lv-card" ${STATE.plOther ? "open" : ""} id="plOther"><summary>Everything else (${other.length}): last chance qualifiers and other events of 64 or more players</summary>${eventsTable(other, uid, { circuit: false })}</details>` : ""}
   <section class="lv-card"><h2>Compare with another player</h2><input class="lv-input" id="cmpQ" type="search" autocomplete="off" placeholder="Start typing a name" value="${esc(CMP.q)}" aria-label="Another player's name">
