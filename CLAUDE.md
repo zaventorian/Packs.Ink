@@ -162,10 +162,10 @@ Full write-up: **`docs/i18n.md`** (source survey, matching rules, roadmap). Inva
 
 ## Card scanner — PUBLIC BETA 2026-08-04
 
-Full notes: `docs/claude/card-scanner.md` (27 KB). **Read it before changing this area.**
+Full notes: `docs/claude/card-scanner.md` (32 KB). **Read it before changing this area.**
 Camera → identify → review → save.
-Guards: `scripts/test_scanner_guest.mjs`, `scripts/test_scanner_verify.mjs`, `scripts/test_scanner_extra.mjs`, `scripts/test_scanner_asset_cache.mjs`, `scripts/test_scan_variants.mjs`, `scripts/test_scanner_edit_search.mjs`, `test_scanner_scope.py`, `test_scanner_unreleased.mjs`.
-Covers: Gating; Scanning signed out; Which PRINTING: the ORB version check; The index follows the catalog; its assets survive deploys; Version chips in the review row; The review editor's search IS the site's smart search; ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12; Consent + the upload opt-out (migration 114); The overlay is a DIALOG, and Back closes it; Retention — a promise with a cron behind it; Storage cost + the abuse cap (migration 115); Where the user-facing copy lives.
+Guards: `scripts/test_scanner_art.mjs`, `scripts/test_scanner_guest.mjs`, `scripts/test_scanner_verify.mjs`, `scripts/test_scanner_extra.mjs`, `scripts/test_scanner_asset_cache.mjs`, `scripts/test_scan_variants.mjs`, `scripts/test_scanner_edit_search.mjs`, `test_scanner_scope.py`, `test_scanner_unreleased.mjs`.
+Covers: Gating; Scanning signed out; Artwork first: the snap finds its card by the picture; Which PRINTING: the ORB version check; The index follows the catalog; its assets survive deploys; Version chips in the review row; The review editor's search IS the site's smart search; ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12; Consent + the upload opt-out (migration 114); The overlay is a DIALOG, and Back closes it; Retention — a promise with a cron behind it; Storage cost + the abuse cap (migration 115); Where the user-facing copy lives.
 
 - ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12
 - ⚠ The upload gate is the SNAP's flag (`job.guest`), never `user`.
@@ -173,6 +173,8 @@ Covers: Gating; Scanning signed out; Which PRINTING: the ORB version check; The 
 - ⚠ A `/scan` landing opens the modal BEFORE the deferred `scanner.js` has run
 - ⚠ A NOT-confident ORB winner does not replace the read's pick
 - ⚠ When the right card is not among the candidates, ORB still finds 20+ inliers on some other card's art
+- ⚠ Total inliers prove nothing in a whole-catalog search; matches INSIDE THE PICTURE do (`SCAN_ART.MIN_PICTURE`)
+- ⚠ A new card is not in `scanner/art.bin` until `build_art_index.py` runs (after the other two index builds)
 
 ## Deck import from a PICTURE of a deck (2026-09-08)
 

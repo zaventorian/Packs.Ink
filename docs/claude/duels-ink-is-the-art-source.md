@@ -25,4 +25,4 @@ default, guarded by `python scripts/test_import_duels_art.py`) upgrades only row
   Héctor Rivera - Gone to Pieces (#121) is a Japanese print on our site and duels has only a
   placeholder for it.
 - **A scanner-index rebuild follows an art change** (`fetch_cards.py` → `build_index.py` →
-  `build_text_index.py`, then bump `IDXV`/`TXTV` and `test_scanner_asset_cache.mjs --update`).
+  `build_text_index.py` → `build_art_index.py`, then bump `IDXV`/`TXTV`/`art.bin?v=` and `test_scanner_asset_cache.mjs --update`).

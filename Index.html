@@ -19282,7 +19282,10 @@ const SCAN_THUMB = (id) => "https://cards.lorcast.io/card/digital/normal/" + id 
 // decoding it in full: two per QA row, un-virtualised, plus one live Image per
 // distinct card in the label cache. The display sizes never justified it.
 const SCAN_THUMB_SMALL = (id) => "https://cards.lorcast.io/card/digital/small/" + id + ".avif";
-const SCAN_WORKER_URL = "scanner-worker.js?v=488";
+const SCAN_WORKER_URL = "scanner-worker.js?v=601";
+// The whole-catalog picture search (scanner/art.bin). Its own worker, so a search
+// never holds the detector the live loop is waiting on.
+const ART_WORKER_URL = "scanner-art-worker.js?v=601";
 // PP-OCRv3 text reader runs in its OWN worker (onnxruntime-web, WASM single-thread
 // + SIMD, NO WebGPU — WebGPU crashes iOS Safari) so a slow number read never
 // stalls the live hover loop. Replaces Tesseract.js: printed text reads the same
@@ -19329,7 +19332,7 @@ const SCANNER_QA_ONLY = true;
 // sessions have already been burned testing stale code). A simple scanner
 // version counter (v10, v11, …) — bump by ONE on every scanner-affecting
 // deploy. Independent of the site-wide SW CACHE_VERSION now.
-const SCANNER_BUILD = "v21";
+const SCANNER_BUILD = "v22";
 // Version of the beta notice the user agreed to (scanner_consents.version,
 // migration 114). Bump ONLY when the notice's substance changes — what we
 // upload, why, how long we keep it, who sees it — which re-prompts everyone.
@@ -19438,6 +19441,45 @@ const scannerMetaMap = () => {
 //     at a known spot, and scanCnPick matches what rec read there against the
 //     tied cards' own numbers — never against the whole catalog.
 const SCAN_ORB = { MIN_INLIERS: 20, MARGIN: 1.6, TWIN_NCC: 0.97, MAX_CANDS: 8 };
+// ── ARTWORK FIRST (2026-12-26) ──
+// Until v21 a snap had to READ a name before art was looked at, and only against
+// that name's printings. Replaying the field scans showed the misses were all in
+// the reading: the biggest letters on a binder page belong to the card next door,
+// glare hides an enchanted's name, and one phone's OCR never loaded at all. So the
+// picture now goes first: scanner-art-worker.js shortlists the whole catalog, and
+// the same RANSAC check settles it, on the AIM CROP and only for a card outline
+// that holds the aim point (scanner-worker.js focusCrop / outlineHoldsAim). Text
+// identifies what the picture cannot, and still spots a non-English card.
+//   - PROOF is matches INSIDE THE PICTURE. Total inliers are not enough here: every
+//     card of an ink shares its frame and layout, and with the true card taken out of
+//     350 field scans some other card still reached 20 inliers and a clear lead in 72.
+//     Its matches inside the picture never passed 3; the right card's median is 36.
+//   - LIKELY = the old bar (20 inliers, 1.6x the next card) without that proof, which
+//     is glare across the picture over a readable text box. It counts only when the
+//     name read says the same character.
+//   - Printings of one card that match about equally (a base and its Epic) are a tie
+//     for the collector number, like art twins.
+// NEAR: a shortlisted card this far behind the best score is not worth fetching.
+const SCAN_ART = { MIN_INLIERS: 20, MIN_PICTURE: 6, MARGIN: 1.6, NEAR: 0.4, MAX_CANDS: 6 };
+const scanArtShort = (hits) => {
+  const h = hits || [], top = h.length ? h[0].score : 0;
+  return h.filter(x => x.score > 0 && x.score >= SCAN_ART.NEAR * top).slice(0, SCAN_ART.MAX_CANDS).map(x => x.id);
+};
+// sameCard(a, b): two printings of one name and version
+const scanArtVerdict = (scores, art, ncc, sameCard) => {
+  const S = (id) => (scores || {})[id] || 0, A = (id) => (art || {})[id] || 0, B = SCAN_ART;
+  const ids = Object.keys(scores || {}).sort((a, b) => S(b) - S(a));
+  if(!ids.length) return null;
+  const win = ids[0], top = S(win);
+  const tied = (id) => ((ncc && ncc[id]) || 0) > SCAN_ORB.TWIN_NCC || (sameCard(id, win) && B.MARGIN * S(id) > top);
+  const twins = ids.slice(1).filter(tied);
+  const rest = ids.slice(1).filter(id => !tied(id));
+  const second = Math.max(0, ...rest.map(S)), secondPic = Math.max(0, ...rest.filter(id => !sameCard(id, win)).map(A));   // another printing is no rival
+  const pic = Math.max(...[win].concat(twins).map(A));
+  return { win, top, second, pic, twins,
+    sure: top >= B.MIN_INLIERS && pic >= B.MIN_PICTURE && pic >= B.MARGIN * secondPic,
+    likely: top >= B.MIN_INLIERS && top >= B.MARGIN * second };
+};
 const scanOrbVerdict = (scores, ncc) => {
   const ids = Object.keys(scores || {}).sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
   if(!ids.length) return null;
@@ -19447,6 +19489,11 @@ const scanOrbVerdict = (scores, ncc) => {
   const second = rest.length ? (scores[rest[0]] || 0) : 0;
   return { win, top, second, twins,
     confident: top >= SCAN_ORB.MIN_INLIERS && top >= SCAN_ORB.MARGIN * Math.max(second, 1) };
+};
+// does the name read back a LIKELY picture? Any character it is weighing counts
+const scanArtAgrees = (art, idr) => {
+  const lc = (x) => String(x || "").toLowerCase();
+  return !!(art && art.likely && idr && idr.nameConf && (idr.names || []).slice(0, 3).some(n => lc(n.name) === lc(art.top.name)));
 };
 // what rec makes of a digit it half-sees; only ever compared against the tied
 // cards' own numbers, so a generous map cannot invent a card
@@ -19479,6 +19526,18 @@ const scanLev = (a, b) => {
   }
   return prev[n];
 };
+// The print's language off the same line ("218/207 · JA · 13"): EN, another code, or
+// null when it does not read. Two offsets must agree on anything but EN.
+const scanCnLang = (texts) => {
+  const n = {};
+  for(const t of texts || []){
+    // a small J reads as 3, 1 or I
+    const m = /[0-9](?:[^A-Z0-9]*(EN|DE|FR|IT|JA|ZH)|[^A-Z0-9]+[31I]A)/.exec(String(t).toUpperCase());
+    if(m){ const k = m[1] || "JA"; n[k] = (n[k] || 0) + 1; }
+  }
+  if(n.EN) return "EN";
+  return Object.keys(n).find(k => n[k] >= 2) || null;
+};
 // texts: rec reads of the registered number line at a few vertical offsets.
 // cands: [{id, cn, s}] — the tied cards. Returns {id, how} or null (abstain).
 // Every offset that reads anything must agree; one that reads garbage abstains.
@@ -19487,6 +19546,9 @@ const scanCnPick = (texts, cands) => {
   for(const text of texts || []){
     const lead = scanCnLead(text);
     if(!lead) continue;
+    // "D204-EN-E" is a set TOTAL whose own number was cut off, and one digit from the
+    // Epic's 206 (scan 2339); a real 204 is followed by its total
+    if(/^20[47]$/.test(lead) && String(text).replace(/\D/g, "").length < 6) continue;
     const set = scanCnSet(text);
     const scored = (cands || []).filter(c => c && c.cn != null && String(c.cn) !== "").map(c => ({
       c, d: scanLev(lead, String(c.cn).replace(/^0+(?=\d)/, "")),
@@ -19670,6 +19732,9 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
   const ocrPendingRef = useRef(new Map());    // OCR request promises by id
   const ocrMsgIdRef = useRef(0);
   const ocrReadyRef = useRef(false);          // OCR models loaded
+  const artWorkerRef = useRef(null);          // whole-catalog picture search
+  const artPendingRef = useRef(new Map());    // its request promises by id
+  const artReadyRef = useRef(false);          // art index loaded
   const orbSentRef = useRef(new Set());       // reference ids the verify worker holds features for
   // card_id -> {img, type} off the catalog: the reference art ORB verify matches
   // against, and the card type (a Location's number line is not where a portrait
@@ -20131,11 +20196,34 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
       };
       workerRef.current = w;
     } catch(e){ /* no worker → guide-crop fallback still works */ setWorkerFailed(true); }
+    // Picture search. Without it (no worker, no index) snaps go by the text path.
+    try {
+      const aw = new Worker(ART_WORKER_URL);
+      aw.onmessage = (e) => {
+        const m = e.data;
+        if(m.type === "ready"){ artReadyRef.current = true; trc("art-ready", { n: m.n }); return; }
+        if(m.type === "failed"){ trc("art-fail", { why: String(m.error || "").slice(0, 120) }); return; }
+        const cb = artPendingRef.current.get(m.id);
+        if(cb){ artPendingRef.current.delete(m.id); cb(m); }
+      };
+      aw.onerror = () => { artReadyRef.current = false; trc("art-fail", { why: "worker" }); settleAll(artPendingRef); };
+      artWorkerRef.current = aw;
+    } catch(e){ /* text path only */ }
     // OCR worker (PP-OCR via onnxruntime-web) — its own worker so a ~1s read never
     // stalls the live hover loop. Loads in the background; capture works colour-only
     // until ready, then fuses the name/number in.
-    try {
+    // A failed load used to be silent and final: one tester's whole session ran with
+    // no text reader and nothing said so. It is traced now, and tried once more.
+    const startOcr = (retry) => { try {
       const ow = new Worker(OCR_WORKER_URL);
+      const failed = (why) => {
+        if(cancelled || ocrReadyRef.current || ocrWorkerRef.current !== ow) return;
+        trc("ocr-fail", { why: String(why || "").slice(0, 120), retry: retry ? 1 : 0 });
+        ocrLoadingRef.current = false; settleAll(ocrPendingRef);
+        try { ow.terminate(); } catch(_e){}
+        ocrWorkerRef.current = null;
+        if(!retry) setTimeout(() => { if(!cancelled) startOcr(true); }, 3000);
+      };
       ocrLoadingRef.current = true;
       ow.onmessage = (e) => {
         const m = e.data;
@@ -20154,17 +20242,16 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
           } catch(_e){}
           return;
         }
-        if(m.type === "failed"){ ocrLoadingRef.current = false; return; }   // OCR unavailable → identify falls back to colour
+        if(m.type === "failed"){ failed(m.error); return; }   // identify falls back to the picture, then colour
         const cb = ocrPendingRef.current.get(m.id);
         if(cb){ ocrPendingRef.current.delete(m.id); cb(m); }
       };
-      ow.onerror = () => {
-        // not ready yet = it never will be; a pinned ocrLoadingRef also held the
-        // live badge on "Identifying…" for good
-        if(!ocrReadyRef.current){ ocrLoadingRef.current = false; settleAll(ocrPendingRef); }
-      };
+      // not ready yet = it never will be; a pinned ocrLoadingRef also held the
+      // live badge on "Identifying…" for good
+      ow.onerror = (e) => failed((e && e.message) || "worker");
       ocrWorkerRef.current = ow;
-    } catch(e){ /* no OCR worker → colour-only still works */ }
+    } catch(e){ /* no OCR worker → the picture search and colour still work */ } };
+    startOcr(false);
     // dev/e2e escape hatch: lets a devtools session (or the headless e2e) read
     // the live trace + ambient state without auth. Public since the beta opened,
     // which is fine — it only ever holds this browser's own in-flight scan state.
@@ -20232,11 +20319,13 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
       clearTimeout(loopTimerRef.current);
       const w = workerRef.current; if(w){ try { w.terminate(); } catch(_e){} }
       const ow = ocrWorkerRef.current; if(ow){ try { ow.terminate(); } catch(_e){} }
+      const aw = artWorkerRef.current; if(aw){ try { aw.terminate(); } catch(_e){} }
+      artWorkerRef.current = null; artReadyRef.current = false;
       workerRef.current = null; ocrWorkerRef.current = null;
       ocrReadyRef.current = false; ocrLoadingRef.current = false;
       // the next worker holds none of the reference features the last one did
       orbSentRef.current.clear();
-      settleAll(pendingRef); settleAll(ocrPendingRef);
+      settleAll(pendingRef); settleAll(ocrPendingRef); settleAll(artPendingRef);
       const s = streamRef.current; if(s) s.getTracks().forEach(t => t.stop());
       // whole-session QA log (fire-and-forget): the full trace + counters +
       // per-read latency stats. Snaps only carry their trailing slice; this row
@@ -20292,8 +20381,18 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
   // Reference art is the catalog's own card image (same-origin /img-proxy, so it
   // rides the service worker's image cache). A card with no art is simply not a
   // candidate: verify can only judge what it can see.
-  const refBitmap = async (id) => {
+  // {img, type}. /scan opened directly can be scanning before the site's catalog is in
+  // (a snap 12 s after landing found its card and then had nothing to compare it with),
+  // so a Lorcast card falls back to its picture by id (proxied: Lorcast sends no
+  // CORS header, so a direct link shows but cannot be read) and its type to the text index.
+  const scanArtOf = (id) => {
     const a = scanArtById.get(id);
+    if(a || !/^crd_[0-9a-f]{32}$/.test(id || "")) return a || null;
+    const t = scanTxtMeta(id) || {}, head = (t.b || "").slice(0, (t.n + " " + (t.v || "")).length + 12);
+    return { img: lorcastToProxy(SCAN_THUMB_SMALL(id).replace("/small/", "/normal/")), type: / location /.test(head) ? "Location" : "" };
+  };
+  const refBitmap = async (id) => {
+    const a = scanArtOf(id);
     if(!a) return null;
     try { const r = await fetch(a.img); if(!r.ok) return null; return await createImageBitmap(await r.blob()); }
     catch(_e){ return null; }
@@ -20301,7 +20400,8 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
   // One verify round trip. The worker keeps each reference's features (LRU), so a
   // reference is sent once; if it has since been evicted the worker names it in
   // `missing` and the call is repeated once with just those.
-  const orbVerify = async (queryBlob, candIds) => {
+  // focus: queryBlob is the whole camera frame, judged at the aim point
+  const orbVerify = async (queryBlob, candIds, focus) => {
     if(!workerRef.current || !queryBlob || !candIds || !candIds.length) return null;
     const S = orbSentRef.current;
     let cands = candIds.slice();
@@ -20322,7 +20422,7 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     for(let attempt = 0; attempt < 2 && cands.length; attempt++){
       let q = null;
       try { q = await createImageBitmap(queryBlob); } catch(_e){ return null; }
-      const d = await post("verify", { query: q, refs: [], cands, wantStrip: true }, [q]);
+      const d = await post("verify", { query: q, refs: [], cands, wantStrip: true, focus: !!focus, cardW: 1200, cardH: 1680 }, [q]);
       if(!d || d.error) return null;
       if(!d.missing || !d.missing.length) return d;
       for(const id of d.missing) S.delete(id);
@@ -20341,6 +20441,73 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     try { wk.postMessage({ type: "rec", id, buffer: strip.buffer, w: strip.w, h: strip.h, boxes }, [strip.buffer]); }
     catch(e){ ocrPendingRef.current.delete(id); resolve(null); }
   });
+  // which of the tied art twins, by the registered collector number: {id, how, texts}
+  const pickTwin = async (res, group) => {
+    if(!res.strip || /Location/.test((scanArtOf(group[0]) || {}).type || "")) return { id: null, texts: null };
+    const rr = await ocrRecStrip(res.strip);
+    const texts = rr && rr.texts ? rr.texts : null;
+    const cn = texts ? scanCnPick(texts, group.map(id => { const t = scanTxtMeta(id) || {}; return { id, cn: t.cn, s: t.s }; })) : null;
+    return { id: cn ? cn.id : null, how: cn ? "cn-" + cn.how : null, texts: texts ? texts.slice(0, 3) : null };
+  };
+  const scanCandOf = (id) => { const m = scannerMetaMap().get(id) || {}; return { id, name: m.name, version: m.version, rarity: m.rarity, colourScore: null }; };
+  // IDENTIFY a snap from its picture (see SCAN_ART). In: the camera frame as a blob,
+  // and the live lock if there is one, which is always among the cards compared, so
+  // a lock left over from the previous card loses to the one really in the photo.
+  // Out: {ok, likely, top, cands, verUnsure, conf, info}. ok: the picture proves it.
+  // likely: right only if the name read agrees (scanArtAgrees). Neither: it settled
+  // nothing. null: it could not be judged at all. card: the photographed card
+  // flattened (a canvas) whenever anything lined up, a better crop than the
+  // detector's; not for Locations, whose reference picture lies on its side.
+  // Shared by runQaJob and __scanBench.
+  const artIdentify = async (frameBlob, lock) => {
+    const w = artWorkerRef.current;
+    if(!w || !artReadyRef.current || !frameBlob) return null;
+    const t0 = Date.now(), byId = scannerMetaMap();
+    let bmp = null;
+    try { bmp = await createImageBitmap(frameBlob); } catch(_e){ return null; }
+    const q = await post("art-query", { bitmap: bmp }, [bmp]);
+    if(!q || q.error) return null;
+    const r = await new Promise((resolve) => {
+      const id = ++msgIdRef.current; artPendingRef.current.set(id, resolve);
+      try { w.postMessage({ type: "search", id, n: q.n, pts: q.pts, ang: q.ang, desc: q.desc, w: q.w, h: q.h, cardW: q.cardW, top: 12 }, [q.pts.buffer, q.ang.buffer, q.desc.buffer]); }
+      catch(_e){ artPendingRef.current.delete(id); resolve(null); }
+    });
+    if(!r || r.error) return null;
+    const hits = r.hits || [], ids = scanArtShort(hits);
+    // the best card's other printings of the same name and version (a reprint newer
+    // than art.bin shares its art), then the lock
+    const lc = (x) => String(x || "").toLowerCase();
+    const best = byId.get(ids[0]);
+    if(best) for(const id of scannerFamilyOf(best.name)) if(ids.indexOf(id) < 0 && lc((byId.get(id) || {}).version) === lc(best.version)) ids.push(id);
+    if(lock && ids.indexOf(lock.id) < 0) ids.push(lock.id);
+    const cands = ids.filter(id => byId.get(id) && scanArtOf(id));
+    const info = { ms: 0, sms: r.ms || 0, n: cands.length, hit: hits.slice(0, 5).map(h => [h.id, h.score]) };
+    const res = await orbVerify(frameBlob, cands, true);
+    const nv = (id) => { const m = byId.get(id) || {}; return lc(m.name) + "|" + lc(m.version); };
+    const v = res && res.scores ? scanArtVerdict(res.scores, res.art, res.ncc, (a, b) => nv(a) === nv(b)) : null;
+    if(v) Object.assign(info, { win: v.win, inl: v.top, pic: v.pic, sec: v.second, tw: v.twins.length });
+    let card = null;
+    if(res && res.card && !/Location/.test((scanArtOf(res.win) || {}).type || "")){
+      card = document.createElement("canvas"); card.width = res.card.w; card.height = res.card.h;
+      card.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(res.card.buffer), res.card.w, res.card.h), 0, 0);
+    }
+    if(!v || !(v.sure || v.likely)){ info.ms = Date.now() - t0; return { ok: false, likely: false, card, info }; }
+    const group = [v.win].concat(v.twins);
+    let pick = group.length === 1 ? v.win : null;
+    if(!pick){ const t = await pickTwin(res, group); pick = t.id; info.cn = t.texts; info.how = t.how; }
+    // the language, for the caller to read once the row is up (one short line)
+    const readLang = async () => {
+      if(!info.cn && card && res.strip){ const rr = await ocrRecStrip(res.strip); info.cn = (rr && rr.texts || []).slice(0, 3); }
+      return info.lang = scanCnLang(info.cn);
+    };
+    // twins, number unread: say so, and show the lock's printing or the plain one
+    const CHASE = new Set(["Enchanted", "Iconic", "Epic", "Promo"]);
+    const top = pick || (lock && group.indexOf(lock.id) >= 0 ? lock.id : group.filter(id => !CHASE.has((byId.get(id) || {}).rarity)).concat(group)[0]);
+    info.ms = Date.now() - t0;
+    const rest = group.concat(hits.map(h => h.id)).filter((id, i, a) => id !== top && a.indexOf(id) === i && byId.get(id));
+    return { ok: v.sure, likely: !v.sure, top: scanCandOf(top), cands: [top].concat(rest).slice(0, 6).map(scanCandOf), verUnsure: !pick,
+      conf: lock && lock.id === top ? "lock" : "high", card, readLang, info };
+  };
   // VERIFY an identified snap: which PRINTING is in the photo? Shared by the snap
   // tail and __scanBench so the bench measures exactly what ships. In: the rect
   // as a JPEG blob plus the identity so far. Out: the identity after verification
@@ -20360,7 +20527,7 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     if(!rectBlob || !topM) return out;
     const lc = (s) => String(s || "").toLowerCase();
     const ids = [], seen = new Set();
-    const add = (id) => { if(id && !seen.has(id) && byId.get(id) && scanArtById.has(id)){ seen.add(id); ids.push(id); } };
+    const add = (id) => { if(id && !seen.has(id) && byId.get(id) && scanArtOf(id)){ seen.add(id); ids.push(id); } };
     add(top.id);
     for(const id of ((idr && idr.top3) || [])) add(id);
     for(const n of ((idr && idr.names) || [])) if(lc(n.name) === lc(topM.name)) add(n.id);
@@ -20375,16 +20542,11 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     if(!v || !v.confident) return out;
     const group = [v.win].concat(v.twins);
     let pick = group.length === 1 ? v.win : null, how = pick ? "orb" : null;
-    if(!pick && res.strip && !/Location/.test((scanArtById.get(v.win) || {}).type || "")){
-      const rr = await ocrRecStrip(res.strip);
-      const cn = rr && rr.texts ? scanCnPick(rr.texts, group.map(id => { const t = scanTxtMeta(id) || {}; return { id, cn: t.cn, s: t.s }; })) : null;
-      if(cn){ pick = cn.id; how = "cn-" + cn.how; }
-      out.info.cn = rr && rr.texts ? rr.texts.slice(0, 3) : null;
-    }
+    if(!pick){ const t = await pickTwin(res, group); pick = t.id; how = t.how || null; out.info.cn = t.texts; }
     out.info.pick = pick; out.info.how = how;
     const decisive = conf === "lock" || conf === "high";
     const sameChar = (id) => lc((byId.get(id) || {}).name) === lc(topM.name);
-    const candOf = (id) => { const m = byId.get(id) || {}; return { id, name: m.name, version: m.version, rarity: m.rarity, colourScore: null }; };
+    const candOf = scanCandOf;
     const promote = (id) => [candOf(id)].concat((cands || []).filter(c => c && c.id !== id)).slice(0, 6);
     const beside = (id) => [(cands && cands[0]) || candOf(top.id), candOf(id)].concat((cands || []).slice(1).filter(c => c && c.id !== id)).slice(0, 6);
     const nv = (id) => { const m = byId.get(id) || {}; return lc(m.name) + "|" + lc(m.version); };
@@ -21231,14 +21393,29 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
   // opts: {rect: true} = `canvas` is ALREADY a rectified card (a stored field
   // crop), so detect+rectify is skipped; {band: true} forces the old inline
   // subtitle band; {verify: false} skips ORB verify ({band:true, verify:false}
-  // is the pre-2026-09-26 snap path, for A/B runs over the same crops). The stages after the name read are the snap tail's own —
+  // is the pre-2026-09-26 snap path, for A/B runs over the same crops); {art: false}
+  // skips the picture search, i.e. v21; {lock: card} is a live lock. The stages after the name read are the snap tail's own —
   // qaCandsFrom, verifyIdentity, then the look only when verify was not
   // confident — so the bench measures what ships, not a copy of it.
   window.__scanBench = async (canvas, opts) => {
     const o0 = opts || {};
     const out = { detected: false, detConf: 0 };
+    let likely = null, artCard = null;
+    if(!o0.rect && o0.art !== false){
+      const t = Date.now(), a = await artIdentify(await canvasToBlob(canvas, 1920), o0.lock || null);
+      out.art = a && a.info;
+      likely = a && a.likely ? a : null;
+      artCard = a && a.card;
+      const byLock = !!o0.lock && scanArtAgrees(likely, { nameConf: "high", names: [o0.lock] });
+      if(a && (a.ok || byLock)){
+        out.lang = await a.readLang();
+        out.final = { top: a.top.id, conf: a.conf, ver: a.verUnsure, check: !a.verUnsure, by: byLock ? "art+lock" : "art" };
+        out.ms = Date.now() - t;
+        return out;
+      }
+    }
     let rect = null;
-    if(o0.rect){ rect = canvas; out.detected = true; }
+    if(o0.rect || artCard){ rect = artCard || canvas; out.detected = true; }
     else try {
       const bmp = await createImageBitmap(canvas);
       const bw2 = bmp.width, bh2 = bmp.height;
@@ -21274,6 +21451,11 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
       out.nameMs = o.nameMs || 0;
       idr = window.CardScanner.identify({ lines, cnNum: null, cnSet: null, colourRanked: colIds }) || {};
     } catch(_e){}
+    if(scanArtAgrees(likely, idr)){
+      out.final = { top: likely.top.id, conf: likely.conf, ver: likely.verUnsure, check: !likely.verUnsure, by: "art+name" };
+      out.ms = Date.now() - t0;
+      return out;
+    }
     const nameRead = lines.some(l => /[A-Za-z]{4,}/.test(l));
     let cands = qaCandsFrom(idr, colIds, colour, nameRead);
     let top = cands[0] || null;
@@ -21795,6 +21977,8 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     // 1. rectify the frozen frame (detect worker; fast)
     let rect = null, detected = false, detConf = 0, detLandscape = false;
     const tRect = Date.now();
+    // the picture search runs alongside; it reads the same full-size frame
+    const artP = job.capBlobP.then(b => artIdentify(b, lock)).catch(() => null);
     try {
       const bmp = await blobToBitmap(await job.capBlobP);
       // consumed — drop the reference so the deferred-look closure (which captures
@@ -21834,6 +22018,21 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     if(!rect){ updateQaRow(rid, { status: "done", conf: lock ? "lock" : "low" }); return; }
     const rectThumb = thumbOf(rect);
     if(rectThumb) updateQaRow(rid, { thumb: rectThumb });   // card-only thumb replaces the raw-frame one
+    // the picture's answer, on the row as soon as it is in; the name read below then
+    // only has to notice a non-English card
+    const art = await artP;
+    let artOk = !!(art && art.ok);
+    if(art){
+      traceRef.current.n.snapArt = (traceRef.current.n.snapArt || 0) + 1;
+      trc("snap-art", Object.assign({ ok: artOk ? 1 : 0, was: lock ? lock.id : null }, art.info));
+    }
+    if(art && art.card){
+      dropCanvas(rect); rect = art.card; detected = true;
+      const th = thumbOf(rect);
+      if(th) updateQaRow(rid, { thumb: th });
+    }
+    if(artOk) updateQaRow(rid, { status: "done", ...qaRowFields(art.top, art.cands), conf: art.conf, ver: art.verUnsure,
+      alts: art.verUnsure ? art.cands.slice(1, 3).map(qaLabelOf).filter(Boolean).join(", ") : "" });
     // 2. colour match (fast; kept for the debug payload + the no-OCR fallback)
     let colour = [];
     const tCol = Date.now();
@@ -21854,7 +22053,10 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
       // stale-lock verify (see snapForQA): re-read the frozen frame; a DECISIVE
       // read of a different character means the card swapped under the lock —
       // correct the row. Anything less keeps the lock (consensus beats one read).
-      if(job.lockVerify && ocrReadyRef.current && window.CardScanner.identify){
+      // ⚠ Only when the picture could not be judged, or leans to another character.
+      // The detector's crop often reads the card NEXT to the one aimed at: v21
+      // re-read 57 locks, changed 3, and all 3 had been right.
+      if((!art || (art.likely && art.top.name !== lock.name)) && job.lockVerify && ocrReadyRef.current && window.CardScanner.identify){
         job.holdsOcr = true; qaOcrHoldRef.current++;
         try {
           // character-level check only — no band (speed matters, versions don't)
@@ -21870,7 +22072,9 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
         } catch(_e){}
         finally { if(job.holdsOcr){ job.holdsOcr = false; qaOcrHoldRef.current = Math.max(0, qaOcrHoldRef.current - 1); } }
       }
-    } else if(ocrReadyRef.current && window.CardScanner.identify){
+    } else if(artOk && await art.readLang() === "EN"){
+      // proven by its picture and printed in English: there is no name left to read
+    } else if(ocrReadyRef.current && window.CardScanner.identify && !(artOk && art.info.lang)){
       // the hold is held ONLY for the read itself — acquiring it at tap-time
       // starved the ambient identifier for the whole queue wait (7/17 field
       // batch: 0/27 snaps ever saw a text lock; no locks → no instant rows).
@@ -21887,15 +22091,17 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
       } catch(_e){}
       finally { if(job.holdsOcr){ job.holdsOcr = false; qaOcrHoldRef.current = Math.max(0, qaOcrHoldRef.current - 1); } }
     }
+    if(!artOk && scanArtAgrees(art, idr.source === "live-lock" ? { nameConf: "high", names: [lock] } : idr)){ artOk = true; trc("art-agree", { top: art.top.id }); }
     if(!idr.source) idr = (window.CardScanner.identify ? window.CardScanner.identify({ lines: ocrLines, cnNum, cnSet, colourRanked: colIds }) : {}) || {};
     // 4. resolve candidates + finalize the row NOW (the cn refinement never holds it)
     const byId = scannerMetaMap();
     const candsOf = (theIdr) => qaCandsFrom(theIdr, colIds, colour, (ocrLines || []).some(l => /[A-Za-z]{4,}/.test(l)));
     let cands = candsOf(idr);
+    if(artOk){ idr = { ...idr, conf: "high", source: "art", verBy: "art", printUnsure: false, top3: [art.top.id] }; cands = art.cands; }
     if(lock && idr.source === "live-lock" && (!cands.length || cands[0].id !== lock.id))
       cands = [{ id: lock.id, name: lock.name, version: lock.version, rarity: lock.rarity, colourScore: null }].concat(cands).slice(0, 6);
     let top = cands[0] || null;
-    const rowConf = (lock && idr.source === "live-lock") ? "lock" : (idr.conf || "low");
+    const rowConf = artOk ? art.conf : (lock && idr.source === "live-lock") ? "lock" : (idr.conf || "low");
     let curConf = rowConf;   // what the row shows NOW — verify can raise it after row-land
     // version honesty: conf keys on the CHARACTER. When the character's versions
     // tied on the name score AND the body-text tiebreak (scanner.js) abstained,
@@ -21904,7 +22110,7 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     // single version (Develop Your Brain base + enchanted) are not ambiguity
     // (7/18 batch: false ≈ chips on single-version cards).
     const tied0 = qaVerTied;   // shared tie-check (see definition above identifyGated)
-    let verUnsure = (lock && idr.source === "live-lock")
+    let verUnsure = artOk ? art.verUnsure : (lock && idr.source === "live-lock")
       ? (job.lockVerBy !== "body" && tied0(job.lockNames))
       : (idr.verBy !== "body" && tied0(idr.names));
     // identify() flags an unresolvable same-(name,version) reprint pick (base vs
@@ -21926,7 +22132,8 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
     // on one line is a reliable print-language signal (a single hallucinated
     // glyph on stylized EN art stays under the floor). Out of scope per the
     // 2026-07-23 product call; a text-locked row is never rejected.
-    const foreign = !lock && (ocrLines || []).some(l => ((l.match(CJK_RE) || []).length) >= 2);
+    // (kana on a foil often does not read at all; the number line's "JA" does)
+    const foreign = !lock && !!(art && art.info.lang && art.info.lang !== "EN") || !lock && (ocrLines || []).some(l => ((l.match(CJK_RE) || []).length) >= 2);
     const unread = foreign || (!lock && !hasName && (idr.source === "fusion" || idr.source === "cn"));
     tmr.rowMs = Date.now() - job.tSnap;
     if(unread){
@@ -21975,7 +22182,7 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
             verBy: idr.verBy || (lock ? job.lockVerBy : null) || null,
             verMargin: idr.verMargin ?? null, verUnsure,
             detected, detConf: Math.round(detConf * 100) / 100, landscape: detLandscape,
-            topGuess: top, candidates: cands,
+            topGuess: top, candidates: cands, art: art ? art.info : null,
             names: (idr.names || []).slice(0, 6).map(n => ({ id: n.id, name: n.name, version: n.version, score: Math.round((n.score || 0) * 1000) / 1000 })),
             cn: { num: cnNum ?? null, set: cnSet ?? null },
             ocrLines: (ocrLines || []).slice(0, 10),
@@ -22009,9 +22216,9 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
         // art-twin tie is still open: its name re-read can only flip ORB's version
         // back to a text guess, and its detector-based number read lands ~10% of
         // the time against the registered read's ~51%.
-        let orbDecided = false;
+        let orbDecided = artOk;
         const doVerify = async () => {
-          if(unread || !rectBlob || !top) return;
+          if(artOk || unread || !rectBlob || !top) return;
           const r = await verifyIdentity({ rectBlob, top, cands, idr, verUnsure, conf: curConf, lines: ocrLines });
           if(r.info){
             traceRef.current.n.snapVerifies = (traceRef.current.n.snapVerifies || 0) + 1;
