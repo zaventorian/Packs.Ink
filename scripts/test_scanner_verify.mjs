@@ -29,11 +29,11 @@ const end = HTML.indexOf("// ── Card VERSIONS in a scan review row");
 if (start < 0 || end < 0 || end < start) { console.error("could not find the ORB verification block in Index.html"); process.exit(1); }
 const block = HTML.slice(start, end);
 const api = new Function("window", "scannerMetaMap", block +
-  "\nreturn { SCAN_ORB, scanOrbVerdict, scanCnLead, scanCnSet, scanLev, scanCnPick, scannerFamilyOf, scanFamilyByText };")(
+  "\nreturn { SCAN_ORB, scanOrbVerdict, scanCnLead, scanCnSet, scanCnLang, scanLev, scanCnPick, scannerFamilyOf, scanFamilyByText };")(
   { CardScanner: { state: { cards: [{ id: "a" }] }, metaVersion: 0 } },
   () => new Map([["a", { id: "a", name: "Mickey Mouse" }], ["b", { id: "b", name: "mickey mouse" }], ["c", { id: "c", name: "Minnie Mouse" }]]),
 );
-const { SCAN_ORB, scanOrbVerdict, scanCnLead, scanCnSet, scanLev, scanCnPick, scannerFamilyOf, scanFamilyByText } = api;
+const { SCAN_ORB, scanOrbVerdict, scanCnLead, scanCnSet, scanCnLang, scanLev, scanCnPick, scannerFamilyOf, scanFamilyByText } = api;
 
 // ---- the verdict ------------------------------------------------------------
 check(SCAN_ORB.MIN_INLIERS === 20 && SCAN_ORB.MARGIN === 1.6 && SCAN_ORB.TWIN_NCC === 0.97,
@@ -86,6 +86,12 @@ check(scanLev("191", "19") === 1 && scanLev("", "7") === 1 && scanLev("172", "71
     "field crop 527: a slash read as 1 (571207) is one edit from 57, and 213 is far");
   check(scanCnPick(["82/204-EN.7"], [{ id: "base", cn: "82", s: "12" }]) === null,
     "an exact number whose set clearly disagrees is some other printing: no call");
+  check(scanCnPick(["O204.-E", "D204-EN-E", "D204-EN-E"], [{ id: "base", cn: "13", s: "11" }, { id: "epic", cn: "206", s: "11" }]) === null,
+    "a set total whose own number was cut off is not a near miss for card 206");
+  check(scanCnLang(["218/207-JA·13", "218/207-JA·13", "2187207-JA.13"]) === "JA" && scanCnLang(["218/207-3A-13", "218/207--13", "218/207-1A-13"]) === "JA", "the number line gives a Japanese print away (scan 2296, whose foil kana never read)");
+  check(scanCnLang(["201/204EN9AEKACO", "201/204·EN9"]) === "EN" && scanCnLang(["82/204-ENmbos"]) === "EN", "…and an English one");
+  check(scanCnLang(["19/204-DE-12", "19/204"]) === null && scanCnLang(["19/204-DE-12", "19/204-EN-12"]) === "EN" && scanCnLang([]) === null, "…but one odd read against the rest, or none, turns nothing away");
+  check((scanCnPick(["204/204-EN-11"], [{ id: "a", cn: "204", s: "11" }, { id: "b", cn: "13", s: "11" }]) || {}).id === "a", "…and card 204 of 204 still reads");
   check((scanCnPick(["82/204-EN.708", "82/204-EN.7"], twins) || {}).id === "base",
     "…but a garbled set on one offset (EN.708) only abstains there; the clean one decides");
   check(scanCnPick(["82/204-EN.7"], [{ id: "base", cn: "81", s: "12" }]) === null,
@@ -123,7 +129,7 @@ check(/orbDecided = r\.settled \|\| !!\(r\.info && r\.info\.ok\)/.test(HTML) && 
 check(/doBand: false \}\);\n\s+ocrLines = o\.lines/.test(HTML), "the snap path's primary read skips the subtitle band");
 check(/"max", NAME_DET_SIDE/.test(OCRW) && /var NAME_DET_SIDE = 544;/.test(OCRW), "the name read dets at max-side 544");
 check(/else if \(d\.type === "rec"\) \{ handleRec\(d\); \}/.test(OCRW), "the OCR worker answers rec-only requests");
-check(/msg\.type === "verify"/.test(WORKER) && /cv\.RANSAC, 6\.0/.test(WORKER) && /0\.8 \* b\.distance/.test(WORKER),
+check(/msg\.type === "verify"/.test(WORKER) && /cv\.RANSAC, 6\.0/.test(WORKER) && /m\[3 \* i \+ 1\] < 0\.8 \* m\[3 \* i \+ 2\]/.test(WORKER),
   "the worker's measurement is the audit's: knn ratio 0.8, RANSAC 6.0");
 check(/const ORB_FEATURES = 1000;/.test(WORKER), "1000 ORB features (measured: ~same precision as 1500 at ~60% of the time)");
 check(/post\("verify-ref", \{ ref: \{ id, bitmap: b \} \}, \[b\]\)/.test(HTML) && /post\("verify", \{ query: q, refs: \[\], cands/.test(HTML)

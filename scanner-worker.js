@@ -11,8 +11,11 @@
  *                                           → {type:'rectify', id, width, height, buffer?} (buffer transferred)
  *   {type:'verify-ref', id, ref:{id,bitmap}}  → {type:'verify-ref', id, ok}  (caches one reference)
  *   {type:'verify',  id, query, refs:[{id,bitmap}], cands:[ids], wantStrip}
- *                                           → {type:'verify', id, scores, ncc, win, strip?}
+ *                                           → {type:'verify', id, scores, art, ncc, win, strip?, card?}
  *                                             or {type:'verify', id, missing:[ids]}
+ *        with focus:true the query is the WHOLE camera frame: see focusCrop
+ *   {type:'art-query', id, bitmap}  → {type:'art-query', id, n, pts, ang, desc, w, h, cardW}
+ *                                     (the frame's features for scanner-art-worker.js)
  * Emits {type:'ready'} once OpenCV's runtime is initialised, or {type:'failed'}.
  *
  * Uses the single-threaded @techstark/opencv-js build (the threaded build is
@@ -295,7 +298,101 @@ const THUMB_W = 96, THUMB_H = 134;
 const CANON_W = 976, CANON_H = 1362;
 const STRIP_X0 = 0.015, STRIP_X1 = 0.34, STRIP_Y0 = 0.930, STRIP_Y1 = 1.0;
 const refCache = new Map();
-let orbDet = null, bfm = null;
+const orbDets = new Map();
+// Nearest and second-nearest reference descriptor for every query descriptor: OpenCV's
+// knnMatch(k = 2) as 258 bytes of WebAssembly SIMD, because that call was most of a
+// check's time. Source: scripts/scanner/art_kernel.mjs.
+const KNN_KERNEL = "AGFzbQEAAAABCQFgBX9/f39/AAIIAQFlAW0CAAEDAgEABwUBAW0AAArXAQHUAQIGfwN7IAFFIANFcgRADwsgAiADQQV0aiEGA0AgAP0AAAAhCyAA/QAAECEMIAIhBUGBAiIHIQhBACEJA0AgBf0AAAAgC/1R/WIgBf0AABAgDP1R/WL9bv19Ig39HQAgDf0dAXxCgYCEgJCAwAB+QjCIpyIKIAdJBEAgByEIIAohByAFIQkFIAogCEkEQCAKIQgLCyAFQSBqIgUgBkkNAAsgBCAJIAJrQQV2NgIAIAQgBzYCBCAEIAg2AgggBEEMaiEEIABBIGohACABQQFrIgENAAsL";
+let knnMem = null, knnRun = null;
+function knn2(q, r) {
+  if (!knnRun) {
+    knnMem = new WebAssembly.Memory({ initial: 4 });
+    knnRun = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(KNN_KERNEL), (c) => c.charCodeAt(0))), { e: { m: knnMem } }).exports.m;
+  }
+  const at = q.n * 32, out = at + r.n * 32, short = out + q.n * 12 - knnMem.buffer.byteLength;
+  if (short > 0) knnMem.grow(Math.ceil(short / 65536));
+  const u8 = new Uint8Array(knnMem.buffer);
+  u8.set(q.desc.data.subarray(0, at), 0);
+  u8.set(r.desc.data.subarray(0, r.n * 32), at);
+  knnRun(0, q.n, at, r.n, out);
+  return new Int32Array(knnMem.buffer, out, q.n * 3);   // index, distance, second distance
+}
+
+// ---- the AIM CROP (2026-12-26) -------------------------------------------------
+// The user points the centre of the frame at one card. The old query was the
+// detector's crop, or 92% of the frame, and on a binder page most of its features
+// belong to the cards around the one being scanned. This crop is the middle 72% of
+// the width, evened out for light (CLAHE: glare on an enchanted left it without a
+// single usable match), at a scale where a card filling half the frame is FOCUS_*
+// px wide. A win then has to be card-shaped and hold the aim point (outlineHoldsAim),
+// so a neighbour can match perfectly and still not be the answer.
+const FOCUS_FRAC = 0.72;
+const FOCUS_ART_W = 250;         // for the catalog search: the size its index was built at
+const FOCUS_VERIFY_W = 315;      // for RANSAC against 700px art
+const ART_QUERY_FEATURES = 700;
+const FOCUS_FEATURES = 1500;
+
+function focusCrop(bitmap, cardW, keepRgba) {
+  const W = bitmap.width, H = bitmap.height;
+  const w = Math.round(W * FOCUS_FRAC), h = Math.round(Math.min(H * 0.95, w * 7 / 5));
+  const oc = new OffscreenCanvas(w, h);
+  const ctx = oc.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bitmap, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h, 0, 0, w, h);
+  const rgba = cv.matFromImageData(ctx.getImageData(0, 0, w, h));
+  oc.width = 1; oc.height = 1;
+  const full = new cv.Mat(), gray = new cv.Mat();
+  const sc = Math.min(1, cardW / (W * 0.5));
+  try {
+    cv.cvtColor(rgba, full, cv.COLOR_RGBA2GRAY);
+    cv.resize(full, gray, new cv.Size(Math.round(w * sc), Math.round(h * sc)), 0, 0, cv.INTER_AREA);
+    const cl = new cv.CLAHE(2.5, new cv.Size(8, 8));
+    cl.apply(gray, gray); cl.delete();
+  } finally { full.delete(); if (!keepRgba) rgba.delete(); }
+  return { gray, rgba: keepRgba ? rgba : null, w: gray.cols, h: gray.rows, scale: gray.cols / w, cardW: W * 0.5 * (gray.cols / w) };
+}
+
+// The reference card's outline, put back into the query through the homography:
+// it must be an unmirrored, roughly card-shaped quad that contains the aim point.
+function outlineHoldsAim(H, ref, w, h) {
+  const [a, b, c, d, e, f, g, i, j] = H;
+  const A = e * j - f * i, B = c * i - b * j, C = b * f - c * e;
+  const D = f * g - d * j, E = a * j - c * g, F = c * d - a * f;
+  const G = d * i - e * g, I = b * g - a * i, J = a * e - b * d;
+  const det = a * A + b * D + c * G;
+  if (!isFinite(det) || det === 0) return false;
+  const q = [], zs = [];
+  for (const [x, y] of [[0, 0], [ref.w, 0], [ref.w, ref.h], [0, ref.h]]) {
+    const z = (G * x + I * y + J) / det;
+    zs.push(z);
+    q.push({ x: (A * x + B * y + C) / det / z, y: (D * x + E * y + F) / det / z });
+  }
+  if (!zs.every((z) => z * zs[0] > 0)) return false;
+  const L = q.map((p, k) => dist(p, q[(k + 1) % 4]));
+  if (!(Math.min(...L) >= 60)) return false;
+  const qw = (L[0] + L[2]) / 2, qh = (L[1] + L[3]) / 2, r = (qw / qh) / (ref.w / ref.h);
+  if (Math.max(L[0], L[2]) > 1.6 * Math.min(L[0], L[2]) || Math.max(L[1], L[3]) > 1.6 * Math.min(L[1], L[3])) return false;
+  if (r < 0.62 || r > 1.6 || qh > 1.9 * h) return false;
+  for (let k = 0; k < 4; k++) {
+    const p = q[k], n = q[(k + 1) % 4], m = q[(k + 2) % 4];
+    const ex = n.x - p.x, ey = n.y - p.y;
+    if (ex * (m.y - n.y) - ey * (m.x - n.x) <= 0) return false;                         // convex, not mirrored
+    if (ex * (h / 2 - p.y) - ey * (w / 2 - p.x) < -0.04 * qh * L[k]) return false;      // the aim point is inside
+  }
+  return true;
+}
+
+function handleArtQuery(msg) {
+  let q = null, f = null;
+  try {
+    q = focusCrop(msg.bitmap, FOCUS_ART_W, false);
+    f = featsOf(q.gray, ART_QUERY_FEATURES);
+    const desc = new Uint8Array(f.n * 32);
+    if (f.n) desc.set(f.desc.data.subarray(0, f.n * 32));
+    postMessage({ type: "art-query", id: msg.id, n: f.n, pts: f.pts, ang: f.ang, desc, w: q.w, h: q.h, cardW: q.cardW },
+      [f.pts.buffer, f.ang.buffer, desc.buffer]);
+  } catch (e) { postMessage({ type: "art-query", id: msg.id, n: 0, error: String((e && e.message) || e) }); }
+  finally { if (q) q.gray.delete(); if (f) f.desc.delete(); if (msg.bitmap.close) msg.bitmap.close(); }
+}
 
 function grayFromBitmap(bitmap, maxSide, keepRgba) {
   const sc = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -314,15 +411,17 @@ function grayFromBitmap(bitmap, maxSide, keepRgba) {
   return { gray, rgba, w, h, scale: sc };
 }
 
-function featsOf(gray) {
-  if (!orbDet) orbDet = new cv.ORB(ORB_FEATURES);
+function featsOf(gray, nFeatures) {
+  const N = nFeatures || ORB_FEATURES;
+  let orbDet = orbDets.get(N);
+  if (!orbDet) { orbDet = new cv.ORB(N); orbDets.set(N, orbDet); }
   const kp = new cv.KeyPointVector(), desc = new cv.Mat(), none = new cv.Mat();
   try { orbDet.detectAndCompute(gray, none, kp, desc); }
   finally { none.delete(); }
-  const n = kp.size(), pts = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) { const p = kp.get(i).pt; pts[2 * i] = p.x; pts[2 * i + 1] = p.y; }
+  const n = kp.size(), pts = new Float32Array(n * 2), ang = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const k = kp.get(i); pts[2 * i] = k.pt.x; pts[2 * i + 1] = k.pt.y; ang[i] = k.angle; }
   kp.delete();
-  return { pts, desc, n };
+  return { pts, ang, desc, n };
 }
 
 function thumbOfGray(gray) {
@@ -352,7 +451,7 @@ function putRef(id, bitmap) {
     const f = featsOf(g.gray);
     const old = refCache.get(id);
     if (old) { old.desc.delete(); refCache.delete(id); }
-    refCache.set(id, { pts: f.pts, desc: f.desc, n: f.n, w: g.w, h: g.h, thumb: thumbOfGray(g.gray) });
+    refCache.set(id, { pts: f.pts, ang: f.ang, desc: f.desc, n: f.n, w: g.w, h: g.h, thumb: thumbOfGray(g.gray) });
   } finally { g.gray.delete(); }
   while (refCache.size > REF_CACHE_MAX) {
     const k = refCache.keys().next().value, v = refCache.get(k);
@@ -360,45 +459,60 @@ function putRef(id, bitmap) {
   }
 }
 
+// Is this spot of a card its PICTURE, and not the frame, name bar or text box? Every
+// card of an ink shares those, and they line up perfectly on the wrong card: with the
+// true card taken away, 55 inliers on some other card was common, and all but a few
+// of them sat outside the picture.
+const inPicture = (x, y) => x > 0.08 && x < 0.92 && y > 0.1 && y < 0.53;
+
 // inliers of the query against one reference; H (query-gray -> ref px) when asked
 function matchInliers(q, r, wantH) {
-  if (q.n < 8 || r.n < 8) return { n: 0, H: null };
-  if (!bfm) bfm = new cv.BFMatcher(cv.NORM_HAMMING, false);
-  const mm = new cv.DMatchVectorVector(), src = [], dst = [];
-  try {
-    bfm.knnMatch(q.desc, r.desc, mm, 2);
-    for (let i = 0; i < mm.size(); i++) {
-      const p = mm.get(i);
-      if (p.size() === 2) {
-        const a = p.get(0), b = p.get(1);
-        if (a.distance < 0.8 * b.distance) {
-          src.push(q.pts[2 * a.queryIdx], q.pts[2 * a.queryIdx + 1]);
-          dst.push(r.pts[2 * a.trainIdx], r.pts[2 * a.trainIdx + 1]);
-        }
-      }
-      p.delete();
-    }
-  } finally { mm.delete(); }
-  if (src.length / 2 < 8) return { n: 0, H: null };
+  if (q.n < 8 || r.n < 8) return { n: 0, art: 0, H: null };
+  // Every true match turns by the same angle, the card's. Keep the fullest 45 degrees
+  // of the turn histogram: chance matches spread over all 24 bins, and RANSAC spent
+  // ~130 ms per WRONG card looking for a homography among them.
+  const m = knn2(q, r), good = [], turn = new Uint16Array(24);
+  for (let i = 0; i < q.n; i++) {
+    if (!(m[3 * i + 1] < 0.8 * m[3 * i + 2])) continue;
+    const t = Math.floor((((q.ang[i] - r.ang[m[3 * i]]) % 360) + 360) % 360 / 15) % 24;
+    good.push(i, t); turn[t]++;
+  }
+  let peak = 0;
+  const three = (t) => turn[(t + 23) % 24] + turn[t] + turn[(t + 1) % 24];
+  for (let t = 1; t < 24; t++) if (three(t) > three(peak)) peak = t;
+  const src = [], dst = [];
+  for (let k = 0; k < good.length; k += 2) {
+    const d = (good[k + 1] - peak + 24) % 24;
+    if (d > 1 && d < 23) continue;
+    const i = good[k], j = m[3 * i];
+    src.push(q.pts[2 * i], q.pts[2 * i + 1]);
+    dst.push(r.pts[2 * j], r.pts[2 * j + 1]);
+  }
+  if (src.length / 2 < 8) return { n: 0, art: 0, H: null };
   const s = cv.matFromArray(src.length / 2, 1, cv.CV_32FC2, src);
   const t = cv.matFromArray(dst.length / 2, 1, cv.CV_32FC2, dst);
   const mask = new cv.Mat();
-  let n = 0, H = null, Hm = null;
+  let n = 0, art = 0, H = null, Hm = null;
   try {
     Hm = cv.findHomography(s, t, cv.RANSAC, 6.0, mask);
-    for (let i = 0; i < mask.rows; i++) n += mask.data[i] ? 1 : 0;
+    for (let i = 0; i < mask.rows; i++) if (mask.data[i]) { n++; if (inPicture(dst[2 * i] / r.w, dst[2 * i + 1] / r.h)) art++; }
     if (wantH && Hm && Hm.rows === 3 && Hm.cols === 3) H = Array.from(Hm.data64F);
-  } catch (e) { n = 0; H = null; }
+  } catch (e) { n = 0; art = 0; H = null; }
   finally { s.delete(); t.delete(); mask.delete(); if (Hm) Hm.delete(); }
-  return { n, H };
+  return { n, art, H };
 }
 
 // warp the full-resolution query onto the winner's canonical frame, keeping only
 // the collector-number strip. M = T(strip origin) . S(ref -> canonical) . H . Q
 function registeredStrip(qRgba, qScale, H, ref) {
-  const sx = CANON_W / ref.w, sy = CANON_H / ref.h;
-  const x0 = STRIP_X0 * CANON_W, y0 = STRIP_Y0 * CANON_H;
-  const sw = Math.round((STRIP_X1 - STRIP_X0) * CANON_W), sh = Math.round((STRIP_Y1 - STRIP_Y0) * CANON_H);
+  const s = registered(qRgba, qScale, H, ref, CANON_W, CANON_H, STRIP_X0 * CANON_W, STRIP_Y0 * CANON_H,
+    Math.round((STRIP_X1 - STRIP_X0) * CANON_W), Math.round((STRIP_Y1 - STRIP_Y0) * CANON_H));
+  s.lineY0 = Math.round((0.952 - STRIP_Y0) * CANON_H); s.lineY1 = Math.round((0.992 - STRIP_Y0) * CANON_H);
+  return s;
+}
+// the sw x sh piece at (x0, y0) of the photographed card, flattened to canonW x canonH
+function registered(qRgba, qScale, H, ref, canonW, canonH, x0, y0, sw, sh) {
+  const sx = canonW / ref.w, sy = canonH / ref.h;
   const A = [sx, 0, -x0, 0, sy, -y0, 0, 0, 1];          // T . S
   const Q = [qScale, 0, 0, 0, qScale, 0, 0, 0, 1];      // full-res query -> query-gray
   const mul = (P, R) => {
@@ -410,7 +524,7 @@ function registeredStrip(qRgba, qScale, H, ref) {
   const M = cv.matFromArray(3, 3, cv.CV_64FC1, Mv), out = new cv.Mat();
   try {
     cv.warpPerspective(qRgba, out, M, new cv.Size(sw, sh), cv.INTER_CUBIC, cv.BORDER_REPLICATE, new cv.Scalar());
-    return { w: sw, h: sh, buffer: new Uint8ClampedArray(out.data).buffer, lineY0: Math.round((0.952 - STRIP_Y0) * CANON_H), lineY1: Math.round((0.992 - STRIP_Y0) * CANON_H) };
+    return { w: sw, h: sh, buffer: new Uint8ClampedArray(out.data).buffer };
   } finally { M.delete(); out.delete(); }
 }
 
@@ -426,32 +540,37 @@ function handleVerify(msg) {
   }
   let q = null, qf = null, full = null;
   try {
-    q = grayFromBitmap(msg.query, VERIFY_QUERY_SIDE, false);
-    qf = featsOf(q.gray);
-    const scores = {}, Hs = {};
+    q = msg.focus ? focusCrop(msg.query, FOCUS_VERIFY_W, !!msg.wantStrip) : grayFromBitmap(msg.query, VERIFY_QUERY_SIDE, false);
+    qf = featsOf(q.gray, msg.focus ? FOCUS_FEATURES : ORB_FEATURES);
+    const scores = {}, art = {}, Hs = {};
     for (const cid of cands) {
       const r = refCache.get(cid);
       refCache.delete(cid); refCache.set(cid, r);   // LRU touch
       const m = matchInliers(qf, r, true);
-      scores[cid] = m.n; if (m.H) Hs[cid] = m.H;
+      if (msg.focus && !(m.H && outlineHoldsAim(m.H, r, q.w, q.h))) { m.n = 0; m.art = 0; m.H = null; }
+      scores[cid] = m.n; art[cid] = m.art; if (m.H) Hs[cid] = m.H;
     }
     let win = null;
     for (const cid of cands) if (win === null || scores[cid] > scores[win]) win = cid;
     const ncc = {};
     if (win !== null) { const wt = refCache.get(win).thumb; for (const cid of cands) if (cid !== win) ncc[cid] = Math.round(nccOf(wt, refCache.get(cid).thumb) * 1000) / 1000; }
-    let strip = null;
+    let strip = null, card = null;
+    // the whole card, flattened, for the name read: the detector's own crop is often the
+    // card NEXT to the one aimed at (binder pages)
+    if (msg.focus && win !== null && Hs[win] && scores[win] >= (msg.minStripInliers || 20))
+      card = registered(q.rgba, q.scale, Hs[win], refCache.get(win), msg.cardW, msg.cardH, 0, 0, msg.cardW, msg.cardH);
     if (msg.wantStrip && win !== null && Hs[win] && scores[win] >= (msg.minStripInliers || 20)) {
       // the strip needs the full-resolution query: the 900px one leaves the digits ~9px tall
-      full = grayFromBitmap(msg.query, 4096, true);
-      strip = registeredStrip(full.rgba, q.scale / full.scale, Hs[win], refCache.get(win));
+      if (!msg.focus) full = grayFromBitmap(msg.query, 4096, true);
+      strip = registeredStrip(msg.focus ? q.rgba : full.rgba, msg.focus ? q.scale : q.scale / full.scale, Hs[win], refCache.get(win));
     }
-    const reply = { type: "verify", id: msg.id, scores, ncc, win, nq: qf.n, ms: Date.now() - t0, strip };
-    postMessage(reply, strip ? [strip.buffer] : []);
+    const reply = { type: "verify", id: msg.id, scores, art, ncc, win, nq: qf.n, ms: Date.now() - t0, strip, card };
+    postMessage(reply, [strip, card].filter(Boolean).map((x) => x.buffer));
   } catch (e) {
     postMessage({ type: "verify", id: msg.id, error: String((e && e.message) || e), ms: Date.now() - t0 });
   } finally {
     if (qf) qf.desc.delete();
-    if (q) q.gray.delete();
+    if (q) { q.gray.delete(); if (q.rgba) q.rgba.delete(); }
     if (full) { full.gray.delete(); full.rgba.delete(); }
     if (msg.query && msg.query.close) msg.query.close();
   }
@@ -492,6 +611,9 @@ onmessage = (e) => {
       return;
     }
     handleVerify(msg);
+  } else if (msg.type === "art-query") {
+    if (!ready) { if (msg.bitmap.close) msg.bitmap.close(); postMessage({ type: "art-query", id: msg.id, n: 0, error: "cv not ready" }); return; }
+    handleArtQuery(msg);
   } else if (msg.type === "verify-ref") {
     // one reference's features per message, so the live loop's detect requests
     // get the worker between them (the page sends a cold family one at a time)
