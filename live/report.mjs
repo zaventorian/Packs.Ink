@@ -71,14 +71,26 @@ async function sheet(inks, draw) {
   return toBlob(out);
 }
 /** Art of one or two cards on the right, melting into the sheet. */
+/** Where across a card's picture its subject is (0 left, 1 right), from how much changes in each column: a
+    character has more edges than the sky behind it. */
+export function subject(img) {
+  const n = 60, m = 40, c = document.createElement("canvas"), k = c.getContext("2d", { willReadFrequently: true }), iw = img.naturalWidth, ih = img.naturalHeight; c.width = n; c.height = m;
+  k.drawImage(img, iw * 0.055, ih * 0.05, iw * 0.89, ih * 0.475, 0, 0, n, m);
+  const p = k.getImageData(0, 0, n, m).data, at = (i, j) => { const o = (j * n + i) * 4; return [p[o], p[o + 1], p[o + 2]]; }, far = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const col = Array.from({ length: n - 1 }, (_, i) => { let s = 0; for (let j = 2; j < m - 6; j++) s += far(at(i, j), at(i + 1, j)) + far(at(i, j), at(i, j + 1)); return s; }), all = col.reduce((a, b) => a + b, 0) || 1;
+  return col.reduce((a, v, i) => a + v * (i + 0.5), 0) / all / (n - 1);
+}
 function heroArt(x, pics, h) {
   pics = pics.filter(Boolean);
   if (!pics.length) return;
+  // Two pictures only when both have their subject near the middle: one that stands to the side ends up under the seam.
+  const mids = pics.length > 1 ? pics.map(subject) : [], slide = (i, share) => Math.max(0, Math.min(1, (mids[i] - share / 2) / (1 - share)));
+  if (mids.some(m => Math.abs(m - 0.5) > 0.05)) pics = pics.slice(0, 1);
   const w = pics.length > 1 ? 660 : 600, [c, k] = canvasOf(w, h);
   if (pics.length > 1) {
     const cut = [w * 0.6, w * 0.46]; // a slanted seam, the first card on the left
-    k.save(); k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(w, 0); k.lineTo(w, h); k.lineTo(cut[1], h); k.clip(); art(k, pics[1], w * 0.46, 0, w * 0.54, h); k.restore();
-    k.save(); k.beginPath(); k.moveTo(0, 0); k.lineTo(cut[0], 0); k.lineTo(cut[1], h); k.lineTo(0, h); k.clip(); art(k, pics[0], w * 0.02, 0, w * 0.58, h); k.restore();
+    k.save(); k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(w, 0); k.lineTo(w, h); k.lineTo(cut[1], h); k.clip(); art(k, pics[1], w * 0.46, 0, w * 0.54, h, slide(1, 0.62)); k.restore();
+    k.save(); k.beginPath(); k.moveTo(0, 0); k.lineTo(cut[0], 0); k.lineTo(cut[1], h); k.lineTo(0, h); k.clip(); art(k, pics[0], w * 0.02, 0, w * 0.58, h, slide(0, 0.66)); k.restore();
     k.strokeStyle = GOLD; k.lineWidth = 3; k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(cut[1], h); k.stroke();
   } else art(k, pics[0], 0, 0, w, h);
   fade(k, 0, 0, w, h, 0, 0, w, 0, [[0, 0], [0.5, 0.85], [1, 1]]); fade(k, 0, 0, w, h, 0, 0, 0, h, [[0, 1], [0.55, 1], [1, 0]]);
@@ -114,12 +126,13 @@ function heading(x, s, side, Y) {
   x.fillStyle = LINE; x.fillRect(PAD + w + 18, Y - 8, IN - w - 18 - sw, 1.5);
   return Y + 20;
 }
-/** The QR opens this player; the words send whoever sees the picture to make theirs. */
+/** This player's own address, then where to make one, then the QR (which opens the first). */
 function foot(x, res, d, Y) {
   const q = 132;
   x.fillStyle = LINE; x.fillRect(PAD, Y, IN, 1.5);
   qrTile(x, res.qr, W - PAD - q, Y + 26, q);
-  text(x, "Create your own", PAD, Y + 68, { size: 27, weight: 700, family: SERIF }); text(x, d.make, PAD, Y + 104, { size: 27, weight: 800, color: GOLD });
+  const cw = (IN - q - 40) / 2, link = (l, v, X) => { text(x, l, X, Y + 68, { size: fit(x, l, cw - 20, 25, 15), weight: 700, family: SERIF, max: cw - 20 }); text(x, v, X, Y + 104, { size: fit(x, v, cw - 20, 25, 15, 800, SANS), weight: 800, color: GOLD }); };
+  link(d.name, d.shown, PAD); link("Create your own", d.make, PAD + cw);
   return Y + 26 + q + 40;
 }
 /** Golden cards and Worlds extras, three to a line: the card, its name and count, where it was won. */
@@ -157,7 +170,7 @@ export async function eventReport(d, io) {
     let y = strip(x, d.stats, 420);
     // One wide column while the rounds fit. Two when a long event would make the picture a scroll: Day 1 beside
     // what came after it, or simply halves.
-    const n = d.parts.reduce((a, p) => a + p.rounds.length, 0), days = d.parts.length > 1, two = days || n > 8, cw = two ? (IN - 32) / 2 : IN, rh = 45, half = Math.ceil(n / 2), ew = d.hasElo ? 72 : 0, bw = 90;
+    const n = d.parts.reduce((a, p) => a + p.rounds.length, 0), days = d.parts.length > 1, two = days || n > 8, cw = two ? (IN - 32) / 2 : IN, arch = two && d.parts.some(p => p.rounds.some(r => r.arch)), rh = arch ? 52 : 45, half = Math.ceil(n / 2), ew = d.hasElo ? 72 : 0, bw = 90;
     y = heading(x, "Rounds", d.hasElo ? "Career Elo" : "", y + 52);
     const cols = !days ? (two ? [[{ rounds: d.parts[0].rounds.slice(0, half) }], [{ rounds: d.parts[0].rounds.slice(half) }]] : [d.parts]) : [[d.parts[0]], d.parts.slice(1)];
     const ends = cols.map((parts, c) => {
@@ -170,13 +183,14 @@ export async function eventReport(d, io) {
       return Y;
     });
     function round(r, i, X, Y) {
-      const mid = Y + 30;
+      const mid = Y + rh / 2 + 7;
       if (i % 2 === 0) { x.fillStyle = "rgba(255,255,255,.04)"; rr(x, X, Y + 2, cw, rh - 4, 8); x.fill(); }
       note(x, r.r, X + 12, mid, { size: fit(x, r.r, 40, 16, 10, 600), color: MUTED });
-      const nx = X + 56 + inkRow(x, res.inks, r.inks, X + 56, Y + 10, 25), rx = X + cw - 12 - ew - bw;
-      const nw = text(x, r.name, nx, mid, { size: 19, weight: 700, color: r.dim ? MUTED : CREAM, max: two ? rx - nx - 10 : 330 });
+      const nx = X + 56 + inkRow(x, res.inks, r.inks, X + 56, Y + rh / 2 - 12.5, 25), rx = X + cw - 12 - ew - bw;
+      const nw = text(x, r.name, nx, arch && r.arch ? mid - 9 : mid, { size: 19, weight: 700, color: r.dim ? MUTED : CREAM, max: two ? rx - nx - 10 : 330 });
+      if (arch && r.arch) text(x, r.arch, nx, mid + 10, { size: 13.5, weight: 700, color: DIM, max: rx - nx - 10 });
       if (!two && r.deck) note(x, r.deck, Math.max(nx + nw + 18, X + 470), mid, { color: MUTED, max: rx - Math.max(nx + nw + 18, X + 470) - 12 });
-      x.fillStyle = TONE[r.k] + "24"; rr(x, rx, Y + 8, bw, rh - 16, 8); x.fill();
+      x.fillStyle = TONE[r.k] + "24"; rr(x, rx, Y + rh / 2 - 14.5, bw, 29, 8); x.fill();
       text(x, r.res, rx + bw / 2, mid - 1, { size: 16, weight: 800, color: TONE[r.k], align: "center", max: bw - 10 });
       if (d.hasElo) text(x, r.elo ? r.elo.t : "–", X + cw - 12, mid, { size: 17, weight: 700, color: TONE[r.elo ? r.elo.k : ""], align: "right" });
     }
@@ -195,15 +209,6 @@ export async function eventReport(d, io) {
  *   elo: {now, peak, pts, start, from, to}|null, seasons: [{set, played, record, best, tone}], setNote, pairs, recent, url, make}
  */
 const METAL = { gold: "#f0c75e", silver: "#c4cfdd", bronze: "#dc9f6b", plain: "#a79bb8" };
-function medal(x, X, Y, r, a) {
-  const c = METAL[a.tone];
-  if (a.tone !== "plain") { x.fillStyle = c + "cc"; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(X + s * r * 0.1, Y + r * 0.4); x.lineTo(X + s * r * 0.78, Y + r * 1.72); x.lineTo(X + s * r * 0.3, Y + r * 1.5); x.lineTo(X - s * r * 0.08, Y + r * 1.72); x.closePath(); x.fill(); } }
-  const g = x.createLinearGradient(X - r, Y - r, X + r, Y + r); g.addColorStop(0, "#fff"); g.addColorStop(0.3, c); g.addColorStop(1, c + "99");
-  x.fillStyle = a.tone === "plain" ? "#3a2b52" : g; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
-  x.strokeStyle = a.tone === "plain" ? c : "rgba(20,10,30,.55)"; x.lineWidth = 1.6; x.beginPath(); x.arc(X, Y, r - 4, 0, 7); x.stroke();
-  const t = /^(Champion|1st)/.test(a.label) ? "1" : a.label === "Runner-up" ? "2" : a.label === "Day 2" ? "D2" : (a.label.match(/\d+/) || ["★"])[0];
-  text(x, t, X, Y + r * 0.34, { size: r * (t.length > 1 ? 0.82 : 1), weight: 800, family: SANS, color: a.tone === "plain" ? CREAM : "#241238", align: "center" });
-}
 function lineChart(x, e, X, Y, w, h) {
   const v = [e.start, ...e.pts], lo = Math.min(...v), hi = Math.max(...v), px = i => X + (i * w) / Math.max(1, v.length - 1), py = q => Y + h - ((q - lo) / Math.max(1, hi - lo)) * h;
   const path = () => { x.beginPath(); v.forEach((q, i) => (i ? x.lineTo(px(i), py(q)) : x.moveTo(px(i), py(q)))); };
@@ -248,9 +253,8 @@ export async function playerReport(d, io) {
       l.forEach((a, i) => {
         const X = PAD + (i % 3) * (cw + 16), Y = y + Math.floor(i / 3) * rh;
         x.fillStyle = METAL[a.tone] + "1c"; rr(x, X, Y, cw, rh - 10, 12); x.fill(); x.strokeStyle = METAL[a.tone] + "55"; x.lineWidth = 1.2; x.stroke();
-        medal(x, X + 32, Y + 28, 19, a);
-        text(x, a.label, X + 62, Y + 31, { size: 19, weight: 700, family: SERIF, color: METAL[a.tone] }); note(x, a.rest, X + 62, Y + 77, { size: 13, max: cw - 72 });
-        text(x, a.set, X + 62, Y + 55, { size: 16, weight: 700, max: cw - 74 });
+        text(x, a.label, X + 18, Y + 31, { size: 19, weight: 700, family: SERIF, color: METAL[a.tone] }); note(x, a.rest, X + 18, Y + 77, { size: 13, max: cw - 30 });
+        text(x, a.set, X + 18, Y + 55, { size: 16, weight: 700, max: cw - 30 });
       });
       y += Math.ceil(l.length / 3) * rh - 10;
     };
@@ -288,50 +292,51 @@ export async function playerReport(d, io) {
 }
 
 /**
- * The same player as a card, 5 by 7: art of what they play, a name plate, and their best side as its text.
+ * The same player as a card, 5 by 7: art of their latest deck, a name plate, and their best side as its text.
  * The caller picks the words by what the player is known for and leaves out any number that isn't
  * flattering; fewer lines leave more room for the art, so no card looks half empty.
- *   inks, hex: {v, l}, side: [{v, l}], facts: [{v, l}], rows: [{label, tone, where}], since, shown
+ *   arts: [url], full: it is a full-art printing, inks, deck: {l, v}, hex: {v, l} ("|" in l breaks the line), side: {v, l}|null,
+ *   bands: [{l, n, stats: [{v, l}]}] one per kind of event, so every number says what it counts,
+ *   rows: [{label, tone, where}], since, shown
  */
 export async function playerCard(d, io) {
-  const CW = 1000, CH = 1400, M = 30, w = CW - 2 * M, res = await gather(io, d.url, d.arts), [c, x] = canvasOf(CW, CH), inks = d.inks.length ? d.inks : ["amethyst", "sapphire"], A = INK[inks[0]], B = INK[inks[1]] || A, DARK = "#241238";
-  const NH = 116, FH = 54, Y1 = CH - M - FH, FACTS = d.facts.length ? 104 : 22, rows = d.rows.slice(0, 7), rh = rows.length > 5 ? 50 : 56, need = Math.max(FACTS + rows.length * rh + 30, 210), AH = Math.min(900, Y1 - NH - need - M + 40);
-  const pics = d.arts.map(res.pic).filter(Boolean), across = (a, b) => { const g = x.createLinearGradient(M, 0, CW - M, 0); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  const CW = 1000, CH = 1400, M = 30, w = CW - 2 * M, L = M + 30, R = CW - M - 30, res = await gather(io, d.url, d.arts), [c, x] = canvasOf(CW, CH), inks = d.inks.length ? d.inks : ["amethyst", "sapphire"], A = INK[inks[0]], B = INK[inks[1]] || A;
+  const NIGHT = "#150b23", PALE = "#ecd9a6", SOFT = "#cdbfe0", NH = 118, FH = 78, BH = 84, q = 148, Y1 = CH - M - FH, rows = d.rows, rh = 46, list = Math.max(rows.length * rh, q + 8);
+  const AH = Math.min(860, Y1 - M - NH - d.bands.length * BH - list - 34), pic = d.arts.map(res.pic).find(Boolean), across = (a, b) => { const g = x.createLinearGradient(M, 0, CW - M, 0); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
   x.fillStyle = "#0b0612"; rr(x, 0, 0, CW, CH, 46); x.fill(); x.save(); rr(x, M, M, w, CH - 2 * M, 26); x.clip();
-  x.fillStyle = across(A, B); x.fillRect(M, M, w, CH);
-  if (pics.length > 1) {
-    [[[0, 0], [w * 0.62, 0], [w * 0.4, AH], [0, AH]], [[w * 0.62, 0], [w, 0], [w, AH], [w * 0.4, AH]]].forEach((pts, i) => { x.save(); x.beginPath(); pts.forEach(([a, b], k) => (k ? x.lineTo(M + a, M + b) : x.moveTo(M + a, M + b))); x.clip(); art(x, pics[i], M + i * w * 0.38 - 45, M - 50, w * 0.62 + 55, AH + 55); x.restore(); });
-    x.strokeStyle = GOLD; x.lineWidth = 5; x.beginPath(); x.moveTo(M + w * 0.62, M); x.lineTo(M + w * 0.4, M + AH); x.stroke();
-  } else if (pics[0]) art(x, pics[0], M - 60, M - 50, w + 70, AH + 55); // the card's own cost stays out of the corner
-  else if (res.logo) x.drawImage(res.logo, CW / 2 - 190, M + 170, 380, 380 * res.logo.naturalHeight / res.logo.naturalWidth);
+  x.fillStyle = NIGHT; x.fillRect(M, M, w, CH); x.fillStyle = across(A + "26", B + "26"); x.fillRect(M, M, w, CH);
+  if (pic && d.full) { const iw = pic.naturalWidth, sw = iw * 0.93; x.drawImage(pic, iw * 0.035, pic.naturalHeight * 0.026, sw, (sw * AH) / w, M, M, w, AH); } // full art: as printed, our corner over its cost
+  else if (pic) art(x, pic, M - 60, M - 50, w + 70, AH + 55); // the card's own cost stays out of the corner
+  else if (res.logo) x.drawImage(res.logo, CW / 2 - 190, M + (AH - 380) / 2, 380, 380 * res.logo.naturalHeight / res.logo.naturalWidth);
+  // a dark corner, so the cost printed there never shows round ours
+  if (pic) { const g = x.createRadialGradient(M + 50, M + 52, 0, M + 50, M + 52, 200); g.addColorStop(0, "#0b0612"); g.addColorStop(0.5, "#0b0612"); g.addColorStop(1, "rgba(11,6,18,0)"); x.fillStyle = g; x.fillRect(M, M, 260, 260); }
   // name plate
-  const T = M + AH - 40; x.fillStyle = across(A, B); x.fillRect(M, T, w, NH); x.fillStyle = "rgba(11,6,18,.5)"; x.fillRect(M, T, w, NH); x.fillStyle = GOLD; x.fillRect(M, T, w, 3); x.fillRect(M, T + NH - 3, w, 3);
-  const sideW = d.side.length * 158, room = w - sideW - 56, z = fit(x, d.name, room, 46, 24);
-  text(x, d.name, M + 28, T + (d.sub ? 54 : NH / 2 + z * 0.34), { size: z, weight: 700, family: SERIF, max: room });
-  if (d.sub) { const iw = inkRow(x, res.inks, inks, M + 28, T + 69, 26); note(x, d.sub, M + 28 + iw, T + 89, { size: 18, color: "#efe6fa", max: room - iw }); }
-  d.side.forEach((f, i) => { const X = CW - M - sideW + i * 158 + 66; x.fillStyle = "rgba(232,195,90,.45)"; x.fillRect(X - 79, T + 24, 1.5, NH - 48); text(x, f.v, X, T + 61, { size: fit(x, f.v, 140, 31, 18), weight: 700, family: SERIF, align: "center" }); cap(x, f.l, X, T + 86, { size: 11, color: "#efe6fa", align: "center" }); });
-  // the text box
-  const Y0 = T + NH, L = M + 28, q = 154, full = w - 56 - q - 24; x.fillStyle = "#f4ecdc"; x.fillRect(M, Y0, w, Y1 - Y0); x.fillStyle = across(A + "26", B + "26"); x.fillRect(M, Y0, w, Y1 - Y0);
-  qrTile(x, res.qr, CW - M - 28 - q, Y0 + 26, q);
-  if (d.facts.length) {
-    const fw = full / d.facts.length;
-    d.facts.forEach((f, i) => { const X = L + i * fw, pad = i ? 16 : 0; if (i) { x.fillStyle = DARK + "33"; x.fillRect(X - 1, Y0 + 26, 1.5, 50); } text(x, f.v, X + pad, Y0 + 55, { size: fit(x, f.v, fw - 22, 30, 15), weight: 700, family: SERIF, color: DARK, max: fw - 18 }); cap(x, f.l, X + pad, Y0 + 77, { size: 10.5, track: 0.5, color: "#5b4a78", max: fw - pad - 4 }); });
-    x.fillStyle = DARK + "33"; x.fillRect(L, Y0 + 98, full, 1.5);
+  const T = M + AH, room = R - L - (d.side ? 190 : 0), z = fit(x, d.name, room, 48, 24); x.fillStyle = across(A + "4d", B + "4d"); x.fillRect(M, T, w, NH); x.fillStyle = GOLD; x.fillRect(M, T, w, 3); x.fillRect(M, T + NH - 2, w, 2);
+  text(x, d.name, L, T + (d.deck ? 58 : NH / 2 + z * 0.34), { size: z, weight: 700, family: SERIF, color: GOLD, max: room });
+  if (d.deck) { let X = L + cap(x, d.deck.l, L, T + 92, { size: 12.5, color: SOFT }) + 14; X += inkRow(x, res.inks, inks, X, T + 73, 26); text(x, d.deck.v, X, T + 93, { size: 19, weight: 700, color: PALE, max: L + room - X }); }
+  if (d.side) { text(x, d.side.v, R, T + 58, { size: 34, weight: 700, family: SERIF, color: PALE, align: "right" }); cap(x, d.side.l, R, T + 92, { size: 12.5, color: SOFT, align: "right" }); }
+  // the text box: a line of numbers for each kind of event, then the finishes
+  let y = T + NH; const first = 214, col = (R - L - first) / Math.max(3, ...d.bands.map(b => b.stats.length));
+  for (const b of d.bands) {
+    text(x, b.l, L, y + 43, { size: fit(x, b.l, first - 20, 22, 14), weight: 700, family: SERIF, color: GOLD }); text(x, b.n, L, y + 65, { size: 14.5, weight: 700, color: SOFT });
+    b.stats.forEach((f, i) => { const X = L + first + i * col; text(x, f.v, X, y + 43, { size: fit(x, f.v, col - 14, 29, 16), weight: 700, family: SERIF, color: PALE }); cap(x, f.l, X, y + 65, { size: 11.5, track: 0.5, color: SOFT, max: col - 8 }); });
+    y += BH; x.fillStyle = LINE; x.fillRect(L, y - 1, R - L, 1.5);
   }
-  x.font = `700 20px ${SERIF}`; const lw = Math.max(...rows.map(a => x.measureText(a.label).width), 0); let y = Y0 + FACTS + (Y1 - Y0 - FACTS - rows.length * rh) / 2;
+  const QY = Y1 - 18 - q; qrTile(x, res.qr, R - q, QY, q);
+  x.font = `700 20px ${SERIF}`; const lw = Math.max(...rows.map(a => x.measureText(a.label).width), 0); y += (Y1 - y - rows.length * rh) / 2;
   for (const a of rows) {
-    const b = y + rh / 2 + 7, below = y > Y0 + 26 + q ? q + 24 : 0;
-    if (a.tone) medal(x, L + 16, y + rh / 2 - 3, 14.5, a); else { x.fillStyle = GOLD; x.save(); x.translate(L + 14, y + rh / 2); x.rotate(Math.PI / 4); x.fillRect(-6, -6, 12, 12); x.restore(); }
-    text(x, a.label, L + 44, b, { size: 20, weight: 700, family: SERIF, color: DARK }); text(x, a.where, L + 62 + lw, b, { size: 17.5, weight: 700, color: "#4a3766", max: full + below - 62 - lw });
+    const b = y + rh / 2 + 7, end = y + rh > QY - 6 ? R - q - 24 : R;
+    text(x, a.label, L, b, { size: 20, weight: 700, family: SERIF, color: a.tone && a.tone !== "plain" ? METAL[a.tone] : PALE }); text(x, a.where, L + 24 + lw, b, { size: 17.5, weight: 700, color: "#e4daf0", max: end - L - 24 - lw });
     y += rh;
   }
-  x.fillStyle = "#0b0612"; x.fillRect(M, Y1, w, FH); text(x, d.shown, L, Y1 + 35, { size: 22, weight: 800, color: GOLD }); note(x, `Playing since ${d.since}`, CW - M - 28, Y1 + 34, { size: 15, align: "right" });
+  x.fillStyle = "#0b0612"; x.fillRect(M, Y1, w, FH); text(x, d.shown, L, Y1 + 48, { size: 25, weight: 800, color: GOLD });
+  const LH = 66, LW = res.logo ? LH * res.logo.naturalWidth / res.logo.naturalHeight : 0; if (res.logo) x.drawImage(res.logo, R - LW, Y1 + 4, LW, LH);
+  note(x, `Playing since ${d.since}`, R - LW - 16, Y1 + 47, { size: 16, align: "right" });
   x.restore();
   // the corner where a card has its cost
-  const hx = M + 84, hy = M + 88, hex = k => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; x[i ? "lineTo" : "moveTo"](hx + k * Math.cos(a), hy + k * Math.sin(a)); } x.closePath(); };
+  const hx = M + 84, hy = M + 88, hex = k => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; x[i ? "lineTo" : "moveTo"](hx + k * Math.cos(a), hy + k * Math.sin(a)); } x.closePath(); }, words = d.hex.l.split("|");
   hex(74); x.fillStyle = "#170c26"; x.fill(); x.strokeStyle = GOLD; x.lineWidth = 5; x.stroke(); hex(64); x.lineWidth = 1.2; x.stroke();
-  text(x, d.hex.v, hx, hy + 10, { size: d.hex.v.length > 3 ? 38 : 46, weight: 700, family: SERIF, align: "center" }); cap(x, d.hex.l, hx, hy + 33, { size: 11, color: GOLD, align: "center" });
-  if (res.logo && pics.length) { const lw = 104; x.save(); x.shadowColor = "rgba(11,6,18,.8)"; x.shadowBlur = 16; x.drawImage(res.logo, CW - M - lw - 18, M + 16, lw, lw * res.logo.naturalHeight / res.logo.naturalWidth); x.restore(); }
+  text(x, d.hex.v, hx, hy + (words.length > 1 ? 3 : 10), { size: d.hex.v.length > 3 ? 37 : 44, weight: 700, family: SERIF, color: PALE, align: "center" }); words.forEach((s, i) => cap(x, s, hx, hy + (words.length > 1 ? 22 : 33) + i * 14, { size: 11, color: GOLD, align: "center" }));
   x.strokeStyle = GOLD; x.lineWidth = 3; rr(x, M, M, w, CH - 2 * M, 26); x.stroke();
   return toBlob(c);
 }

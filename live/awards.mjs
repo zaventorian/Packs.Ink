@@ -75,7 +75,8 @@ export function feats(awards, sets, max) {
   const lead = cw >= sw ? "circuit" : "sets", fits = awards.length + sets.length <= max, A = awards.map(a => ({ a })), B = sets.map(s => ({ s }));
   if (lead === "circuit") return { lead, rows: fits ? [...A, ...B] : [...A.slice(0, max - (sets.length ? 1 : 0)), ...(sets.length > 1 ? [{ all: sets }] : B)] };
   const n = fits ? A.length : Math.min(A.length, Math.max(1, max - B.length, Math.round((max * cw) / (cw + sw)))), keep = new Set([...sets].sort((x, y) => SET_WORTH[y.tops[0].cut] - SET_WORTH[x.tops[0].cut]).slice(0, max - n)); // its weakest seasons go first
-  return { lead, rows: [...B.filter(r => keep.has(r.s)), ...A.slice(0, n)] };
+  const big = n && awards[0].cut && awards[0].e.tier !== "ccq" ? 1 : 0; // a cut at a DLC or bigger is never listed under store wins
+  return { lead, rows: [...A.slice(0, big), ...B.filter(r => keep.has(r.s)), ...A.slice(big, n)] };
 }
 
 // ---------- the few cards worth showing ----------

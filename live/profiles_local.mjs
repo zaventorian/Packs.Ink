@@ -227,6 +227,15 @@ function rivalsOf(uid) {
     .map((k) => ({ uid: k.uid, handle: latestHandle(k.uid), n: k.n, w: k.w, l: k.l, d: k.d, last_met: k.last_met }));
 }
 
+/** Everyone a player has met, most often first: [[uid, handle, [[event_id, round, res, their pair]] newest first]] (SQL: player_opponents). */
+export function opponents(uid) {
+  const by = new Map(), { byUid, meets } = load(), at = (u, id) => (byUid.get(u) || []).find((x) => x.ev.id === id) || {};
+  for (const m of meets.get(Number(uid)) || []) by.set(m.opp, [...(by.get(m.opp) || []), m]);
+  const cmp = (a, b) => (a.ev.date < b.ev.date ? 1 : a.ev.date > b.ev.date ? -1 : b.ev.id - a.ev.id || b.round - a.round);
+  return [...by].map(([u, l]) => [u, l.sort(cmp)]).sort((a, b) => b[1].length - a[1].length || (a[1][0].ev.date < b[1][0].ev.date ? 1 : a[1][0].ev.date > b[1][0].ev.date ? -1 : a[0] - b[0]))
+    .map(([u, l]) => [u, (l.map((m) => at(u, m.ev.id)).find((r) => r.handle) || {}).handle || null, l.map((m) => [m.ev.id, m.round, m.o, at(u, m.ev.id).pair || null])]);
+}
+
 /** Every meeting of a and b, newest first, from a's side (SQL: player_h2h). */
 export async function h2h(a, b) {
   a = Number(a); b = Number(b);

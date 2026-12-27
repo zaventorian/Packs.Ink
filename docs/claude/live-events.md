@@ -12,6 +12,19 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v604: the card redrawn, pictures on screen first, opponents (2026-12-26)
+
+From Zaven's notes on v603. Migration **231** (`player_opponents`) goes in BEFORE the deploy.
+
+- **A picture button shows the picture** (`showPicture`, `.lv-pic`): drawn, opened over the page with its own history entry, then "Copy image" (or "Copy or share" on a phone) hands it over inside that click.
+- **Player card**: one picture, never two. The latest deck's best-known card, in its Enchanted, Iconic or Epic art when one of its top three has it (`SITE.find().full`, `cardArt`). "Latest deck" is written by the deck. Dark ground, gold and parchment lettering, no white. **One line of numbers for the circuit and one for Set Championships, each with its own record; last chance qualifiers, drafts and anything else are in neither** (`band` in `cardWords`). Five finishes at most. QR bottom right, logo in the footer, never on the art. The corner number says what it counts ("Set Champ wins").
+- **No medals or numbered circles** beside a finish that already says "Top 16": the word carries the colour, on the pictures and the page.
+- **Report banner**: two pictures only when both subjects stand near the middle of their art (`subject()`: where the edges are); otherwise the latest deck's alone. The footer has the player's own address beside "Create your own". Event report rounds name each opponent's archetype under the name when their list is public (fetched for those few opponents).
+- **Best finish**: a top cut at a circuit event beats any store win (`bigFinish`), also for someone known for Set Championships, and leads the card's lines when it was at a DLC or bigger (`feats`).
+- **Player page**: one portrait, decklists as a small box under the ink pairs, and **Opponents**: everyone they have met in the events on record, most often first, each opening to every meeting; the same box finds anyone else to compare with. `/live-api/opponents/<uid>` (profiles switch).
+- **Opening an event from a player's page**: an event nobody opened lately takes the Play Hub ~8 s, so `earlyPlayer` shows the window at once from the archive (finish, record, Elo, rounds) and `showPlayer` replaces it. The roster also loads faster (details and pages side by side).
+- **Event overview** has its own search over the standings (`#ovQ`); the bar on top is the site-wide one.
+
 ## v603: event report, player report, player card; the player page (2026-12-26)
 
 - **Zaven's asks**: a picture of a player's event to post (no ink-pair record, no points graph), Career Elo before / after and per round, "#X of Y" for the ink pair, a prettier stat bar; a player page led by their decks and awards, and two exports. "Points by round" is gone everywhere.
@@ -371,7 +384,7 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   (setchamp 8; the rest keep 32). Profiles: 17,784 events, 320,768 results, 56,902 players.
 - **Head-to-head + most-played opponents (12/21, Zaven's OK to publish match rows)**: 213 adds
   `rph_matches` (every finished circuit match from the crawl; 129,176), `player_h2h(a, b)` and
-  `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch).
+  `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch). Everyone met: `player_opponents` (231).
   Compare lists every meeting (round, result, both decks); the Circuit view lists most-played
   opponents. Set Championships have no match rows (not crawled), so H2H is circuit-only.
 - **Top cuts the Play Hub never got (12/26)**: DLC Singapore 2025, DLC Hong Kong 2026 and the Stone

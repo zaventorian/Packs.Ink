@@ -27,10 +27,15 @@ ok(d2(508677, 6, 3) === "Day 2" && d2(508677, 5, 3) === "", "more matches than D
 ok(d2(749761, 6, 2) === "Day 2" && d2(1233041, 6, 3) === "", "Manila's Day 1 was 7 rounds; Bangkok had no Day 2 Swiss");
 ok(setSeasons([...life, ev(12, "setchamp", "2026-09-20", 20, 24)])[0].played === 2 && setAwards([ev(12, "setchamp", "2026-09-20", 20, 24)]).length === 0, "a season without a top finish counts as played, not as an award");
 const win = (n, d) => Array.from({ length: n }, (_, i) => ev(100 + i, "setchamp", d, 1, 24)), SETS = ["2026-09-12", "2026-06-13", "2026-04-11", "2026-01-10", "2025-10-11", "2025-07-12"], dlc = (id, place) => ev(id, "dlc", "2026-06-19", place, 1747);
+{ // a cut at a DLC leads the lines even for someone known for Set Championships; one at a CCQ doesn't
+  const shops = Array.from({ length: 12 }, (_, i) => ev(100 + i, "setchamp", "2026-06-20", 1, 20));
+  const first = t => { const f = feats(circuitAwards([...shops, ev(1, t, "2026-06-19", 16, 1747)]), setAwards(shops), 5); return f.lead + (f.rows[0].a ? "a" : "s"); };
+  ok(first("dlc") === "setsa" && first("ccq") === "setss", `the DLC cut leads: ${first("dlc")} ${first("ccq")}`);
+}
 const best = l => { const f = feats(circuitAwards(l), setAwards(l), 7); return f.lead + ":" + f.rows.map(r => (r.a ? "a" : r.s ? "s" : "*")).join(""); };
 ok(best([dlc(508677, 1), ...win(2, SETS[0])]) === "circuit:as", "a DLC title leads, the Set Championships follow: " + best([dlc(508677, 1), ...win(2, SETS[0])]));
 ok(best([1, 2, 3, 4, 5, 6, 7].map(i => dlc(i, 5)).concat(win(1, SETS[0]), win(1, SETS[1]))) === "circuit:aaaaaa*", "no room for each set: all of them in one line");
-ok(best([dlc(1, 60), ...SETS.flatMap(d => win(2, d))]) === "sets:ssssssa", "a store regular's sets lead, the circuit keeps a line");
+ok(best([dlc(1, 60), ...SETS.flatMap(d => win(2, d))]) === "sets:assssss", "a store regular: one top cut at a DLC, then the sets");
 ok(best([ev(1, "dlc", "2026-06-19", 900, 1747)]) === "new:", "neither");
 
 const wall = eventWall([...life, ev(5, "ccq", "2026-06-19", 90, 120), ev(6, "ccq", "2026-06-20", 3, 120), ev(508677 + 1e6, "dlc", "2026-08-19", 1200, 1747)]);
