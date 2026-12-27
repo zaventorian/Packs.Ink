@@ -175,7 +175,7 @@ export async function competePreview(url, sbGet, sbRpc) {
 // deeper path the app may read stays 200.
 export const KNOWN_SPA_PATHS = new Set([
   "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
-  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/elo", "/ticker", "/tierlist",
+  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/stores", "/elo", "/ticker", "/tierlist",
   "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
 ]);
 export function isUnknownSpaPath(pathname) {
@@ -184,10 +184,10 @@ export function isUnknownSpaPath(pathname) {
   return p.split("/").length === 2; // "/x" only
 }
 
-// /compete?v=stores (and its first address, /elo?sub=stores) -> Store Status, or one store with &sid=<store id>.
+// /stores (and Store Status's first address, /elo?sub=stores) -> the page, or one store with ?sid=<store id>.
 export async function storePreview(url, sbGet) {
-  const page = { title: "Lorcana Store Status | Packs.Ink", image: null, url: "https://packs.ink/compete?v=stores",
-    desc: "How every Lorcana store on Ravensburger Play measures up to Legendary, worldwide." };
+  const page = { title: "Lorcana Stores & Local Events | Packs.Ink", image: null, url: "https://packs.ink/stores",
+    desc: "Where to play Lorcana near you: league nights, prereleases and Set Championships, and how every store measures up to Legendary." };
   const sid = url.searchParams.get("sid");
   if (sid === null) return page;
   if (!/^\d{1,9}$/.test(sid)) return null;
@@ -197,10 +197,10 @@ export async function storePreview(url, sbGet) {
   const n = (v, w) => `${(v || 0).toLocaleString("en-US")} ${w}${v === 1 ? "" : "s"}`;
   return {
     ...page,
-    title: clean(s.store_name, 100) + " - Lorcana Store Status | Packs.Ink",
+    title: clean(s.store_name, 100) + " - Lorcana Store | Packs.Ink",
     desc: [[s.city, s.state, s.country].filter(Boolean).map((x) => clean(x, 40)).join(", "),
       `Last four finished sets: ${n(s.l4_events, "event")}, ${n(s.l4_fans, "fan")}, ${n(s.l4_tickets, "ticket")}`,
       "Upcoming events, Set Championship winners and past events on Packs.Ink."].filter(Boolean).join(". "),
-    url: page.url + "&sid=" + sid,
+    url: page.url + "?sid=" + sid,
   };
 }

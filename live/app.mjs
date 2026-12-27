@@ -270,7 +270,6 @@ async function onClick(e) {
   if (t.closest("[data-tip]") && !matchMedia("(hover: hover)").matches) { showTip(t.closest("[data-tip]")); return; }
   hideTip();
   const a = t.closest("a[href^='/compete']");
-  if (a && ST.el && ST.el.contains(a) && /[?&]v=stores/.test(a.search)) return; // the store list opens its own rows
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && !a.target) {
     e.preventDefault();
     if (a.closest(".lv-drop")) $("#lvQ").value = SQ.q = ""; // picked: the box is free for the next search
@@ -288,6 +287,8 @@ async function onClick(e) {
     const q = new URLSearchParams(dk.getAttribute("href").split("?")[1]);
     return SITE.openDeck(q.get("deck"), q.get("token"));
   }
+  const shop = SITE && t.closest("a[href^='/stores']");
+  if (shop && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); return SITE.openPage(shop.getAttribute("href")); } // the Stores tab, without a reload
   if (a || t.closest("a[href]:not([href='#'])")) return;
   const at = (sel, attr) => { const el = t.closest(sel); return el ? el.getAttribute(attr) : null; };
   if (t.closest("[data-close]") || t.classList.contains("lv-pop")) return closePlayer();
@@ -397,11 +398,11 @@ function renderBar() {
   if (!nav) return;
   const q = Q(), uid = Number(q.get("player"));
   // An event page belongs to Events, a player's page to Players, a deck's page to Decks.
-  const v = q.get("v"), at = q.get("e") ? "events" : uid ? (isMe(uid) ? "me" : "season") : { now: "now", events: "events", season: "season", qualified: "season", meta: "meta", deck: "decks", decks: "decks", compare: "decks", stores: "stores" }[v] || "home";
+  const v = q.get("v"), at = q.get("e") ? "events" : uid ? (isMe(uid) ? "me" : "season") : { now: "now", events: "events", season: "season", qualified: "season", meta: "meta", deck: "decks", decks: "decks", compare: "decks" }[v] || "home";
   const front = !q.get("e") && !(uid && !isMe(uid)) && v !== "deck" && v !== "compare" && v !== "qualified";
   const tab = (k, label, p) => `<a href="${href(p)}" ${k === at ? `class="on" aria-current="${front ? "page" : "true"}"` : ""}>${label}</a>`;
   const on = (nowEvents() || []).some(C.isBig) ? `<span class="lv-dot"></span>` : "";
-  nav.innerHTML = tab("home", "Home", {}) + tab("now", `${on}Live`, { v: "now" }) + tab("meta", "Meta", { v: "meta" }) + tab("decks", "Decks", { v: "decks" }) + tab("events", "Events", { v: "events" }) + tab("season", "Players", { v: "season" }) + tab("stores", "Stores", { v: "stores" }) + (ME ? tab("me", `<span class="lv-hide-s">My page</span><span class="lv-only-s">Me</span>`, { player: ME.uid }) : "");
+  nav.innerHTML = tab("home", "Home", {}) + tab("now", `${on}Live`, { v: "now" }) + tab("meta", "Meta", { v: "meta" }) + tab("decks", "Decks", { v: "decks" }) + tab("events", "Events", { v: "events" }) + tab("season", "Players", { v: "season" }) + (ME ? tab("me", `<span class="lv-hide-s">My page</span><span class="lv-only-s">Me</span>`, { player: ME.uid }) : "");
   const sel = $(".on", nav); if (sel && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - (nav.clientWidth - sel.offsetWidth) / 2; // eight tabs scroll on a phone
   $("#lvQ").placeholder = q.get("e") ? "Find a player here, or any player, deck or event" : "Find a player, deck or event";
 }
@@ -566,7 +567,7 @@ export function unmount() {
   clearInterval(tickTimer); clearTimeout(searchTimer);
   stopPolling();
   if (oddsWorker) { oddsWorker.terminate(); oddsWorker = null; for (const w of oddsWaiters.values()) w({ ok: false }); oddsWaiters.clear(); }
-  dropPop(); dropPoster(); placeTimeline(true); placeStores(true);
+  dropPop(); dropPoster(); placeTimeline(true);
   if (ROOT) ROOT.innerHTML = "";
   ROOT = null;
   Object.assign(SQ, { q: "", res: null, busy: false, open: false, sel: -1, hub: null });
@@ -959,14 +960,14 @@ function renderPage() {
   else if (!id) {
     stopPolling(); EV.id = null; EV.data = null; EV.model = null;
     const v = q.get("v");
-    if (v !== "stores") document.title = { season: "Lorcana Player Stats & Season Standings — Packs.Ink", meta: "Lorcana Meta: Decks, Win Rates & Matchups — Packs.Ink", events: "Lorcana DLCs, CCQs & Championships — Packs.Ink",
+    document.title = { season: "Lorcana Player Stats & Season Standings — Packs.Ink", meta: "Lorcana Meta: Decks, Win Rates & Matchups — Packs.Ink", events: "Lorcana DLCs, CCQs & Championships — Packs.Ink",
       decks: "Lorcana Decklists by Deck — Packs.Ink", compare: "Compare Lorcana Decklists — Packs.Ink", qualified: "Who Is Qualified: Lorcana Championship Invites — Packs.Ink", now: "Live Lorcana Events — Packs.Ink" }[v] || HOME_TITLE;
-    ({ season: renderSeason, meta: renderMeta, deck: renderDeck, events: renderEvents, now: renderNow, decks: renderDecks, compare: renderCompare, qualified: renderQualified, stores: renderStores }[v] || renderHub)(app, q);
+    ({ season: renderSeason, meta: renderMeta, deck: renderDeck, events: renderEvents, now: renderNow, decks: renderDecks, compare: renderCompare, qualified: renderQualified }[v] || renderHub)(app, q);
   } else if (EV.id !== id) { app.innerHTML = `<div class="lv-load">Loading event…</div>`; openEvent(id).then(() => { if (EV.id === id) startPolling(); }); }
   else if (!EV.data) app.innerHTML = EV.error ? `<div class="lv-card"><div class="lv-err">${esc(EV.error)}</div><a class="lv-b" href="${href({ v: "events" })}">Back to Events</a></div>` : `<div class="lv-load">Loading event…</div>`;
   else renderEvent(app, q);
   for (const [k, reset] of Object.entries(FILTERS)) { const el = $("#" + k); if (el) el.addEventListener("input", () => { Object.assign(STATE, reset, { [k]: el.value }); rerenderSoonFast(); }); }
-  placeTimeline(); placeStores();
+  placeTimeline();
   // On a phone the strips scroll sideways: start with the chosen one in view, and fade the edge while there is more.
   for (const s of app.querySelectorAll(".lv-head .lv-tabs,.lv-head > .lv-chips")) {
     const on = $(".on", s), cue = () => s.classList.toggle("lv-more", s.scrollWidth - s.clientWidth - s.scrollLeft > 8);
@@ -1749,21 +1750,6 @@ function placeTimeline(off) {
   const sc = TL.el.querySelector(".cal-tl-scroll");
   if (sc) sc.scrollLeft = TL.x;
 }
-// Stores: the site's own Store Status list and store pages (EloStores in Index.html), drawn into one
-// element the same way. A refresh leaves it alone, or typing in its search would lose the cursor.
-const ST = { el: null, sid: null };
-function placeStores(off) {
-  const slot = !off && $("#lvStores");
-  if (!slot) { if (ST.el) { SITE.stores(null); ST.el = null; } return; }
-  const sid = Number(Q().get("sid")) || null, isNew = !ST.el;
-  if (isNew) ST.el = document.createElement("div");
-  if (ST.el.parentNode !== slot) slot.append(ST.el);
-  if (isNew || sid !== ST.sid) SITE.stores(ST.el, { sid: ST.sid = sid, open: id => go({ v: "stores", sid: id }), back: () => go({ v: "stores" }) });
-}
-function renderStores(app, q) {
-  if (!$("#lvStores")) app.innerHTML = `<header class="lv-head" id="lvStoresHead"><h1>Stores</h1><p class="lv-lede">How every Lorcana store on Ravensburger Play measures up to Legendary, worldwide. Pick one for its events and winners.</p></header><section class="lv-card" id="lvStores"></section>`;
-  $("#lvStoresHead").hidden = !!q.get("sid");
-}
 function renderEvents(app, q) {
   const n = (C.seasonByN(q.get("s")) || C.seasonByN(NOW_SEASON())).n, d = standingsOf(n), stops = stopsOf(n), next = nextStop(stops);
   const kinds = { all: ["All", () => true], big: ["DLCs and championships", e => e.tier !== "ccq"], ccq: ["CCQs", e => e.tier === "ccq"] };
@@ -1774,7 +1760,7 @@ function renderEvents(app, q) {
     ${here && SITE && SITE.timeline ? `<section class="lv-card"><h2>Timeline<span class="lv-hs">tap an event to open it</span></h2><div id="lvTimeline"></div></section>` : ""}
     <section class="lv-card"><h2>DLCs and championships</h2><div class="lv-stops">${stops.filter(x => !(here && SITE && SITE.timeline) || x.state !== "next" || x === next).map(x => stopCard(x, next)).join("") || `<div class="lv-load">Loading…</div>`}</div></section>
     ${ahead.length ? `<section class="lv-card"><h2>CCQs coming up<span class="lv-hs"><a href="/calendar">Full calendar ›</a></span>${SITE && SITE.locate ? `<span class="lv-sp"></span><button class="lv-b ${STATE.near ? "on" : ""}" aria-pressed="${!!STATE.near}" data-act="near">${STATE.nearBusy ? "Finding you…" : STATE.near ? `Nearest ${esc(STATE.near.q)}` : "Nearest to me"}</button>` : ""}</h2><ul class="lv-list lv-cols">${ahead.slice(0, STATE.evAhead).map(aheadLi).join("")}</ul>${ahead.length > STATE.evAhead ? `<button class="lv-b" style="margin-top:10px" data-set="evAhead=200">Show all ${ahead.length}</button>` : ""}</section>` : ""}
-    <section class="lv-card"><h2>Results<span class="lv-hs"><a href="${href({ v: "stores" })}">Browse by store ›</a></span><span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
+    <section class="lv-card"><h2>Results<span class="lv-hs"><a href="/stores">Browse by store ›</a></span><span class="lv-sp"></span><span class="lv-chips">${Object.entries(kinds).map(([k, [l]]) => `<button class="lv-b ${STATE.seasonKind === k ? "on" : ""}" data-set="seasonKind=${k}">${l}</button>`).join("")}</span></h2>
       ${evs.length ? `<ul class="lv-list">${evs.slice(0, STATE.seasonEv).map(eventLi).join("")}</ul>${evs.length > STATE.seasonEv ? `<button class="lv-b" style="margin-top:12px" data-set="seasonEv=1000">Show all ${evs.length}</button>` : ""}` : `<div class="${d === "loading" ? "lv-load" : "lv-empty"}">${d === "loading" ? "Loading…" : "None yet."}</div>`}</section>`;
 }
 
@@ -1842,7 +1828,7 @@ function renderEvent(app, q) {
   const mine = mineList().filter(f => m.players.has(f.uid)).length;
   document.title = `${T.full} — Packs.Ink`;
   app.innerHTML = `<header class="lv-head"><div class="lv-head-r"><div><h1>${esc(T.full)}</h1>
-      <p class="lv-lede">${[esc(fmtDate(String(ev.start || "").slice(0, 10))), esc(C.placeOf(ev).text), T.stop || !ev.store ? "" : ev.store.id && ev.store.name ? `<a href="${href({ v: "stores", sid: ev.store.id })}">${esc(ev.store.name)}</a>` : esc(ev.store.name), esc(ev.format || ""), players ? plural(players, "player") : ""].filter(Boolean).join(" · ")}</p>
+      <p class="lv-lede">${[esc(fmtDate(String(ev.start || "").slice(0, 10))), esc(C.placeOf(ev).text), T.stop || !ev.store ? "" : ev.store.id && ev.store.name ? `<a href="/stores?sid=${ev.store.id}">${esc(ev.store.name)}</a>` : esc(ev.store.name), esc(ev.format || ""), players ? plural(players, "player") : ""].filter(Boolean).join(" · ")}</p>
       <p class="lv-lede${fin ? " lv-hide-s" : ""}">${st.live ? `<span class="lv-dot"></span> ` : ""}<b>${esc(st.text)}</b>${r && r.total && !fin ? ` · ${fmtN(r.reported)} of ${fmtN(r.total)} tables reported` : ""}${fin ? "" : ` · <span class="lv-muted">updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span></span>`}${EV.data.replay ? ` <span class="lv-pill gold">replay</span>` : ""}</p>
       ${st.idle ? `<p class="lv-note">Nothing has been reported since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</p>` : ""}
       ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}</div>

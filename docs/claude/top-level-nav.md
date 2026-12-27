@@ -4,8 +4,8 @@
 
 **Two-row icon nav** (restructured 2026-05-25). Row 1 = "my stuff", Row 2 = "market intel". Home tab removed — the logo IS the home click target.
 
-- **Row 1**: Collection · Cards · Decks · Scan
-- **Row 2**: Screener · Price Graphing · Analytics · Calendar
+- **Row 1**: Collection · Cards · Decks · Calendar
+- **Row 2**: Screener · Analytics · Stores · Scan
 - **Compete** (`.nav-tab--tall`, view key `live`): one chip as tall as both rows, left of them, for `/compete` (`/live` until v596; old links forward). Details: `live-events.md`.
 
 Icons live in `NAV_ICONS` (Index.html) — hand-coded inline SVG (Tabler/Lucide-style line glyphs), `stroke="currentColor"` so they inherit theme color. To add/swap an icon: edit the `path` for that key in NAV_ICONS, no asset file needed.
@@ -14,7 +14,8 @@ Icons live in `NAV_ICONS` (Index.html) — hand-coded inline SVG (Tabler/Lucide-
 - **The top-bar 📷 bubble is GONE** (2026-08-10, user request). It predated the Scan tab and was kept as a second entry point; once the tab shipped it was a redundant control competing for the crowded right cluster. `.tabs-grid` carries `padding-right:8px` on mobile so the last chip in a row isn't flush against the scroller's right edge (which read as clipping). That gutter belongs on the scrolled CHILD, not on `.tabs` — padding on a scroll *container* is dropped at the end of the scroll range in several engines.
 
 - **Screener** = sortable financial-database table (price_movers + filters + signals). Top-level since cards-as-instruments is the north-star surface. Has a prominent **Raw Prices / Graded mode toggle** (segmented buttons) above the preset chips — flips the table between TCGCSV raw + graded data.
-- **Price Graphing** = per-card history + multi-card Compare (handoff from Screener batch action).
+- **Stores** (`/stores`, 2026-12-26) = local play: nearby shops, their events, every store's page and status. Details: `chicagoland-elo.md`.
+- **Graphs** (Price Graphing) has no chip since 2026-12-26: it is a tab inside the Screener (`ScreenerTabs`), but keeps its own view key (`history`) and address (`/price-graphing`), so shared links still work. It = per-card history + multi-card Compare (handoff from Screener batch action).
 - **Analytics** = umbrella for calculator-y tools. The 2026-08-20 consolidation took it from 8 tabs to 5; it has grown since, and `MARKET_SUBS` is the list, not this line: Overview · Expected Value · Trade Compare · Set Breakdown · Playset Cost · Simulator · Swiss Odds · Lore Tracker · Dice Tray · Stream Ticker (+ hidden pinnable Elo). Sub-tab is reflected in the URL (`?a=<sub>`) — see "Trade Comparison tool" and "Analytics tab" below.
 
 ### Mobile top-nav structure (do NOT regress)

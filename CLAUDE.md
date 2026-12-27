@@ -1394,7 +1394,7 @@ Guards: `scripts/elo/test_manual_merges.py`.
 ## Chicagoland Elo — Stores tab (2026-08-19)
 
 Full notes: `docs/claude/chicagoland-elo.md` (14 KB). **Read it before changing this area.**
-`EloView`'s inner tabs are `leaderboard | tournaments | stores | upcoming | scout`, mirrored to `?sub=<tab>` (plus `?p=`/`?e=`/`?store=`/`?sid=` for the player / event / store-report / store-page leaf views) — the KEYS are unchanged; only the labels read **Tournament Results** and **Store Status** now.
+`EloView`'s inner tabs are `leaderboard | tournaments | upcoming | scout`, mirrored to `?sub=<tab>` (plus `?p=`/`?e=`/`?store=` for the player / event / store-report leaf views) — the KEYS are unchanged; only the label reads **Tournament Results** now. **Store Status** links to its own top-level page, `/stores`.
 Guards: `scripts/test_store_status.mjs`, `scripts/elo/test_build_store_stats.py`, `scripts/elo/test_attendance_targets.py`, `scripts/test_attendance_privacy.mjs`.
 
 - ⚠ Store Status covers every RPH store and reads `rph_store_stats` (totals, 227), `rph_store_pages` (past events, 228) and `store_champions()` (winners, one store at a time), built Mon + Fri from the local archive in Duels by `build_store_stats.py`. Never put a person's name, account id or roster in the two readable tables, and never read `rph_event_attendance` from the client.

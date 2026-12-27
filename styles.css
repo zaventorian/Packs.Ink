@@ -9243,6 +9243,49 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .elo-event-detail .elo-table{table-layout:auto;}
 
 /* ----- Store Status tab ----- */
+.sto-head h1{margin:0 0 4px;font-size:26px;}
+.sto-head p{margin:0 0 18px;max-width:640px;color:var(--text-dim);font-size:14px;line-height:1.5;}
+.sto-place{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.sto-place input{flex:1 1 220px;max-width:380px;min-height:40px;padding:0 12px;border-radius:8px;font:inherit;font-size:16px;
+  background:var(--bg-surface);color:var(--text);border:1px solid var(--btn-border);}
+.sto-place select,.sto-filters select{min-height:36px;padding:0 8px;border-radius:8px;font:inherit;font-size:13px;
+  background:var(--bg-surface);color:var(--text);border:1px solid var(--btn-border);}
+.sto-place select,.sto-place .sc-search-btn,.sto-place .sc-here-btn{min-height:40px;}
+.sto-hits{list-style:none;margin:8px 0 0;padding:4px 0;max-width:560px;background:var(--bg-surface);border:1px solid var(--btn-border);border-radius:10px;}
+.sto-hits a{display:block;padding:9px 12px;color:var(--text);text-decoration:none;font-size:14px;overflow-wrap:anywhere;}
+.sto-hits a:hover{background:var(--bg-surface-hover);}
+.sto-hits span{color:var(--text-muted);font-size:12.5px;}
+.sto-at{margin:10px 0 18px;color:var(--text-dim);font-size:13.5px;line-height:1.7;}
+.sto-at button{margin:0 10px 0 2px;}
+.sto-at button,.sto-link{padding:0;background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;}
+.sto-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start;}
+.sto-card{margin-bottom:20px;padding:16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;}
+.sto-card h2{margin:0 0 10px;font-size:17px;}
+.sto-card h2 small{color:var(--text-muted);font-size:13px;font-weight:400;}
+.sto-filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px;}
+.sto-kinds{margin:0;}
+.sto-check{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:13px;color:var(--text-dim);cursor:pointer;}
+.sto .cal-row-sub{white-space:normal;}
+.sto-list,.sto-mine{list-style:none;margin:0;padding:0;}
+.sto-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);}
+.sto-row:last-child{border-bottom:0;}
+.sto-row-main{flex:1;min-width:0;padding:10px 4px;color:var(--text);text-decoration:none;}
+.sto-row-main:hover b{color:var(--accent);}
+.sto-row-top{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;overflow-wrap:anywhere;}
+.sto-row-sub{display:block;margin-top:2px;color:var(--text-muted);font-size:12.5px;line-height:1.4;}
+.sto-follow{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:36px;min-height:36px;padding:0 8px;border-radius:8px;
+  background:transparent;border:1px solid var(--btn-border);color:var(--text-dim);font:inherit;font-size:13px;cursor:pointer;}
+.sto-follow:hover,.sto-follow.on{color:var(--accent);border-color:var(--accent);}
+.sto-mine{display:flex;flex-wrap:wrap;gap:8px;}
+.sto-mine a{display:block;padding:9px 12px;border:1px solid var(--btn-border);border-radius:10px;color:var(--text);text-decoration:none;font-size:14px;}
+.sto-mine a:hover{border-color:var(--accent);}
+.sto-mine span{display:block;margin-top:2px;color:var(--text-muted);font-size:12.5px;}
+.sto-all{display:inline-block;margin:12px 18px 0 0;padding:4px 0;color:var(--accent);font-size:13.5px;}
+.sto-more{display:block;margin:12px auto 0;min-height:36px;padding:0 14px;border-radius:8px;background:transparent;border:1px solid var(--btn-border);color:var(--text);font:inherit;font-size:13px;cursor:pointer;}
+.sto-empty{margin:12px 0;color:var(--text-dim);font-size:14px;line-height:1.5;}
+.sto-count{margin:0 0 6px;color:var(--text-dim);font-size:13px;}
+@media (max-width:900px){ .sto-cols{grid-template-columns:minmax(0,1fr);} }
+@media (max-width:640px){ .sto-card{padding:12px;} .sto-seg button{min-height:36px;} }
 .elo-ss-views,.elo-ss-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
 .elo-ss-rule{margin:0 0 14px;color:var(--text-dim);font-size:13px;line-height:1.5;max-width:720px;}
 .elo-ss-filters .elo-search{flex:1 1 200px;max-width:320px;}
@@ -9265,7 +9308,7 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .elo-ss-note{margin:16px 0 0;color:var(--text-muted);font-size:12px;line-height:1.55;max-width:720px;}
 .elo-sp-where{margin:0 0 6px;color:var(--text-dim);font-size:13.5px;line-height:1.5;}
 .elo-sp .elo-store-title{margin:0 0 6px;}
-.elo-sp-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 16px;font-size:13.5px;}
+.elo-sp-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0 0 16px;font-size:13.5px;}
 .elo-sp-links:empty{display:none;}
 .elo-sp a{color:var(--accent);}
 .elo-sp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;}
