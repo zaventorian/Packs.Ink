@@ -224,7 +224,7 @@ def main() -> int:
         new = render(dc)
         upload(path, new)
         url = "%s%s?v=%s" % (base, path, hashlib.md5(new).hexdigest()[:8])
-        sb.update("cards", {"id": "eq.%s" % r["id"]},
+        sb.update("cards", {"id": r["id"]},
                   {"image_small": url, "image_normal": url, "image_large": url})
         print("  upgraded %s" % r["id"])
 

@@ -28,6 +28,7 @@ const FILES = [
   "scanner.js",
   "scanner-worker.js",
   "scanner-ocr-worker.js",
+  "scanner-art-worker.js",
   "manifest.json",
   "privacy.html",
   "favicon-32.png",

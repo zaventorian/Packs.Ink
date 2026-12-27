@@ -71,7 +71,7 @@ const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
 const isMeta = p => p === "/live-api/meta";
-const isDb = p => /^\/live-api\/(season|standings|board|players|find|qualified)$/.test(p);
+const isDb = p => /^\/live-api\/(season|standings|board|players|find|qualified|final\/\d{1,9})$/.test(p);
 
 const ELO_RE = /^\/live-api\/elo\/(\d{1,9})$/;
 
@@ -159,6 +159,9 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
         res = reply(await qualified(sbRpc), 200, 3600);
       } else if (em) {
         res = reply({ v: 1, rows: await eventElo(Number(em[1]), sbRpc) }, 200, 3600);
+      } else if (url.pathname.startsWith("/live-api/final/")) {
+        // Places of an event whose top cut never reached the Play Hub (supabase/229), else null.
+        res = reply({ v: 1, final: (await sbRpc("event_final", { p_event_id: Number(url.pathname.split("/").pop()) })) || null }, 200, 3600);
       } else if (hm) {
         if (hm[1] === hm[2]) return reply({ error: 404 }, 404, 3600);
         res = reply({ v: 1, a: Number(hm[1]), b: Number(hm[2]), meetings: await h2h(Number(hm[1]), Number(hm[2]), sbRpc) }, 200, 3600);

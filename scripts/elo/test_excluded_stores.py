@@ -28,11 +28,9 @@ four surfaces on a green run.
 The last section pins the other side of the same ruling (2026-09-29): a store cut
 from Elo STAYS on the Store Status tab, so it can follow its own RPH tier progress.
 That reaches the tab through elo_scope.STATUS_ONLY_STORE_IDS — never through
-elo_tracked_stores, which would put it back on Upcoming SCs and the Scout tab — and
-through a copy in Index.html, because the browser cannot read a Python file. Both
-ways that fails are silent: a store only in the copy is shown with numbers that
-stopped updating the day it was cut, and one only in elo_scope is scraped every day
-and never shown.
+elo_tracked_stores, which would put it back on Upcoming SCs and the Scout tab. Since
+2026-12-26 the tab itself lists every store in the world (rph_store_stats), so there
+is no copy of the list in Index.html to keep in step.
 """
 from __future__ import annotations
 import os, sys
@@ -195,17 +193,6 @@ check("every store cut from Elo keeps its Store Status row",
 ok("the history scrape shares the object", sh.STATUS_ONLY_STORE_IDS is elo_scope.STATUS_ONLY_STORE_IDS)
 ok("the roster scrape shares the object", att.STATUS_ONLY_STORE_IDS is elo_scope.STATUS_ONLY_STORE_IDS)
 ok("the tier report shares the object", tiers.STATUS_ONLY_STORE_IDS is elo_scope.STATUS_ONLY_STORE_IDS)
-
-# The browser's copy. Parsed out of Index.html, comments and all, so the test
-# reads what ships.
-html_src = (HERE.parents[1] / "Index.html").read_text(encoding="utf-8")
-found = re.search(r"const ELO_STATUS_ONLY_STORE_IDS = new Set\(\[(.*?)\]\);", html_src, re.S)
-ok("Index.html defines ELO_STATUS_ONLY_STORE_IDS", found)
-client = {int(n) for n in re.findall(r"\b\d+\b", re.sub(r"//[^\n]*", "", found.group(1)))} if found else set()
-check("Index.html's copy matches elo_scope exactly", client, set(elo_scope.STATUS_ONLY_STORE_IDS))
-ok("the tab widens its store list only once elo_tracked_stores answered",
-   re.search(r"if\(trackedIds\.size\) for\(const id of ELO_STATUS_ONLY_STORE_IDS\) trackedIds\.add\(id\);",
-             html_src))
 
 # The history top-up reads the union; the Elo sync still never tracks them.
 real_tracked = sh.tracked_store_ids

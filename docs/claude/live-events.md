@@ -12,7 +12,7 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## v600: event report, player report, player card; the player page (2026-12-26)
+## v603: event report, player report, player card; the player page (2026-12-26)
 
 - **Zaven's asks**: a picture of a player's event to post (no ink-pair record, no points graph), Career Elo before / after and per round, "#X of Y" for the ink pair, a prettier stat bar; a player page led by their decks and awards, a gallery of prize cards, and two exports. "Points by round" is gone everywhere.
 - **Needs supabase/230 applied before the deploy** (`event_elo`: everyone's Career Elo around one event). Without it `/live-api/elo/<id>` answers 502 and the Elo cell and column stay away; nothing else changes.
@@ -119,7 +119,7 @@ Zaven's review of v585: "lots of data but no good way to use it". What changed, 
 - **Archetypes or ink pairs** is one choice (`STATE.by`, remembered). It needs 95% of the published lists loaded and lists for half the field (`deckCover`); with fewer, the Cards tab says "21 of 383" and drops its win rates; one opened list used to turn everyone else into "other". Finished events load their lists quietly by themselves, also where nobody revealed ink pairs (Ghent). Amber/Emerald names are Zaven's: Songs = Circle of Life, Yelinor = Elinor, Aggro Songs.
 - **Lists belong to Packs.Ink.** `LiveView` passes `site` to `mount`: `find` (names to catalog cards, by `parseDeckText`), `openCard` (CardDetailModal over the player card), `save` (My Decks, encrypted; a line that didn't match is named, never dropped quietly), `lists` (`pk:<deck id>`: lists our Tournaments page holds when the Play Hub hides them, e.g. Tampa ME2's 21).
 - A finished event never says "Out": the round someone lost in is their finish (Top 4, Top 8).
-- Tests: `scripts/test_live_awards.mjs` (v600), `scripts/test_live_circuit.mjs` plus the four older live ones; `scripts/test_live_compare.mjs` for the comparison (v598).
+- Tests: `scripts/test_live_awards.mjs` (v603), `scripts/test_live_circuit.mjs` plus the four older live ones; `scripts/test_live_compare.mjs` for the comparison (v598).
 
 ## Test it locally (no deploy, no database)
 
@@ -372,6 +372,18 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   `rivals` (met 2+ times, top 8) in `player_profile`. `/live-api/h2h/<a>/<b>` (profiles switch).
   Compare lists every meeting (round, result, both decks); the Circuit view lists most-played
   opponents. Set Championships have no match rows (not crawled), so H2H is circuit-only.
+- **Top cuts the Play Hub never got (12/26)**: DLC Singapore 2025, DLC Hong Kong 2026 and the Stone
+  Mountain CCQ finished with no bracket there, so its "final" places are the Swiss order and the
+  site crowned the Swiss leader. `link_elorcana_elo.py` finds such events itself and writes the real places to
+  `final_places.json` beside the archive (only when the whole cut matched by name and Swiss
+  record); the loader applies them to `rph_results` and sets `final_from` / `final_cut` (229). The
+  event page asks `/live-api/final/<id>` only when a finished cut has no matches, credits eLorcana,
+  and without an answer says "Standings after the Swiss" and names no winner. Stockholm Open 3 is
+  the other kind: the bracket is there but an empty last phase scrambled the places, so
+  `settlePlaces` (engine) goes by the bracket. The GenCon 2026 CCQ is a third: its final was opened and closed in the
+  same second with no result, so the Play Hub ranked the finalists itself and put TCGPenguin over
+  Elrathion, who eLorcana has winning 9-1. Such a final takes eLorcana's places, else says so (`finalOpen`). Guards: `scripts/test_missing_cut.py`,
+  `test_live_engine.mjs`, `test_live_worker.mjs`.
 - **eLorcana Elo (12/21, Zaven's OK, credited)**: `python -I scripts/link_elorcana_elo.py`
   pulls every RPH-sourced eLorcana event (Elo before/after per player), maps it to its RPH
   event (elo_event_map.json, else the RPH event within 2 days sharing the most name+record

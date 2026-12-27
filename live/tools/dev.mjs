@@ -153,12 +153,13 @@ createServer(async (req, res) => {
   const pm = url.pathname.match(/^\/live-api\/player\/(\d{1,9})$/);
   const hm = url.pathname.match(/^\/live-api\/h2h\/(\d{1,9})\/(\d{1,9})$/);
   const em = url.pathname.match(/^\/live-api\/elo\/(\d{1,9})$/);
-  if (pm || hm || em || /^\/live-api\/(season|standings|board|players|find|qualified)$/.test(url.pathname)) {
+  if (pm || hm || em || /^\/live-api\/(season|standings|board|players|find|qualified|final\/\d{1,9})$/.test(url.pathname)) {
     const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
     if (args.includes("--no-profiles")) return send(501, { error: 501 });
     const P = await import("../profiles_local.mjs");
     if (!P.dbAvailable()) return send(501, { error: 501, why: "no local RPH database" });
     if (em) return args.includes("--no-elo") ? send(502, { error: 502 }) : send(200, { v: 1, rows: P.eventElo(Number(em[1])) });
+    if (url.pathname.startsWith("/live-api/final/")) return send(200, { v: 1, final: P.finalOf(url.pathname.split("/").pop()) });
     if (url.pathname === "/live-api/qualified") return send(200, await P.qualified());
     if (url.pathname === "/live-api/season") {
       const sd = seasonDates(url.searchParams.get("from"), url.searchParams.get("to"));

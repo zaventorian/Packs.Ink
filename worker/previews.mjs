@@ -185,11 +185,32 @@ export async function competePreview(at, sbGet, sbRpc) {
 // deeper path the app may read stays 200.
 export const KNOWN_SPA_PATHS = new Set([
   "/", "/screener", "/price-graphing", "/analytics", "/cards", "/collection", "/decks",
-  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/player", "/elo", "/ticker", "/tierlist",
+  "/how-it-works", "/gear", "/news", "/calendar", "/compete", "/live", "/player", "/stores", "/elo", "/ticker", "/tierlist",
   "/help", "/faq", "/scan", "/privacy", "/swiss", "/box", "/picks", "/index.html",
 ]);
 export function isUnknownSpaPath(pathname) {
   const p = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
   if (KNOWN_SPA_PATHS.has(p) || /^\/\d{1,9}(-\d{1,9})?$/.test(p)) return false; // digits: a player on Compete
   return p.split("/").length === 2; // "/x" only
+}
+
+// /stores (and Store Status's first address, /elo?sub=stores) -> the page, or one store with ?sid=<store id>.
+export async function storePreview(url, sbGet) {
+  const page = { title: "Lorcana Stores & Local Events | Packs.Ink", image: null, url: "https://packs.ink/stores",
+    desc: "Where to play Lorcana near you: league nights, prereleases and Set Championships, and how every store measures up to Legendary." };
+  const sid = url.searchParams.get("sid");
+  if (sid === null) return page;
+  if (!/^\d{1,9}$/.test(sid)) return null;
+  const rows = await sbGet(`rph_store_stats?select=store_name,city,state,country,l4_events,l4_fans,l4_tickets&store_id=eq.${sid}&limit=1`);
+  const s = rows && rows[0];
+  if (!s || !s.store_name) return null;
+  const n = (v, w) => `${(v || 0).toLocaleString("en-US")} ${w}${v === 1 ? "" : "s"}`;
+  return {
+    ...page,
+    title: clean(s.store_name, 100) + " - Lorcana Store | Packs.Ink",
+    desc: [[s.city, s.state, s.country].filter(Boolean).map((x) => clean(x, 40)).join(", "),
+      `Last four finished sets: ${n(s.l4_events, "event")}, ${n(s.l4_fans, "fan")}, ${n(s.l4_tickets, "ticket")}`,
+      "Upcoming events, Set Championship winners and past events on Packs.Ink."].filter(Boolean).join(". "),
+    url: page.url + "?sid=" + sid,
+  };
 }

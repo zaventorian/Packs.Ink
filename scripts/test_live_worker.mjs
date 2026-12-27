@@ -68,6 +68,10 @@ ok(calls.length === 0, "refusals made no fetch");
   ok((await get("/live-api/h2h/5/5", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h with oneself is 404");
   ok((await get("/live-api/h2h/5/x", { LIVE_PROFILES: "1" }, rpc)).status === 404, "h2h junk id is 404");
   ok(calls.length === 0, "h2h never touched the Play Hub");
+  const f = await get("/live-api/final/267998", { LIVE_PROFILES: "1" }, async (fn, a) => (fn === "event_final" && a.p_event_id === 267998 ? { source: "eLorcana", cut: 64, places: [[1, 1, 11, 2, 0]] } : null));
+  ok(f.status === 200 && (await f.json()).final.cut === 64, "final places answer");
+  const none = await get("/live-api/final/5", { LIVE_PROFILES: "1" }, async () => null);
+  ok(none.status === 200 && (await none.json()).final === null, "an event with none answers null, not an error");
 }
 
 // Profiles are off unless LIVE_PROFILES=1.

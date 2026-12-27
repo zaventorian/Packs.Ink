@@ -100,10 +100,40 @@ def load_elo(circuit_path):
         con.close()
 
 
+def load_final_places(db_path):
+    """{event id: {source, cut, places: {uid: [place, w, l, d]}}} from scripts/link_elorcana_elo.py (optional)."""
+    p = Path(db_path).with_name("final_places.json")
+    return {int(e): {**f, "places": {int(u): r for u, r in f["places"].items()}}
+            for e, f in (json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}).items()}
+
+
+def load_cuts(circuit_path):
+    """{Set Championship id: (cut, winner)} from scripts/elo/read_cuts.py (optional)."""
+    if not Path(circuit_path).exists():
+        return {}
+    con = sqlite3.connect(f"file:{circuit_path}?mode=ro", uri=True)
+    try:
+        return {e: (cut, w) for e, cut, w in con.execute("select event_id, cut, winner from cuts")}
+    except sqlite3.OperationalError:            # never read yet
+        return {}
+    finally:
+        con.close()
+
+
+def true_place(uid, place, cut, winner, won_at):
+    """The Play Hub's place, unless its own top cut says otherwise: no places when the cut was never entered
+    (they are the Swiss order), and the final's winner first (won_at = where it put them)."""
+    if cut == 1:
+        return None
+    if not winner or won_at == 1:
+        return place
+    return 1 if uid == winner else place + 1 if place and (not won_at or place < won_at) else place
+
+
 def collect(db_path, circuit_path=None):
     """-> (events, results): lists of dicts ready for upsert."""
     side = circuit_path if circuit_path is not None else str(Path(db_path).with_name("rph_circuit.sqlite"))
-    pairs, elo = load_pairs(side), load_elo(side)
+    pairs, elo, fixes, cuts = load_pairs(side), load_elo(side), load_final_places(db_path), load_cuts(side)
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
     events, results = [], []
@@ -123,9 +153,15 @@ def collect(db_path, circuit_path=None):
         # Nobody played (a deck-submission shell, a not-yet-run event): not a result.
         if not any((w or 0) + (l or 0) + (d or 0) > 0 or place for _, _, w, l, d, place in regs):
             continue
+        fix = fixes.get(id_, {})
         events.append({"id": id_, "name": name or "(unnamed event)", "start_date": start[:10], "store_name": store, "city": city,
-                       "state": state, "country": country, "players": players, "tier": tier})
+                       "state": state, "country": country, "players": players, "tier": tier,
+                       "final_from": fix.get("source"), "final_cut": fix.get("cut")})
+        cut, winner = cuts.get(id_, (0, None)) if tier == "setchamp" else (0, None)
+        won_at = next((r[5] for r in regs if r[0] == winner), None)
         for uid, handle, w, l, d, place in regs:
+            place = true_place(uid, place, cut, winner, won_at)
+            place, w, l, d = fix.get("places", {}).get(uid, (place, w, l, d))
             # every row carries the same keys (PostgREST bulk upsert, PGRST102)
             results.append({"event_id": id_, "uid": uid, "handle": handle, "w": w or 0, "l": l or 0, "d": d or 0,
                             "place": place if place else None, "pair": pairs.get((id_, uid)),

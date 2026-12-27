@@ -39,6 +39,7 @@ const FILES = [
   "scanner.js",
   "scanner-worker.js",
   "scanner-ocr-worker.js",
+  "scanner-art-worker.js",
   "manifest.json",
   "privacy.html",
   // Swiss simulator at /swiss (Workers Assets pretty-URL; /lab/swiss legacy

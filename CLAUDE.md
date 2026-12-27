@@ -162,10 +162,10 @@ Full write-up: **`docs/i18n.md`** (source survey, matching rules, roadmap). Inva
 
 ## Card scanner — PUBLIC BETA 2026-08-04
 
-Full notes: `docs/claude/card-scanner.md` (27 KB). **Read it before changing this area.**
+Full notes: `docs/claude/card-scanner.md` (32 KB). **Read it before changing this area.**
 Camera → identify → review → save.
-Guards: `scripts/test_scanner_guest.mjs`, `scripts/test_scanner_verify.mjs`, `scripts/test_scanner_extra.mjs`, `scripts/test_scanner_asset_cache.mjs`, `scripts/test_scan_variants.mjs`, `scripts/test_scanner_edit_search.mjs`, `test_scanner_scope.py`, `test_scanner_unreleased.mjs`.
-Covers: Gating; Scanning signed out; Which PRINTING: the ORB version check; The index follows the catalog; its assets survive deploys; Version chips in the review row; The review editor's search IS the site's smart search; ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12; Consent + the upload opt-out (migration 114); The overlay is a DIALOG, and Back closes it; Retention — a promise with a cron behind it; Storage cost + the abuse cap (migration 115); Where the user-facing copy lives.
+Guards: `scripts/test_scanner_art.mjs`, `scripts/test_scanner_guest.mjs`, `scripts/test_scanner_verify.mjs`, `scripts/test_scanner_extra.mjs`, `scripts/test_scanner_asset_cache.mjs`, `scripts/test_scan_variants.mjs`, `scripts/test_scanner_edit_search.mjs`, `test_scanner_scope.py`, `test_scanner_unreleased.mjs`.
+Covers: Gating; Scanning signed out; Artwork first: the snap finds its card by the picture; Which PRINTING: the ORB version check; The index follows the catalog; its assets survive deploys; Version chips in the review row; The review editor's search IS the site's smart search; ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12; Consent + the upload opt-out (migration 114); The overlay is a DIALOG, and Back closes it; Retention — a promise with a cron behind it; Storage cost + the abuse cap (migration 115); Where the user-facing copy lives.
 
 - ⚠ `parseSearchQuery`'s exclusion prefixes match a WHOLE token — fixed 2026-09-12
 - ⚠ The upload gate is the SNAP's flag (`job.guest`), never `user`.
@@ -173,6 +173,8 @@ Covers: Gating; Scanning signed out; Which PRINTING: the ORB version check; The 
 - ⚠ A `/scan` landing opens the modal BEFORE the deferred `scanner.js` has run
 - ⚠ A NOT-confident ORB winner does not replace the read's pick
 - ⚠ When the right card is not among the candidates, ORB still finds 20+ inliers on some other card's art
+- ⚠ Total inliers prove nothing in a whole-catalog search; matches INSIDE THE PICTURE do (`SCAN_ART.MIN_PICTURE`)
+- ⚠ A new card is not in `scanner/art.bin` until `build_art_index.py` runs (after the other two index builds)
 
 ## Deck import from a PICTURE of a deck (2026-09-08)
 
@@ -1394,10 +1396,10 @@ Guards: `scripts/elo/test_manual_merges.py`.
 ## Chicagoland Elo — Stores tab (2026-08-19)
 
 Full notes: `docs/claude/chicagoland-elo.md` (14 KB). **Read it before changing this area.**
-`EloView`'s inner tabs are `leaderboard | tournaments | stores | upcoming | scout`, mirrored to `?sub=<tab>` (plus `?p=`/`?e=`/`?store=` for the player / event / store-report leaf views) — the KEYS are unchanged; only the labels read **Tournament Results** and **Store Status** now.
-Guards: `scripts/elo/test_attendance_targets.py`, `scripts/test_elo_store_activity.mjs`, `scripts/test_attendance_privacy.mjs`.
+`EloView`'s inner tabs are `leaderboard | tournaments | upcoming | scout`, mirrored to `?sub=<tab>` (plus `?p=`/`?e=`/`?store=` for the player / event / store-report leaf views) — the KEYS are unchanged; only the label reads **Tournament Results** now. **Store Status** links to its own top-level page, `/stores`.
+Guards: `scripts/test_store_status.mjs`, `scripts/elo/test_build_store_stats.py`, `scripts/elo/test_attendance_targets.py`, `scripts/test_attendance_privacy.mjs`.
 
-- ⚠ The client reads `rph_event_attendance` by pseudonym only (`person_key`, `played`; migration 188). Never select a name, account id or standing there: migration 189 (STAGED) takes them away from anon.
+- ⚠ Store Status covers every RPH store and reads `rph_store_stats` (totals, 227), `rph_store_pages` (past events, 228) and `store_champions()` (winners, one store at a time), built Mon + Fri from the local archive in Duels by `build_store_stats.py`. Never put a person's name, account id or roster in the two readable tables, and never read `rph_event_attendance` from the client.
 - ⚠ `.elo-innertabs` is `flex-wrap:nowrap` + `overflow-x:auto`, and must stay that way (2026-09-12).
 - ⚠ History and attendance refresh on `discover_scs.yml`'s DAILY schedule — and until 2026-09-10 attendance was refreshed by nobody.
 

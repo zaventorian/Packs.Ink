@@ -12,6 +12,7 @@
 //   heavy — sw.js SCAN_CACHE — the OCR models + keys, vendor/ort, vendor/opencv
 //   index — scanner.js IDXV  — index.json, color.bin, dhash.bin (rows align)
 //   text  — scanner.js TXTV  — text.json
+//   art   — scanner-art-worker.js ART_URL — art.bin
 //
 // Forget the bump and every returning scanner user keeps the old bytes, silently
 // and for good: a rebuilt index never arrives, or — worse — a new color.bin is
@@ -39,9 +40,10 @@ const versions = {
   heavy: grab(SW, /const SCAN_CACHE = '([^']+)';/, "SCAN_CACHE in sw.js"),
   index: grab(SCANNER, /var IDXV = "([^"]+)";/, "IDXV in scanner.js"),
   text: grab(SCANNER, /var TXTV = "([^"]+)";/, "TXTV in scanner.js"),
+  art: grab(read("scanner-art-worker.js"), /const ART_URL = "scanner\/art\.bin(\?v=\d+)";/, "a versioned ART_URL in scanner-art-worker.js"),
 };
-const VERSION_OF = { heavy: "SCAN_CACHE in sw.js", index: "IDXV in scanner.js", text: "TXTV in scanner.js" };
-const GROUP_OF_INDEX = { "scanner/index.json": "index", "scanner/color.bin": "index", "scanner/dhash.bin": "index", "scanner/text.json": "text" };
+const VERSION_OF = { heavy: "SCAN_CACHE in sw.js", index: "IDXV in scanner.js", text: "TXTV in scanner.js", art: "ART_URL in scanner-art-worker.js" };
+const GROUP_OF_INDEX = { "scanner/index.json": "index", "scanner/color.bin": "index", "scanner/dhash.bin": "index", "scanner/text.json": "text", "scanner/art.bin": "art" };
 const DIRS = ["scanner", "vendor/ort", "vendor/opencv"];
 
 // ---- the service worker actually routes these files through SCAN_CACHE -------
@@ -51,7 +53,7 @@ check(/k !== SCAN_CACHE/.test(SW), "activate keeps SCAN_CACHE across deploys (or
 check(/caches\.open\(SCAN_CACHE\)/.test(SW) && /SCAN_ASSET_RE\.test\(url\.pathname\)/.test(SW), "the fetch handler serves SCAN_ASSET_RE paths out of SCAN_CACHE");
 check(/text\/html/.test(SW.slice(SW.indexOf("caches.open(SCAN_CACHE)"), SW.indexOf("caches.open(SCAN_CACHE)") + 900)),
   "SCAN_CACHE refuses an HTML body (the SPA fallback for a missing file)");
-for (const p of ["/scanner.js", "/scanner-worker.js", "/scanner-ocr-worker.js"])
+for (const p of ["/scanner.js", "/scanner-worker.js", "/scanner-ocr-worker.js", "/scanner-art-worker.js"])
   check(!SCAN_ASSET_RE.test(p), `${p} stays OUT of the persistent cache (network-first with Index.html)`);
 
 // ---- every index URL carries its version -----------------------------------
@@ -80,14 +82,14 @@ for (const d of DIRS) {
   for (const f of fs.readdirSync(abs)) if (fs.statSync(path.join(abs, f)).isFile()) files.push(`${d}/${f}`);
 }
 files.sort();
-const current = { heavy: {}, index: {}, text: {} };
+const current = { heavy: {}, index: {}, text: {}, art: {} };
 for (const f of files) {
   check(SCAN_ASSET_RE.test("/" + f), `/${f} is routed into SCAN_CACHE`);
   const g = GROUP_OF_INDEX[f] || "heavy";
   current[g][f] = digest(fs.readFileSync(path.join(REPO, f)));
 }
 check(files.includes("vendor/opencv/opencv.js"), "OpenCV is vendored (vendor/opencv/opencv.js)");
-check(Object.keys(current.index).length === 3 && Object.keys(current.text).length === 1, "all four index files are present");
+check(Object.keys(current.index).length === 3 && Object.keys(current.text).length === 1 && Object.keys(current.art).length === 1, "all five index files are present");
 
 const prior = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, "utf8")) : null;
 const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
