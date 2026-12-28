@@ -19939,9 +19939,9 @@ const matchSlabLabel = (p, raw, codeById) => {
 };
 const SLAB_GRADE_LIST = ["10", "9", "8.5", "8", "7.5", "7", "6.5", "6", "5.5", "5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1"];
 
-// The graded scan is live for everyone when this is true. Until then only graded
-// admins see it (useGradedScan): the toggle, the Graded tab's buttons, the notes.
-const GRADED_SCAN_PUBLIC = false;
+// The graded scan is live for everyone (12/28). False puts it back to graded admins
+// only (useGradedScan): the toggle, the Graded tab's buttons, the notes.
+const GRADED_SCAN_PUBLIC = true;
 const useGradedScan = () => { const admin = useContext(GradedAdminContext); return GRADED_SCAN_PUBLIC || admin; };
 // kind: "report" (scan one, read its report) or "stack" (scan many, add at the end).
 const openSlabScan = (kind) => { try { window.dispatchEvent(new CustomEvent("packsink:scan-slabs", {detail: kind})); } catch {} };
