@@ -73,7 +73,6 @@ async function sheet(inks, draw) {
   o.strokeStyle = "rgba(232,195,90,.55)"; o.lineWidth = 2; rr(o, 13, 13, W - 26, H - 26, 20); o.stroke();
   return toBlob(out);
 }
-/** Art of one or two cards on the right, melting into the sheet. */
 /** Where across a card's picture its subject is (0 left, 1 right), from how much changes in each column: a
     character has more edges than the sky behind it. */
 export function subject(img) {
@@ -83,21 +82,43 @@ export function subject(img) {
   const col = Array.from({ length: n - 1 }, (_, i) => { let s = 0; for (let j = 2; j < m - 6; j++) s += far(at(i, j), at(i + 1, j)) + far(at(i, j), at(i, j + 1)); return s; }), all = col.reduce((a, b) => a + b, 0) || 1;
   return col.reduce((a, v, i) => a + v * (i + 0.5), 0) / all / (n - 1);
 }
-function heroArt(x, pics, h) {
+/** The part of a card's picture worth showing when only `share` of its width fits: where its left edge goes (0..1).
+    A subject is what looks unlike the edges of the picture and has detail in it; averaging edges alone (`subject`)
+    lands between somebody standing to the side and the scenery. Never over the printed cost if it can be helped. */
+function focus(img, share) {
+  const n = 60, m = 40, c = document.createElement("canvas"), k = c.getContext("2d", { willReadFrequently: true }), iw = img.naturalWidth, ih = img.naturalHeight; c.width = n; c.height = m;
+  k.drawImage(img, iw * 0.055, ih * 0.05, iw * 0.89, ih * 0.475, 0, 0, n, m);
+  const p = k.getImageData(0, 0, n, m).data, at = (i, j) => { const o = (j * n + i) * 4; return [p[o], p[o + 1], p[o + 2]]; }, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), rim = [];
+  for (let i = 0; i < n; i += 4) rim.push(at(i, 0), at(i, m - 1));
+  for (let j = 0; j < m; j += 4) rim.push(at(0, j), at(n - 1, j));
+  const col = Array.from({ length: n }, (_, i) => { let s = 0; if (i && i < n - 1) for (let j = i < 10 ? 9 : 2; j < m - 4; j++) { const q = at(i, j), odd = rim.map(r => far(q, r)).sort((a, b) => a - b).slice(0, 6).reduce((a, b) => a + b, 0) / 6; s += (odd * Math.sqrt(4 + far(at(i - 1, j), at(i + 1, j)) + far(at(i, j - 1), at(i, j + 1)))) ** 1.3; } return s; });
+  const w = Math.min(n, Math.round(n * share)), from = Math.min(8, n - w); let best = -1, left = from;
+  for (let i = from; i + w <= n; i++) { let t = 0; for (let j = 0; j < w; j++) t += col[i + j] * (1 - Math.abs((j + 0.5) / w - 0.5)); if (t > best) { best = t; left = i; } }
+  return left / n;
+}
+/** The top of a report: one or two cards on the right, each framed on its subject, and the first one's colours, out of
+    focus, behind the words, so the left is never bare (Zaven, 2026-12-27). */
+function heroArt(x, pics, h, one = 640) {
   pics = pics.filter(Boolean);
   if (!pics.length) return;
-  // Two pictures only when both have their subject near the middle: one that stands to the side ends up under the seam.
-  const mids = pics.length > 1 ? pics.map(subject) : [], slide = (i, share) => Math.max(0, Math.min(1, (mids[i] - share / 2) / (1 - share)));
-  if (mids.some(m => Math.abs(m - 0.5) > 0.05)) pics = pics.slice(0, 1);
-  const w = pics.length > 1 ? 660 : 600, [c, k] = canvasOf(w, h);
-  if (pics.length > 1) {
-    const cut = [w * 0.6, w * 0.46]; // a slanted seam, the first card on the left
-    k.save(); k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(w, 0); k.lineTo(w, h); k.lineTo(cut[1], h); k.clip(); art(k, pics[1], w * 0.46, 0, w * 0.54, h, slide(1, 0.62)); k.restore();
-    k.save(); k.beginPath(); k.moveTo(0, 0); k.lineTo(cut[0], 0); k.lineTo(cut[1], h); k.lineTo(0, h); k.clip(); art(k, pics[0], w * 0.02, 0, w * 0.58, h, slide(0, 0.66)); k.restore();
-    k.strokeStyle = GOLD; k.lineWidth = 3; k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(cut[1], h); k.stroke();
-  } else art(k, pics[0], 0, 0, w, h);
-  fade(k, 0, 0, w, h, 0, 0, w, 0, [[0, 0], [0.5, 0.85], [1, 1]]); fade(k, 0, 0, w, h, 0, 0, 0, h, [[0, 1], [0.55, 1], [1, 0]]);
-  x.save(); rr(x, 14, 14, W - 28, h, [19, 19, 0, 0]); x.clip(); x.drawImage(c, 0, 0, c.width, c.height, W - w - 14, 14, w, h); x.restore(); free(c);
+  const BW = W - 28, two = pics.length > 1, w = two ? 690 : one, X0 = BW - w, [c, k] = canvasOf(BW, h);
+  // a strip `pw` wide of a picture at X: its whole height while that is wide enough, else what fits from the top down
+  const show = (img, X, pw) => { const aw = img.naturalWidth * 0.89, ah = img.naturalHeight * 0.475, share = Math.min(two ? 1 : 0.87, (pw * ah) / (h * aw)), sw = share * aw, sh = (sw * h) / pw; k.drawImage(img, img.naturalWidth * 0.055 + focus(img, share) * aw, img.naturalHeight * 0.05 + (ah - sh) * 0.1, sw, sh, X, 0, pw, h); };
+  if (two) {
+    const cut = [w * 0.62, w * 0.48]; // a slanted seam, the first card on the left
+    k.save(); k.translate(X0, 0); k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(w, 0); k.lineTo(w, h); k.lineTo(cut[1], h); k.clip(); show(pics[1], cut[1], w - cut[1]); k.restore();
+    k.save(); k.translate(X0, 0); k.beginPath(); k.moveTo(0, 0); k.lineTo(cut[0], 0); k.lineTo(cut[1], h); k.lineTo(0, h); k.clip(); show(pics[0], 0, cut[0]); k.restore();
+    k.strokeStyle = GOLD; k.lineWidth = 3; k.beginPath(); k.moveTo(X0 + cut[0], 0); k.lineTo(X0 + cut[1], h); k.stroke();
+  } else show(pics[0], X0, w);
+  fade(k, 0, 0, BW, h, X0, 0, BW, 0, two ? [[0, 0], [0.22, 0.85], [0.32, 1], [1, 1]] : [[0, 0], [0.1, 0.7], [0.2, 1], [1, 1]]);
+  // the colours behind the words: the same picture drawn tiny, then large (canvas blur is missing in Safari)
+  const [t, q] = canvasOf(BW, h), tiny = document.createElement("canvas"), g = tiny.getContext("2d"), im = pics[0]; tiny.width = 14; tiny.height = 6;
+  g.drawImage(im, im.naturalWidth * 0.17, im.naturalHeight * 0.05, im.naturalWidth * 0.77, im.naturalHeight * 0.44, 0, 0, 14, 6);
+  q.imageSmoothingQuality = "high"; q.drawImage(tiny, 0.5, 0.5, 13, 5, 0, 0, BW, h);
+  q.drawImage(c, 0, 0, c.width, c.height, 0, 0, BW, h); free(c);
+  const shade = q.createLinearGradient(0, 0, BW, 0); for (const [at, a] of [[0, 0.62], [0.42, 0.56], [0.56, 0.3], [0.68, 0]]) shade.addColorStop(at, `rgba(20,10,34,${a})`); q.fillStyle = shade; q.fillRect(0, 0, BW, h); // the words' ground
+  fade(q, 0, 0, BW, h, 0, 0, 0, h, [[0, 1], [0.55, 1], [1, 0]]);
+  x.save(); rr(x, 14, 14, BW, h, [19, 19, 0, 0]); x.clip(); x.drawImage(t, 0, 0, t.width, t.height, 14, 14, BW, h); x.restore(); free(t);
 }
 function masthead(x, logo, over, under) {
   const lw = 74, lh = logo ? lw * logo.naturalHeight / logo.naturalWidth : 0; // the logo keeps its corner in every picture
@@ -223,7 +244,7 @@ export async function playerReport(d, io) {
   const res = await gather(io, d.url, [...d.arts, d.badge, ...d.trophies.map(t => t.img)]);
   return sheet(d.decks[0] ? d.decks[0].inks : ["amethyst"], x => {
     const top0 = 264 + 66 * d.decks.length; // where the names of their decks end
-    heroArt(x, d.arts.map(res.pic), top0 + 34);
+    heroArt(x, d.arts.map(res.pic), Math.max(top0 + 34, 380), d.decks.length ? 640 : 520); // no deck to name: a shorter top, so the picture reaches in under the numbers
     masthead(x, res.logo, "Player report", [...d.counts, d.since && `since ${d.since}`].filter(Boolean).join(" · "));
     bigName(x, d.name, 212);
     d.decks.forEach((k, i) => {
@@ -263,10 +284,12 @@ export async function playerReport(d, io) {
     };
     for (const f of d.local ? [stores, circuit] : [circuit, stores]) f(); // what they are known for comes first
     if (d.trophies.length) y = trophyRow(x, res, d.trophies, heading(x, "Golden cards", "", y + 52));
-    const elo = d.elo && d.elo.pts.length > 1 ? d.elo : null, left = elo || d.seasons.length;
+    const elo = d.elo && d.elo.pts.length > 1 ? d.elo : null, left = elo || d.seasons.length, now = elo && (elo.now === elo.peak ? `${elo.now}, a career high` : `now ${elo.now} · peak ${elo.peak}`);
+    const curve = (top, cw) => { lineChart(x, elo, PAD + 6, top, cw - 12, 130); note(x, elo.from, PAD, top + 166, { size: 14 }); note(x, elo.to, PAD + cw, top + 166, { size: 14, align: "right" }); return top + 170; };
+    if (elo && d.seasons.length) y = curve(heading(x, "Career Elo", now, y + 52) + 10, IN); // their sets take the column it has otherwise
     if (left || d.pairs.length) {
       const both = left && d.pairs.length, cw = both ? (IN - 40) / 2 : IN, top = y + 52, title = (s, X) => text(x, s, X, top, { size: 24, weight: 700, family: SERIF, color: GOLD }); let a = top, b = top;
-      if (elo) { title("Career Elo", PAD); note(x, `now ${elo.now} · peak ${elo.peak}`, PAD + cw, top, { align: "right" }); lineChart(x, elo, PAD + 6, top + 30, cw - 12, 130); note(x, elo.from, PAD, top + 196, { size: 14 }); note(x, elo.to, PAD + cw, top + 196, { size: 14, align: "right" }); a = top + 200; }
+      if (elo && !d.seasons.length) { title("Career Elo", PAD); note(x, now, PAD + cw, top, { align: "right" }); a = curve(top + 30, cw); }
       else if (d.seasons.length) {
         title("Set by set", PAD); const R = PAD + cw;
         d.seasons.forEach((s, i) => { const Y = top + 45 + i * 38, bw = s.best ? text(x, s.best, R, Y, { size: 16, weight: 700, family: SERIF, color: METAL[s.tone], align: "right" }) : 0; text(x, s.record, R - 146, Y, { size: 16, align: "right" }); text(x, `${s.played}×`, R - 226, Y, { size: 16, color: DIM, align: "right" }); text(x, s.set, PAD, Y, { size: 17, weight: 700, max: cw - 272 }); });
