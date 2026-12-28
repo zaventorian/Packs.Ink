@@ -1,6 +1,6 @@
 // packs.ink - service worker
 // Bump CACHE_VERSION whenever Index.html or core assets change to force clients to update.
-const CACHE_VERSION = 'packsink-v605';
+const CACHE_VERSION = 'packsink-v606';
 // Card art + other images live in their own cache that is NOT wiped on
 // deploys. Before this existed, every CACHE_VERSION bump threw away every
 // runtime-cached card image, so devices never accumulated art for offline
@@ -34,7 +34,7 @@ const CORE_ASSETS = [
   '/vendor/react-dom.production.min.js?v=254',
   '/vendor/htm.js?v=254',
   '/vendor/supabase.js?v=254',
-  '/styles.css?v=605',
+  '/styles.css?v=606',
   '/logo.js?v=348',
   // scanner*.js intentionally NOT precached: the scanner is a modal most
   // visits never open — it runtime-caches on first use instead of costing
@@ -161,6 +161,9 @@ self.addEventListener('fetch', (event) => {
   // so they slipped past the data-API skip below. The QR is drawn locally
   // since v373; the host stays here for any document cached from before.
   if (url.pathname.includes('/storage/v1/object/sign/') || url.hostname.endsWith('qrserver.com')) return;
+  // Foil masks (the enlarged card's Foil button): the browser's own cache keeps them a
+  // week. Stored here they would be opaque, which counts as megabytes of quota each.
+  if (url.hostname === 'ravensburger.cloud' && /^\/ci\/.+\/(mask|foil)$/.test(url.pathname)) return;
 
   // Images — card art (same-origin /img-proxy/ + /tcg-img-proxy/, Logos,
   // ink/rarity icons, direct tcgplayer-cdn art, Supabase-storage prestaged

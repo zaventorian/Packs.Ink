@@ -5110,6 +5110,69 @@ a.home-news-event-link:hover{color:var(--accent);}
   .enlarged-card-close{top:max(12px, env(safe-area-inset-top));right:12px;
     width:36px;height:36px;font-size:20px;}
 }
+/* ── Foil view: the enlarged card's Foil button ──
+   .foil-stage holds still and is what the pointer is measured against; .foil-card
+   tilts; each .foil-layer is a moving
+   pattern (.foil-fill) times the card's official foil mask (.foil-mask), blended on.
+   --foil-x / --foil-y (0..1) are where the pointer is. The patterns are drawn here:
+   nothing is copied from the official gallery. */
+@property --foil-x{syntax:"<number>";inherits:true;initial-value:.5;}
+@property --foil-y{syntax:"<number>";inherits:true;initial-value:.5;}
+.foil-card{position:relative;}
+.foil-card > .enlarged-card-img{display:block;}
+.foil-stage--on{perspective:1400px;}
+.foil-stage--on .foil-card{isolation:isolate;
+  transition:--foil-x .18s ease-out, --foil-y .18s ease-out;
+  transform:rotateY(calc((var(--foil-x,.5) - .5) * 26deg)) rotateX(calc((.5 - var(--foil-y,.5)) * 26deg));}
+.foil-layer,.foil-glare{--lx:var(--foil-x,.5);--ly:var(--foil-y,.5);
+  position:absolute;inset:0;border-radius:14px;pointer-events:none;overflow:hidden;
+  --foil-at:calc(var(--lx) * 100%) calc(var(--ly) * 100%);
+  /* where the light catches (white) and where it does not */
+  --foil-band:linear-gradient(112deg,#1c1c1c 8%,#777 22%,#fff 31%,#666 40%,#1c1c1c 52%,#1c1c1c 60%,#bbb 71%,#1c1c1c 84%) var(--foil-at) / 230% 170%;
+  --foil-soft:linear-gradient(112deg,#666 8%,#aaa 22%,#fff 31%,#999 42%,#666 54%,#ddd 71%,#666 86%) var(--foil-at) / 230% 170%;
+  --foil-spectrum:linear-gradient(115deg,#ff6b9a,#ffb35c 14%,#f6ef6a 28%,#66e8a0 42%,#58c9ff 56%,#8f8bff 70%,#e77bff 84%,#ff6b9a) var(--foil-at);}
+/* A Location's art is stored on its side, so its layers turn with it and the
+   pointer's axes swap. */
+.foil-layer--sideways{transform:rotate(90deg);--lx:var(--foil-y,.5);--ly:calc(1 - var(--foil-x,.5));}
+.foil-layer{isolation:isolate;visibility:hidden;}
+.foil-layer.is-ready{visibility:visible;}
+.foil-fill,.foil-mask{position:absolute;inset:0;width:100%;height:100%;}
+.foil-mask{mix-blend-mode:multiply;}
+/* Black behind each pattern: without it, a pattern under full opacity lets the bare white
+   mask through and "fainter" comes out brighter. */
+.foil-shine,.foil-hot{background:#000;}
+.foil-shine{mix-blend-mode:color-dodge;}
+.foil-shine .foil-fill{background-blend-mode:multiply;}
+.foil-shine--silver .foil-fill{background:var(--foil-band),linear-gradient(112deg,#b9c4d6,#f4efe6 50%,#c3b8d0);opacity:.8;}
+.foil-shine--satin .foil-fill{background:var(--foil-band),var(--foil-spectrum) / 420% 300%;filter:saturate(.7);opacity:.8;}
+/* The patterned foils sit on darker masks than Silver's: lift them or they vanish. */
+.foil-shine--rainbow .foil-mask,.foil-shine--lava .foil-mask,.foil-shine--wave .foil-mask,
+.foil-shine--spark .foil-mask,.foil-shine--lore .foil-mask{filter:brightness(1.7);}
+.foil-shine--rainbow .foil-fill{background:var(--foil-soft),var(--foil-spectrum) / 260% 220%;opacity:.62;}
+.foil-shine--lava .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='840'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.007 .010' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3CfeFuncG type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3CfeFuncB type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='600' height='840' filter='url(%23n)'/%3E%3C/svg%3E") 50% 50% / 110% 110%,var(--foil-soft),var(--foil-spectrum) / 300% 260%;}
+.foil-shine--wave .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='160'%3E%3Crect width='56' height='160' fill='%232a2a2a'/%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='square'%3E%3Cpath d='M10 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='7'/%3E%3Cpath d='M30 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='3' opacity='.7'/%3E%3Cpath d='M46 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='5' opacity='.45'/%3E%3Cpath d='M-10 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='5' opacity='.45'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 9.4% auto,var(--foil-soft),var(--foil-spectrum) / 300% 200%;}
+.foil-shine--spark .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' fill='%231c1c1c'/%3E%3Cg stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M119 147l12 14' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M51 135l15 15' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M118 81l-6 14' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M14 156l12 16' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M170 44l-13 7' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M52 65l-12 11' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M54 136l-15 10' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M173 25l15 10' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M25 69l8 14' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M21 148l-11 7' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M21 8l-8 9' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M100 105l6 15' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M176 73l6 10' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M108 34l-8 17' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M19 123l7 16' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M118 134l-16 18' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M168 102l-11 12' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M73 155l5 9' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M158 168l-5 8' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M70 6l9 12' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M27 57l-5 15' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M163 120l-14 13' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M102 50l-9 20' stroke-width='1' opacity='1'/%3E%3Cpath d='M67 52l-16 16' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M103 127l-11 6' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M13 135l8 17' stroke-width='2.2' opacity='0.8'/%3E%3Cpath d='M69 111l9 14' stroke-width='1' opacity='1'/%3E%3Cpath d='M21 36l-12 14' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M161 22l8 20' stroke-width='1' opacity='1'/%3E%3Cpath d='M8 21l11 13' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M15 49l10 14' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M27 96l-12 11' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M137 153l-14 6' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M95 83l-5 15' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M127 21l10 8' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M119 143l16 6' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M37 91l6 16' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M110 11l14 6' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M101 101l-14 7' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M167 33l11 17' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M152 121l12 19' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M136 135l-9 15' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M9 62l-12 18' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M128 69l-10 10' stroke-width='1' opacity='1'/%3E%3Cpath d='M160 55l-10 16' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M65 87l15 10' stroke-width='1' opacity='1'/%3E%3Cpath d='M114 55l-11 9' stroke-width='2.2' opacity='0.8'/%3E%3Cpath d='M57 38l-12 11' stroke-width='1' opacity='1'/%3E%3Cpath d='M20 74l-6 13' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M58 109l15 14' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M84 163l10 7' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M159 14l14 11' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M148 8l-11 13' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M72 64l-5 16' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M31 165l6 16' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M125 69l-16 6' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M13 49l-9 18' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M137 132l-11 19' stroke-width='2.2' opacity='0.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 30% auto,var(--foil-soft),var(--foil-spectrum) / 220% 220%;}
+.foil-shine--lore .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='108'%3E%3Crect width='72' height='108' fill='%23262626'/%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M36 6l24 48-24 48L12 54z' stroke-width='2.5'/%3E%3Cpath d='M36 26l14 28-14 28-14-28z' stroke-width='1.5' opacity='.7'/%3E%3Cpath d='M0-48l24 48L0 48l-24-48zM72-48L96 0 72 48 48 0zM0 60l24 48-24 48-24-48zM72 60l24 48-24 48-24-48z' stroke-width='1.5' opacity='.45'/%3E%3C/g%3E%3Cpath d='M36 46l4 8-4 8-4-8z' fill='%23fff'/%3E%3C/svg%3E") 50% 50% / 12.5% auto,var(--foil-soft),var(--foil-spectrum) / 300% 240%;}
+/* The second mask: clear gloss, or metallic ink in the card's own colour. Its shape is
+   in the BLUE channel only (red and green describe the embossing), hence the filter. */
+.foil-gloss .foil-mask,.foil-hot .foil-mask{filter:url(#foil-blue);}
+.foil-gloss,.foil-hot{mix-blend-mode:screen;}
+.foil-gloss .foil-fill{background:linear-gradient(118deg,#000 40%,#999 49%,#000 58%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 300% 220%;}
+.foil-hot .foil-fill{background:linear-gradient(118deg,#000 30%,var(--foil-hot) 42%,#fff 49%,var(--foil-hot) 56%,#000 68%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 260% 220%;}
+/* An Iconic's rules text is itself printed in the ink: a full glint would wipe it out. */
+.foil-shine--lore ~ .foil-hot .foil-fill{opacity:.3;}
+.foil-glare{mix-blend-mode:soft-light;
+  background:radial-gradient(farthest-corner circle at calc(var(--lx) * 100%) calc(var(--ly) * 100%),#fffb 0,#fff3 34%,#0004 90%);}
+.enlarged-card-foil{position:absolute;top:max(20px, env(safe-area-inset-top));left:max(20px, env(safe-area-inset-left));
+  height:40px;padding:0 18px;font:inherit;font-size:14px;font-weight:600;
+  background:rgba(0,0,0,0.55);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:20px;cursor:pointer;}
+.enlarged-card-foil[aria-pressed="true"]{background:#fff;color:#16141f;border-color:#fff;}
+@media (max-width:640px){
+  .foil-layer,.foil-glare{border-radius:10px;}
+  .enlarged-card-foil{top:max(12px, env(safe-area-inset-top));left:12px;}
+}
+@media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}}
+/* ── end foil view ── */
 .card-detail{position:relative;background:var(--bg-solid);border:1px solid var(--border);border-radius:14px;max-width:980px;max-height:92vh;max-height:92svh;width:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.4);}
 .card-detail > div:not(.card-detail-close):not(.card-detail-history-section):not(.card-detail-top){flex-shrink:0;}
 .card-detail{overflow-y:auto;-webkit-overflow-scrolling:touch;}
