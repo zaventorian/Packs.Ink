@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=605">
+<link rel="stylesheet" href="styles.css?v=606">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -9196,9 +9196,91 @@ const copyCurrentPageLink = async () => {
   flashToast(url, 8000);
 };
 
+// ── Foil view (the enlarged card's Foil button) ──────────────────────────────
+// foil/<set_id>.json (scripts/build_foil_index.py) names each card's official foil
+// mask: [type, mask, top, topColour, top2, top2Colour]. The masks are pictures on
+// ravensburger.cloud, loaded only once somebody taps Foil; the shine itself is ours
+// (.foil-* in styles.css). Notes: docs/claude/cards-tile-magnify-button-enlarged-card.md
+const FOIL_INDEX_VER = "1";
+// The gallery's foil names -> our looks. A name missing here gets "rainbow".
+const FOIL_LOOK = {
+  Silver:"silver", Satin:"satin", Lava:"lava", Magma:"lava", VerticalWave:"wave",
+  SeaWave:"wave", CalendarWave:"wave", Tinsel:"spark", Glitter:"spark", Lore:"lore",
+};
+const _foilSets = new Map();  // set_id -> Promise<{card_id: entry}>
+const foilEntryFor = (group) => {
+  // Translated art has its text in other places than the English mask, and the
+  // non-foil half of a split printing has no foil to show.
+  if(!group || !group.card_id || !group.set_id || group.loc_art) return Promise.resolve(null);
+  if(group.isSplitPrinting && !group.foil) return Promise.resolve(null);
+  if(challengeFinishOf(group.Set, group.Number) === "normal") return Promise.resolve(null);
+  if(!_foilSets.has(group.set_id)){
+    _foilSets.set(group.set_id, fetch(`/foil/${encodeURIComponent(group.set_id)}.json?v=${FOIL_INDEX_VER}`)
+      .then(r => r.json().catch(() => ({})),  // a set we have no file for
+            () => { _foilSets.delete(group.set_id); return {}; }));
+  }
+  return _foilSets.get(group.set_id).then(m => m[group.card_id] || null);
+};
+// One shine layer: a moving pattern with the card's foil mask multiplied over it, then
+// the pair is blended onto the card (styles.css). Black in the mask leaves the card
+// untouched, so this masks without CSS mask-image or a canvas. ⚠ It has to: the picture
+// host serves a plain <img> to any site, but refuses (403) every CORS request that is
+// not from the official gallery, and mask-image and canvas reads are CORS requests.
+// Hidden until the mask is in, or the pattern would shine over the whole card.
+const FoilLayer = ({cls, src, colour, sideways, onError}) => {
+  const [ready, setReady] = useState(false);
+  return html`<span aria-hidden="true"
+    class=${"foil-layer " + cls + (sideways ? " foil-layer--sideways" : "") + (ready ? " is-ready" : "")}
+    style=${colour ? {"--foil-hot": colour} : null}>
+    <span class="foil-fill"></span>
+    <img class="foil-mask" src=${src} alt="" onLoad=${()=>setReady(true)} onError=${onError}/>
+  </span>`;
+};
+const FoilLayers = ({entry, sideways, onFail}) => {
+  const [type, mask, top, topColour, top2, top2Colour] = entry;
+  const url = (key, size) => `https://ravensburger.cloud/ci/${key}/${size}`;
+  const upper = (key, colour) => key && html`<${FoilLayer} cls=${colour ? "foil-hot" : "foil-gloss"}
+    src=${url(key, "foil")} colour=${colour} sideways=${sideways}/>`;
+  return html`<${React.Fragment}>
+    <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}><filter id="foil-blue" colorInterpolationFilters="sRGB">
+      <feColorMatrix values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
+    <${FoilLayer} cls=${"foil-shine foil-shine--" + (FOIL_LOOK[type] || "rainbow")} src=${url(mask, "mask")}
+      sideways=${sideways} onError=${onFail}/>
+    ${upper(top, topColour)}
+    ${upper(top2, top2Colour)}
+    <span aria-hidden="true" class=${"foil-glare" + (sideways ? " foil-layer--sideways" : "")}></span>
+  <//>`;
+};
+
 const EnlargedCardOverlay = () => {
   const [group, setGroup] = useState(null);
   const imgRef = useRef(null);
+  // Foil stays on while you step through cards and is off again once you close.
+  const [foilOn, setFoilOn] = useState(false);
+  const [foil, setFoil] = useState(null);  // {id, entry} of the card on screen
+  const stageRef = useRef(null), tiltRef = useRef(null);
+  useEffect(() => {
+    if(!group){ setFoilOn(false); return; }
+    let alive = true;
+    foilEntryFor(group).then(entry => { if(alive) setFoil(entry && {id: group.card_id, entry}); });
+    return () => { alive = false; };
+  }, [group]);
+  const foilEntry = group && foil && foil.id === group.card_id ? foil.entry : null;
+  const foilShown = foilOn && !!foilEntry;
+  // Measured on the stage, which never moves; the card inside it is what tilts.
+  const tiltTo = (e) => {
+    const s = stageRef.current, c = tiltRef.current;
+    if(!foilShown || !s || !c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = s.getBoundingClientRect(), side = isLandscapeCard(group);
+    const w = side ? r.height : r.width, h = side ? r.width : r.height;
+    const at = (v) => Math.max(0, Math.min(1, v)).toFixed(3);
+    c.style.setProperty("--foil-x", at((e.clientX - r.left - r.width/2) / w + 0.5));
+    c.style.setProperty("--foil-y", at((e.clientY - r.top - r.height/2) / h + 0.5));
+  };
+  const tiltRest = () => {
+    const c = tiltRef.current;
+    if(c){ c.style.removeProperty("--foil-x"); c.style.removeProperty("--foil-y"); }
+  };
   useEffect(() => {
     const onOpen = (e) => setGroup(e.detail || null);
     const onKey = (e) => {
@@ -9227,13 +9309,15 @@ const EnlargedCardOverlay = () => {
     // to the next card; and while zoomed, the image gives the browser every
     // gesture back so a zoomed card can be panned sideways too.
     const zoomed = () => !!(window.visualViewport && window.visualViewport.scale > 1.01);
-    const syncTouch = () => { el.style.touchAction = zoomed() ? "auto" : "pan-y pinch-zoom"; };
+    // With the foil showing, a one-finger drag tilts the card, so it is neither a
+    // scroll nor a swipe to the next one; pinch still zooms.
+    const syncTouch = () => { el.style.touchAction = zoomed() ? "auto" : foilShown ? "pinch-zoom" : "pan-y pinch-zoom"; };
     syncTouch();
     const vv = window.visualViewport;
     if(vv) vv.addEventListener("resize", syncTouch);
     const onStart = (e) => {
       const t=e.touches[0]; if(!t) return;
-      if(e.touches.length > 1 || zoomed()){ active=false; return; }
+      if(foilShown || e.touches.length > 1 || zoomed()){ active=false; return; }
       sx=t.clientX; sy=t.clientY; active=true; horiz=false;
     };
     const onMove = (e) => {
@@ -9259,7 +9343,7 @@ const EnlargedCardOverlay = () => {
       el.removeEventListener("touchend", onEnd);
       if(vv) vv.removeEventListener("resize", syncTouch);
     };
-  }, [group]);
+  }, [group, foilShown]);
   if(!group) return null;
   // Pick the largest art available. img_large is stripped from the catalog
   // cache (CLAUDE.md: writeCache slim drop) so on cache-only sessions we fall
@@ -9274,9 +9358,16 @@ const EnlargedCardOverlay = () => {
   // stay portrait on purpose: a landscape chip in a 5:7 grid slot is worse.
   const sideways = isLandscapeCard(group);
   return html`<div class="enlarged-card-overlay" onClick=${()=>setGroup(null)}>
-    <img ref=${imgRef} class=${"enlarged-card-img"+(sideways?" enlarged-card-img--sideways":"")} src=${src} alt=${group["Product Name"] || ""}
-      onClick=${e=>e.stopPropagation()} draggable=${false}
-      style=${{touchAction:"pan-y pinch-zoom", WebkitUserSelect:"none", userSelect:"none", WebkitTouchCallout:"none"}}/>
+    <div ref=${stageRef} class=${"foil-stage"+(foilShown?" foil-stage--on":"")} onPointerMove=${tiltTo} onPointerDown=${tiltTo} onPointerLeave=${tiltRest}>
+      <div ref=${tiltRef} class="foil-card">
+        <img ref=${imgRef} class=${"enlarged-card-img"+(sideways?" enlarged-card-img--sideways":"")} src=${src} alt=${group["Product Name"] || ""}
+          onClick=${e=>e.stopPropagation()} draggable=${false}
+          style=${{touchAction:"pan-y pinch-zoom", WebkitUserSelect:"none", userSelect:"none", WebkitTouchCallout:"none"}}/>
+        ${foilShown && html`<${FoilLayers} key=${group.card_id} entry=${foilEntry} sideways=${sideways} onFail=${()=>setFoil(null)}/>`}
+      </div>
+    </div>
+    ${foilEntry && html`<button class="enlarged-card-foil" aria-pressed=${foilOn}
+      onClick=${e=>{ e.stopPropagation(); setFoilOn(v=>!v); }}>${_t("Foil")}</button>`}
     <button class="enlarged-card-close" onClick=${()=>setGroup(null)} aria-label=${_t("Close enlarged card")}>×</button>
   </div>`;
 };

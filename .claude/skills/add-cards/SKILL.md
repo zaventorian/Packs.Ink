@@ -181,6 +181,9 @@ source image to find the real card edges) and re-run until the sheet is clean an
 ink warnings. Then add `--commit`. It uploads the art, upserts the rows and refreshes the price
 matview. "only Npx wide" warnings are fine — small source photos are expected.
 
+Once the cards are on the official gallery, `python scripts/build_foil_index.py --write` (then bump
+`FOIL_INDEX_VER` in Index.html) gives them their Foil button on the enlarged card.
+
 ## Stage 5 — Report
 
 Reply with a table: `# | Card | Rarity | Source language`, then a short list of anything

@@ -10,6 +10,20 @@ Every `CardTileImpl` — browse mode AND deck-builder card browser — has a tin
 
 **Enlarged image must scale UP**. `.enlarged-card-img` now sizes via `width: min(92vw, calc(92vh * 5 / 7), 720px); height: auto; max-height: 92vh`. The pre-fix `max-width: min(92vw, 720px)` left the image at the source's natural ~488×681 (Lorcast `image_normal`), so the "enlarged" view wasn't actually enlarged. The `calc(92vh * 5 / 7)` is the 5:7 card aspect ratio derived width — keeps the image inside the viewport on tall screens.
 
+## Foil view: the enlarged card's Foil button (2026-12-27)
+
+The enlarged card has a **Foil** button (top left) when the card's official foil mask is known: 3,428 of 3,674 cards. It tilts the card under the mouse or finger and shines only where the real card is foil.
+
+- **Data:** `foil/<set_id>.json`, written by `python scripts/build_foil_index.py --write` from the official gallery (cards.disneylorcana.com), joined to our cards through LorcanaJSON's TCGplayer ids. **Re-run it when a new set is on the gallery**, bump `FOIL_INDEX_VER` in Index.html, deploy. Only the opened card's set is fetched, on open; a missing file just means no button.
+- **⚠ The masks are plain `<img>` embeds multiplied over a pattern. Do not turn them into CSS `mask-image`, a canvas read or a `fetch()`.** ravensburger.cloud serves an image to any site, but answers 403 to every CORS request whose origin is not the official gallery, and all three of those are CORS requests. It fails silently: the card tilts and nothing shines.
+- **The second mask (gloss / metallic ink) keeps its shape in the BLUE channel only**; red and green describe the embossing. `#foil-blue` pulls it out. Used raw it washes the whole card yellow.
+- **The patterns are ours** (gradients and small inline SVGs in styles.css). The official viewer's textures and CSS were not copied; keep it that way.
+- Our art and the official art line up to within about 1% (checked for every card we could compare), so our own picture stays underneath.
+- With the foil on, a one-finger drag tilts, so swipe-to-next-card is off until Foil is tapped again; arrow keys still step. Foil resets when the card is closed.
+- No button on translated art (`loc_art`: the text sits elsewhere than on the English mask) or on a non-foil Challenge promo.
+- `FOIL_LOOK` maps the gallery's 14 foil names to our looks. Free Form, Tempest and Rainbow Pillars (about 55 cards) share a plain rainbow.
+- Guard: `node scripts/test_foil_view.mjs`.
+
 ## A clickable tile is not a button that holds buttons — `tileOpen` (2026-10-06)
 
 An axe scan (wcag2a/aa) flagged **nested-interactive** (serious) on every card tile on /cards (150), every movers tile on the home page (91 at 1280px) and every EV row on /analytics (14), plus **label-content-name-mismatch** on the 150 card tiles. Each was `role="button"` on the wrapper while the wrapper also held the select box, the magnifier, the camera, the TCGplayer / Amazon links or the Sim chip. A button may not contain controls: a screen reader read the whole movers tile as one 160-character name, and the inner controls were unreachable for some.

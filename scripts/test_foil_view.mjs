@@ -1,0 +1,49 @@
+// The enlarged card's Foil button: data shape, and the traps that fail silently.
+//
+//     node scripts/test_foil_view.mjs
+//
+// Notes: docs/claude/cards-tile-magnify-button-enlarged-card.md
+import { readFileSync, readdirSync } from "node:fs";
+
+const root = new URL("../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf8").replace(/\r\n/g, "\n");
+let bad = 0;
+const ok = (cond, msg) => { if (!cond) { bad++; console.error("FAIL " + msg); } };
+
+const html = read("Index.html"), css = read("styles.css");
+const js = html.slice(html.indexOf("const FOIL_INDEX_VER"), html.indexOf("const ImageSaverOverlay"));
+const code = js.replace(/^\s*\/\/.*$/gm, "");
+ok(js.length > 2000, "the foil block is still in Index.html");
+
+// 1. Every entry is [type, mask, top?, colour?, top2?, colour2?] with keys that make a URL.
+const KEY = /^lorcana_en_[A-Za-z0-9_]+$/, COLOUR = /^#[0-9A-Fa-f]{6}$/;
+let cards = 0;
+for (const f of readdirSync(new URL("foil/", root))) {
+  ok(/^set_[\w-]+\.json$/.test(f), `foil/${f} is named after a set id`);
+  for (const [id, e] of Object.entries(JSON.parse(read("foil/" + f)))) {
+    cards++;
+    ok(e.length >= 2 && e.length <= 6 && e[0] && e[0] !== "None" && KEY.test(e[1])
+      && [2, 4].every((i) => e[i] == null || KEY.test(e[i]))
+      && [3, 5].every((i) => e[i] == null || COLOUR.test(e[i])), `${id}: ${JSON.stringify(e)}`);
+  }
+}
+ok(cards > 3000, `foil/ covers the catalog (${cards} cards)`);
+
+// 2. The mask host refuses CORS from us, so a mask must stay a plain <img>.
+ok(!/crossOrigin|mask-?image|getImageData|toBlob/i.test(code), "foil masks are never loaded with CORS (403 from the host)");
+const foilCss = css.slice(css.indexOf("Foil view: the enlarged"), css.indexOf("end foil view")).replace(/\/\*[\s\S]*?\*\//g, "");
+ok(foilCss.length > 1000 && !/mask-image/.test(foilCss), "no CSS mask-image in the foil styles");
+ok(/\.foil-hot \.foil-mask[^{]*\{filter:url\(#foil-blue\)/.test(foilCss) && code.includes('id="foil-blue"'), "the second mask is read from its blue channel");
+
+ok(/\.foil-shine,\.foil-hot\{background:#000;\}/.test(foilCss), "black behind the pattern (else a fainter pattern shows the white mask and gets brighter)");
+
+// 3. Every look the code can pick has a style.
+const looks = [...code.slice(code.indexOf("const FOIL_LOOK"), code.indexOf("const _foilSets")).matchAll(/:"([a-z]+)"/g)].map((m) => m[1]).concat("rainbow");
+for (const l of new Set(looks)) ok(foilCss.includes(`.foil-shine--${l} .foil-fill{`), `styles.css draws "${l}"`);
+
+// 4. The files reach production.
+ok(read("scripts/build_dist.mjs").includes('["foil", {}]'), "build_dist.mjs ships foil/");
+ok(read("native/sync.mjs").includes('["foil", {}]'), "native/sync.mjs ships foil/");
+
+if (bad) { console.error(`\n${bad} foil view check(s) failed`); process.exit(1); }
+console.log(`foil view OK: ${cards} cards`);

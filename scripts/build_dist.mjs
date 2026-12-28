@@ -111,6 +111,7 @@ const DIRS = [
   ["Logos", { excludeExt: [".ai", ".pdf"], exclude: ["Logo on Black.png", "logo transparent.png"] }],
   ["vendor", {}],   // react/react-dom/htm/supabase/html2canvas + ort WASM + opencv
   ["scanner", {}],  // ONNX weights + card indexes (sw.js keeps both in SCAN_CACHE)
+  ["foil", {}],     // which part of each card is foil, one file per set (build_foil_index.py)
   // UI dictionaries, loaded by the pre-paint boot only for a non-English language.
   // src/ and cards_mt/ are build inputs (ui.json, the FAQ sources, unofficial card text
   // that reaches the site through the database), not files the site loads.
