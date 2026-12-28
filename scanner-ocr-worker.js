@@ -273,8 +273,8 @@ function ctcDecode(data, T, C) {
   return out;
 }
 
-// det a region of srcCanvas, rec every box -> [{text, x0, h}] (source coords).
-function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep, tail) {
+// det a region of srcCanvas -> text boxes in the region's own coords.
+function detBoxes(srcCanvas, sx, sy, sw, sh, limitType, side) {
   var pre = preprocDet(srcCanvas, sx, sy, sw, sh, limitType, side);
   var ort = self.ort;
   var t = new ort.Tensor("float32", pre.data, [1, 3, pre.rh, pre.rw]);
@@ -282,14 +282,18 @@ function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep, ta
   return det.run(feed).then(function (o) {
     var out = o[det.outputNames[0]]; // [1,1,oh,ow]
     var oh = out.dims[2], ow = out.dims[3];
-    var boxes = ccBoxes(out.data, ow, oh, ow / sw, oh / sh);
-    if (keep) boxes = boxes.filter(keep);
-    if (tail) boxes.forEach(function (b) { b.x1 = Math.min(sw, b.x1 + tail * (b.y1 - b.y0)); });
+    return ccBoxes(out.data, ow, oh, ow / sw, oh / sh);
+  });
+}
+
+// det a region of srcCanvas, rec every box -> [{text, x0, h}] (source coords).
+function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side) {
+  return detBoxes(srcCanvas, sx, sy, sw, sh, limitType, side).then(function (boxes) {
     // chain the rec calls (one at a time keeps memory flat)
     var res = [];
     return boxes.reduce(function (chain, b) {
       return chain.then(function () {
-        return recOne(srcCanvas, sx + b.x0, sy + b.y0, sx + b.x1, sy + b.y1, squeeze).then(function (txt) {
+        return recOne(srcCanvas, sx + b.x0, sy + b.y0, sx + b.x1, sy + b.y1).then(function (txt) {
           if (txt && txt.trim().length >= 1) res.push({ text: txt, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, h: b.h });
         });
       });
@@ -405,27 +409,60 @@ function handleRec(d) {
   });
 }
 
-// SLAB LABEL: every text line of the image with its position. A PSA label is a few
+// SLAB LABEL: the text lines of a PSA label with their positions. The label is a few
 // large, straight, high-contrast lines, so the small det size reads it whole; what
 // the lines mean is parseSlabLabel's job (Index.html). `right` reads only the right
 // column (number, grade, cert): enough to confirm a read, at a third of the cost.
-// Reading a line costs its WIDTH, and PSA's type is wide, so lines are squeezed.
+// Reading a line costs its WIDTH, and PSA's type is wide, so lines are squeezed. 0.45 starts losing lines.
 // The text boxes end a touch early, which cost the last character ("EN 11" read as
 // "EN 1", a cert's final 2 as 7), so each is widened by a share of its height.
-var SLAB_SQUEEZE = 0.7, SLAB_TAIL = 0.3;
+// Most frames while someone is aiming hold no whole label: those stop after det.
+var SLAB_SQUEEZE = 0.55, SLAB_TAIL = 0.3, SLAB_HEAD_CUT = 0.4;
 function handleSlab(d) {
-  var t0 = Date.now(), s = null;
+  var t0 = Date.now(), s = null, tDet = 0, width = 0, W = d.w, lines = [];
+  function read(b, x0) {
+    width += Math.round(48 * (b.x1 - x0) / (b.y1 - b.y0) * SLAB_SQUEEZE);
+    return recOne(s.c, x0, b.y0, b.x1, b.y1, SLAB_SQUEEZE);
+  }
+  function keep(b, text) { lines.push({ text: text, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, h: b.h }); }
   Promise.resolve().then(function () {
     s = scratch(d.w, d.h);
     s.ctx.putImageData(new ImageData(new Uint8ClampedArray(d.buffer), d.w, d.h), 0, 0);
-    return ocrRegion(s.c, 0, 0, d.w, d.h, "max", 640, SLAB_SQUEEZE,
-      d.right ? function (b) { return (b.x0 + b.x1) / 2 > d.w * 0.5; } : null, SLAB_TAIL);
-  }).then(function (lines) {
+    return detBoxes(s.c, 0, 0, d.w, d.h, "max", 640);
+  }).then(function (boxes) {
+    tDet = Date.now() - t0;
+    boxes.forEach(function (b) { b.x1 = Math.min(W, b.x1 + SLAB_TAIL * (b.y1 - b.y0)); });
+    var rest = boxes.filter(function (b) { return (b.x0 + b.x1) / 2 > W * 0.5; });
+    var chain = Promise.resolve();
+    if (!d.right) {
+      // The top line ("2026 DISNEY LORCANA EN 12") is the label's widest, and right of
+      // it and below sits the number / grade / cert column.
+      var head = boxes.filter(function (b) { return b.x0 < W * 0.5 && b.x1 - b.x0 > W * 0.2 && b.x1 - b.x0 > 7 * (b.y1 - b.y0); })
+        .sort(function (a, b) { return a.y0 - b.y0; })[0];
+      if (!head || rest.length < 2) return;
+      var hh = head.y1 - head.y0;
+      rest = boxes.filter(function (b) { return b !== head && b.y0 >= head.y0 - 2 * hh && b.y0 <= head.y0 + 7 * hh; });
+      // A third of the cost is this one line, and only its end is needed: the year
+      // matters just for set 1 and the labels with no set code (matchSlabLabel).
+      chain = read(head, head.x0 + (head.x1 - head.x0) * SLAB_HEAD_CUT).then(function (t) {
+        var m = /OR.ANA[EF]N([A-Z0-9]{1,3})$/.exec(t.toUpperCase().replace(/\s+/g, ""));
+        return m && !/^[1IL]$/.test(m[1]) ? t : read(head, head.x0);
+      }).then(function (t) {
+        keep(head, t);
+        if (!/OR.ANA/.test(t.toUpperCase().replace(/\s+/g, ""))) rest = [];
+      });
+    }
+    return chain.then(function () {
+      return rest.reduce(function (c, b) {
+        return c.then(function () { return read(b, b.x0).then(function (t) { if (t.trim()) keep(b, t); }); });
+      }, Promise.resolve());
+    });
+  }).then(function () {
     release(s);
-    self.postMessage({ type: "slab", id: d.id, lines: lines, ms: Date.now() - t0 });
+    self.postMessage({ type: "slab", id: d.id, lines: lines, ms: Date.now() - t0, det: tDet, width: width });
   }).catch(function (err) {
     release(s);
-    self.postMessage({ type: "slab", id: d.id, lines: [], ms: Date.now() - t0, error: String(err && err.message || err) });
+    self.postMessage({ type: "slab", id: d.id, lines: [], ms: Date.now() - t0, det: tDet, width: width, error: String(err && err.message || err) });
   });
 }
 

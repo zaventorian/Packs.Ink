@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=613">
+<link rel="stylesheet" href="styles.css?v=614">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -19431,7 +19431,7 @@ const ART_WORKER_URL = "scanner-art-worker.js?v=601";
 // + SIMD, NO WebGPU — WebGPU crashes iOS Safari) so a slow number read never
 // stalls the live hover loop. Replaces Tesseract.js: printed text reads the same
 // in a photo as in the DB, so the NAME is the primary, domain-gap-immune identity.
-const OCR_WORKER_URL = "scanner-ocr-worker.js?v=608";
+const OCR_WORKER_URL = "scanner-ocr-worker.js?v=614";
 // Reciprocal Rank Fusion: combine ranked lists by RANK (not score) so we never
 // reconcile a colour distance against a text score. Weighted per signal.
 function scanRRF(lists, weights, k){
@@ -19871,7 +19871,7 @@ const slabLines = (lines) => (lines || []).map(l => ({...l, up: String(l.text ||
 // The label's right column: number, grade, cert. lines: [{text, x0, y0, x1, y1}]
 // in pixels of an image `w` wide.
 const parseSlabRight = (lines, w) => {
-  const out = {num: null, grade: null, cert: null};
+  const out = {num: null, grade: null, cert: null, sure: false};
   let word = null, plus = false, digit = null, odd = false;
   for(const l of slabLines(lines)){
     if((l.x0 + l.x1) / 2 <= w * 0.5) continue;
@@ -19888,8 +19888,12 @@ const parseSlabRight = (lines, w) => {
   // disagreement is no grade at all: a wrong one would file the wrong slab.
   const worded = word == null ? null : word + (plus ? 0.5 : 0);
   if(!odd && !(worded != null && digit != null && worded !== digit)) out.grade = worded != null ? worded : digit;
+  out.sure = out.grade != null && word != null && digit != null;   // sure: both were read, and agree
   return out;
 };
+// A read can lose a cert's first digit (121295355 as 21295355): still the same slab.
+// Same length must match exactly, since a PSA return is often consecutive numbers.
+const sameCert = (a, b) => !!a && !!b && (a === b || (a.length !== b.length && (a.endsWith(b) || b.endsWith(a))));
 const parseSlabLabel = (lines, w, codes) => {
   const out = {isLorcana: false, lang: null, code: null, year: null, num: null, name: null, variety: [], grade: null, cert: null};
   const L = slabLines(lines), head = L.find(l => /OR.ANA/.test(l.up));
@@ -20112,11 +20116,13 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
   }, [user, saved]);
   useEffect(() => {
     let live = true, stream = null, timer = 0, pending = null;
-    // Two full reads must agree on card, finish, grade and cert before a slab
-    // counts: one misread digit is a different slab. first = the read waiting for
-    // that. watch = the last slab is still in the box, so only the right column
-    // (cert) is read, at a third of the cost, until another one shows up.
-    let first = null, watch = null, since = 0;
+    // One full read is enough for a report when it checks itself: set, number and
+    // name all agree with the catalog, and the grade's word with its number. A pile
+    // to save gets a second look at the right column (number, grade, cert): pend =
+    // the slab waiting for it. Anything less sure needs two full reads that agree:
+    // first = the read waiting for that. watch = the last slab is still in the box,
+    // so only its cert is read, at a third of the cost, until another one shows up.
+    let first = null, pend = null, watch = null, since = 0, reads = 0;
     const worker = new Worker(OCR_WORKER_URL);
     const crop = () => {
       const v = videoRef.current, st = stageRef.current;
@@ -20133,34 +20139,51 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
       if(!live) return;
       // A report on screen holds the camera, so the slab can't change under "Add".
       const held = !stack && rowsRef.current.length > 0;
-      if(held){ first = null; watch = rowsRef.current[0].cert; since = 0; }
+      if(held){ first = pend = null; watch = rowsRef.current[0].cert; since = 0; }
       const c = !held && document.visibilityState === "visible" && rawRef.current && rawRef.current.length ? crop() : null;
       if(!c){ timer = setTimeout(read, 300); return; }
       const w = c.width, h = c.height, buffer = c.getContext("2d").getImageData(0, 0, w, h).data.buffer;
       c.width = c.height = 1;
-      const right = !!watch;
-      pending = (m) => { logRef.current.ms.push(m.ms); (right ? onWatch : onRead)(m, w); timer = setTimeout(read, 60); };
+      const right = !!(watch || pend);
+      pending = (m) => { logRef.current.ms.push([m.ms, m.det, m.width]); (watch ? onWatch : pend ? onConfirm : onRead)(m, w); timer = setTimeout(read, 60); };
       worker.postMessage({type: "slab", id: 1, right, buffer, w, h}, [buffer]);
     };
-    const onWatch = (m, w) => { if(parseSlabRight(m.lines, w).cert !== watch) watch = null; };
+    const onWatch = (m, w) => { if(!sameCert(parseSlabRight(m.lines, w).cert, watch)) watch = null; };
+    const rowKey = (r) => [r.card.card_id, r.printing, r.grade, r.cert].join("|");
     const onRead = (m, w) => {
       const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
-      if(!p.isLorcana) since = 0; else if(!since) since = Date.now() - m.ms;
-      if(stack && p.cert && (_slabsAdded.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
-        watch = p.cert; first = null; since = 0; setStatus(_slabsAdded.has(p.cert) ? "added" : "got"); return;
+      if(!p.isLorcana) since = 0; else { if(!since){ since = Date.now() - m.ms; reads = 0; } reads++; }
+      const was = stack && [..._slabsAdded].some(c => sameCert(c, p.cert));
+      if(was || (stack && rowsRef.current.some(r => sameCert(r.cert, p.cert)))){
+        watch = p.cert; first = null; since = 0; setStatus(was ? "added" : "got"); return;
       }
       const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
       if(why){
         if(p.isLorcana){ const L = logRef.current.misses; L.push(why + ": " + m.lines.map(l => l.text).join(" / ")); if(L.length > 30) L.shift(); }
         setStatus(why); return;
       }
-      const key = [hit.card.card_id, hit.printing, p.grade, p.cert].join("|");
-      if(first !== key){ first = key; setStatus("again"); return; }
-      first = null; watch = stack ? p.cert : null;
-      logRef.current.got.push(`${hit.card.Set} #${hit.card.Number} ${hit.card["Product Name"]} · ${hit.printing || "finish?"} · PSA ${p.grade} · ${p.cert} · ${((Date.now() - since) / 1000).toFixed(1)}s`);
+      const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
+      if(first === rowKey(row)){ accept(row); return; }
+      // A missed FOIL line looks like a non-foil, so before saving that needs the whole label again.
+      if(p.sure && !(stack && hit.assumed)){
+        first = null;
+        if(stack){ pend = {row, num: p.num}; setStatus("again"); } else accept(row);
+        return;
+      }
+      first = rowKey(row); setStatus("again");
+    };
+    const onConfirm = (m, w) => {
+      const {row, num} = pend, r = parseSlabRight(m.lines, w);
+      pend = null; reads++;
+      if(r.num === num && r.grade === row.grade && r.cert === row.cert){ accept(row); return; }
+      first = rowKey(row);   // so a second full read that agrees settles it, or this would loop
+      logRef.current.misses.push("second look: " + m.lines.map(l => l.text).join(" / "));
+    };
+    const accept = (row) => {
+      first = null; watch = row.cert;
+      logRef.current.got.push(`${row.card.Set} #${row.card.Number} ${row.card["Product Name"]} · ${row.printing || "finish?"} · PSA ${row.grade} · ${row.cert} · ${((Date.now() - since) / 1000).toFixed(1)}s, ${reads} reads`);
       since = 0;
       try { navigator.vibrate && navigator.vibrate(30); } catch {}
-      const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
       setSaved(0);
       setRows(prev => stack ? (prev.some(r => r.cert === row.cert) ? prev : [row, ...prev]) : [row]);
       setStatus("got");
@@ -20212,8 +20235,8 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
     setSaved(toSave.length);
   };
   const copyLog = async () => {
-    const {ms, got, misses} = logRef.current, s = ms.slice().sort((a, b) => a - b);
-    try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads, median " + s[s.length >> 1] + " ms", ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
+    const {ms, got, misses} = logRef.current, s = ms.slice().sort((a, b) => a[0] - b[0]);
+    try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads. Total ms/finding text ms/text width: " + s.map(x => x.join("/")).join(" "), ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
     catch { flashToast("Couldn't copy"); }
   };
   const one = !stack && rows[0], added = one && _slabsAdded.has(one.cert);
