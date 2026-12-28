@@ -319,7 +319,7 @@ the reporter looked.
 
 The cell rendered `p.matched && onPlayerClick ? rating : "NR"`, so on the two surfaces that
 mount `ScoutEventPanel` with **no** `onPlayerClick` — the calendar's Scout tab and the Near-me
-finder's modal — **every rated player read NR**, while the header's Avg Elo / Top Elo,
+finder's modal (since v609 the same popup, and Upcoming SCs opens it too) — **every rated player read NR**, while the header's Avg Elo / Top Elo,
 aggregated server-side over those very rows, printed real numbers (1554 / 1777 against six
 NRs, in the report that found it). A scouting sheet claiming nobody in the room is rated is
 wrong about the one column it exists for, and nothing errors.

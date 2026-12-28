@@ -1807,12 +1807,14 @@ function idleSince(ev) {
   const last = [ev.timer && ev.timer.end, ev.updated].filter(Boolean).sort().pop();
   return last && Date.now() - Date.parse(last) > IDLE_MS ? last : null;
 }
+// A store can run an event on paper and never pair a round: a day on, it is not about to start.
+const dayPast = ev => finished(ev) || Date.parse(ev.start) < Date.now() - 864e5;
 function statusLine(m) {
   const ev = m.event;
   // "Finished", not "Final": a running bracket's last round is labelled "Final" too.
   if (finished(ev)) return { live: false, text: "Finished" };
   const r = m.current;
-  if (!r) return { live: false, text: ev.start && Date.parse(ev.start) > Date.now() ? `Starts ${fmtDate(ev.start, ev.tz)} ${fmtTime(ev.start, ev.tz)}` : "Registration open" };
+  if (!r) return { live: false, text: ev.start && Date.parse(ev.start) > Date.now() ? `Starts ${fmtDate(ev.start, ev.tz)} ${fmtTime(ev.start, ev.tz)}` : ev.start && dayPast(ev) ? "No rounds were reported" : "Registration open" };
   const label = roundLabel(m, r.g);
   const swissN = m.swissRounds.indexOf(r) + 1;
   const of = r.type === "swiss" ? ` of ${m.swissPlanned}` : "";
@@ -2055,17 +2057,17 @@ function beforeStart(m, on) {
   const rows = on.map(r => ({ uid: r[0], name: r[1] || "Player", elo: elo.get(r[0]) })).filter(r => !qq || r.name.toLowerCase().includes(qq))
     .sort((a, z) => isMine(z.uid) - isMine(a.uid) || (z.elo || 0) - (a.elo || 0) || a.name.localeCompare(z.name));
   const where = ev.address.replace(/\s*\n\s*/g, ", "), cost = ev.cost_cents == null ? "" : ev.cost_cents === 0 ? "Free" : new Intl.NumberFormat("en-US", { style: "currency", currency: ev.currency || "USD" }).format(ev.cost_cents / 100);
-  const left = ev.capacity && !finished(ev) ? ev.capacity - on.length : null;
+  const over = dayPast(ev), left = ev.capacity && !over ? ev.capacity - on.length : null;
   return `<section class="lv-card"><div class="lv-kpis">
       ${kpi("Signed up", fmtN(on.length), ev.capacity ? `${fmtN(ev.capacity)} spots${left == null ? "" : left > 0 ? `, ${fmtN(left)} left` : ", full"}` : "")}
-      ${kpi("Starts", esc(fmtTime(ev.start, ev.tz)), esc(fmtDate(ev.start, ev.tz)))}
+      ${kpi(over ? "Date" : "Starts", esc(fmtTime(ev.start, ev.tz)), esc(fmtDate(ev.start, ev.tz)))}
       ${cost ? kpi("Entry", esc(cost)) : ""}</div>
     ${where ? `<p class="lv-note">${esc(where)} · <a href="https://www.google.com/maps/dir/?api=1&destination=${ev.lat != null ? `${ev.lat},${ev.lng}` : encodeURIComponent(where)}" target="_blank" rel="noopener">Directions</a></p>` : ""}</section>
-  <div class="lv-grid"><div><section class="lv-card"><h2>Who's signed up<span class="lv-hs">${fmtN(on.length)}</span></h2>
+  <div class="lv-grid"><div><section class="lv-card"><h2>${over ? "Who signed up" : "Who's signed up"}<span class="lv-hs">${fmtN(on.length)}</span></h2>
       ${on.length > 12 ? `<input class="lv-input" id="suQ" type="search" autocomplete="off" placeholder="Find a player" value="${esc(STATE.suQ)}" aria-label="Find a player on the sign-up list">` : ""}
       ${rows.length ? `<ul class="lv-list">${rows.slice(0, STATE.suShow).map(r => `<li${r.uid ? ` class="tap ${isMine(r.uid) ? "me" : ""}" data-player="${r.uid}"` : ""}>${who(r.uid, r.name, "")}${r.elo ? `<b>${Math.round(r.elo)}</b>` : ""}</li>`).join("")}</ul>${rows.length > STATE.suShow ? `<button class="lv-b" style="margin-top:12px" data-set="suShow=5000">Show all ${fmtN(rows.length)}</button>` : ""}`
-        : `<div class="lv-empty">${on.length ? "Nobody by that name is signed up." : "Nobody has signed up yet."}</div>`}
-      <p class="lv-note">From the Play Hub, checked again while this page is open. Walk-ins aren't on it.${rows.some(r => r.elo) ? " The number is Season Elo, for players with a match at a circuit event this season." : ""}</p></section></div>
+        : `<div class="lv-empty">${on.length ? "Nobody by that name is signed up." : over ? "Nobody signed up." : "Nobody has signed up yet."}</div>`}
+      <p class="lv-note">From the Play Hub${over ? "" : ", checked again while this page is open"}. Walk-ins aren't on it.${rows.some(r => r.elo) ? " The number is Season Elo, for players with a match at a circuit event this season." : ""}</p></section></div>
     <div>${ready(about) && about.text ? `<section class="lv-card"><h2>From the store</h2><p style="white-space:pre-line;overflow-wrap:anywhere;margin:0">${esc(about.text)}</p></section>` : ""}
       ${mine.length ? `<section class="lv-card"><h2>Your players here<span class="lv-hs"><a href="${href({ e: ev.id, t: "follow" })}">Manage ›</a></span></h2><ul class="lv-list">${mine.map(p => `<li class="tap" data-player="${p.uid}">${who(p.uid, p.name, "")}</li>`).join("")}</ul></section>` : ""}</div></div>`;
 }
