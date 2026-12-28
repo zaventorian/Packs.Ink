@@ -71,6 +71,19 @@ jobs:
           flags="--todo mt_todo"
           if [ "$COMMIT" = "true" ]; then flags="$flags --commit"; fi
           python scripts/load_mt_card_text.py $flags | tee -a sync.log
+      # Same source, same rhythm: a card that reaches the gallery gets its Foil
+      # switch on packs.ink the next day, with no deploy.
+      - name: Foils for new cards
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          COMMIT: ${{ github.event_name == 'schedule' || github.event.inputs.commit == 'true' }}
+        run: |
+          python scripts/test_foil_late.py
+          flags="--late"
+          if [ "$COMMIT" = "true" ]; then flags="$flags --commit"; fi
+          python scripts/build_foil_index.py $flags
       - name: Summary
         if: always()
         run: |

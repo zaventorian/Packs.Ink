@@ -181,8 +181,8 @@ source image to find the real card edges) and re-run until the sheet is clean an
 ink warnings. Then add `--commit`. It uploads the art, upserts the rows and refreshes the price
 matview. "only Npx wide" warnings are fine — small source photos are expected.
 
-Once the cards are on the official gallery, `python scripts/build_foil_index.py --write` (then bump
-`FOIL_INDEX_VER` in Index.html) gives them their Foil switch.
+Foil needs nothing from you: once a card is on the official gallery and has its TCGplayer id here,
+the daily Localized cards workflow gives it its Foil switch.
 
 ## Stage 5 — Report
 

@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=608">
+<link rel="stylesheet" href="styles.css?v=610">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -9256,8 +9256,14 @@ const foilEntryFor = (group) => {
       .then(r => r.json().catch(() => ({})),  // a set we have no file for
             () => { _foilSets.delete(group.set_id); return {}; }));
   }
-  return _foilSets.get(group.set_id).then(m => m[group.card_id] || null);
+  return _foilSets.get(group.set_id).then(m => m[group.card_id] || foilLate().then(l => l[group.card_id] || null));
 };
+// Cards whose foil turned up after the last deploy: the daily Localized cards workflow
+// writes them to storage, so a new set or promo needs no deploy. Asked for once, and only
+// when a card is missing from the shipped files.
+let _foilLate = null;
+const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v1/object/public/card-art/foil/late.json`)
+  .then(r => r.ok ? r.json() : {}).catch(() => { _foilLate = null; return {}; });
 // One shine layer: a moving pattern with the card's foil mask multiplied over it, then
 // the pair is blended onto the card (styles.css). Black in the mask leaves the card
 // untouched, so this masks without CSS mask-image or a canvas. ⚠ It has to: the picture
