@@ -46,6 +46,14 @@ ok(best([ev(1, "dlc", "2026-06-19", 900, 1747)]) === "new:", "neither");
 const wall = eventWall([...life, ev(5, "ccq", "2026-06-19", 90, 120), ev(6, "ccq", "2026-06-20", 3, 120), ev(508677 + 1e6, "dlc", "2026-08-19", 1200, 1747)]);
 ok(wall.map(x => x.label || "-").join() === "Top 32,Top 4,Competitor,-", "every DLC is on the wall, a CCQ only with an award, no stores, no bold word for a finish that has none: " + wall.map(x => x.label || "-").join());
 
+// Last Chance Qualifiers: eight knockout pods each, so eight players go 6-0 and the Play Hub numbers them 1 to 8.
+const lcq = (w, l, place, more) => ev(886050, "major", "2026-08-28", place, 495, { w, l, ...more }), eu = (w, l, place) => ev(924485, "championship", "2026-09-11", place, 506, { w, l });
+ok(names(circuitAwards([lcq(6, 0, 8)])) === "Pod winner" && names(circuitAwards([eu(6, 0, 1)])) === "Pod winner", "all eight who went 6-0 won their pod, in America and Europe");
+ok([[5, 9], [4, 17], [3, 33], [2, 65], [0, 300]].map(([w, p]) => names(circuitAwards([lcq(w, 1, p)]))).join("|") === "Pod runner-up|Pod Top 4|Pod Top 8||", "the record says how far in the pod: " + [[5, 9], [4, 17], [3, 33], [2, 65], [0, 300]].map(([w, p]) => names(circuitAwards([lcq(w, 1, p)]))).join("|"));
+ok(names(circuitAwards([lcq(6, 0, 2), ev(1233041, "dlc", "2026-10-31", 5, 778), dlc(508677, 30), ev(5, "ccq", "2026-06-19", 1, 128), ev(6, "ccq", "2026-06-20", 3, 120)])) === "Champion, Top 8, Pod winner, Top 32, Top 4", "a pod won sits under a DLC's Top 8 and a CCQ win, over the rest: " + names(circuitAwards([lcq(6, 0, 2), ev(1233041, "dlc", "2026-10-31", 5, 778), dlc(508677, 30), ev(5, "ccq", "2026-06-19", 1, 128), ev(6, "ccq", "2026-06-20", 3, 120)])));
+ok(eventWall([lcq(0, 1, 268)]).length === 0 && eventWall([lcq(6, 0, 3)]).length === 1, "on the wall with a deep run only");
+{ const l = [lcq(6, 0, 3), ...SETS.flatMap(d => win(3, d))], f = feats(circuitAwards(l), setAwards(l), 5); ok(f.lead === "sets" && f.rows[0].a && f.rows[0].a.label === "Pod winner", "a pod won has its line before a set's store wins"); }
+
 // Golden cards: Top 8 in North America and Europe, Top 4 elsewhere, none at a Season 3 Main Event 2 (Zaven, 12/26).
 const gold = (id, tier, date, more) => goldenTop(ev(id, tier, date, 1, 1000, more));
 for (const [id, want, what] of [[508677, 8, "a Season 2 DLC"], [1323660, 8, "Tampa Main Event 1"], [1325863, 0, "Tampa Main Event 2"], [1254365, 0, "London Main Event 2"]]) ok(gold(id, "dlc", "2026-06-19") === want, `${what} pays the Top ${want}: ${gold(id, "dlc", "2026-06-19")}`);
@@ -64,6 +72,7 @@ ok(says(237107, "dlc", "2025-10-24") === "Milwaukee/Wisconsin/2025" && says(3293
 ok(says(208627, "dlc", "2025-10-03") === "Bologna/Italy/2025" && says(267998, "dlc", "2025-11-29") === "Singapore//2025" && says(343964, "dlc", "2026-01-31") === "Hong Kong//2026", "city and country, a city-state once");
 ok(says(1294131, "worlds", "2026-12-04") === "World/Championship/2026" && says(886104, "championship", "2026-08-28") === "North American/Championship/2026", "a championship says which one");
 ok(says(275747, "ccq", "2026-02-01") === "Las Vegas/CCQ/2026" && says(520475, "ccq", "2026-02-01") === "CCQ/USA/2026", "a CCQ says CCQ");
+ok(says(886050, "major", "2026-08-28") === "North American/LCQ/2026" && says(924486, "championship", "2026-09-11") === "European/LCQ/2026", "a Last Chance Qualifier says LCQ");
 ok(STOPS.filter(s => s.cc === "US" && !/Championship/.test(s.name)).every(s => badgeText(ev(Object.keys(s.ev)[0], "dlc", s.from, 1, 100)).sub.length > 3), "every US stop has its state's name (US in awards.mjs)");
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
