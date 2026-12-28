@@ -41,6 +41,9 @@
     "ScanReviewModal"
   ],
   "strings": [
+    "Copied",
+    "Couldn't copy",
+    "Copy scan details",
     "TCGplayer",
     "Packs.Ink",
     "packs.ink",
