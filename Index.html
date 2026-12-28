@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=607">
+<link rel="stylesheet" href="styles.css?v=608">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -19419,7 +19419,7 @@ const ART_WORKER_URL = "scanner-art-worker.js?v=601";
 // + SIMD, NO WebGPU — WebGPU crashes iOS Safari) so a slow number read never
 // stalls the live hover loop. Replaces Tesseract.js: printed text reads the same
 // in a photo as in the DB, so the NAME is the primary, domain-gap-immune identity.
-const OCR_WORKER_URL = "scanner-ocr-worker.js?v=488";
+const OCR_WORKER_URL = "scanner-ocr-worker.js?v=608";
 // Reciprocal Rank Fusion: combine ranked lists by RANK (not score) so we never
 // reconcile a colour distance against a text score. Weighted per signal.
 function scanRRF(lists, weights, k){
@@ -19841,6 +19841,227 @@ const scanVariantTitle = (v) => v.label + (v.set ? " · " + v.set : "")
 // families in the shipped index hang on this one call. Each entry keeps its
 // OWN name string; only the grouping folds.
 const scanVariantFamilyKey = (productName) => String(productName || "").toLowerCase();
+// ---- PSA slab label scan ---------------------------------------------------
+// Reads the FRONT label of a PSA slab with the scanner's own text reader and
+// finds the card from what is printed: set code, number, name, variety, grade,
+// cert. Nothing is asked of PSA: its cert API is paid and its terms bar storing
+// the data, and the barcode/QR carry only the cert number.
+// PSA's own set codes for the sets whose row has a different code, or none.
+const SLAB_CODE_SET_ID = {C1: "set_e0eb34fc0fbb446886f84c34381d4dce", C3: "set_challenge_c3", P5: "set_promo_p5"};
+const SLAB_GRADES = {GEMMT: 10, MINT: 9, NMMT: 8, NM: 7, EXMT: 6, EX: 5, VGEX: 4, VG: 3, GOOD: 2, FAIR: 1.5, FR: 1.5, POOR: 1, PR: 1};
+const slabKey = (s) => searchNorm(String(s || "").toLowerCase()).replace(/[^a-z0-9]/g, "");
+const slabDigits = (s) => String(s).replace(/[OQDC]/g, "0").replace(/[IL|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+// The reader mistakes letters for digits ("1O" for "10"), so a code is tried as
+// printed, then with its digits repaired, then with only its tail repaired (P3).
+const slabCode = (s, codes) => [s, slabDigits(s), s.slice(0, 1) + slabDigits(s.slice(1)), s.slice(0, 2) + slabDigits(s.slice(2))]
+  .find(c => codes.has(c)) || null;
+const slabLines = (lines) => (lines || []).map(l => ({...l, up: String(l.text || "").toUpperCase().replace(/\s+/g, "")})).filter(l => l.up);
+// The label's right column: number, grade, cert. lines: [{text, x0, y0, x1, y1}]
+// in pixels of an image `w` wide.
+const parseSlabRight = (lines, w) => {
+  const out = {num: null, grade: null, cert: null};
+  let word = null, plus = false, digit = null, odd = false;
+  for(const l of slabLines(lines)){
+    if((l.x0 + l.x1) / 2 <= w * 0.5) continue;
+    const hash = /#([A-Z0-9]{1,4})$/.exec(l.up);
+    if(hash){ out.num = out.num || popNumKey(/\d/.test(hash[1]) ? hash[1].replace(/O/g, "0") : slabDigits(hash[1])); continue; }
+    const d = slabDigits(l.up), g = SLAB_GRADES[l.up.replace(/[^A-Z]/g, "")];
+    if(/^\d{8,9}$/.test(d)) out.cert = d;
+    else if(g && word == null){ word = g; plus = l.up.includes("+"); }
+    else if(/^(10|[1-9](\.5)?)$/.test(d)) digit = +d;
+    // "MINT(OC)", "AUTHENTIC": a grade this scan does not file for you.
+    else if(/AUTH|\((OC|MC|ST|PD|OF|MK)\)?$/.test(l.up)) odd = true;
+  }
+  // The word and the number are printed separately, so they check each other. A
+  // disagreement is no grade at all: a wrong one would file the wrong slab.
+  const worded = word == null ? null : word + (plus ? 0.5 : 0);
+  if(!odd && !(worded != null && digit != null && worded !== digit)) out.grade = worded != null ? worded : digit;
+  return out;
+};
+const parseSlabLabel = (lines, w, codes) => {
+  const out = {isLorcana: false, lang: null, code: null, year: null, num: null, name: null, variety: [], grade: null, cert: null};
+  const L = slabLines(lines), head = L.find(l => /OR.ANA/.test(l.up));
+  if(!head) return out;
+  out.isLorcana = true;
+  const y = /^2[O0]\d\d/.exec(head.up);
+  if(y) out.year = +y[0].replace("O", "0");
+  const m = /OR.ANA([EF]N|JA|JP|FR|DE|IT|ZH|CN)([A-Z0-9|]{1,3})?/.exec(head.up);
+  if(m){ out.lang = m[1].replace("FN", "EN"); out.code = m[2] ? slabCode(m[2], codes) : null; }
+  // The card's own text starts well below the label's four lines.
+  const hh = head.y1 - head.y0, onLabel = L.filter(l => l.y0 >= head.y0 - 2 * hh && l.y0 <= head.y0 + 7 * hh);
+  Object.assign(out, parseSlabRight(onLabel, w));
+  const left = onLabel.filter(l => l !== head && (l.x0 + l.x1) / 2 <= w * 0.5 && l.up !== "PSA"
+    && !l.up.startsWith("#") && /[A-Z]{2}/.test(l.up) && !/^[IL1|!]+$/.test(l.up)).sort((a, b) => a.y0 - b.y0);
+  if(left.length){ out.name = left[0].text; out.variety = left.slice(1).map(l => l.text); }
+  return out;
+};
+const slabCodes = () => new Set([..._setCodeById.values(), ...Object.keys(SLAB_CODE_SET_ID)]);
+const slabNameOk = (label, productName) => {
+  const a = slabKey(label), b = slabKey(String(productName || "").split(" - ")[0]);
+  if(a.length < 3 || b.length < 3) return false;
+  return a === b || a.startsWith(b) || (a.length >= 4 && b.includes(a)) || scanLev(a, b) <= Math.floor(Math.max(a.length, b.length) / 4);
+};
+const _slabFoil = new Set([...POP_FOIL_VARIETY].map(slabKey)), _slabNonFoil = new Set([...POP_NONFOIL_VARIETY].map(slabKey));
+// Finds the catalog card a label names. The catalog decides, not graded_pop: a
+// slab fresh from PSA may have no population row yet. {why} says what is missing.
+const matchSlabLabel = (p, raw, codeById) => {
+  if(!p.isLorcana) return {why: "label"};
+  if(p.lang && p.lang !== "EN") return {why: "lang"};
+  if(!p.num) return {why: "number"};
+  const wantId = p.code && SLAB_CODE_SET_ID[p.code];
+  // The 2022 D23 Expo labels print no set code; PSA and the catalog file them in P1.
+  const code = p.code || (p.year === 2022 ? "P1" : null);
+  if(!code) return {why: "set"};
+  const rows = (raw || []).filter(r => r.set_id && r.Set !== EXTRAS_SET_NAME
+    && (wantId ? r.set_id === wantId : codeById.get(r.set_id) === code) && popNumKey(r.Number) === p.num);
+  if(!rows.length) return {why: "card"};
+  const named = rows.filter(r => slabNameOk(p.name, r["Product Name"]));
+  if(!named.length) return {why: "name"};
+  if(new Set(named.map(r => r.card_id.split("::variant::")[0])).size > 1) return {why: "card"};
+  const prints = [...new Set(named.map(r => r.card_id.includes("::variant::") ? "variant" : gradedSlotBucket(r.tcg_printing)))];
+  const v = p.variety.map(slabKey);
+  const want = v.some(x => _slabFoil.has(x) || x === "fol" || /^top\d+$/.test(x)) ? "Foil"
+    : !v.length || v.some(x => _slabNonFoil.has(x)) ? "Non-Foil" : null;
+  // Two Swords / Text Error share a number with the card they vary: never guess.
+  const row = prints.length === 1 ? named[0]
+    : prints.includes("variant") ? null : named.find(r => want && gradedSlotBucket(r.tcg_printing) === want);
+  // row is null when the card has two finishes and the label does not say which.
+  return {card: named[0], row: row || null, finishes: prints.length};
+};
+
+// PHONE TEST of the slab label scan, reached only by /scan?slab=1. It reads and
+// matches; it saves nothing and uploads nothing. English on purpose
+// (i18n/src/english_on_purpose.json) until it becomes a real screen.
+const SLAB_HINT = {
+  label: "Fill the box with the label on the front of a PSA slab",
+  lang: "This label is not English. Only English cards work for now",
+  number: "Can't read the card number yet. Hold steady, tilt away from glare",
+  set: "Can't read the set yet. Hold steady, tilt away from glare",
+  card: "Can't tell which card this is",
+  name: "The name and number don't agree yet. Hold steady",
+  grade: "Found the card. Can't read the grade yet",
+  cert: "Found the card. Can't read the cert number yet",
+};
+const SLAB_FRAME = {w: 0.92, ar: 3.4};   // the aim box: share of the stage's width, and the label's shape
+function SlabScanTest({raw, onClose}){
+  useEscToClose(onClose);
+  const videoRef = useRef(null), stageRef = useRef(null);
+  const rawRef = useRef(raw); rawRef.current = raw;
+  const [status, setStatus] = useState("Starting…");
+  const [camErr, setCamErr] = useState("");
+  const [rows, setRows] = useState([]);
+  const logRef = useRef({reads: 0, ms: [], misses: []});
+  useEffect(() => {
+    let live = true, stream = null, timer = 0, pending = null;
+    // A full read finds the card; a second, cheaper read of the right column must
+    // agree on number, grade and cert before it counts, because one misread digit
+    // is a different slab. first = the read waiting for that. After a slab lands,
+    // `watch` keeps to the cheap read until a different cert shows up.
+    const done = new Set();
+    let first = null, tries = 0, watch = false, since = 0;
+    const worker = new Worker(OCR_WORKER_URL);
+    const crop = () => {
+      const v = videoRef.current, st = stageRef.current;
+      if(!v || !st || !v.videoWidth) return null;
+      const cw = st.clientWidth, ch = st.clientHeight, scale = Math.max(cw / v.videoWidth, ch / v.videoHeight);
+      // A little more than the aim box, so a label held slightly off still reads whole.
+      const bw = Math.min(cw, cw * SLAB_FRAME.w * 1.1), bh = Math.min(ch, cw * SLAB_FRAME.w / SLAB_FRAME.ar * 1.5);
+      const sw = bw / scale, sh = bh / scale, k = Math.min(1, 1000 / sw);
+      const c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      c.getContext("2d", {willReadFrequently: true}).drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      return c;
+    };
+    const read = () => {
+      if(!live) return;
+      const c = document.visibilityState === "visible" && rawRef.current && rawRef.current.length ? crop() : null;
+      if(!c){ timer = setTimeout(read, 300); return; }
+      const w = c.width, h = c.height, buffer = c.getContext("2d").getImageData(0, 0, w, h).data.buffer;
+      c.width = c.height = 1;
+      const right = !!first || watch;
+      pending = (m) => { (right ? onRight : onFull)(m, w); timer = setTimeout(read, 60); };
+      worker.postMessage({type: "slab", id: 1, right, buffer, w, h}, [buffer]);
+    };
+    const count = (m) => { logRef.current.reads++; logRef.current.ms.push(m.ms); };
+    const miss = (why, m) => {
+      const log = logRef.current;
+      log.misses.push(why + ": " + (m.lines || []).map(l => l.text).join(" / ")); if(log.misses.length > 30) log.misses.shift();
+    };
+    const onFull = (m, w) => {
+      count(m);
+      const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
+      if(!p.isLorcana) since = 0; else if(!since) since = Date.now() - m.ms;
+      if(done.has(p.cert)){ watch = true; since = 0; setStatus("Got it. Next slab"); return; }
+      const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
+      if(why){ if(p.isLorcana) miss(why, m); setStatus(SLAB_HINT[why]); return; }
+      first = {p, hit}; tries = 0;
+      setStatus("Found it. Checking once more…");
+    };
+    const onRight = (m, w) => {
+      count(m);
+      const r = parseSlabRight(m.lines, w);
+      if(watch){ if(!done.has(r.cert)) watch = false; return; }
+      const {p, hit} = first;
+      if(r.cert !== p.cert || r.grade !== p.grade || r.num !== p.num){
+        miss("second read", m);
+        // Another cert is another slab in the box: start over at once.
+        if((r.cert && r.cert !== p.cert) || ++tries >= 2) first = null;
+        return;
+      }
+      done.add(p.cert); first = null; watch = true;
+      const secs = (Date.now() - since) / 1000; since = 0;
+      try { navigator.vibrate && navigator.vibrate(30); } catch {}
+      setRows(prev => [{cert: p.cert, grade: p.grade, card: hit.card, secs,
+        finish: hit.row ? (hit.finishes > 1 ? gradedSlotBucket(hit.row.tcg_printing) : null) : "finish not clear"}, ...prev]);
+      setStatus("Got it. Next slab");
+    };
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if(m.type === "ready"){ setStatus(SLAB_HINT.label); read(); }
+      else if(m.type === "failed") setCamErr("The text reader didn't load. Check your connection and open the link again.");
+      else if(m.type === "slab" && pending){ const f = pending; pending = null; f(m); }
+    };
+    worker.onerror = () => setCamErr("The text reader didn't load. Check your connection and open the link again.");
+    (async () => {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({audio: false,
+          video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}}});
+        if(!live){ s.getTracks().forEach(t => t.stop()); return; }
+        stream = s;
+        try { await s.getVideoTracks()[0].applyConstraints({advanced: [{focusMode: "continuous"}]}); } catch {}
+        const v = videoRef.current; if(v){ v.srcObject = s; await v.play(); }
+      } catch(e){
+        if(live) setCamErr(e && e.name === "NotAllowedError" ? "The camera is blocked. Allow it for this site, then open the link again." : "Couldn't open the camera.");
+      }
+    })();
+    return () => { live = false; clearTimeout(timer); worker.terminate(); if(stream) stream.getTracks().forEach(t => t.stop()); };
+  }, []);
+  const copy = async () => {
+    const log = logRef.current, ms = log.ms.slice().sort((a, b) => a - b);
+    const text = ["Slab scan test · " + navigator.userAgent, `${log.reads} reads, median ${ms.length ? ms[ms.length >> 1] : "?"} ms`,
+      ...rows.map(r => `${r.card.Set} #${r.card.Number} ${r.card["Product Name"]}${r.finish ? " · " + r.finish : ""} · PSA ${r.grade} · ${r.cert} · ${r.secs.toFixed(1)}s`),
+      "Reads that failed:", ...log.misses].join("\n");
+    try { await navigator.clipboard.writeText(text); flashToast("Results copied"); } catch { flashToast("Couldn't copy"); }
+  };
+  return html`<div class="scanner-overlay" role="dialog" aria-modal="true" aria-label="Scan a PSA slab">
+    <div class="scanner-head"><span class="scanner-title">Scan a PSA slab · test</span>
+      <button class="scanner-close" onClick=${onClose} aria-label="Close">×</button></div>
+    <div class="scanner-stage" ref=${stageRef}>
+      <video ref=${videoRef} class="scanner-video" playsInline muted autoplay></video>
+      <div class="scanner-softframe" aria-hidden="true" style=${{width: SLAB_FRAME.w * 100 + "%", height: "auto", aspectRatio: String(SLAB_FRAME.ar), borderRadius: "8px", border: "3px solid #67e08a"}}></div>
+      <div class="scanner-busy" role="status" style=${{maxWidth: "90%", textAlign: "center"}}>${camErr || status}</div>
+    </div>
+    <div class="scanner-result-wrap" style=${{maxHeight: "42%", overflowY: "auto"}}>
+      <div class="scanner-subhint">Test only: nothing is saved and no photo leaves your phone.</div>
+      ${rows.map(r => html`<div key=${r.cert} class="scanner-result" style=${{alignItems: "center"}}>
+        <img src=${r.card.img_small} alt="" style=${{width: "44px", borderRadius: "4px"}}/>
+        <div class="scanner-result-info"><b>PSA ${r.grade} · ${r.card["Product Name"]}</b>
+          <div class="scanner-subhint">${r.card.Set} #${r.card.Number}${r.finish ? " · " + r.finish : ""} · cert ${r.cert} · ${r.secs.toFixed(1)}s</div></div>
+      </div>`)}
+      <button class="btn" onClick=${copy}>Copy results</button>
+    </div>
+  </div>`;
+}
+
 function CardScannerModal({ raw, collection, updateQty, addManyToCollection, user, onSignIn, onClose, onOpenDetail, onOpenReview, onOpenDeck }){
   const videoRef = useRef(null);
   const stageRef = useRef(null);
@@ -66521,6 +66742,9 @@ function parseViewFromPath(pathname){
 const LANDED_ON_SCAN = (() => {
   try { return (window.location.pathname.replace(/\/$/, "") || "/") === "/scan"; } catch { return false; }
 })();
+const LANDED_ON_SLAB_TEST = (() => {
+  try { return LANDED_ON_SCAN && new URLSearchParams(window.location.search).get("slab") === "1"; } catch { return false; }
+})();
 const LANDED_ON_UNKNOWN_PATH = (() => {
   try {
     const p = window.location.pathname.replace(/\/$/, "") || "/";
@@ -66967,6 +67191,7 @@ function App(){
     } catch { return null; }
   });
   const [scanOpen, setScanOpen] = useState(false);
+  const [slabTestOpen, setSlabTestOpen] = useState(LANDED_ON_SLAB_TEST);
   // The scanner is a full-screen takeover, so on a phone Back is how people
   // leave it. With no history entry of its own, Back went to the previous PAGE
   // behind it while the scanner — camera on — stayed open. Opening pushes one
@@ -67223,7 +67448,7 @@ function App(){
   // entry openScan pushes sits on the home page and Back closes the scanner onto
   // it — not onto a stale /scan that would then read as a page of its own.
   useEffect(() => {
-    if(!LANDED_ON_SCAN) return;
+    if(!LANDED_ON_SCAN || LANDED_ON_SLAB_TEST) return;
     try { window.history.replaceState(window.history.state, "", "/" + window.location.search + window.location.hash); } catch {}
     openScan();
   }, []);
@@ -70378,6 +70603,7 @@ function App(){
       isIOS=${isIOS} isAndroid=${isAndroid}
       onClose=${()=>setInstallHelpOpen(false)}
       onDismissForever=${autoInstallVisits >= 4 ? dismissInstallForever : null}/>`}
+    ${slabTestOpen && html`<${SlabScanTest} raw=${raw} onClose=${()=>setSlabTestOpen(false)}/>`}
     ${scanOpen && canScan && html`<${CardScannerModal}
       raw=${raw} collection=${collection} updateQty=${updateQty} addManyToCollection=${addManyToCollection}
       user=${user} onSignIn=${signIn}
