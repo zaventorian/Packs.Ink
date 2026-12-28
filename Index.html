@@ -19998,9 +19998,11 @@ const SLAB_HINT = {
   cert: "Can't read the cert number yet. Hold steady",
   again: "Found it. Checking once more…",
   got: "Got it. Next slab",
+  added: "✓ In your graded collection",
 };
 const SLAB_FRAME = {w: 0.92, ar: 3.4};   // the aim box: share of the stage's width, and the label's shape
 const SLAB_STACK_KEY = "packsink:slabStack:";
+const _slabsAdded = new Set();   // certs added since the page loaded, so closing the scanner doesn't forget them
 
 const ScanKindToggle = ({graded, onPick}) => html`<div class="scanner-mode-seg" role="group" aria-label=${_t("What are you scanning?")}>
   <button class=${"scanner-mode-btn" + (graded ? "" : " active")} aria-pressed=${!graded} onClick=${() => graded && onPick()}>${_t("Card")}</button>
@@ -20081,10 +20083,9 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
   // Report: at most one row. Stack: every slab not added yet, kept on this phone
   // so a closed tab doesn't lose a pile of scans.
   const [rows, setRows] = useState(() => {
-    try { const s = JSON.parse(localStorage.getItem(stackKey) || "null"); return stackKey && Array.isArray(s) ? s : []; } catch { return []; }
+    try { const s = JSON.parse(localStorage.getItem(stackKey) || "null"); return stackKey && Array.isArray(s) ? s.filter(r => !_slabsAdded.has(r.cert)) : []; } catch { return []; }
   });
   const rowsRef = useRef(rows); rowsRef.current = rows;
-  const addedRef = useRef(new Set());              // certs already added since this opened
   const logRef = useRef({ms: [], got: [], misses: []});
   useEffect(() => {
     if(!stackKey) return;
@@ -20133,8 +20134,8 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
     const onRead = (m, w) => {
       const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
       if(!p.isLorcana) since = 0; else if(!since) since = Date.now() - m.ms;
-      if(stack && p.cert && (addedRef.current.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
-        watch = p.cert; first = null; since = 0; setStatus("got"); return;
+      if(stack && p.cert && (_slabsAdded.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
+        watch = p.cert; first = null; since = 0; setStatus(_slabsAdded.has(p.cert) ? "added" : "got"); return;
       }
       const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
       if(why){
@@ -20181,14 +20182,21 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
   const unpicked = rows.filter(r => r.printing == null).length;
   const save = async () => {
     if(busy || !rows.length || unpicked) return;
+    if(stack && toSave.some(r => _slabsAdded.has(r.cert))){ setRows(prev => prev.filter(r => !_slabsAdded.has(r.cert))); return; }
     setBusy(true);
     let ok = false;
     try { ok = await saveSlabs(user, toSave); }
     catch(e){ flashToast(_t("Save failed: {err}", {err: (e && e.message) || e})); }
     setBusy(false);
     if(!ok) return;
-    for(const r of toSave) addedRef.current.add(r.cert);
-    if(stack) setRows([]);
+    for(const r of toSave) _slabsAdded.add(r.cert);
+    if(stack){
+      // Only the saved ones leave: the camera may have added a slab meanwhile. The
+      // stored list is written here too, since closing mid-save stops the effect.
+      const rest = rowsRef.current.filter(r => !_slabsAdded.has(r.cert));
+      try { rest.length ? localStorage.setItem(stackKey, JSON.stringify(rest)) : localStorage.removeItem(stackKey); } catch {}
+      setRows(prev => prev.filter(r => !_slabsAdded.has(r.cert)));
+    }
     setSaved(toSave.length);
   };
   const copyLog = async () => {
@@ -20196,7 +20204,7 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
     try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads, median " + s[s.length >> 1] + " ms", ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
     catch { flashToast("Couldn't copy"); }
   };
-  const one = !stack && rows[0], added = one && addedRef.current.has(one.cert);
+  const one = !stack && rows[0], added = one && _slabsAdded.has(one.cert);
   const head = (r, extra) => html`<div class="slab-row">
     <img src=${r.card.img_small} alt=""/>
     <div class="slab-row-info">
