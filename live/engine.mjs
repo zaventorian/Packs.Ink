@@ -18,6 +18,7 @@
 // Only Swiss rounds count; a top cut never moves the Swiss order.
 
 import { INKS } from "./rph.mjs";
+import { isLcq, POD_ROUNDS } from "./circuit.mjs";
 
 export const FLOOR = 0.33; // RPH floors at 0.33, not 1/3 (checked on 7 events)
 
@@ -543,7 +544,7 @@ export function bracket(model) {
   const planned = Math.max(model.cutRounds.length, (ph && ph.rounds_planned) || 0);
   return model.cutRounds.map(r => ({
     g: r.g, n: r.n, status: r.status,
-    label: cutRoundLabel(r, planned, model.cutRounds.indexOf(r)),
+    label: (isLcq(model.event) && POD_ROUNDS[model.cutRounds.indexOf(r)]) || cutRoundLabel(r, planned, model.cutRounds.indexOf(r)),
     matches: (r.matches || []).map(m => ({ table: m[0], a: m[1], aName: m[2], b: m[4], bName: m[5], res: m[7], gw: m[8], gl: m[9] })),
   }));
 }

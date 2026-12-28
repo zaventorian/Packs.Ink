@@ -11,6 +11,15 @@ export const CIRCUIT_TIERS = new Set(["worlds", "championship", "dlc", "ccq"]);
 // is circuit, whatever tier the name rules gave it (Europe's came out "championship", North
 // America's "major"). Mirrored in supabase/219.
 export const LCQ_IDS = new Set([886050, 886069, 924485, 924486]);
+export const isLcq = e => LCQ_IDS.has(Number(e.id));
+/** How far a Last Chance Qualifier went for someone: "win", 2, 4, 8 … (their pod's cut), 0 for a first-round loss.
+    Each is eight knockout pods of up to 64, six rounds, and every pod winner is in the championship. The Play Hub
+    numbers all eight winners 1 to 8 in one list, so the place says nothing and the record says it all. */
+export const podCut = e => (!isLcq(e) ? 0 : !e.l && e.w >= 6 ? "win" : e.l === 1 && e.w > 0 && e.w < 6 ? 2 ** (6 - e.w) : 0);
+/** The same as a finish to print: {v: "1st", of: "in pod"}; null for a first-round loss. */
+export const podFinish = e => { const k = podCut(e); return k ? { v: k === "win" ? "1st" : k === 2 ? "2nd" : `Top ${k}`, of: "in pod" } : null; };
+/** What a pod's knockout rounds are called; the whole field's "Top 512" is eight brackets side by side. */
+export const POD_ROUNDS = ["Round 1", "Round 2", "Round 3", "Pod quarterfinals", "Pod semifinals", "Pod final"];
 export const categoryOf = e => (LCQ_IDS.has(Number(e.id)) ? "else" : CIRCUIT_TIERS.has(e.tier) ? "circuit" : e.tier === "setchamp" ? "setchamp" : "else");
 // Invite-only: everyone in the room had already qualified. 943122 is Brazil's championship,
 // whose name reads like a DLC.

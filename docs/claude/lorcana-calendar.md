@@ -22,7 +22,7 @@ the plain name says what the page is to somebody who has never seen it.
   keyword-shaped SEO title ("Lorcana Release & Event Calendar").
 
 
-## v609 (2026-12-28): one event popup, and who is signed up
+## v614 (2026-12-28): one event popup, and who is signed up
 
 - `CalendarDetailModal` is the only event popup: calendar, My events, Stores, a store's page, the
   finder (tile and full screen) and Upcoming SCs. The finder and Upcoming SCs had their own, with

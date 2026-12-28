@@ -1,6 +1,6 @@
 // What a player's finishes amount to: their awards, and the golden cards that came with them.
 // Pure, from the event list /live-api/player/<uid> returns (newest first).
-import { categoryOf, seasonOf, titleOf, isWin, finishScore, isInviteOnly, isSwissOnly, kindOf, madeDay2, stopOf, placeOf, countryName } from "./circuit.mjs";
+import { categoryOf, seasonOf, titleOf, isWin, finishScore, isInviteOnly, isSwissOnly, kindOf, madeDay2, isLcq, podCut, stopOf, placeOf, countryName } from "./circuit.mjs";
 
 const CUTS = { circuit: [2, 4, 8, 16, 32, 64], ccq: [2, 4, 8, 16], setchamp: [2, 4, 8] };
 /** Which cut a finish made: "win", 2, 4 … or 0. A cut counts only when most of the field missed it. */
@@ -16,27 +16,32 @@ const toneOf = (e, cut) => (cut === "win" || e.place === 1 ? "gold" : cut === 2 
 
 /**
  * Circuit finishes, best first: [{label, cut, tone: gold|silver|bronze|plain, where, kind, e}].
- * Playing in an invite-only event is an award by itself, and so is making Day 2.
+ * Playing in an invite-only event is an award by itself, and so is making Day 2. So is a deep run in a
+ * Last Chance Qualifier (`pod`): winning a pod sits by a CCQ win, just under a DLC (Zaven, 2026-12-27).
  */
 export function circuitAwards(events) {
   const out = [];
   for (const e of events) {
-    const cut = cutOf(e);
+    const cut = cutOf(e), pod = podCut(e);
+    if (pod === "win" || (pod && pod <= 8)) { // eight pods, so a pod's Top 4 is 32 players
+      out.push({ label: pod === "win" ? "Pod winner" : pod === 2 ? "Pod runner-up" : `Pod Top ${pod}`, cut: pod, pod: true, tone: toneOf(e, pod), where: titleOf(e).full, kind: kindOf(e), e, worth: Math.log2(e.players / (8 * (pod === "win" ? 1 : pod))) + (pod === "win" ? 0.5 : 0) }); // under a Top 16 at a big DLC
+      continue;
+    }
     if (categoryOf(e) !== "circuit" || (!cut && !madeDay2(e) && !(isInviteOnly(e) && (e.w || 0) + (e.l || 0) + (e.d || 0)))) continue;
     out.push({ label: !cut && madeDay2(e) ? "Day 2" : labelOf(e, cut), cut, tone: toneOf(e, cut), where: titleOf(e).full, kind: kindOf(e), e, worth: finishScore(e) + (cut === "win" ? 3 : 0) + (e.tier === "worlds" ? 3.5 : 0) });
   }
   return out.sort((a, b) => b.worth - a.worth || newer(a.e.date, b.e.date));
 }
 const US = { CA: "California", FL: "Florida", HI: "Hawaii", IN: "Indiana", NV: "Nevada", VA: "Virginia", WI: "Wisconsin" };
-/** What an event's badge says inside, the way the organisers' own do: {top: city, sub: state or country, year}. A championship says which one, a CCQ says CCQ. */
+/** What an event's badge says inside, the way the organisers' own do: {top: city, sub: state or country, year}. A championship says which one, a CCQ says CCQ, a Last Chance Qualifier LCQ. */
 export function badgeText(e) {
   const s = stopOf(e), p = placeOf(e), year = String(e.date || "").slice(0, 4), [city, st] = p.city.split(", "), land = countryName(p.cc);
   const ch = s && /^(.*) Championship/.exec(s.name);
-  if (ch) return { top: ch[1], sub: "Championship", year };
+  if (ch) return { top: ch[1], sub: isLcq(e) ? "LCQ" : "Championship", year };
   if (e.tier === "ccq") return city ? { top: city, sub: "CCQ", year } : { top: "CCQ", sub: land, year };
   return { top: city || land, sub: US[st] || (land === city ? "" : land), year };
 }
-/** Every DLC, championship and Worlds they played, awards first (CCQs only with one), then the rest, newest first. The rest have label "". */
+/** Every DLC, championship and Worlds they played, awards first (CCQs and Last Chance Qualifiers only with one), then the rest, newest first. The rest have label "". */
 export function eventWall(events) {
   const won = circuitAwards(events), has = new Set(won.map(a => a.e.id));
   return [...won, ...events.filter(e => categoryOf(e) === "circuit" && e.tier !== "ccq" && !has.has(e.id)).sort((a, b) => newer(a.date, b.date)).map(e => ({ label: "", cut: 0, tone: "plain", e }))];
@@ -68,13 +73,13 @@ const CIRCUIT_WORTH = { win: 20, 2: 14, 4: 12, 8: 9, 16: 6, 32: 4, 64: 3 }, SET_
  * What a player is best known for, and the lines that say it when there is room for only `max`:
  * {lead: "circuit" | "sets" | "new", rows: [{a} one circuit award | {s} one set | {all: sets} every set in one line]}.
  * The stronger side leads; the other keeps its share of the lines, at least one. Every top cut at
- * a DLC or bigger gets its line before a set's store wins do (Zaven, 2026-12-27).
+ * a DLC or bigger, and every pod won, gets its line before a set's store wins do (Zaven, 2026-12-27).
  */
 export function feats(awards, sets, max) {
-  const cw = awards.reduce((n, a) => n + (a.cut ? CIRCUIT_WORTH[a.cut] * (a.e.tier === "ccq" ? 0.45 : 1) : a.label === "Day 2" ? 2 : 4), 0), sw = sets.reduce((n, s) => n + s.tops.reduce((m, t) => m + SET_WORTH[t.cut] * t.n, 0), 0);
+  const cw = awards.reduce((n, a) => n + (a.cut ? CIRCUIT_WORTH[a.cut] * (a.e.tier === "ccq" || a.pod ? 0.45 : 1) : a.label === "Day 2" ? 2 : 4), 0), sw = sets.reduce((n, s) => n + s.tops.reduce((m, t) => m + SET_WORTH[t.cut] * t.n, 0), 0);
   if (!awards.length && !sets.length) return { lead: "new", rows: [] };
   const lead = cw >= sw ? "circuit" : "sets", fits = awards.length + sets.length <= max, A = awards.map(a => ({ a })), B = sets.map(s => ({ s }));
-  const mostly = l => [...l.slice(0, max - (sets.length ? 1 : 0)), ...(sets.length > 1 ? [{ all: sets }] : B)], big = r => r.a.cut && r.a.e.tier !== "ccq";
+  const mostly = l => [...l.slice(0, max - (sets.length ? 1 : 0)), ...(sets.length > 1 ? [{ all: sets }] : B)], big = r => (r.a.pod ? r.a.cut === "win" : r.a.cut && r.a.e.tier !== "ccq");
   if (lead === "circuit") return { lead, rows: fits ? [...A, ...B] : mostly(A) };
   const n = fits ? A.length : Math.max(1, max - B.length, Math.round((max * cw) / (cw + sw))), shown = A.filter((r, i) => i < n || big(r));
   if (!fits && shown.length >= max - 1) return { lead, rows: mostly(shown) };

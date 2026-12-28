@@ -65,7 +65,7 @@ see that pinned list and the calendar if you want."* Its own ▾ folds it away
 - **The store-icon tool in `cal-panel-tools` stays.** It is the way to the
   full-screen finder when the embed is folded away, and `CalendarDetailModal`'s
   "Find a prerelease near you" still needs `onFindEvents` regardless.
-- **A result opens `CalendarDetailModal`** since v609 (`finderEntry` builds its entry). The finder
+- **A result opens `CalendarDetailModal`** since v614 (`finderEntry` builds its entry). The finder
   has no event popup of its own; a scout gets the Scout tab there.
 
 ### One box, no country picker — postal code OR town (2026-09-14)

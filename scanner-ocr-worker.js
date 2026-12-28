@@ -67,6 +67,7 @@ self.onmessage = function (e) {
   var d = e.data;
   if (d.type === "ocr") { handleOcr(d); }
   else if (d.type === "rec") { handleRec(d); }
+  else if (d.type === "slab") { handleSlab(d); }
 };
 
 function fail(err) {
@@ -238,10 +239,10 @@ function mergeLines(boxes) {
 
 // rec one text box: crop (x0,y0,x1,y1) of srcCanvas, resize to H=48, normalize
 // (x/255-0.5)/0.5 -> NCHW, run rec, CTC greedy decode.
-function recOne(srcCanvas, x0, y0, x1, y1) {
+function recOne(srcCanvas, x0, y0, x1, y1, squeeze) {
   var w = (x1 - x0) | 0, h = (y1 - y0) | 0;
   if (w < 2 || h < 2) return Promise.resolve("");
-  var tw = Math.max(8, Math.round(48 * w / h));
+  var tw = Math.max(8, Math.round(48 * w / h * (squeeze || 1)));
   var s = scratch(tw, 48);
   s.ctx.drawImage(srcCanvas, x0, y0, w, h, 0, 0, tw, 48);
   var data = s.ctx.getImageData(0, 0, tw, 48).data;
@@ -273,7 +274,7 @@ function ctcDecode(data, T, C) {
 }
 
 // det a region of srcCanvas, rec every box -> [{text, x0, h}] (source coords).
-function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side) {
+function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep, tail) {
   var pre = preprocDet(srcCanvas, sx, sy, sw, sh, limitType, side);
   var ort = self.ort;
   var t = new ort.Tensor("float32", pre.data, [1, 3, pre.rh, pre.rw]);
@@ -282,11 +283,13 @@ function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side) {
     var out = o[det.outputNames[0]]; // [1,1,oh,ow]
     var oh = out.dims[2], ow = out.dims[3];
     var boxes = ccBoxes(out.data, ow, oh, ow / sw, oh / sh);
+    if (keep) boxes = boxes.filter(keep);
+    if (tail) boxes.forEach(function (b) { b.x1 = Math.min(sw, b.x1 + tail * (b.y1 - b.y0)); });
     // chain the rec calls (one at a time keeps memory flat)
     var res = [];
     return boxes.reduce(function (chain, b) {
       return chain.then(function () {
-        return recOne(srcCanvas, sx + b.x0, sy + b.y0, sx + b.x1, sy + b.y1).then(function (txt) {
+        return recOne(srcCanvas, sx + b.x0, sy + b.y0, sx + b.x1, sy + b.y1, squeeze).then(function (txt) {
           if (txt && txt.trim().length >= 1) res.push({ text: txt, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, h: b.h });
         });
       });
@@ -399,6 +402,30 @@ function handleRec(d) {
   }).catch(function (err) {
     release(s);
     self.postMessage({ type: "rec", id: d.id, texts: texts, ms: Date.now() - t0, error: String(err && err.message || err) });
+  });
+}
+
+// SLAB LABEL: every text line of the image with its position. A PSA label is a few
+// large, straight, high-contrast lines, so the small det size reads it whole; what
+// the lines mean is parseSlabLabel's job (Index.html). `right` reads only the right
+// column (number, grade, cert): enough to confirm a read, at a third of the cost.
+// Reading a line costs its WIDTH, and PSA's type is wide, so lines are squeezed.
+// The text boxes end a touch early, which cost the last character ("EN 11" read as
+// "EN 1", a cert's final 2 as 7), so each is widened by a share of its height.
+var SLAB_SQUEEZE = 0.7, SLAB_TAIL = 0.3;
+function handleSlab(d) {
+  var t0 = Date.now(), s = null;
+  Promise.resolve().then(function () {
+    s = scratch(d.w, d.h);
+    s.ctx.putImageData(new ImageData(new Uint8ClampedArray(d.buffer), d.w, d.h), 0, 0);
+    return ocrRegion(s.c, 0, 0, d.w, d.h, "max", 640, SLAB_SQUEEZE,
+      d.right ? function (b) { return (b.x0 + b.x1) / 2 > d.w * 0.5; } : null, SLAB_TAIL);
+  }).then(function (lines) {
+    release(s);
+    self.postMessage({ type: "slab", id: d.id, lines: lines, ms: Date.now() - t0 });
+  }).catch(function (err) {
+    release(s);
+    self.postMessage({ type: "slab", id: d.id, lines: [], ms: Date.now() - t0, error: String(err && err.message || err) });
   });
 }
 

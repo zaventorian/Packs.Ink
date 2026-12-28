@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=609">
+<link rel="stylesheet" href="styles.css?v=614">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -10108,7 +10108,7 @@ const computeGradedSaleWindows = (comboSales) => {
 // trendline + click-to-pin sale detail. focusKey/onFocusChange are optional
 // controlled props — when the card-detail price tile owns the focus, it passes
 // them down + hideHeadline so the headline isn't duplicated.
-const GradedSalesTab = ({sales, loading, focusKey:focusKeyProp, onFocusChange, hideHeadline, onReport, canEditGraded, onEditGraded, rawHistory, posterMeta}) => {
+const GradedSalesTab = ({sales, loading, initialKey, focusKey:focusKeyProp, onFocusChange, hideHeadline, onReport, canEditGraded, onEditGraded, rawHistory, posterMeta}) => {
   const [selectedKeys, setSelectedKeys]       = useState(()=>new Set());
   const [focusKeyInternal, setFocusKeyInternal] = useState(null);
   const [showTrend, setShowTrend] = useState(false);
@@ -10141,7 +10141,7 @@ const GradedSalesTab = ({sales, loading, focusKey:focusKeyProp, onFocusChange, h
 
   const combos      = useMemo(()=> buildGradedCombos(sales), [sales]);
   const comboByKey  = useMemo(()=> new Map(combos.map(c=>[c.key,c])), [combos]);
-  const defaultKey  = useMemo(()=> comboByKey.has("psa|10") ? "psa|10" : (combos[0] && combos[0].key) || null, [combos, comboByKey]);
+  const defaultKey  = useMemo(()=> comboByKey.has(initialKey) ? initialKey : comboByKey.has("psa|10") ? "psa|10" : (combos[0] && combos[0].key) || null, [combos, comboByKey, initialKey]);
   // Reset the chip selection ONLY when the card's combos change (new card or a
   // new printing filter → defaultKey changes). focusKeyProp is deliberately NOT
   // a dependency: a chip click changes focus, and re-running this on focus change
@@ -19424,7 +19424,7 @@ const ART_WORKER_URL = "scanner-art-worker.js?v=601";
 // + SIMD, NO WebGPU — WebGPU crashes iOS Safari) so a slow number read never
 // stalls the live hover loop. Replaces Tesseract.js: printed text reads the same
 // in a photo as in the DB, so the NAME is the primary, domain-gap-immune identity.
-const OCR_WORKER_URL = "scanner-ocr-worker.js?v=488";
+const OCR_WORKER_URL = "scanner-ocr-worker.js?v=608";
 // Reciprocal Rank Fusion: combine ranked lists by RANK (not score) so we never
 // reconcile a colour distance against a text score. Weighted per signal.
 function scanRRF(lists, weights, k){
@@ -19846,7 +19846,428 @@ const scanVariantTitle = (v) => v.label + (v.set ? " · " + v.set : "")
 // families in the shipped index hang on this one call. Each entry keeps its
 // OWN name string; only the grouping folds.
 const scanVariantFamilyKey = (productName) => String(productName || "").toLowerCase();
-function CardScannerModal({ raw, collection, updateQty, addManyToCollection, user, onSignIn, onClose, onOpenDetail, onOpenReview, onOpenDeck }){
+// ---- PSA slab label scan ---------------------------------------------------
+// Reads the FRONT label of a PSA slab with the scanner's own text reader and
+// finds the card from what is printed: set code, number, name, variety, grade,
+// cert. Nothing is asked of PSA: its cert API is paid and its terms bar storing
+// the data, and the barcode/QR carry only the cert number.
+// PSA's own set codes for the sets whose row has a different code, or none.
+const SLAB_CODE_SET_ID = {C1: "set_e0eb34fc0fbb446886f84c34381d4dce", C3: "set_challenge_c3", P5: "set_promo_p5"};
+const SLAB_GRADES = {GEMMT: 10, MINT: 9, NMMT: 8, NM: 7, EXMT: 6, EX: 5, VGEX: 4, VG: 3, GOOD: 2, FAIR: 1.5, FR: 1.5, POOR: 1, PR: 1};
+const slabKey = (s) => searchNorm(String(s || "").toLowerCase()).replace(/[^a-z0-9]/g, "");
+const slabDigits = (s) => String(s).replace(/[OQDC]/g, "0").replace(/[IL|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+// The reader mistakes letters for digits ("1O" for "10"), so a code is tried as
+// printed, then with its digits repaired, then with only its tail repaired (P3).
+const slabCode = (s, codes) => [s, slabDigits(s), s.slice(0, 1) + slabDigits(s.slice(1)), s.slice(0, 2) + slabDigits(s.slice(2))]
+  .find(c => codes.has(c)) || null;
+const slabLines = (lines) => (lines || []).map(l => ({...l, up: String(l.text || "").toUpperCase().replace(/\s+/g, "")})).filter(l => l.up);
+// The label's right column: number, grade, cert. lines: [{text, x0, y0, x1, y1}]
+// in pixels of an image `w` wide.
+const parseSlabRight = (lines, w) => {
+  const out = {num: null, grade: null, cert: null};
+  let word = null, plus = false, digit = null, odd = false;
+  for(const l of slabLines(lines)){
+    if((l.x0 + l.x1) / 2 <= w * 0.5) continue;
+    const hash = /#([A-Z0-9]{1,4})$/.exec(l.up);
+    if(hash){ out.num = out.num || popNumKey(/\d/.test(hash[1]) ? hash[1].replace(/O/g, "0") : slabDigits(hash[1])); continue; }
+    const d = slabDigits(l.up), g = SLAB_GRADES[l.up.replace(/[^A-Z]/g, "")];
+    if(/^\d{8,9}$/.test(d)) out.cert = d;
+    else if(g && word == null){ word = g; plus = l.up.includes("+"); }
+    else if(/^(10|[1-9](\.5)?)$/.test(d)){ if(digit == null) digit = +d; }   // the card's own numbers come after
+    // "MINT(OC)", "AUTHENTIC": a grade this scan does not file for you.
+    else if(/AUTH|\((OC|MC|ST|PD|OF|MK)\)?$/.test(l.up)) odd = true;
+  }
+  // The word and the number are printed separately, so they check each other. A
+  // disagreement is no grade at all: a wrong one would file the wrong slab.
+  const worded = word == null ? null : word + (plus ? 0.5 : 0);
+  if(!odd && !(worded != null && digit != null && worded !== digit)) out.grade = worded != null ? worded : digit;
+  return out;
+};
+const parseSlabLabel = (lines, w, codes) => {
+  const out = {isLorcana: false, lang: null, code: null, year: null, num: null, name: null, variety: [], grade: null, cert: null};
+  const L = slabLines(lines), head = L.find(l => /OR.ANA/.test(l.up));
+  if(!head) return out;
+  out.isLorcana = true;
+  const y = /^2[O0]\d\d/.exec(head.up);
+  if(y) out.year = +y[0].replace("O", "0");
+  const m = /OR.ANA([EF]N|JA|JP|FR|DE|IT|ZH|CN)([A-Z0-9|]{1,3})?/.exec(head.up);
+  if(m){ out.lang = m[1].replace("FN", "EN"); out.code = m[2] ? slabCode(m[2], codes) : null; }
+  // The card's own text starts well below the label's four lines.
+  const hh = head.y1 - head.y0, onLabel = L.filter(l => l.y0 >= head.y0 - 2 * hh && l.y0 <= head.y0 + 7 * hh);
+  Object.assign(out, parseSlabRight(onLabel, w));
+  const left = onLabel.filter(l => l !== head && (l.x0 + l.x1) / 2 <= w * 0.5 && l.up !== "PSA"
+    && !l.up.startsWith("#") && /[A-Z]{2}/.test(l.up) && !/^[IL1|!]+$/.test(l.up)).sort((a, b) => a.y0 - b.y0);
+  if(left.length){ out.name = left[0].text; out.variety = left.slice(1).map(l => l.text); }
+  return out;
+};
+const slabCodes = () => new Set([..._setCodeById.values(), ...Object.keys(SLAB_CODE_SET_ID)]);
+const slabNameOk = (label, productName) => {
+  const a = slabKey(label), b = slabKey(String(productName || "").split(" - ")[0]);
+  if(a.length < 3 || b.length < 3) return false;
+  return a === b || a.startsWith(b) || (a.length >= 4 && b.includes(a)) || scanLev(a, b) <= Math.floor(Math.max(a.length, b.length) / 4);
+};
+const _slabFoil = new Set([...POP_FOIL_VARIETY].map(slabKey)), _slabNonFoil = new Set([...POP_NONFOIL_VARIETY].map(slabKey));
+// Finds the catalog card a label names. The catalog decides, not graded_pop: a
+// slab fresh from PSA may have no population row yet. {why} says what is missing.
+const matchSlabLabel = (p, raw, codeById) => {
+  if(!p.isLorcana) return {why: "label"};
+  if(p.lang && p.lang !== "EN") return {why: "lang"};
+  if(!p.num) return {why: "number"};
+  const wantId = p.code && SLAB_CODE_SET_ID[p.code];
+  // "EN 11" can lose its last digit and read as set 1, whose labels all say 2023.
+  if(p.code === "1" && p.year !== 2023) return {why: "set"};
+  // The 2022 D23 Expo labels print no set code; PSA and the catalog file them in P1.
+  const code = p.code || (p.year === 2022 ? "P1" : null);
+  if(!code) return {why: "set"};
+  const rows = (raw || []).filter(r => r.set_id && r.Set !== EXTRAS_SET_NAME
+    && (wantId ? r.set_id === wantId : codeById.get(r.set_id) === code) && popNumKey(r.Number) === p.num);
+  if(!rows.length) return {why: "card"};
+  const named = rows.filter(r => slabNameOk(p.name, r["Product Name"]));
+  if(!named.length) return {why: "name"};
+  if(new Set(named.map(r => r.card_id.split("::variant::")[0])).size > 1) return {why: "card"};
+  // One option per finish. Genie's Two Swords and Peter Pan's Text Error are clone
+  // rows in the catalog; a slab of either is stored under its base card.
+  const id = named[0].card_id.split("::variant::")[0], variants = SPLIT_CARD_PRINTING_OPTIONS[id];
+  const base = named.find(r => r.card_id === id) || named[0], options = [];
+  if(variants) for(const v of variants) options.push({printing: v, label: v === "Normal" ? "Regular" : v, row: base});
+  else for(const r of named){
+    const finish = gradedSlotBucket(r.tcg_printing) || "Non-Foil";
+    if(!options.some(o => o.finish === finish)) options.push({finish, printing: r.tcg_printing || "Normal", label: gradedVariantLabel(finish, r.Set) || finish, row: r});
+  }
+  options.sort((a, b) => (a.finish === "Foil" ? 1 : 0) - (b.finish === "Foil" ? 1 : 0));
+  // PSA prints FOIL on a foil and nothing on a non-foil, so "nothing" is only an
+  // assumption (assumed): the line may have been missed. Never guess a variant.
+  const v = p.variety.map(slabKey), foil = v.some(x => _slabFoil.has(x) || x === "fol" || /^top\d+$/.test(x));
+  const want = foil ? "Foil" : !v.length || v.some(x => _slabNonFoil.has(x)) ? "Non-Foil" : null;
+  const pick = options.length === 1 ? options[0] : variants ? null : options.find(o => o.finish === want);
+  return {card: base, options, printing: pick ? pick.printing : null, assumed: options.length > 1 && !!pick && !v.length};
+};
+const SLAB_GRADE_LIST = ["10", "9", "8.5", "8", "7.5", "7", "6.5", "6", "5.5", "5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1"];
+
+// The graded scan is live for everyone (12/28). False puts it back to graded admins
+// only (useGradedScan): the toggle, the Graded tab's buttons, the notes.
+const GRADED_SCAN_PUBLIC = true;
+const useGradedScan = () => { const admin = useContext(GradedAdminContext); return GRADED_SCAN_PUBLIC || admin; };
+// kind: "report" (scan one, read its report) or "stack" (scan many, add at the end).
+const openSlabScan = (kind) => { try { window.dispatchEvent(new CustomEvent("packsink:scan-slabs", {detail: kind})); } catch {} };
+
+// What adding these slabs does to the two tables. Counts are ADDED to what is
+// already there, and a card waiting in the grading queue leaves it, one per slab.
+// rows: [{cert, card_id, printing, grade}] · have: graded_collection_items ·
+// subs: grading_submissions. queued = the certs that came off the queue.
+const planSlabSave = (rows, have, subs) => {
+  const slots = new Map(), queued = new Set(), touched = new Map();
+  const left = (subs || []).map(s => ({...s})).sort((a, b) => (a.status === "at_grader" ? 0 : 1) - (b.status === "at_grader" ? 0 : 1));
+  for(const r of rows){
+    const slot = canonicalGradedSlot(r.card_id, r.printing), grade = String(r.grade);
+    const k = [slot.card_id, slot.printing, grade].join("|");
+    const own = (have || []).find(h => h.card_id === slot.card_id && (h.printing || "Normal") === slot.printing && h.grader === "psa" && h.grade === grade);
+    const prior = slots.has(k) ? slots.get(k).quantity : ((own && own.quantity) || 0);
+    slots.set(k, {card_id: slot.card_id, printing: slot.printing, grader: "psa", grade, quantity: Math.min(99, prior + 1)});
+    const sub = left.find(s => s.quantity > 0 && s.card_id === slot.card_id && (s.printing || "Normal") === slot.printing
+      && (!s.intended_grader || s.intended_grader === "psa"));
+    if(sub){ sub.quantity--; touched.set(sub.id, sub.quantity); queued.add(r.cert); }
+  }
+  return {items: [...slots.values()], subs: [...touched].map(([id, quantity]) => ({id, quantity})), queued};
+};
+// Counts are read fresh here, not taken from the Graded tab: the scanner opens
+// from pages where that tab never loaded. False = nothing was added.
+const saveSlabs = async (user, rows) => {
+  const ids = [...new Set(rows.map(r => canonicalGradedSlot(r.card_id, r.printing).card_id))];
+  const [own, subs] = await Promise.all([
+    sbClient.from("graded_collection_items").select("card_id,printing,grader,grade,quantity").eq("user_id", user.id).eq("grader", "psa").in("card_id", ids),
+    sbClient.from("grading_submissions").select("id,card_id,printing,intended_grader,status,quantity").eq("user_id", user.id).in("card_id", ids),
+  ]);
+  if(own.error || subs.error){ flashToast(_t("Save failed: {err}", {err: (own.error || subs.error).message})); return false; }
+  const plan = planSlabSave(rows, own.data, subs.data), now = new Date().toISOString();
+  const {error} = await sbClient.from("graded_collection_items")
+    .upsert(plan.items.map(it => ({...it, user_id: user.id, updated_at: now})), {onConflict: "user_id,card_id,printing,grader,grade"});
+  if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); return false; }
+  const done = await Promise.all(plan.subs.map(s => {
+    const t = sbClient.from("grading_submissions");
+    return (s.quantity > 0 ? t.update({quantity: s.quantity, updated_at: now}) : t.delete()).eq("user_id", user.id).eq("id", s.id);
+  }));
+  if(done.some(r => r.error)) flashToast(_t("Added, but your grading queue didn't update. Remove those cards from it by hand."));
+  try { window.dispatchEvent(new Event("packsink:graded-changed")); } catch {}
+  return true;
+};
+
+const SLAB_HINT = {
+  label: "Put the slab's front label inside the box. Back up if it looks blurry",
+  lang: "Only English cards work for now",
+  number: "Can't read the card number yet. Tilt away from glare",
+  set: "Can't read the set yet. Tilt away from glare",
+  card: "Can't tell which card this is",
+  name: "The name and number don't agree yet. Hold steady",
+  grade: "Can't read the grade yet. Hold steady",
+  cert: "Can't read the cert number yet. Hold steady",
+  again: "Found it. Checking once more…",
+  got: "Got it. Next slab",
+  added: "✓ In your graded collection",
+};
+const SLAB_FRAME = {w: 0.92, ar: 3.4};   // the aim box: share of the stage's width, and the label's shape
+const SLAB_STACK_KEY = "packsink:slabStack:";
+const _slabsAdded = new Set();   // certs added since the page loaded, so closing the scanner doesn't forget them
+
+const ScanKindToggle = ({graded, onPick}) => html`<div class="scanner-mode-seg" role="group" aria-label=${_t("What are you scanning?")}>
+  <button class=${"scanner-mode-btn" + (graded ? "" : " active")} aria-pressed=${!graded} onClick=${() => graded && onPick()}>${_t("Card")}</button>
+  <button class=${"scanner-mode-btn" + (graded ? " active" : "")} aria-pressed=${!!graded} onClick=${() => !graded && onPick()}>${_t("Graded (PSA)")}</button>
+</div>`;
+
+// Which finish of the card this slab is. Shown for every card that has two: PSA
+// prints "FOIL" but never "non-foil", so a missed line looks the same as none.
+const SlabFinish = ({row, onPick}) => row.options.length < 2 ? null : html`<div class="slab-finish">
+  <div class="seg-toggle">${row.options.map(o => html`<button key=${o.printing} class=${o.printing === row.printing ? "active" : ""}
+    aria-pressed=${o.printing === row.printing} onClick=${() => onPick(o.printing)}>${_t(o.label)}</button>`)}</div>
+  ${row.printing == null ? html`<span class="slab-warn">${_t("Pick the finish")}</span>`
+    : row.assumed ? html`<span class="slab-warn">${_t("Check the finish")}</span>` : null}
+</div>`;
+
+// One slab's report: population at its grade, then PSA's full breakdown, then
+// every sale. Reuses the card page's own panels.
+const SlabReport = ({row}) => {
+  const premium = useContext(GradedPremiumContext);
+  const opt = row.options.find(o => o.printing === row.printing) || null;
+  const card = row.card, id = canonicalGradedSlot(card.card_id, null).card_id;
+  const named = SPLIT_PRINTING_CARD_IDS.has(id);
+  const [sales, setSales] = useState(null);
+  const [pop, setPop] = useState(null);
+  const [rawHist, setRawHist] = useState(null);
+  useEffect(() => { let live = true; fetchGradedPop().then(p => live && setPop(p)); return () => { live = false; }; }, []);
+  useEffect(() => {
+    if(!premium) return;
+    let live = true;
+    fetchGradedSales(id).then(rows => live && setSales(rows || []));
+    return () => { live = false; };
+  }, [id, premium]);
+  const pid = opt && opt.row.tcgplayer_product_id, tcg = opt && opt.row.tcg_printing;
+  useEffect(() => {
+    let live = true; setRawHist(null);
+    if(pid) fetchCardHistory(pid, tcg).then(h => live && setRawHist(h || []));
+    return () => { live = false; };
+  }, [pid, tcg]);
+  // The same split the card page makes: only a mainline base card, a Challenge
+  // promo or a named variant has two graded markets. Everything else is one.
+  const split = row.options.length > 1 && (named || SPLIT_BY_PRINTING_SETS_GLOBAL.has(card.Set)
+    || (MAINLINE_SETS.includes(card.Set) && !GRADED_CHASE_RARITIES.has(card.Rarity)));
+  const shown = useMemo(() => !sales || !split || !opt ? (sales || []) : sales.filter(r => named
+    ? (opt.printing === "Normal" ? isFinishOnlyPrinting(r.printing) : r.printing === opt.printing)
+    : gradedFoilBucket(r.printing) === gradedFoilBucket(opt.printing)), [sales, split, named, opt && opt.printing]);
+  const st = pop && opt && !named
+    ? gradedPopStats(rawPopPick(popRowsFor(pop.byCard, card.Set, card["Product Name"], card.Number), tcg, card.card_id)) : null;
+  const at = (f) => st.breakdown.filter(b => !b.qual && f(b.grade)).reduce((n, b) => n + b.n, 0);
+  const key = "psa|" + row.grade;
+  if(!opt) return html`<p class="slab-note">${_t("Pick the finish to see its report.")}</p>`;
+  return html`<div class="slab-report">
+    ${st && st.total > 0 && html`<div class="slab-pop">
+      <div><b>${fmtInt(at(g => g === row.grade))}</b><span>${_t("Pop in PSA {grade}", {grade: row.grade})}</span></div>
+      <div><b>${fmtInt(st.popHigher(row.grade))}</b><span>${_t("Graded higher")}</span></div>
+      <div><b>${fmtInt(st.total)}</b><span>${_t("Total graded")}</span></div>
+    </div>`}
+    ${!premium ? html`<${GradedTosGate}/>` : html`<${React.Fragment}>
+      ${sales && shown.length > 0 && !shown.some(s => (s.grader || "").toLowerCase() === "psa" && String(s.grade) === String(row.grade))
+        && html`<p class="slab-note">${_t("No PSA {grade} sales recorded yet. Other grades are shown below.", {grade: row.grade})}</p>`}
+      <${GradedSalesTab} key=${id + "|" + opt.printing} sales=${shown} loading=${!sales} initialKey=${key} rawHistory=${rawHist}/>
+    <//>`}
+    <${GradedPopPanel} group=${card}/>
+  </div>`;
+};
+
+// The graded scanner. Reads the label on the phone; no photo is sent anywhere.
+function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
+  useEscToClose(onClose);
+  const admin = useContext(GradedAdminContext);
+  const videoRef = useRef(null), stageRef = useRef(null), frameRef = useRef(null);
+  const rawRef = useRef(raw); rawRef.current = raw;
+  const [status, setStatus] = useState(null);
+  const [camErr, setCamErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(0);           // slabs added by the last "Add all"
+  const [subs, setSubs] = useState([]);
+  const stackKey = stack && user ? SLAB_STACK_KEY + user.id : null;
+  // Report: at most one row. Stack: every slab not added yet, kept on this phone
+  // so a closed tab doesn't lose a pile of scans.
+  const [rows, setRows] = useState(() => {
+    try { const s = JSON.parse(localStorage.getItem(stackKey) || "null"); return stackKey && Array.isArray(s) ? s.filter(r => !_slabsAdded.has(r.cert)) : []; } catch { return []; }
+  });
+  const rowsRef = useRef(rows); rowsRef.current = rows;
+  const logRef = useRef({ms: [], got: [], misses: []});
+  useEffect(() => {
+    if(!stackKey) return;
+    try { rows.length ? localStorage.setItem(stackKey, JSON.stringify(rows)) : localStorage.removeItem(stackKey); } catch {}
+  }, [rows, stackKey]);
+  useEffect(() => {
+    if(!user) return;
+    let live = true;
+    sbClient.from("grading_submissions").select("id,card_id,printing,intended_grader,status,quantity").eq("user_id", user.id)
+      .then(r => { if(live && !r.error) setSubs(r.data || []); });
+    return () => { live = false; };
+  }, [user, saved]);
+  useEffect(() => {
+    let live = true, stream = null, timer = 0, pending = null;
+    // Two full reads must agree on card, finish, grade and cert before a slab
+    // counts: one misread digit is a different slab. first = the read waiting for
+    // that. watch = the last slab is still in the box, so only the right column
+    // (cert) is read, at a third of the cost, until another one shows up.
+    let first = null, watch = null, since = 0;
+    const worker = new Worker(OCR_WORKER_URL);
+    const crop = () => {
+      const v = videoRef.current, st = stageRef.current;
+      if(!v || !st || !v.videoWidth) return null;
+      const cw = st.clientWidth, ch = st.clientHeight, scale = Math.max(cw / v.videoWidth, ch / v.videoHeight);
+      // A little more than the aim box, so a label held slightly off still reads whole.
+      const fw = frameRef.current.offsetWidth, bw = Math.min(cw, fw * 1.1), bh = Math.min(ch, fw / SLAB_FRAME.ar * 1.5);
+      const sw = bw / scale, sh = bh / scale, k = Math.min(1, 1000 / sw);
+      const c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      c.getContext("2d", {willReadFrequently: true}).drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      return c;
+    };
+    const read = () => {
+      if(!live) return;
+      // A report on screen holds the camera, so the slab can't change under "Add".
+      const held = !stack && rowsRef.current.length > 0;
+      if(held){ first = null; watch = rowsRef.current[0].cert; since = 0; }
+      const c = !held && document.visibilityState === "visible" && rawRef.current && rawRef.current.length ? crop() : null;
+      if(!c){ timer = setTimeout(read, 300); return; }
+      const w = c.width, h = c.height, buffer = c.getContext("2d").getImageData(0, 0, w, h).data.buffer;
+      c.width = c.height = 1;
+      const right = !!watch;
+      pending = (m) => { logRef.current.ms.push(m.ms); (right ? onWatch : onRead)(m, w); timer = setTimeout(read, 60); };
+      worker.postMessage({type: "slab", id: 1, right, buffer, w, h}, [buffer]);
+    };
+    const onWatch = (m, w) => { if(parseSlabRight(m.lines, w).cert !== watch) watch = null; };
+    const onRead = (m, w) => {
+      const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
+      if(!p.isLorcana) since = 0; else if(!since) since = Date.now() - m.ms;
+      if(stack && p.cert && (_slabsAdded.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
+        watch = p.cert; first = null; since = 0; setStatus(_slabsAdded.has(p.cert) ? "added" : "got"); return;
+      }
+      const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
+      if(why){
+        if(p.isLorcana){ const L = logRef.current.misses; L.push(why + ": " + m.lines.map(l => l.text).join(" / ")); if(L.length > 30) L.shift(); }
+        setStatus(why); return;
+      }
+      const key = [hit.card.card_id, hit.printing, p.grade, p.cert].join("|");
+      if(first !== key){ first = key; setStatus("again"); return; }
+      first = null; watch = stack ? p.cert : null;
+      logRef.current.got.push(`${hit.card.Set} #${hit.card.Number} ${hit.card["Product Name"]} · ${hit.printing || "finish?"} · PSA ${p.grade} · ${p.cert} · ${((Date.now() - since) / 1000).toFixed(1)}s`);
+      since = 0;
+      try { navigator.vibrate && navigator.vibrate(30); } catch {}
+      const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
+      setSaved(0);
+      setRows(prev => stack ? (prev.some(r => r.cert === row.cert) ? prev : [row, ...prev]) : [row]);
+      setStatus("got");
+    };
+    const noReader = () => setCamErr(_t("The text reader didn't load. Check your connection and try again."));
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if(m.type === "ready"){ setStatus("label"); read(); }
+      else if(m.type === "failed") noReader();
+      else if(m.type === "slab" && pending){ const f = pending; pending = null; f(m); }
+    };
+    worker.onerror = noReader;
+    (async () => {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({audio: false,
+          video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}}});
+        if(!live){ s.getTracks().forEach(t => t.stop()); return; }
+        stream = s;
+        try { await s.getVideoTracks()[0].applyConstraints({advanced: [{focusMode: "continuous"}]}); } catch {}
+        const v = videoRef.current; if(v){ v.srcObject = s; await v.play(); }
+      } catch(e){
+        if(live) setCamErr(e && e.name === "NotAllowedError" ? _t("The camera is blocked. Allow it for this site in your browser, then try again.") : _t("Couldn't open the camera."));
+      }
+    })();
+    return () => { live = false; clearTimeout(timer); worker.terminate(); if(stream) stream.getTracks().forEach(t => t.stop()); };
+  }, [stack]);
+
+  const patch = (cert, p) => setRows(prev => prev.map(r => r.cert === cert ? {...r, ...p} : r));
+  const toSave = rows.map(r => ({cert: r.cert, card_id: r.card.card_id, printing: r.printing, grade: r.grade}));
+  const queued = planSlabSave(toSave.filter(r => r.printing != null), [], subs).queued;
+  const unpicked = rows.filter(r => r.printing == null).length;
+  const save = async () => {
+    if(busy || !rows.length || unpicked) return;
+    if(stack && toSave.some(r => _slabsAdded.has(r.cert))){ setRows(prev => prev.filter(r => !_slabsAdded.has(r.cert))); return; }
+    setBusy(true);
+    let ok = false;
+    try { ok = await saveSlabs(user, toSave); }
+    catch(e){ flashToast(_t("Save failed: {err}", {err: (e && e.message) || e})); }
+    setBusy(false);
+    if(!ok) return;
+    for(const r of toSave) _slabsAdded.add(r.cert);
+    if(stack){
+      // Only the saved ones leave: the camera may have added a slab meanwhile. The
+      // stored list is written here too, since closing mid-save stops the effect.
+      const rest = rowsRef.current.filter(r => !_slabsAdded.has(r.cert));
+      try { rest.length ? localStorage.setItem(stackKey, JSON.stringify(rest)) : localStorage.removeItem(stackKey); } catch {}
+      setRows(prev => prev.filter(r => !_slabsAdded.has(r.cert)));
+    }
+    setSaved(toSave.length);
+  };
+  const copyLog = async () => {
+    const {ms, got, misses} = logRef.current, s = ms.slice().sort((a, b) => a - b);
+    try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads, median " + s[s.length >> 1] + " ms", ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
+    catch { flashToast("Couldn't copy"); }
+  };
+  const one = !stack && rows[0], added = one && _slabsAdded.has(one.cert);
+  const head = (r, extra) => html`<div class="slab-row">
+    <img src=${r.card.img_small} alt=""/>
+    <div class="slab-row-info">
+      <b>${cardDisplayName(r.card)}</b>
+      <span class="slab-row-sub">${_term("set", r.card.Set)} #${r.card.Number} · ${_t("Cert {n}", {n: r.cert})}</span>
+      ${queued.has(r.cert) && html`<span class="slab-row-sub">${_t("Moves over from your grading queue")}</span>`}
+      <${SlabFinish} row=${r} onPick=${(printing) => patch(r.cert, {printing, assumed: false})}/>
+    </div>
+    ${extra}
+  </div>`;
+  return html`<div class="scanner-overlay slab-scan" role="dialog" aria-modal="true" aria-label=${_t("Scan graded cards")}>
+    <div class="scanner-head">
+      ${onCard ? html`<${ScanKindToggle} graded=${true} onPick=${onCard}/>` : html`<span class="scanner-title">${_t("Scan graded cards to add")}</span>`}
+      <button class="scanner-close" onClick=${onClose} aria-label=${_t("Close scanner")}>×</button>
+    </div>
+    <div class=${"scanner-stage" + (one ? " slab-stage-small" : "")} ref=${stageRef}>
+      <video ref=${videoRef} class="scanner-video" playsInline muted autoplay></video>
+      <div class="scanner-softframe slab-frame" ref=${frameRef} aria-hidden="true" style=${{width: SLAB_FRAME.w * 100 + "%", aspectRatio: String(SLAB_FRAME.ar)}}></div>
+      ${one ? html`<button class="scanner-btn primary slab-next" onClick=${() => { setRows([]); setSaved(0); setStatus("label"); }}>${_t("Scan next")}</button>`
+        : html`<div class="scanner-busy slab-status" role="status">${camErr || (status ? _t(SLAB_HINT[status]) : _t("Starting camera…"))}</div>`}
+    </div>
+    <div class=${"slab-panel" + (one || rows.length ? " has-rows" : "")}>
+      ${!rows.length && html`<p class="slab-note">${saved > 0 ? (saved === 1 ? _t("1 slab added to your graded collection.") : _t("{n} slabs added to your graded collection.", {n: saved}))
+        : stack ? _t("Scan your PSA slabs one after another. You check the list before anything is added.")
+        : _t("Scan the front label of a PSA slab to see its population, sales and price history. No photo leaves your phone.")}</p>`}
+      ${one && html`<${React.Fragment}>
+        ${head(one, html`<span class="slab-grade">PSA ${one.grade}</span>`)}
+        ${!user ? html`<button class="active slab-add" onClick=${onSignIn}>${_t("Sign in to add")}</button>`
+          : html`<button class="active slab-add" disabled=${busy || added || unpicked > 0} onClick=${save}>
+              ${busy ? _t("Saving…") : added ? _t("✓ In your graded collection") : _t("＋ Add to collection")}</button>`}
+        <${SlabReport} key=${one.cert} row=${one}/>
+      <//>`}
+      ${stack && rows.map(r => html`<div key=${r.cert}>${head(r, html`<div class="slab-row-side">
+        <label>PSA <select value=${String(r.grade)} aria-label=${_t("Grade")} onChange=${e => patch(r.cert, {grade: Number(e.target.value)})}>
+          ${SLAB_GRADE_LIST.map(g => html`<option key=${g} value=${g}>${g}</option>`)}</select></label>
+        <button class="slab-remove" onClick=${() => setRows(prev => prev.filter(x => x.cert !== r.cert))} aria-label=${_t("Remove")}>×</button>
+      </div>`)}</div>`)}
+      ${stack && rows.length > 0 && html`<button class="active slab-add slab-add-all" disabled=${busy || unpicked > 0} onClick=${save}>
+        ${busy ? _t("Saving…") : unpicked > 0 ? _t("Pick the finish on every slab first")
+          : rows.length === 1 ? _t("Add 1 slab to your collection") : _t("Add all {n} slabs to your collection", {n: rows.length})}</button>`}
+      ${admin && html`<button class="slab-log" onClick=${copyLog}>Copy scan details</button>`}
+    </div>
+  </div>`;
+}
+
+// "New!" note on the home page and the Collection page. One × hides both.
+const SlabScanNote = () => {
+  const on = useGradedScan();
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("packsink:slabNoteSeen") === "1"; } catch { return false; } });
+  if(!on || hidden) return null;
+  return html`<div class="slab-new">
+    <span>${_tRich("**New!** Scan your graded PSA cards: see the pop and sales report, price history, and add them straight to your collection.")}</span>
+    <button class="active" onClick=${() => openSlabScan("report")}>${_t("Scan")}</button>
+    <button class="slab-new-x" aria-label=${_t("Dismiss")} onClick=${() => { setHidden(true); try { localStorage.setItem("packsink:slabNoteSeen", "1"); } catch {} }}>×</button>
+  </div>`;
+};
+
+function CardScannerModal({ raw, collection, updateQty, addManyToCollection, user, onSignIn, onClose, onOpenDetail, onOpenReview, onOpenDeck, onGraded }){
   const videoRef = useRef(null);
   const stageRef = useRef(null);
   const overlayRef = useRef(null);
@@ -23309,7 +23730,11 @@ function CardScannerModal({ raw, collection, updateQty, addManyToCollection, use
 
   return html`<div class="scanner-overlay" role="dialog" aria-modal="true" aria-label=${_t("Card scanner")} ref=${scanRootRef}>
     <div class="scanner-head">
-      <span class="scanner-title">${SCANNER_QA_ONLY ? _t("Scan a card · Beta · {build}", {build: SCANNER_BUILD}) : _t("Scan a card")}</span>
+      ${onGraded ? html`<${ScanKindToggle} graded=${false} onPick=${() => {
+        // Finished scans are kept (qaPersistKey); one still being read is not.
+        if(qaResults.some(x => x.status === "identifying") && !window.confirm(_t("A card is still being read and will be lost. Switch anyway?"))) return;
+        onGraded();
+      }}/>` : html`<span class="scanner-title">${SCANNER_QA_ONLY ? _t("Scan a card · Beta · {build}", {build: SCANNER_BUILD}) : _t("Scan a card")}</span>`}
       ${phase === "scanning" && !SCANNER_QA_ONLY ? html`<div class="scanner-mode-seg" role="tablist">
         <button class=${"scanner-mode-btn" + (mode === "ambient" ? " active" : "")} onClick=${() => switchMode("ambient")}>${_t("Stack scan")}</button>
         <button class=${"scanner-mode-btn" + (mode === "single" ? " active" : "")} onClick=${() => switchMode("single")}>${_t("Single")}</button>
@@ -31295,6 +31720,7 @@ const buildGradedOwnedMovers = (items, deltaIndex, cardById, pctKey, limit = 20)
 };
 
 const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGradedRows, onJumpToScreenerGraded, onOwnershipChanged, collection, updateQty}) => {
+  const gradedScanOn = useGradedScan() && !readOnly && !!user;
   const gradedPremium = useContext(GradedPremiumContext);
   useEffect(() => { signalGradedSurface(); }, []);
   const [items, setItems] = useState(null);          // owned graded cards
@@ -32142,6 +32568,14 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
   }, [user, readOnly]);
   useEffect(() => { reloadSubmissions(); }, [reloadSubmissions]);
 
+  // Slabs added by the scanner, which writes on its own (saveSlabs).
+  useEffect(() => {
+    if(readOnly) return;
+    const on = () => { setLoadNonce(n => n + 1); reloadSubmissions(); };
+    window.addEventListener("packsink:graded-changed", on);
+    return () => window.removeEventListener("packsink:graded-changed", on);
+  }, [readOnly, reloadSubmissions]);
+
   const addSubmission = useCallback(async ({card_id, printing, intended_grader, status, submitted_on}) => {
     if(!user) return false;
     const slot = canonicalGradedSlot(card_id, printing);
@@ -32357,6 +32791,9 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
           onClick=${()=>setBulkAddOpen(true)}
           title=${_t("Add many graded cards at once — pick a set + rarities, default grader/grade, then check the cards to log")}
           style=${{background:"var(--bg-surface)",border:"1px solid var(--accent)",color:"var(--accent)"}}>${_t("＋ Bulk add")}</button>`}
+        ${gradedScanOn && html`<button class="gc-caps-cta gc-add-cta-desktop" onClick=${()=>openSlabScan("stack")}
+          title=${_t("Scan your PSA slabs with the camera and add them all at once")}
+          style=${{background:"var(--bg-surface)",border:"1px solid var(--accent)",color:"var(--accent)"}}>${_t("Scan to add")}</button>`}
         ${!readOnly && html`<button class="active gc-caps-cta gc-add-cta-desktop" onClick=${()=>setAddOpen(true)}>${_t("+ Add graded card")}</button>`}
       </div>
     </div>
@@ -32378,6 +32815,8 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                 <button class="active gc-caps-cta" onClick=${()=>setAddOpen(true)}>
                   ${!user ? _t("Sign in to add") : _t("+ Add a graded card")}
                 </button>
+                ${gradedScanOn && html`<button class="gc-caps-cta" style=${{background:"var(--bg-surface)",border:"1px solid var(--accent)",color:"var(--accent)"}}
+                  onClick=${()=>openSlabScan("stack")}>${_t("Scan to add")}</button>`}
                 ${user && html`<button class="gc-caps-cta" style=${{background:"var(--bg-surface)",border:"1px solid var(--accent)",color:"var(--accent)"}}
                   onClick=${()=>setGoalOpen(true)}>
                   ${_t("+ Add a tracking goal")}
@@ -32773,6 +33212,9 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
     ${!readOnly && html`<div class="gc-add-fab-wrap">
       ${fabMenuOpen && html`<div class="gc-fab-backdrop" onClick=${()=>setFabMenuOpen(false)}></div>`}
       ${fabMenuOpen && html`<div class="gc-fab-menu" role="menu">
+        ${gradedScanOn && html`<button class="gc-fab-menu-item" role="menuitem" onClick=${()=>{ setFabMenuOpen(false); openSlabScan("stack"); }}>
+          <span class="gc-fab-menu-icon">${NAV_ICONS.scan}</span>${_t("Scan to add")}
+        </button>`}
         ${gradedPremium && html`<button class="gc-fab-menu-item" role="menuitem" onClick=${()=>{ setFabMenuOpen(false); setCollGradeOpen(true); }}>
           <span class="gc-fab-menu-icon">◆</span>${_t("Grade from collection")}
         </button>`}
@@ -33664,6 +34106,10 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
     } catch { /* leave prior */ }
   }, [user, isViewerMode, gradedPremium]);
   useEffect(() => { reloadGradedOwnership(); }, [reloadGradedOwnership]);
+  useEffect(() => {
+    window.addEventListener("packsink:graded-changed", reloadGradedOwnership);
+    return () => window.removeEventListener("packsink:graded-changed", reloadGradedOwnership);
+  }, [reloadGradedOwnership]);
 
   // Map graded/pending ownership onto raw set slots for completion credit.
   // Only cards that have BOTH a non-foil and a foil printing in the catalog
@@ -34084,6 +34530,7 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
           opens a section in a new tab and right-click offers "Copy link
           address". In viewer mode the href keeps ?collection= so the copied
           link still points at whose collection you're looking at. */""}
+    ${!isViewerMode && html`<${SlabScanNote}/>`}
     <div class="collection-section-tabs">
       <nav class="cst-shelf" aria-label=${_t("Collection sections")}>
       ${COLLECTION_SECTIONS.map(k => {
@@ -57632,6 +58079,7 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
       })}
     </div>`}
 
+    <${SlabScanNote}/>
     ${announceNodes.length > 0 && html`<div class="home-announce">${announceNodes}</div>`}
 
     <div class=${gridClass}>
@@ -67006,6 +67454,8 @@ function App(){
     } catch { return null; }
   });
   const [scanOpen, setScanOpen] = useState(false);
+  // Which scanner is up: "card", or the graded one as "report" / "stack".
+  const [scanKind, setScanKind] = useState("card");
   // The scanner is a full-screen takeover, so on a phone Back is how people
   // leave it. With no history entry of its own, Back went to the previous PAGE
   // behind it while the scanner — camera on — stayed open. Opening pushes one
@@ -67016,8 +67466,14 @@ function App(){
       window.history.pushState({...(window.history.state || {}), scanner: true}, "", window.location.href);
       scanPushedRef.current = true;
     } catch {}
+    setScanKind("card");
     setScanOpen(true);
   }, []);
+  useEffect(() => {
+    const on = (e) => { openScan(); setScanKind(e.detail); };
+    window.addEventListener("packsink:scan-slabs", on);
+    return () => window.removeEventListener("packsink:scan-slabs", on);
+  }, [openScan]);
   // navigatingAway: the caller pushes a page of its own next (a deck, a card),
   // and stepping Back first would race that push — so the scanner's entry just
   // loses its marker instead.
@@ -67263,8 +67719,11 @@ function App(){
   // it — not onto a stale /scan that would then read as a page of its own.
   useEffect(() => {
     if(!LANDED_ON_SCAN) return;
-    try { window.history.replaceState(window.history.state, "", "/" + window.location.search + window.location.hash); } catch {}
+    const q = new URLSearchParams(window.location.search), graded = q.get("graded") === "1";
+    q.delete("graded");
+    try { window.history.replaceState(window.history.state, "", "/" + (String(q) ? "?" + q : "") + window.location.hash); } catch {}
     openScan();
+    if(graded) setScanKind("report");
   }, []);
   // Analytics sub-tab, mirrored into the URL (?a=<sub>) so a refresh keeps you
   // on the tab and Back/Forward step between tabs you visited. A trade share
@@ -68577,6 +69036,7 @@ function App(){
   // migration 98's scan_samples RLS uses them for who may read OTHER people's
   // samples. Don't drop them thinking they're orphaned.
   const canScan = true;
+  const gradedScanOn = GRADED_SCAN_PUBLIC || isGradedAdmin;
   // A guest left the scanner to sign in (scanResumeRead): bring it back once the
   // account has arrived. The scanner consumes the flag itself, and opens on the
   // review screen when they were saving.
@@ -70417,7 +70877,12 @@ function App(){
       isIOS=${isIOS} isAndroid=${isAndroid}
       onClose=${()=>setInstallHelpOpen(false)}
       onDismissForever=${autoInstallVisits >= 4 ? dismissInstallForever : null}/>`}
-    ${scanOpen && canScan && html`<${CardScannerModal}
+    ${scanOpen && gradedScanOn && scanKind !== "card" && html`<${SlabScanner}
+      raw=${raw} stack=${scanKind === "stack"} user=${user} onSignIn=${signIn}
+      onCard=${scanKind === "report" ? ()=>setScanKind("card") : null}
+      onClose=${()=>closeScan(false)}/>`}
+    ${scanOpen && canScan && !(gradedScanOn && scanKind !== "card") && html`<${CardScannerModal}
+      onGraded=${gradedScanOn ? ()=>setScanKind("report") : null}
       raw=${raw} collection=${collection} updateQty=${updateQty} addManyToCollection=${addManyToCollection}
       user=${user} onSignIn=${signIn}
       onClose=${()=>closeScan(false)}
