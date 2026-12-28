@@ -67,6 +67,13 @@ export async function board(n, sbRpc) {
   return d;
 }
 
+/** The pair each player was last seen on, {pair: [uid, ...]}: supabase/233. */
+export async function lastPairs(sbRpc) {
+  const d = await sbRpc("player_last_pairs", {});
+  if (!d || typeof d !== "object") throw new Error("player_last_pairs: no answer");
+  return d;
+}
+
 /** Players and events for the search box: {players: [...], events: [...]}. */
 export async function find(q, sbRpc) {
   const d = await sbRpc("rph_find", { p_q: q });

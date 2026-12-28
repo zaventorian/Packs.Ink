@@ -136,6 +136,8 @@ const mod = await import("data:text/javascript," + encodeURIComponent([
   grab("const calCountdown = (ev, todayYmd) => {", NL + "};"),
   grabLine("const CAL_DOW_SHORT = "),
   grab("const calDayLabel = (ymd) => {", NL + "};"),
+  grabLine("const SC_LIVE_COUNTS = "),
+  grabLine("const scCounts = "),
   grabLine("const scSignupFull = "),
   grab("const scSignupLabel = (o) => {", NL + "};"),
   grab("const calPanelRows = (rows, today) => {", NL + "};"),
@@ -2163,7 +2165,7 @@ ok("the graded tile isolates its version badge",
 // it looks like or where to get it, which are the two things anyone reading a
 // release date is about to ask.
 {
-  const modal = grab("const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) => {",
+  const modal = grab("const CalendarDetailModal = ({ev: given, subs, onClose, onFindEvents, art, backLabel, extra}) => {",
                      NL + "};");
   const links = grab("const calProductLinks = (row, setName) => {", NL + "};");
   // ⚠ isUnpricedSealed, not a bare pid check: a jigsaw, a pin and a
@@ -2354,7 +2356,7 @@ ok("the graded tile isolates its version badge",
     css6.indexOf(".cal-modal--wide{") > css6.indexOf(".cal-modal{position:relative"));
   ok("the buy chips claim no auto margin",
     !/\.cal-buy\{[^}]*margin-left:auto/.test(css6));
-  const modal2 = grab("const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) => {",
+  const modal2 = grab("const CalendarDetailModal = ({ev: given, subs, onClose, onFindEvents, art, backLabel, extra}) => {",
                       NL + "};");
   ok("and only a modal that actually lists products is widened",
     /const wide = !!\(isSet && products && products\.length > 0\);/.test(modal2));
@@ -2474,7 +2476,7 @@ ok("the graded tile isolates its version badge",
   ok("the calendar's event modal shows it", /<\$\{EventDescription\} text=\$\{ev\.description\}\/>/.test(src));
   // ⚠ The OCCURRENCE's, not the series'. Each date carries its own.
   ok("and the finder shows the OCCURRENCE's, not the series'",
-    /<\$\{EventDescription\} text=\$\{o\.description\}\/>/.test(src));
+    /const finderEntry = [\s\S]{0,160}description: o\.description,/.test(src));
   ok("it rides onto the calendar entry", /description: ev\.description \|\| null,/.test(src));
 
   // ⚠ The fetch degrades ONCE rather than failing. supabase-js returns

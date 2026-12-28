@@ -22,6 +22,20 @@ the plain name says what the page is to somebody who has never seen it.
   keyword-shaped SEO title ("Lorcana Release & Event Calendar").
 
 
+## v616 (2026-12-28): one event popup, and who is signed up
+
+- `CalendarDetailModal` is the only event popup: calendar, My events, Stores, a store's page, the
+  finder (tile and full screen) and Upcoming SCs. The finder and Upcoming SCs had their own, with
+  different fields. A caller's own additions go in `extra`.
+- It reads the event's own `lorcana_events` row on open (`useEventRow`), because each screen loads
+  different columns, and the Play Hub's live list from `/live-api/event/<id>` (`useRoster`, kept a
+  minute). Once that list is in, its count and "You're signed up" win over the daily copy, and
+  `SC_LIVE_COUNTS` carries the count back to every row. Never fetch it per list row.
+- `signedUp` in `live/rph.mjs` decides who is on it: null once a round exists.
+- Public: the sign-up list and count. Team only (`canScout`): decks and notes. `canViewStore`: store
+  average Elo and the store scouting report. Which events a player is going to stays private
+  (`rph_signups`): no page looks that up by player.
+
 ## v607 (2026-12-27): My events, and a switch per type
 
 Zaven: *"there filter kinda leaves off stuff like set champs, lqs, that stuff, all of it is tied

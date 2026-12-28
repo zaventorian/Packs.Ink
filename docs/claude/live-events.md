@@ -12,6 +12,38 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v616: ink pairs from earlier events, and every name opens a profile (2026-12-28)
+
+- **`/live-api/pairs`** = `player_last_pairs()` (**233 must be applied**; until then it answers 502 and the
+  page simply shows no faded inks): the newest pair on record per player, events of the last 180 days.
+  Same rows `player_profile` already publishes. Never fed from team-recorded decks.
+- Shown **faded** beside a name only where this event has no pair of its own, only while the event isn't
+  over, with a one-line note under the list. It is NOT this event's deck: it never enters `p.pair`, so
+  ink-pair shares, matchups, "Most played" and downloads don't see it.
+- **The inks are a column, not part of the name** (Zaven, 12/28): `who()` puts them in `.lv-ic`, which every row
+  of a list keeps, empty or not, once any row has inks. On a phone's round tables the two are stacked.
+- Ink icons are stylesheet backgrounds (`.lv-ink i`), not `<img>`: a live page is redrawn on every update and
+  new images blinked out each time (missing in 26 of 47 filmed frames, now none).
+- Sign-up names link to `/compete?player=<uid>`; someone with no record gets a short page with their name
+  (`NAMES` in rph.mjs, filled by the lists that were shown).
+- **`/compete?name=<name>`**: for the Tournaments pages, whose results carry a name and no player id. One
+  player by exactly that name goes to their page; several are listed; none says so. Measured 12/28: 9,586
+  of 10,907 results match exactly one player. `TourneyPlayer` in Index.html is the button.
+  For 9,142 of those the archive has that player at an event the same weekend; most of the rest are
+  tournaments the Play Hub never had, so a same-named stranger is possible there.
+
+## v616: before round 1 (2026-12-28)
+
+`signedUp(EV.data)` (live/rph.mjs) is the sign-up list until a round exists, then null. While it is a
+list, Overview is `beforeStart`: count and spots, start, entry, address, who is signed up (Season Elo
+beside the players who have one), and what the store wrote. Pairings, Standings and Meta are hidden.
+It turns into the normal event page by itself on the poll that first carries a round.
+
+While a round is on, Overview leads with it: `roundKpis` (round clock, round, results in) and
+`roundCard` (that round's tables and scores, 12 of them at a big event, 8 on a phone; the same
+`tableRows` as Pairings). The clock leaves the page head on that tab only. A paused clock shows what
+was left when it stopped.
+
 ## v611: report art, Elo for circuit regulars, Last Chance Qualifiers (2026-12-27)
 
 - **Report top** (`heroArt`; replaces v604's "two pictures only when both subjects stand near the middle"): two decks = two pictures, always. `focus()` finds the part of each worth showing (what looks unlike the picture's edges and has detail in it), so nobody ends up cut by the seam. Zaven: the pictures "looked weird" because of the crop, and a single one left the left side blank. The first card's colours, out of focus, now fill the whole top behind the words. The printed cost is cropped out. Two decks known by one card show two different cards. `subject()` stays for the page's round portrait only.

@@ -191,10 +191,11 @@ check("a plain error falls back to scoutErrText",
     /<\$\{EloEventDetail\}[^`]*canScout=\$\{canScout\}[^`]*onOpenScout=\$\{onScoutEvent\}/.test(src));
 }
 
-// The two mounts that have nowhere to navigate to are the reason the split
-// matters — if one of them ever gains a callback, this still has to hold.
-ok("the finder overlay mounts the panel without a player callback",
-  /<\$\{ScoutEventModal\} eventId=\$\{scoutEv\.event_id\}[\s\S]{0,160}onClose=\$\{\(\)=>setScoutEv\(null\)\}\/>/.test(src));
+// The finder opens the calendar's popup, whose Scout tab is the panel with nowhere to navigate
+// to. If that ever gains a callback, this still has to hold.
+ok("the finder opens the shared popup, not a scouting window of its own",
+  /<\$\{CalendarDetailModal\} subs=\$\{calSubs\}[\s\S]{0,60}\n\s*ev=\$\{finderEntry\(sel\.series, sel\.occ \|\| \{\}\)\}\/>/.test(src)
+  && !/setScoutEv\b/.test(src));
 
 // The reminder shape Zaven asked for is "9/12 <store> <deck>", so the date has
 // to render month/day, not an ISO prefix.
@@ -253,7 +254,7 @@ ok("the Scout tab renders on canScout", /\$\{tab==="scout" && canScout &&/.test(
 ok("the Scout tab button renders on canScout", /\$\{canScout && html`<button class=\$\{"elo-tab-scout"/.test(src));
 ok("the scout modal renders on canScout", /\$\{scoutEvent && canScout && html`<\$\{ScoutEventModal\}/.test(src));
 ok("the calendar's Scout tab renders on canScout",
-  /const canScout = useContext\(ScoutContext\);\n  const scoutable = !!\(canScout && ev && ev\.event_id != null\);/.test(src));
+  /const canScout = useContext\(ScoutContext\);\n  const scoutable = !!\(canScout && given && given\.event_id != null\);/.test(src));
 ok("no scout surface is gated on canViewStore",
   !/(scout|Scout)[^\n]*\bcanViewStore\b[^\n]*ScoutEvent/.test(src));
 
@@ -615,7 +616,7 @@ ok("148 reloads PostgREST's schema", sql148.trimEnd().endsWith("notify pgrst, 'r
 ok("no client surface pre-filters on the tracked-store list",
   !/useTrackedStoreIds|scoutTracked/.test(src));
 ok("the finder offers scouting on any listing",
-  /canScoutBox && o\.event_id &&/.test(src) && !/scoutTracked\.has/.test(src));
+  /const finderEntry = \(s, o\) => calendarStoreEntry\(\{\.\.\.s, \.\.\.o, event_id: o\.event_id/.test(src) && !/scoutTracked\.has/.test(src));
 ok("the refusal offers the add", /class="scout-btn scout-btn--add"[\s\S]{0,120}onClick=\$\{addEvent\}/.test(src));
 // Adding and then hunting for a second button is two steps for one intention,
 // and the roster is the whole reason you added it.
