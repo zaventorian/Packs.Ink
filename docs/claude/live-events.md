@@ -25,6 +25,8 @@ applied.
 - **`/compete?name=<name>`**: for the Tournaments pages, whose results carry a name and no player id. One
   player by exactly that name goes to their page; several are listed; none says so. Measured 12/28: 9,586
   of 10,907 results match exactly one player. `TourneyPlayer` in Index.html is the button.
+  For 9,142 of those the archive has that player at an event the same weekend; most of the rest are
+  tournaments the Play Hub never had, so a same-named stranger is possible there.
 
 ## v609: before round 1 (2026-12-28)
 

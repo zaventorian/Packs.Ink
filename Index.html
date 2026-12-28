@@ -34399,8 +34399,8 @@ const storesUrl = (sid) => "/stores" + (sid ? "?sid=" + encodeURIComponent(sid) 
 // To another page of the site by its address, without a reload: App and the page itself both read it back.
 // A tournament result knows its player by name alone; /compete finds whose page that is. A button,
 // because most of these sit inside a tile that is itself a link.
-const TourneyPlayer = ({name, fallback, label = name}) => name ? html`<button class="player-link" title=${_t("Player profile")}
-  onClick=${e => { e.preventDefault(); e.stopPropagation(); goPath("/compete?name=" + encodeURIComponent(name)); }}>${label}</button>` : html`<span>${fallback}</span>`;
+const TourneyPlayer = ({name, uid, fallback, label = name}) => name ? html`<button class="player-link" title=${_t("Player profile")}
+  onClick=${e => { e.preventDefault(); e.stopPropagation(); goPath(uid ? "/compete?player=" + uid : "/compete?name=" + encodeURIComponent(name)); }}>${label}</button>` : html`<span>${fallback}</span>`;
 const goPath = (url) => {
   try { window.history.pushState({}, "", url); } catch {}
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -37112,7 +37112,7 @@ function EloStorePage({sid, user, subs, onBack}){
       <thead><tr><th>Winner</th><th>Set</th><th>Date</th><th class="num">Players</th></tr></thead>
       <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
         <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner on record"}</span>` : html`
-          <a class="elo-sp-who" ...${inApp("/compete?player=" + x.uid)}>${x.handle || "Player " + x.uid}</a>
+          ${x.profile ? html`<a class="elo-sp-who" ...${inApp("/compete?player=" + x.uid)}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
           <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}${e[6] === "open" ? html` · <em class="elo-sp-open">${STORE_NOTES.open}</em>` : ""}</small>`}</td>
         <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
     </table></div>
@@ -49008,12 +49008,12 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
               && nameTokens.length === inkTokens.length;
             const shownDeckName = isInkOnlyName ? "" : rawName;
             return html`<li key=${r.result_id} class=${idx===0?"is-winner":"is-runnerup"}>
-            <button class="home-tourney-deck"
-              disabled=${!r.deck_id}
-              onClick=${()=>r.deck_id && openDeckById && openDeckById(r.deck_id, r.deck_share_token)}
+            <a class="home-tourney-deck"
+              href=${r.deck_id ? "/decks?deck=" + r.deck_id + (r.deck_share_token ? "&token=" + encodeURIComponent(r.deck_share_token) : "") : null}
+              onClick=${navHandler(()=>r.deck_id && openDeckById && openDeckById(r.deck_id, r.deck_share_token))}
               title=${(r.player_name || _t("Unknown")) + (shownDeckName ? " · " + shownDeckName : "")}>
               <span class="ht-place">${localizePlace(r.place) || "—"}</span>
-              <span class="ht-player">${r.player_name || _t("Unknown")}${shownDeckName ? html`: <span class="ht-deck">${shownDeckName}</span>` : null}</span>
+              <span class="ht-player"><${TourneyPlayer} name=${r.player_name} fallback=${_t("Unknown")}/>${shownDeckName ? html`: <span class="ht-deck">${shownDeckName}</span>` : null}</span>
               <span class="ht-inks">
                 ${(r.deck_inks||[]).map((ink, i) => {
                   if(!ink) return null;
@@ -49022,7 +49022,7 @@ const TournamentResultsBanner = ({raw, openDeckById, openTournamentById, openTou
                   return src ? html`<img key=${i} src=${src} alt=${key} title=${key}/>` : null;
                 })}
               </span>
-            </button>
+            </a>
           </li>`;
           })}
         </ul>
@@ -49055,7 +49055,7 @@ const HomeEventsPanel = ({panelNav, openView}) => {
       let evs = (await getJson("/standings?season=" + n)).events;
       if(C.needsLastSeason(n, evs)) evs = evs.concat((await getJson("/standings?season=" + (n - 1))).events);
       const m = C.lastMajor(evs), due = C.awaited(evs, today);
-      const win = (e) => { const w = C.winnerOf(e); return w && {handle: w.handle, pair: w.pair}; }; // null: Swiss only, nobody won it
+      const win = (e) => { const w = C.winnerOf(e); return w && {uid: w.uid, handle: w.handle, pair: w.pair}; }; // null: Swiss only, nobody won it
       const v = {
         due: due && {k: due.k, name: due.name, from: due.from, to: due.to, where: due.city,
                      mains: Object.entries(due.ev).map(([id, t]) => ({id, name: t || due.name}))},
@@ -49086,7 +49086,7 @@ const HomeEventsPanel = ({panelNav, openView}) => {
   const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString(SITE_LANG, {month: "short", day: "numeric", timeZone: "UTC"});
   const when = (x) => [x.from === x.to ? day(x.from) : day(x.from) + " \u2013 " + day(x.to), x.where].filter(Boolean).join(" \u00b7 ");
   const count = (n) => _t("{n} players", {n: n.toLocaleString(SITE_LANG)});
-  const won = (w) => w && html`<span class="hev-win">${uiIcon("trophy", 13)}<b>${w.handle}</b>${w.pair
+  const won = (w) => w && html`<span class="hev-win">${uiIcon("trophy", 13)}<b><${TourneyPlayer} uid=${w.uid} name=${w.handle}/></b>${w.pair
     ? html`<img src=${inkPairIcon(w.pair.split("-")) || INK_ICONS[w.pair.charAt(0).toUpperCase() + w.pair.slice(1)]} alt=${w.pair}/>` : null}</span>`;
   const row = (e, sub, end) => html`<a key=${e.id} class="hev-row" ...${link(e.id)}>
     <span class="hev-name">${e.name}${sub && html`<span class="muted">${sub}</span>`}</span>${end}</a>`;

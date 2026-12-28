@@ -4848,9 +4848,9 @@ a.home-news-event-link:hover{color:var(--accent);}
 .home-tourney-deck{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;
   align-items:center;width:100%;text-align:left;padding:4px 6px;border-radius:4px;
   background:none;border:1px solid transparent;color:var(--text);cursor:pointer;
-  font-size:11px;line-height:1.2;}
-.home-tourney-deck:hover:not(:disabled){background:var(--bg-card);border-color:var(--border);}
-.home-tourney-deck:disabled{opacity:0.5;cursor:not-allowed;}
+  font-size:11px;line-height:1.2;text-decoration:none;}
+.home-tourney-deck[href]:hover{background:var(--bg-card);border-color:var(--border);}
+.home-tourney-deck:not([href]){opacity:0.5;cursor:not-allowed;}
 /* Touch: 32 result rows 20px tall and 2px apart — a tap opened the deck above
    or below the one you meant. */
 @media (hover:none){

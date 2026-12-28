@@ -3352,8 +3352,9 @@ function renderProfile(app, uid) {
   if (got === "loading") { app.innerHTML = `<div class="lv-load">Loading player…</div>`; return; }
   if (got.error) {
     const p = EV.model && EV.model.players.get(uid);
-    app.innerHTML = `<section class="lv-card"><h2>${esc((f || p || {}).name || NAMES.get(uid) || "Player")}</h2><div class="lv-empty">${got.error === 501 ? "Player pages aren't switched on."
-      : got.error === 404 ? "No circuit events or Set Championships on record for this player yet." : "This player didn't load just now. Try again in a moment."}</div></section>`;
+    const name = (f || p || {}).name || NAMES.get(uid) || "";
+    app.innerHTML = `<section class="lv-card"><h2>${esc(name || "Player")}</h2><div class="lv-empty">${got.error === 501 ? "Player pages aren't switched on."
+      : got.error === 404 ? "No circuit events or Set Championships on record for this player yet." : "This player didn't load just now. Try again in a moment."}</div>${name && got.error === 404 ? `<button class="lv-b ${f ? "on" : ""}" data-follow="${uid}" data-name="${esc(name)}">${f ? "★ Following" : "☆ Follow"}</button>` : ""}</section>`;
     return;
   }
   const { player } = got, evs = eventsOf(uid, got), name = player.handle || `Player ${uid}`;
