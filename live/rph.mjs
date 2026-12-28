@@ -340,8 +340,16 @@ export async function loadLiveNow(fetchJson, { now = Date.now(), minPlayers = 8 
     { pageSize: 250, maxPages: 8 });
   const out = rows.map(slimListedEvent).filter(e => bigEnough(e, minPlayers) && isRunning(e, now))
     .sort((a, b) => b.players - a.players);
+  // Whether players see each other's ink pairs is only on an event's own page: ask for the biggest
+  // ones (a DLC can list as 1 player, so by name first). No answer just means no mark.
+  const ask = [...out].sort((a, b) => BIG_EVENT_NAME.test(b.name) - BIG_EVENT_NAME.test(a.name)).slice(0, PAIRS_ASKED);
+  await Promise.all(ask.map(async e => {
+    const d = await Promise.resolve(fetchJson(`${API}/events/${e.id}/`)).catch(() => null);
+    if (((d && d.tournament_phases) || []).some(p => p.effective_show_deck_descriptor_to_opponents)) e.pairs = true;
+  }));
   return { v: 1, events: out, fetched: new Date(now).toISOString() };
 }
+const PAIRS_ASKED = 20;
 
 /** Upcoming big events (for "coming up"): next 21 days, 32+ registered, biggest first. */
 export async function loadUpcoming(fetchJson, { now = Date.now(), minPlayers = 32 } = {}) {

@@ -97,6 +97,18 @@ Where this disagrees with a section below, this wins.
 - **Deck page** leads with Best lists (by finish, by the player's standing, or newest) and marks a Best Of. Deep runs come from events of 250+ players.
 - **Home**: three tiles in Cinzel capitals; decks stay in Decklists.
 
+## v613: the Meta tab redone, Decks folded in (2026-12-28)
+
+Zaven: "not clean, looks ugly, not all the info we have"; he picked the mockup. Where this disagrees with a section below, this wins.
+
+- **No Decks tab.** Meta starts with "Decks to beat": tiles of the named decks (`archsOf`), and the one picked opens under them (`deckPanel`): matchups, going first and second, cards people swap, and a button to its page. `?v=decks` still works: the same page with every deck out.
+- **On now** (`runningCard`): while an event of 32+ players shows ink pairs, it sits on top: share of the field beside share of the current top 8, 16 or 32 (`M.runningRows`). Smaller ones are links. The Live tab puts a Meta button on every row that shows pairs. The mark is `pairs` on `/live-api/now`: only an event's own page says it, so `loadLiveNow` asks for the 20 biggest.
+- **One ink pair table** replaces the chart (still on Home), "Every deck" and "Decks on duels.ink": field and Top 8 share on one line, then win rates from both sources.
+- **Matchups** has three sources. Decks on duels.ink leads; an event picked switches to its own pairs until someone chooses.
+- **Event by event**: one bar per event, tap to count only it. A Main Event 2 "led the Swiss", never "won".
+- **Feed additions** (`build_meta.mjs`, still `v: 1`): `decks[].fp/sp` = [games, won] going first and second, `dm["i|j"]` = [games, won by i] for places i < j in `decks`, `decks[].swaps` = [card, points over the deck's rate, share of lists]. Decks are joined by NAME across the 4 weeks, since duels.ink's ids change weekly; the builder stops if a matchup reads differently from its two sides. Deck matchups count games even in Bo3. Swaps exist for every rank only. With an older feed the page uses the ink pairs at events.
+- **Highlight missing** (`missBtn`) is on every decklist in the section, signed in only. It shares the deck editor's switch (`packsink:deckview:highlight`) and never reaches a copied image.
+
 ## v592: "Compete" (2026-12-22, live)
 
 Zaven's review of v591: the button was huge, the name wrong, too much text, and he couldn't find qualified players, decklists or Live. Where this disagrees with a section below, this wins.

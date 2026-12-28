@@ -27,7 +27,7 @@ import * as S from "./site.generated.js";
 // its DECK-POSTER-LAYOUT markers. scripts/test_discord_bot.mjs fails when the
 // site's changes; redraw here to match, then paste the new one (Zaven,
 // 2026-12-06: "if we ever change one we change both").
-export const POSTER_LAYOUT_FINGERPRINT = "0cbe21dd667d1d7d";
+export const POSTER_LAYOUT_FINGERPRINT = "7068cfc6c1485cf3";
 export const SCALE = 2;          // html2canvas exports the poster at 2x
 export const POSTER_W = 1000;    // .deck-poster{min-width:1000px}
 export const COLS = 7;           // the poster's default column count
