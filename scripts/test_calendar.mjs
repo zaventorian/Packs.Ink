@@ -46,6 +46,13 @@ const mod = await import("data:text/javascript," + encodeURIComponent([
   grabLine("const LORCANA_ART = "),
   grab("const LORCANA_MARKS = {", NL + "};"),
   grab("const CALENDAR_KIND_LONG = {", NL + "};"),
+  grab("const CAL_FILTERS = [", NL + "];"),
+  grabLine("const CAL_FILTER_KEYS = "),
+  grabLine("const CAL_STORE_FILTER_KEYS = "),
+  grab("const calFilterKey = (ev) => ", ";"),
+  grabLine("const calFilterOn = "),
+  grab("const calParseFilters = (raw) => {", NL + "};"),
+  grab("const calendarWithMine = (curated, store, mine) => {", NL + "};"),
   grabLine("const SET_RELEASE_LABELS = "),
   grabLine("const SET_RELEASE_PHASES = "),
   grab("const calEventTitle = (ev) => !ev ? \"\"", ": (ev.title || \"\");"),
@@ -184,6 +191,7 @@ const mod = await import("data:text/javascript," + encodeURIComponent([
   " UPCOMING_SET_NAMES, SET_CADENCE_DAYS, SET_RELEASE_DATES, calSetOrdinal, calSetOrdinalLabel,",
   " CAL_TL_LABEL_PX, CAL_TL_MAX_STORE_LANES, CAL_TL_STORE_ROWS, CAL_TL_STORE_REST,",
   " calCellItems, calGroupKindLabel, CAL_KIND_SHORT, CAL_KIND_PLURAL, CAL_CELL_MAX,",
+  " CAL_FILTERS, CAL_FILTER_KEYS, calFilterKey, calFilterOn, calParseFilters, calendarWithMine,",
   " calPanelRows, calDayLabel};",
 ].join(NL)));
 
@@ -196,6 +204,7 @@ const {
   osmTileLayout, osmTileUrl, CALENDAR_REGIONS, calendarCombine,
   calendarPanelWindow, calShortDay, calStoreKindsOf, calStoreAllows, CAL_STORE_KINDS,
   calPanelRows, calDayLabel,
+  CAL_FILTERS, CAL_FILTER_KEYS, calFilterKey, calFilterOn, calParseFilters, calendarWithMine,
   calCellItems, calGroupKindLabel, CAL_KIND_SHORT, CAL_KIND_PLURAL, CAL_CELL_MAX,
   CAL_STORE_KIND_KEYS, calendarHiddenSet, calendarApplyHidden,
   calendarArtIndex, calendarEventArt, calendarEventProduct, CAL_ART_SKIP_TYPES, deriveSealedDisplayType,
@@ -1612,6 +1621,36 @@ ok("either side missing is empty, not a throw",
   && calendarMergeStore(followedRows, null).length === 2
   && calendarMergeStore(null, nearRows).length === 2);
 
+// ── The filter chips: store events split by what is played, plus "My events" ─
+{
+  const st = (id, kind, x) => calendarStoreEntry({event_id: id, kind, name: "E" + id, store_id: 5, store_name: "Shop",
+    start_datetime: "2027-01-09T18:00:00Z", timezone: "UTC", ...x});
+  const sc = st(1, "sc"), lq = st(2, "sc", {is_lq: true}), pre = st(3, "prerelease"), local = st(4, "other");
+  ok("each kind of store event has a switch of its own",
+    [sc, lq, pre, local, st(5, null)].map(calFilterKey).join(",") === "sc,lq,prerelease,local,local");
+  ok("Set Champs off leaves LQs on", !calFilterOn(sc, ["lq"]) && calFilterOn(lq, ["lq"]) && !calFilterOn(lq, ["sc"]));
+  ok("every curated kind but the store one is a chip",
+    CALENDAR_KIND_KEYS.filter(k => k !== "store").every(k => CAL_FILTER_KEYS.includes(k)) && !CAL_FILTER_KEYS.includes("store"));
+  ok("every chip has an icon the site draws, and a tooltip",
+    CAL_FILTERS.every(k => new RegExp("^\\s*" + k.icon + ":\\s", "m").test(src) && k.long.length > 12));
+  ok("a link or a saved choice from before the split turns on all four",
+    calParseFilters("dlc,store").join(",") === "dlc,sc,lq,prerelease,local");
+  ok("and one with stores off stays that way", calParseFilters("set,dlc").join(",") === "set,dlc");
+  ok("nothing readable means no opinion, never an empty calendar", calParseFilters("") === null && calParseFilters("junk") === null);
+
+  const mine = [st(4, "other", {}), st(9, "sc", {})].map(e => ({...e, mine: true}));
+  const out = calendarWithMine([{id: "c", kind: "dlc", title: "DLC", starts_on: "2027-02-01", event_id: 9}], [sc, local], mine);
+  ok("an event you are signed up for appears once, marked",
+    out.length === 3 && out.filter(e => e.event_id === 4).length === 1 && out.find(e => e.event_id === 4).mine === true);
+  ok("a curated Challenge keeps its own row and is marked too",
+    out.filter(e => e.event_id === 9).length === 1 && out.find(e => e.event_id === 9).kind === "dlc" && out.find(e => e.event_id === 9).mine === true);
+  ok("the others are not marked", !out.find(e => e.event_id === 1).mine);
+  ok("My events shows a local you are playing with Locals off", calFilterOn(out.find(e => e.event_id === 4), ["mine"]) && !calFilterOn(local, ["mine"]));
+  const cell = calCellItems([sc, st(6, "sc"), {...st(7, "sc"), mine: true}], null, "2027-01-09");
+  ok("in a busy day your event leads and is not folded into the count",
+    cell.length === 2 && cell[0].ev && cell[0].ev.event_id === 7 && cell[1].events.length === 2);
+}
+
 // ⚠ Past the cap a label DEMOTES to a tick rather than growing the lane. SCs
 // cluster — a whole season lands inside one four-week window — so an uncapped
 // near-me lane is a twenty-row stack over one weekend and a flat empty band
@@ -1986,20 +2025,21 @@ ok("the graded tile isolates its version badge",
     run({}, "grid").v === "month");
 }
 
-// -- "follow a store" sits beside "SCs near me" -----------------------------
+// -- "follow a store" sits beside "Near me" -----------------------------
 // The two halves of "which shops are mine": a radius applied once, and a shop
 // added for good. The action lived only inside the My-calendar drawer, one
 // click out of sight, which is the whole reason it was asked for.
 {
   const view = grab("function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){", NL + "}");
   // ⚠ Anchored on the chip's own markup, not on the words: the header
-  // carries a COMMENT saying "SCs near me" too, and matching that one makes the
+  // carries a COMMENT saying "Near me" too, and matching that one makes the
   // gap test below meaningless.
-  const near = view.indexOf('<span>${_t("SCs near me")}</span>');
+  const near = view.indexOf('<span>${_t("Near me")}</span>');
   const follow = view.indexOf("cal-follow-add");
   ok("the button is rendered on the page", follow > 0);
   ok("immediately after the near chip, not in some other row",
-    near > 0 && follow > near && view.slice(near, follow).split("</button>").length === 2);
+    near > 0 && follow > near && view.slice(near, follow).split("</button>").length === 2
+    && view.slice(near, follow).split("</form>").length === 2);   // only its own place box between
   ok("it opens the finder", /cal-follow-add[\s\S]{0,420}onFindEvents\(\)/.test(view));
   // ⚠ Gated: without a finder to open it is a dead control, and nothing
   // errors — it just does nothing when clicked.

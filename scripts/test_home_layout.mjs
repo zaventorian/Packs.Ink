@@ -172,8 +172,8 @@ check("set EV moves to the left rail", colOf(swapped, "setEv"), "left");
 check("rail-swap stamp written", store["packsink:homeLayoutRailSwap"], "1");
 // Position matters as much as column: the calendar is the scanning surface and
 // belongs ABOVE the collection chart, not under it.
-check("calendar leads the right rail, under the events panel",
-  swapped.filter((p) => p.col === "right").slice(0, 2).map((p) => p.key).join(","), "events,calendar");
+check("calendar leads the right rail, under the two events panels",
+  swapped.filter((p) => p.col === "right").slice(0, 3).map((p) => p.key).join(","), "myEvents,events,calendar");
 // ...and the two compact panels land at the FOOT of the left rail, in order,
 // below the three list boxes that were already there.
 check("toolbox sits below the list boxes",
@@ -215,7 +215,7 @@ store = {
   ]),
 };
 check("an appended calendar is re-seated to the top of its rail",
-  initHomeLayout().filter((p) => p.col === "right").slice(0, 2).map((p) => p.key).join(","), "events,calendar");
+  initHomeLayout().filter((p) => p.col === "right").slice(0, 3).map((p) => p.key).join(","), "myEvents,events,calendar");
 
 // A fresh browser gets the new arrangement straight from HOME_PANELS.
 store = {};
@@ -223,8 +223,8 @@ const fresh = initHomeLayout();
 check("fresh browser: calendar on the right", colOf(fresh, "calendar"), "right");
 check("fresh browser: toolbox on the left", colOf(fresh, "tools"), "left");
 check("fresh browser: set EV on the left", colOf(fresh, "setEv"), "left");
-check("fresh browser: calendar leads the right rail, under the events panel",
-  fresh.filter((p) => p.col === "right").slice(0, 2).map((p) => p.key).join(","), "events,calendar");
+check("fresh browser: calendar leads the right rail, under the two events panels",
+  fresh.filter((p) => p.col === "right").slice(0, 3).map((p) => p.key).join(","), "myEvents,events,calendar");
 
 // -- the events panel (2026-12-21) ----------------------------------------
 // Seated above the calendar once, in whichever column the calendar is; moving it sticks.

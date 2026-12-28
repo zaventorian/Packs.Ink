@@ -366,7 +366,7 @@ sender was showing was the one thing the URL could not say.
     is not a rendering preference laid over a list — at a glance it answers which
     of these is worth the drive, which is the whole reason to send one.
 - **The calendar: `?cmap=<lat>,<lng>,<zoom>[,<label>]`** plus `cmr` (radius),
-  `cms` (scope) and `cmk` (SC / prerelease / locals). So the address bar IS the
+  `cms` (scope) and, until v607, `cmk` (SC / prerelease / locals; `ck` now). So the address bar IS the
   shareable map and the existing "Copy link to this page" needs no second
   control beside it.
   - **⚠ The LABEL is LAST and only the first three fields are split off.** Every

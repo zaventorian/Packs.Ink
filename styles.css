@@ -2574,9 +2574,9 @@ body:has(.deck-quickadd):has(.offline-pill) .packsink-flash-toast{
   white-space:nowrap;}
 .settings-popover .settings-me + .settings-action{width:auto;flex:none;}
 .settings-popover .settings-me{flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.settings-popover .settings-me-q{background:var(--bg-surface);color:var(--text);border:1px solid var(--border);border-radius:6px;width:100%;box-sizing:border-box;font-size:13px;padding:6px 9px;}
-.settings-popover .settings-me-hit{display:flex;justify-content:space-between;gap:8px;text-align:left;}
-.settings-popover .settings-me-hit span{color:var(--text-muted);flex:none;}
+.rph-find .settings-me-q{background:var(--bg-surface);color:var(--text);border:1px solid var(--border);border-radius:6px;width:100%;box-sizing:border-box;font-size:13px;padding:6px 9px;}
+.rph-find .settings-me-hit{display:flex;justify-content:space-between;gap:8px;text-align:left;}
+.rph-find .settings-me-hit span{color:var(--text-muted);flex:none;}
 .settings-popover .settings-lang-select{min-width:0;max-width:150px;font-size:12px;padding:4px 6px;}
 /* The English name under a localized card title in the detail modal: the
    price, the TCGplayer listing and every deck site still use it. */
@@ -2621,10 +2621,10 @@ html[lang="ja"] .title-font,html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"
 .settings-popover .avatar-row-email{font-size:11px;color:var(--text-muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
 .settings-popover .settings-row-stack{display:flex;flex-direction:column;gap:4px;margin-bottom:4px;}
-.settings-popover .settings-action{padding:6px 10px;font-size:12px;font-weight:500;
+.settings-popover .settings-action,.rph-find .settings-action{padding:6px 10px;font-size:12px;font-weight:500;
   background:var(--bg-surface);color:var(--text);border:1px solid var(--border);
   border-radius:5px;cursor:pointer;text-align:left;width:100%;}
-.settings-popover .settings-action:hover{background:var(--bg-surface-hover);border-color:var(--accent);}
+.settings-popover .settings-action:hover,.rph-find .settings-action:hover{background:var(--bg-surface-hover);border-color:var(--accent);}
 .settings-popover .settings-action.link{background:transparent;border:none;
   color:var(--text-muted);text-decoration:underline;padding:2px 4px;font-size:11px;}
 .settings-popover .settings-action.link:hover{color:var(--text);background:transparent;border:none;}
@@ -4814,6 +4814,16 @@ a.home-news-event-link:hover{color:var(--accent);}
 /* Collapsed: the panel is just its header, so drop the body padding. */
 .home-feed--tourney:has(.home-feed-collapse-btn.is-collapsed){padding-bottom:6px;}
 /* Majors & CCQs: on now, the last major, the newest qualifiers */
+/* "My events", and the question that comes before it */
+.myev-head{display:flex;align-items:center;gap:8px;justify-content:space-between;}
+.myev-head .home-feed-title{margin-bottom:0;}
+.myev-who{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.myev-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;
+  border:0;border-radius:6px;background:none;color:var(--text-muted);cursor:pointer;}
+.myev-x:hover{color:var(--text);background:var(--bg-surface-hover);}
+.myev-note{font-size:12.5px;margin:4px 0 8px;}
+.myev-more{display:block;font-size:12px;padding:6px 0 0;color:var(--accent);text-decoration:none;}
+.myev-more:hover{text-decoration:underline;}
 .home-feed.hev{display:flex !important;flex-direction:column;gap:12px;}
 .hev-wait{min-height:384px;}
 .hev .muted{font-size:11.5px;}
@@ -11246,6 +11256,8 @@ body:has(.deck-quickadd) .offline-pill{
 html[data-mode="light"] .cal-chip-filter.on{color:color-mix(in srgb, var(--chip-hue, var(--text)) 55%, #000);}
 .cal-chip-filter:not(.on){filter:grayscale(0.5);opacity:0.62;}
 .cal-chip-filter:hover{filter:none;opacity:1;}
+/* You are signed up for this one. */
+.cal-chip.cal-chip--mine{box-shadow:inset 0 0 0 1.5px #4fb3bf;}
 .cal-chip-n,.cal-region-n,.cal-near-chip em{font-size:9.5px;font-weight:700;opacity:0.85;
   font-style:normal;font-variant-numeric:tabular-nums;letter-spacing:0;}
 .cal-modes{align-self:center;}
@@ -11999,6 +12011,11 @@ html[data-mode="dark"] .set-logo--mono{filter:invert(1) brightness(1.6);}
    type — and the region chips beside it already own the accent. */
 .cal-near-chip:hover{color:var(--text);border-color:var(--text-muted);}
 .cal-near-chip.on{background:#5bb98c;border-color:#5bb98c;color:#06130d;}
+.cal-near-place{display:inline-flex;align-items:center;gap:6px;}
+.cal-near-place input,.cal-near-place select{height:28px;box-sizing:border-box;padding:0 8px;font-size:12px;
+  background:var(--bg-surface);color:var(--text);border:1px solid var(--border);border-radius:8px;}
+.cal-near-place input{width:132px;}
+.cal-near-hint{font-size:12.5px;margin:0 0 10px;}
 /* Its twin: "follow a store" is how a shop becomes permanently yours, where
    the chip beside it is a radius applied once. Same shape, no fill state —
    it is an action, not a toggle. */
@@ -12348,12 +12365,6 @@ html[data-mode="dark"] .sc-map-box img{filter:brightness(0.82) saturate(0.85);}
   font-size:11.5px;color:var(--text-muted);}
 .cal-map-radius select{font:inherit;font-size:11.5px;padding:4px 6px;border-radius:6px;
   border:1px solid var(--border);background:var(--bg-modal);color:var(--text);}
-.cal-map-kinds{display:inline-flex;flex:0 0 auto;gap:4px;}
-.cal-map-kind{padding:5px 10px;border-radius:999px;cursor:pointer;font:inherit;
-  font-size:11px;font-weight:700;letter-spacing:0.02em;white-space:nowrap;
-  border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--text-dim);}
-.cal-map-kind:hover{color:var(--text);border-color:var(--accent);}
-.cal-map-kind.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);}
 .cal-map-note{font-size:11px;flex:0 0 auto;}
 .cal-map-note--err{color:var(--danger,#e0685f);}
 @media (max-width:640px){
@@ -12365,7 +12376,6 @@ html[data-mode="dark"] .sc-map-box img{filter:brightness(0.82) saturate(0.85);}
      site's mobile floor rather than the 28px a desktop pointer is happy with. */
   .cal-map-zoom button{width:44px;height:36px;font-size:16px;}
   .cal-map-go{padding:8px 15px;}
-  .cal-map-kind{padding:7px 11px;}
   /* Shorter, so the page can still be scrolled from above and below it — see
      the touch-action note on .sc-map-box--drag. */
   .cal-map-view .sc-map-box{height:340px !important;}

@@ -273,13 +273,14 @@ eq(/const\s+geocodeZip/.test(SRC), false, "the old US-shaped geocoder is gone");
 eq(/await\s+geocodeZip\s*\(/.test(SRC), false, "and nothing still calls it");
 eq((SRC.match(/class="sc-zip-input"/g) || []).length, 2,
    "both search boxes still exist");
-// THREE boxes now: the finder's, the Elo tab's distance box, and the calendar
-// map's "zoom in" (2026-09-22). All three route through scResolveOrigin, so all
-// three must promise the same thing — a box that says ZIP and then accepts a
+// FOUR boxes now: the finder's, the Elo tab's distance box, the calendar map's
+// "zoom in" (2026-09-22) and the calendar's "Near me" (2026-12-27, resolved in
+// useNearbyEvents). All of them route through scResolveOrigin, so all
+// must promise the same thing — a box that says ZIP and then accepts a
 // town is the confusion the universal resolver was built to end. Bump this with
-// a fourth only after checking the new one uses the resolver too.
+// a fifth only after checking the new one uses the resolver too.
 // (The placeholder may be translated: placeholder=${_t("Postal code or town")}.)
-eq((SRC.match(/placeholder=(?:"Postal code or town"|\$\{_t\("Postal code or town"\)\})/g) || []).length, 3,
+eq((SRC.match(/placeholder=(?:"Postal code or town"|\$\{_t\("Postal code or town"\)\})/g) || []).length, 4,
    "every place box takes a postal code or a town");
 eq((SRC.match(/scResolveOrigin\s*\(/g) || []).length >= 3, true,
    "and every one of them resolves through scResolveOrigin");

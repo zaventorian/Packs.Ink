@@ -169,9 +169,10 @@ export function setMe(p, sb = SB) {
   ME = p ? { uid: p.uid, name: p.name } : null;
   store.set("me", ME);
   // Cleared is saved as uid 0: the account drops a null key, and another device would then share its old pick again.
-  if (sb) sb.auth.getSession().then(({ data }) => { if (data && data.session) return sb.auth.updateUser({ data: { live_me: ME || { uid: 0 } } }); }).catch(() => {});
+  const saved = sb ? sb.auth.getSession().then(({ data }) => { if (data && data.session) return sb.auth.updateUser({ data: { live_me: ME || { uid: 0 } } }); }).catch(() => {}) : Promise.resolve();
   renderBar();
   rerender();
+  return saved; // the account knows by then, and my_signups() reads the account
 }
 // The account's answer wins (uid 0 = cleared on another device); a device that knew first shares it.
 async function syncMe() {
