@@ -437,7 +437,7 @@ function handleSlab(d) {
     if (!d.right) {
       // The top line ("2026 DISNEY LORCANA EN 12") is the label's widest, and right of
       // it and below sits the number / grade / cert column.
-      var head = boxes.filter(function (b) { return b.x0 < W * 0.5 && b.x1 - b.x0 > W * 0.3 && b.x1 - b.x0 > 7 * (b.y1 - b.y0); })
+      var head = boxes.filter(function (b) { return b.x0 < W * 0.5 && b.x1 - b.x0 > W * 0.2 && b.x1 - b.x0 > 7 * (b.y1 - b.y0); })
         .sort(function (a, b) { return a.y0 - b.y0; })[0];
       if (!head || rest.length < 2) return;
       var hh = head.y1 - head.y0;

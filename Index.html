@@ -19888,6 +19888,9 @@ const parseSlabRight = (lines, w) => {
   out.sure = out.grade != null && word != null && digit != null;   // sure: both were read, and agree
   return out;
 };
+// A read can lose a cert's first digit (121295355 as 21295355): still the same slab.
+// Same length must match exactly, since a PSA return is often consecutive numbers.
+const sameCert = (a, b) => !!a && !!b && (a === b || (a.length !== b.length && (a.endsWith(b) || b.endsWith(a))));
 const parseSlabLabel = (lines, w, codes) => {
   const out = {isLorcana: false, lang: null, code: null, year: null, num: null, name: null, variety: [], grade: null, cert: null};
   const L = slabLines(lines), head = L.find(l => /OR.ANA/.test(l.up));
@@ -20142,12 +20145,14 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
       pending = (m) => { logRef.current.ms.push([m.ms, m.det, m.width]); (watch ? onWatch : pend ? onConfirm : onRead)(m, w); timer = setTimeout(read, 60); };
       worker.postMessage({type: "slab", id: 1, right, buffer, w, h}, [buffer]);
     };
-    const onWatch = (m, w) => { if(parseSlabRight(m.lines, w).cert !== watch) watch = null; };
+    const onWatch = (m, w) => { if(!sameCert(parseSlabRight(m.lines, w).cert, watch)) watch = null; };
+    const rowKey = (r) => [r.card.card_id, r.printing, r.grade, r.cert].join("|");
     const onRead = (m, w) => {
       const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
       if(!p.isLorcana) since = 0; else { if(!since){ since = Date.now() - m.ms; reads = 0; } reads++; }
-      if(stack && p.cert && (_slabsAdded.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
-        watch = p.cert; first = null; since = 0; setStatus(_slabsAdded.has(p.cert) ? "added" : "got"); return;
+      const was = stack && [..._slabsAdded].some(c => sameCert(c, p.cert));
+      if(was || (stack && rowsRef.current.some(r => sameCert(r.cert, p.cert)))){
+        watch = p.cert; first = null; since = 0; setStatus(was ? "added" : "got"); return;
       }
       const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
       if(why){
@@ -20155,21 +20160,21 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
         setStatus(why); return;
       }
       const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
+      if(first === rowKey(row)){ accept(row); return; }
       // A missed FOIL line looks like a non-foil, so before saving that needs the whole label again.
       if(p.sure && !(stack && hit.assumed)){
         first = null;
         if(stack){ pend = {row, num: p.num}; setStatus("again"); } else accept(row);
         return;
       }
-      const key = [hit.card.card_id, hit.printing, p.grade, p.cert].join("|");
-      if(first !== key){ first = key; setStatus("again"); return; }
-      accept(row);
+      first = rowKey(row); setStatus("again");
     };
     const onConfirm = (m, w) => {
       const {row, num} = pend, r = parseSlabRight(m.lines, w);
       pend = null; reads++;
-      if(r.num === num && r.grade === row.grade && r.cert === row.cert) accept(row);
-      else logRef.current.misses.push("second look: " + m.lines.map(l => l.text).join(" / "));
+      if(r.num === num && r.grade === row.grade && r.cert === row.cert){ accept(row); return; }
+      first = rowKey(row);   // so a second full read that agrees settles it, or this would loop
+      logRef.current.misses.push("second look: " + m.lines.map(l => l.text).join(" / "));
     };
     const accept = (row) => {
       first = null; watch = row.cert;
