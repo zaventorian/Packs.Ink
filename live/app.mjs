@@ -364,6 +364,7 @@ function act(name, el) {
   if (name === "cmptsv") return copyText(compareTsv(CMP_NOW.cmp, CMP_NOW.heads), "Table copied. Paste it into a spreadsheet.", "Copy this table");
   if (name === "lsave") return saveDeck(el, listTitle(LIST), listText(LIST.deck), id => LIST_SAVED.set(LIST.id || LIST.l, id));
   if (name === "lcopy") return copyText(listText(LIST.deck), "Decklist copied.");
+  if (name === "missing") { SITE.setMissing(!SITE.missing()); return rerender(); }
   if (name === "limage") return SITE.fullPoster(listPoster());
   if (name === "report") return showPicture("event-report", "Event report", "Event report copied. Paste it anywhere.", () => eventPicture(uid));
   if (name === "preport") return showPicture("player-report", "Player report", "Player report copied. Paste it anywhere.", () => playerPicture(uid, playerReport));
@@ -595,7 +596,7 @@ export function unmount() {
   ROOT = null;
   Object.assign(SQ, { q: "", res: null, busy: false, open: false, sel: -1, hub: null });
 }
-export function setUser() { if (ROOT && SB) syncMe(); }
+export function setUser() { if (ROOT && $(".lv-poster")) rerender(); if (ROOT && SB) syncMe(); } // Highlight missing comes and goes with the account
 /** The card catalog arrived after the page did: cards in an open list become clickable. */
 export function catalogReady() { for (const ok of CATALOG_WAIT.splice(0)) ok(); if (ROOT && !(Q().get("e") && !EV.model)) rerender(); }
 const CATALOG_WAIT = [];
@@ -1471,7 +1472,7 @@ function showList(l) {
   const v = has ? E.classifyDeck(d, f.date, f.format).archetype : "";
   wrap(f.name, `${inks(f.pair)} ${esc([E.pairLabel(f.pair), v].filter(Boolean).join(" "))}<div><b class="lv-star">${esc(f.place)}</b>${f.players ? ` of ${fmtN(f.players)}` : ""} · ${esc(f.event)} · ${esc(fmtDate(f.date))}${f.rec ? ` · ${f.rec}` : ""}</div>`,
     `<div class="lv-acts" style="margin-top:8px">${f.uid ? `<a class="lv-b on" href="${href({ player: f.uid })}">Player page ›</a>` : ""}${f.eid ? `<a class="lv-b" href="${href({ e: f.eid })}">Event ›</a>` : f.tid ? `<a class="lv-b" href="/decks?tourney=${encodeURIComponent(f.tid)}">Event ›</a>` : ""}${f.pair && Q().get("v") !== "deck" ? `<a class="lv-b" href="${deckHref(f.pair, v)}">This deck ›</a>` : ""}</div>`,
-    has ? `<div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b" data-act="lsave" title="Save to my decks">Save</button>`}<button class="lv-b" data-act="lcopy">Copy list</button>${hits ? `<button class="lv-b" data-act="limage">Image</button>` : ""}${f.id ? `<a class="lv-b" href="${esc(pkDeckUrl({ deck: f.id, token: f.token }))}">Deck page ›</a>` : ""}</div>
+    has ? `<div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b" data-act="lsave" title="Save to my decks">Save</button>`}<button class="lv-b" data-act="lcopy">Copy list</button>${hits ? `<button class="lv-b" data-act="limage">Image</button>${missBtn()}` : ""}${f.id ? `<a class="lv-b" href="${esc(pkDeckUrl({ deck: f.id, token: f.token }))}">Deck page ›</a>` : ""}</div>
       ${hits ? `<div class="lv-poster" data-list="1"></div>` : `<div class="lv-load">Loading the cards…</div>`}`
       : d === "loading" || f.wait ? `<div class="lv-load">Loading the list…</div>` : d && d.error ? `<div class="lv-err">The list didn't load just now.</div>`
       : `<div class="lv-empty">No public list for this one.</div>`);
@@ -1628,7 +1629,7 @@ function standardCard(a, under) {
   const by = (p, q) => q.decks - p.decks || q.avg - p.avg, core = x.list.filter(c => c.decks >= 0.9 * a.decks).sort(by), flex = x.list.filter(c => c.decks < 0.9 * a.decks).sort(by), also = x.rest.filter(c => c.decks >= 0.1 * a.decks).slice(0, 12);
   const part = (h, l, note) => (l.length ? `<h3 class="lv-h3">${h} <span class="lv-sub">${note}</span></h3><ul class="lv-list lv-cl">${l.map(row).join("")}</ul>` : "");
   return `<div class="lv-grid wide-l"><div><section class="lv-card"><h2>${esc(a.label)}: the standard list<span class="lv-hs">from ${plural(a.decks, "list")} at ${plural(a.events, "event")}</span></h2>
-      <div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b on" data-act="avgsave" data-key="${esc(key)}">Save to my decks</button>`}<button class="lv-b" data-act="avgcopy" data-key="${esc(key)}">Copy list</button><button class="lv-b" data-act="avgimage" data-key="${esc(key)}">Full image</button></div>
+      <div class="lv-acts" style="margin-bottom:12px">${saved ? `<a class="lv-b on" href="/decks?deck=${esc(saved)}">Open in My Decks ›</a>` : `<button class="lv-b on" data-act="avgsave" data-key="${esc(key)}">Save to my decks</button>`}<button class="lv-b" data-act="avgcopy" data-key="${esc(key)}">Copy list</button><button class="lv-b" data-act="avgimage" data-key="${esc(key)}">Full image</button>${missBtn()}</div>
       <div class="lv-poster" data-avg="${esc(key)}"></div><p class="lv-note">The 60 cards these lists play most, counted copy by copy. Nobody played exactly this.</p></section>${under}</div>
     <section class="lv-card"><h2>Card by card<span class="lv-hs">share of lists</span></h2>${part("Core", core, "in 9 of 10 lists or more")}${part("Flex", flex, "in the list, but people swap them")}${part("Also played", also, "didn't make the 60")}</section></div>`;
 }
@@ -2877,6 +2878,8 @@ function step(d) {
   go({ ...cur(), [k]: next }, { replace: true, keepScroll: true });
 }
 
+/** Highlight missing on the deck image under it. Signed out there is no collection to hold it against. */
+const missBtn = () => { if (!SITE || !SITE.signedIn()) return ""; const on = SITE.missing(); return `<button class="lv-b ${on ? "on" : ""}" data-act="missing" aria-pressed="${on}" title="Fade the cards you don't own enough of">Highlight missing</button>`; };
 const listText = deck => deck.cards.map(c => `${c[2]} ${c[0]}${c[1] ? ` - ${c[1]}` : ""}`).join("\n");
 /** A player's list as the Packs.Ink deck image: every card opens, and the list saves to My Decks. */
 function deckCard(uid, deck) {
@@ -2884,7 +2887,7 @@ function deckCard(uid, deck) {
   const hits = SITE && SITE.find(deck.cards), lost = hits ? deck.cards.filter((c, i) => !hits[i]) : [];
   return `<section class="lv-card"><h2>Decklist<span class="lv-hs">${n} cards</span></h2>
     <div class="lv-acts" style="margin-bottom:12px">${!SITE ? "" : mine ? `<a class="lv-b on" href="/decks?deck=${esc(mine)}">Open in My Decks ›</a>` : `<button class="lv-b on" data-act="savelist" data-uid="${uid}">Save to my decks</button>`}
-      <button class="lv-b" data-act="copylist" data-uid="${uid}">Copy list</button>${hits ? `<button class="lv-b" data-act="deckimage" data-uid="${uid}">Full image</button>` : ""}${page ? `<a class="lv-b" href="${esc(page)}">Deck page ›</a>` : ""}</div>
+      <button class="lv-b" data-act="copylist" data-uid="${uid}">Copy list</button>${hits ? `<button class="lv-b" data-act="deckimage" data-uid="${uid}">Full image</button>${missBtn()}` : ""}${page ? `<a class="lv-b" href="${esc(page)}">Deck page ›</a>` : ""}</div>
     ${lost.length ? `<p class="lv-note">Not in our card database, so not in the image: ${esc(lost.map(c => `${c[2]} ${c[0]}${c[1] ? ` - ${c[1]}` : ""}`).join(", "))}.</p>` : ""}
     ${hits ? `<div class="lv-poster" data-uid="${uid}"></div>` : `<div class="lv-load">Loading the cards…</div>`}</section>`;
 }
