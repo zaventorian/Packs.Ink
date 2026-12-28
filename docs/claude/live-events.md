@@ -19,6 +19,11 @@ list, Overview is `beforeStart`: count and spots, start, entry, address, who is 
 beside the players who have one), and what the store wrote. Pairings, Standings and Meta are hidden.
 It turns into the normal event page by itself on the poll that first carries a round.
 
+While a round is on, Overview leads with it: `roundKpis` (round clock, round, results in) and
+`roundCard` (that round's tables and scores, 12 of them at a big event, 8 on a phone; the same
+`tableRows` as Pairings). The clock leaves the page head on that tab only. A paused clock shows what
+was left when it stopped.
+
 ## v604: the card redrawn, pictures on screen first, opponents (2026-12-26)
 
 From Zaven's notes on v603. Migration **231** (`player_opponents`) goes in BEFORE the deploy.
