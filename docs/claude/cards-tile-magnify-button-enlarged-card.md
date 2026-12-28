@@ -10,18 +10,23 @@ Every `CardTileImpl` — browse mode AND deck-builder card browser — has a tin
 
 **Enlarged image must scale UP**. `.enlarged-card-img` now sizes via `width: min(92vw, calc(92vh * 5 / 7), 720px); height: auto; max-height: 92vh`. The pre-fix `max-width: min(92vw, 720px)` left the image at the source's natural ~488×681 (Lorcast `image_normal`), so the "enlarged" view wasn't actually enlarged. The `calc(92vh * 5 / 7)` is the 5:7 card aspect ratio derived width — keeps the image inside the viewport on tall screens.
 
-## Foil view: the enlarged card's Foil button (2026-12-27)
+## Foil view: the Foil switch on the card page and the enlarged card (2026-12-27)
 
-The enlarged card has a **Foil** button (top left) when the card's official foil mask is known: 3,428 of 3,674 cards. It tilts the card under the mouse or finger and shines only where the real card is foil.
+A small **Foil** switch sits just below the art on the card page and under the enlarged card when the card's official foil mask is known: 3,428 of 3,674 cards. It tilts the card under the mouse or finger, or as the phone is turned, and shines only where the real card is foil.
 
-- **Data:** `foil/<set_id>.json`, written by `python scripts/build_foil_index.py --write` from the official gallery (cards.disneylorcana.com), joined to our cards through LorcanaJSON's TCGplayer ids. **Re-run it when a new set is on the gallery**, bump `FOIL_INDEX_VER` in Index.html, deploy. Only the opened card's set is fetched, on open; a missing file just means no button.
+- **Data:** `foil/<set_id>.json`, written by `python scripts/build_foil_index.py --write` from the official gallery (cards.disneylorcana.com), joined to our cards through LorcanaJSON's TCGplayer ids. Only the opened card's set is fetched, on open.
+- **New cards are automatic:** the daily Localized cards workflow (`intl-cards.yml`) runs `build_foil_index.py --late --commit`, which writes every card `foil/` lacks (and whose mask picture exists) to `discord-reports/foil/late.json` in storage (`card-art` accepts pictures only). The site asks for that file only when the shipped ones do not have the card. A card needs to be on the gallery, in LorcanaJSON and in our catalog with its TCGplayer id. `--write` (then bump `FOIL_INDEX_VER`, deploy) folds them into `foil/`; never urgent. A foil type with no look of its own shows the plain rainbow and leaves a warning on the run.
 - **⚠ The masks are plain `<img>` embeds multiplied over a pattern. Do not turn them into CSS `mask-image`, a canvas read or a `fetch()`.** ravensburger.cloud serves an image to any site, but answers 403 to every CORS request whose origin is not the official gallery, and all three of those are CORS requests. It fails silently: the card tilts and nothing shines.
 - **The second mask (gloss / metallic ink) keeps its shape in the BLUE channel only**; red and green describe the embossing. `#foil-blue` pulls it out. Used raw it washes the whole card yellow.
-- **The patterns are ours** (gradients and small inline SVGs in styles.css). The official viewer's textures and CSS were not copied; keep it that way.
+- **The patterns are ours.** Grey pictures drawn by `python scripts/build_foil_textures.py` into `foil/tex/` (bump their `?v=` in styles.css when one changes), plus gradients in styles.css. The official textures were only looked at, never copied; keep it that way. Each foil type has its own look, checked side by side with the official viewer.
+- **The Iconics (`Lore`) blend by exclusion, the rest by color-dodge.** Dodge turned a bright background white and the lore shapes vanished into it. All Iconics share one lore-shape pattern, as they do in the official viewer; what differs per card is the mask.
 - Our art and the official art line up to within about 1% (checked for every card we could compare), so our own picture stays underneath.
-- With the foil on, a one-finger drag tilts, so swipe-to-next-card is off until Foil is tapped again; arrow keys still step. Foil resets when the card is closed.
+- **On/off is remembered** in `localStorage["packsink:foilView"]` (Zaven, 2026-12-27; it used to reset on close). Because it can now stay on for good, swiping still has to work with it on: a drag tilts, and a flick under 300 ms steps to the next card.
+- The switch hangs off `.foil-wrap`, outside `.foil-stage` (or reaching for it tilts the card). `--ec-h` keeps 52px free above and below **every** enlarged card, so cards with and without a switch are the same size. On a phone held sideways the switch sits beside the card instead.
 - No button on translated art (`loc_art`: the text sits elsewhere than on the English mask) or on a non-foil Challenge promo.
-- `FOIL_LOOK` maps the gallery's 14 foil names to our looks. Free Form, Tempest and Rainbow Pillars (about 55 cards) share a plain rainbow.
+- `FOIL_LOOK` maps the gallery's 14 foil names to our looks; a new name gets a plain rainbow and fails the guard, so it is noticed. The match itself was checked three ways (2026-12-27): set and number inside each mask's address, card name, and LorcanaJSON's foil type.
+- **`useFoil(group, top)`** is the whole behaviour, used by both places. The setting is one, shared through the `packsink:foil-view` event. On the card page the layers sit over the art drawn inside `CardTilePreview`'s canvas (12px in on 300), so **`.foil-art` must match `drawCardTileCanvas`'s PAD and art size**; the camera button still copies the plain tile.
+- **Phone motion:** Android just sends `deviceorientation`. iPhones need `requestPermission()` from a tap, so it is asked when Foil is switched on, and again on a later visit only after an earlier yes. A finger or mouse on the card wins over motion; reduced-motion turns both off.
 - Guard: `node scripts/test_foil_view.mjs`.
 
 ## A clickable tile is not a button that holds buttons — `tileOpen` (2026-10-06)
