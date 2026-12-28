@@ -9240,7 +9240,7 @@ const copyCurrentPageLink = async () => {
   flashToast(url, 8000);
 };
 
-// ── Foil view (the enlarged card's Foil button) ──────────────────────────────
+// ── Foil view (the Foil switch on the card page and the enlarged card) ──────────────────────────────
 // foil/<set_id>.json (scripts/build_foil_index.py) names each card's official foil
 // mask: [type, mask, top, topColour, top2, top2Colour]. The masks are pictures on
 // ravensburger.cloud, loaded only once somebody taps Foil; the shine itself is ours
@@ -9248,8 +9248,9 @@ const copyCurrentPageLink = async () => {
 const FOIL_INDEX_VER = "1";
 // The gallery's foil names -> our looks. A name missing here gets "rainbow".
 const FOIL_LOOK = {
-  Silver:"silver", Satin:"satin", Lava:"lava", Magma:"lava", VerticalWave:"wave",
-  SeaWave:"wave", CalendarWave:"wave", Tinsel:"spark", Glitter:"spark", Lore:"lore",
+  Silver:"silver", Satin:"satin", Lava:"lava", Magma:"magma", VerticalWave:"wave", SeaWave:"sea",
+  CalendarWave:"calendar", Tinsel:"tinsel", Glitter:"glitter", Lore:"lore", FreeForm1:"form",
+  FreeForm2:"form", Tempest:"tempest", RainbowPillars:"pillars",
 };
 const _foilSets = new Map();  // set_id -> Promise<{card_id: entry}>
 const foilEntryFor = (group) => {
@@ -9263,8 +9264,14 @@ const foilEntryFor = (group) => {
       .then(r => r.json().catch(() => ({})),  // a set we have no file for
             () => { _foilSets.delete(group.set_id); return {}; }));
   }
-  return _foilSets.get(group.set_id).then(m => m[group.card_id] || null);
+  return _foilSets.get(group.set_id).then(m => m[group.card_id] || foilLate().then(l => l[group.card_id] || null));
 };
+// Cards whose foil turned up after the last deploy: the daily Localized cards workflow
+// writes them to storage, so a new set or promo needs no deploy. Asked for once, and only
+// when a card is missing from the shipped files.
+let _foilLate = null;
+const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v1/object/public/discord-reports/foil/late.json`)
+  .then(r => r.ok ? r.json() : {}).catch(() => { _foilLate = null; return {}; });
 // One shine layer: a moving pattern with the card's foil mask multiplied over it, then
 // the pair is blended onto the card (styles.css). Black in the mask leaves the card
 // untouched, so this masks without CSS mask-image or a canvas. ⚠ It has to: the picture
@@ -9296,35 +9303,107 @@ const FoilLayers = ({entry, sideways, onFail}) => {
   <//>`;
 };
 
+const FoilSwitch = ({foil}) => foil.entry && html`<button class="foil-switch" role="switch" aria-checked=${foil.on}
+  onClick=${e=>{ e.stopPropagation(); foil.toggle(); }}>${_t("Foil")}<span class="foil-switch-track" aria-hidden="true"></span></button>`;
+
+// iPhones hand out motion only after a yes to a prompt that a tap has to open; every other
+// phone just sends it. Asked when Foil is switched on, and again on a later visit only if
+// the answer was yes (Safari forgets it between visits).
+let _foilAsk = null;  // one prompt at a time, however many places ask
+const askFoilMotion = () => {
+  const D = window.DeviceOrientationEvent;
+  if(!D || !D.requestPermission) return Promise.resolve();
+  if(_foilAsk) return _foilAsk;
+  return _foilAsk = D.requestPermission().then(r => {
+    if(r !== "granted") _foilAsk = null;
+    try { localStorage.setItem("packsink:foilMotion", r === "granted" ? "1" : "0"); } catch {}
+    window.dispatchEvent(new Event("packsink:foil-motion"));
+  }).catch(e => { _foilAsk = null; throw e; });
+};
+// Foil state for one place that shows a card (`top` = the enlarged view, which covers the
+// card page). On/off is one remembered setting shared by both. The card tilts to the mouse
+// or finger on .foil-stage, or to the phone being turned.
+const useFoil = (group, top) => {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem("packsink:foilView") === "1"; } catch { return false; } });
+  const [found, setFound] = useState(null);  // {key, entry}
+  // Not the group object: the card page is handed a fresh copy of the same card on re-render.
+  const key = group ? [cardNavKey(group), group.card_id, !!group.loc_art].join() : "";
+  const cardRef = useRef(null), touching = useRef(false);
+  useEffect(() => {
+    const f = (e) => setOn(e.detail);
+    window.addEventListener("packsink:foil-view", f);
+    return () => window.removeEventListener("packsink:foil-view", f);
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    foilEntryFor(group).then(entry => { if(alive) setFound(entry && {key, entry}); });
+    return () => { alive = false; };
+  }, [key]);
+  const entry = group && found && found.key === key ? found.entry : null;
+  const shown = on && !!entry;
+  const toggle = () => {
+    try { localStorage.setItem("packsink:foilView", on ? "0" : "1"); } catch {}
+    window.dispatchEvent(new CustomEvent("packsink:foil-view", {detail: !on}));
+    if(!on) askFoilMotion().catch(() => {});
+  };
+  const still = () => !shown || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tilt = (x, y) => {
+    const c = cardRef.current, at = (v) => Math.max(0, Math.min(1, v)).toFixed(3);
+    if(c){ c.style.setProperty("--foil-x", at(x)); c.style.setProperty("--foil-y", at(y)); }
+  };
+  // Measured on the stage, which never moves; the card inside it is what tilts.
+  const move = (e) => {
+    if(still()) return;
+    const r = e.currentTarget.getBoundingClientRect(), side = top && isLandscapeCard(group);
+    touching.current = true;
+    tilt((e.clientX - r.left - r.width/2) / (side ? r.height : r.width) + 0.5,
+         (e.clientY - r.top - r.height/2) / (side ? r.width : r.height) + 0.5);
+  };
+  const rest = () => {
+    const c = cardRef.current;
+    touching.current = false;
+    if(c){ c.style.removeProperty("--foil-x"); c.style.removeProperty("--foil-y"); }
+  };
+  useEffect(() => {
+    if(still()) return;
+    // Tilt is measured from how the phone is being held, and that rest position drifts
+    // after the hand, so the card settles flat again wherever the phone ends up.
+    let base = null;
+    const turn = (a) => ((a + 540) % 360) - 180;
+    const onTurn = (e) => {
+      if(e.beta == null || e.gamma == null || touching.current) return;
+      if(!top && document.querySelector(".enlarged-card-overlay")) return;
+      const a = (window.screen.orientation && window.screen.orientation.angle) || 0;
+      const [x, y] = a === 90 ? [e.beta, -e.gamma] : a === 270 ? [-e.beta, e.gamma] : [e.gamma, e.beta];
+      if(!base || base.a !== a) base = {x, y, a};
+      const dx = turn(x - base.x), dy = turn(y - base.y);
+      if(Math.abs(dx) > 60 || Math.abs(dy) > 60){ base = {x, y, a}; return; }  // picked up, or upright: the angles flip there
+      base.x += dx * 0.02; base.y += dy * 0.02;
+      tilt(0.5 + dx/40, 0.5 + dy/40);
+    };
+    const listen = () => { window.removeEventListener("deviceorientation", onTurn); window.addEventListener("deviceorientation", onTurn); };
+    const ask = () => askFoilMotion().catch(() => {});
+    listen();
+    window.addEventListener("packsink:foil-motion", listen);  // iOS sends nothing to a listener older than the yes
+    let yes = false; try { yes = localStorage.getItem("packsink:foilMotion") === "1"; } catch {}
+    if(yes) askFoilMotion().catch(() => window.addEventListener("touchend", ask, {once: true}));
+    return () => {
+      window.removeEventListener("deviceorientation", onTurn);
+      window.removeEventListener("packsink:foil-motion", listen);
+      window.removeEventListener("touchend", ask);
+      rest();
+    };
+  }, [shown, key]);
+  return {on, entry, shown, toggle, cardRef,
+    stage: {class: "foil-stage" + (shown ? " foil-stage--on" : ""), onPointerMove: move, onPointerDown: move,
+      onPointerUp: (e) => { if(e.pointerType !== "mouse") rest(); }, onPointerLeave: rest, onPointerCancel: rest},
+    layers: (sideways) => shown && html`<${FoilLayers} key=${group.card_id} entry=${entry} sideways=${sideways} onFail=${()=>setFound(null)}/>`};
+};
+
 const EnlargedCardOverlay = () => {
   const [group, setGroup] = useState(null);
   const imgRef = useRef(null);
-  // Foil stays on while you step through cards and is off again once you close.
-  const [foilOn, setFoilOn] = useState(false);
-  const [foil, setFoil] = useState(null);  // {id, entry} of the card on screen
-  const stageRef = useRef(null), tiltRef = useRef(null);
-  useEffect(() => {
-    if(!group){ setFoilOn(false); return; }
-    let alive = true;
-    foilEntryFor(group).then(entry => { if(alive) setFoil(entry && {id: group.card_id, entry}); });
-    return () => { alive = false; };
-  }, [group]);
-  const foilEntry = group && foil && foil.id === group.card_id ? foil.entry : null;
-  const foilShown = foilOn && !!foilEntry;
-  // Measured on the stage, which never moves; the card inside it is what tilts.
-  const tiltTo = (e) => {
-    const s = stageRef.current, c = tiltRef.current;
-    if(!foilShown || !s || !c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const r = s.getBoundingClientRect(), side = isLandscapeCard(group);
-    const w = side ? r.height : r.width, h = side ? r.width : r.height;
-    const at = (v) => Math.max(0, Math.min(1, v)).toFixed(3);
-    c.style.setProperty("--foil-x", at((e.clientX - r.left - r.width/2) / w + 0.5));
-    c.style.setProperty("--foil-y", at((e.clientY - r.top - r.height/2) / h + 0.5));
-  };
-  const tiltRest = () => {
-    const c = tiltRef.current;
-    if(c){ c.style.removeProperty("--foil-x"); c.style.removeProperty("--foil-y"); }
-  };
+  const foil = useFoil(group, true), foilShown = foil.shown;
   useEffect(() => {
     const onOpen = (e) => setGroup(e.detail || null);
     const onKey = (e) => {
@@ -9346,23 +9425,23 @@ const EnlargedCardOverlay = () => {
   useEffect(() => {
     const el = imgRef.current;
     if(!el) return;
-    let sx=0, sy=0, active=false, horiz=false;
+    let sx=0, sy=0, t0=0, active=false, horiz=false;
     // Pinch-zoom is allowed (touch-action below) — this is the one surface
     // where people read a card's rules text, and a phone needs a pinch for
     // that. So a second finger, or a page already zoomed in, is never a swipe
     // to the next card; and while zoomed, the image gives the browser every
     // gesture back so a zoomed card can be panned sideways too.
     const zoomed = () => !!(window.visualViewport && window.visualViewport.scale > 1.01);
-    // With the foil showing, a one-finger drag tilts the card, so it is neither a
-    // scroll nor a swipe to the next one; pinch still zooms.
+    // With the foil showing, a one-finger drag tilts the card, so only a quick flick
+    // is a swipe to the next one; pinch still zooms.
     const syncTouch = () => { el.style.touchAction = zoomed() ? "auto" : foilShown ? "pinch-zoom" : "pan-y pinch-zoom"; };
     syncTouch();
     const vv = window.visualViewport;
     if(vv) vv.addEventListener("resize", syncTouch);
     const onStart = (e) => {
       const t=e.touches[0]; if(!t) return;
-      if(foilShown || e.touches.length > 1 || zoomed()){ active=false; return; }
-      sx=t.clientX; sy=t.clientY; active=true; horiz=false;
+      if(e.touches.length > 1 || zoomed()){ active=false; return; }
+      sx=t.clientX; sy=t.clientY; t0=e.timeStamp; active=true; horiz=false;
     };
     const onMove = (e) => {
       if(!active) return;
@@ -9375,6 +9454,7 @@ const EnlargedCardOverlay = () => {
     const onEnd = (e) => {
       if(!active) return; active=false;
       const t=e.changedTouches[0]; if(!t) return;
+      if(foilShown && e.timeStamp - t0 > 300) return;
       const dx=t.clientX-sx, dy=t.clientY-sy;
       if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) setGroup(g => browseSibling(g, dx<0?1:-1) || g);
     };
@@ -9402,16 +9482,17 @@ const EnlargedCardOverlay = () => {
   // stay portrait on purpose: a landscape chip in a 5:7 grid slot is worse.
   const sideways = isLandscapeCard(group);
   return html`<div class="enlarged-card-overlay" onClick=${()=>setGroup(null)}>
-    <div ref=${stageRef} class=${"foil-stage"+(foilShown?" foil-stage--on":"")} onPointerMove=${tiltTo} onPointerDown=${tiltTo} onPointerLeave=${tiltRest}>
-      <div ref=${tiltRef} class="foil-card">
+    <div class=${"foil-wrap"+(sideways?" foil-wrap--sideways":"")}>
+    <div ...${foil.stage}>
+      <div ref=${foil.cardRef} class="foil-card">
         <img ref=${imgRef} class=${"enlarged-card-img"+(sideways?" enlarged-card-img--sideways":"")} src=${src} alt=${group["Product Name"] || ""}
           onClick=${e=>e.stopPropagation()} draggable=${false}
           style=${{touchAction:"pan-y pinch-zoom", WebkitUserSelect:"none", userSelect:"none", WebkitTouchCallout:"none"}}/>
-        ${foilShown && html`<${FoilLayers} key=${group.card_id} entry=${foilEntry} sideways=${sideways} onFail=${()=>setFoil(null)}/>`}
+        ${foil.layers(sideways)}
       </div>
     </div>
-    ${foilEntry && html`<button class="enlarged-card-foil" aria-pressed=${foilOn}
-      onClick=${e=>{ e.stopPropagation(); setFoilOn(v=>!v); }}>${_t("Foil")}</button>`}
+    <${FoilSwitch} foil=${foil}/>
+    </div>
     <button class="enlarged-card-close" onClick=${()=>setGroup(null)} aria-label=${_t("Close enlarged card")}>×</button>
   </div>`;
 };
@@ -11035,7 +11116,7 @@ const ScreenerStatsRow = ({label, sub, color, low, market, productId, printing, 
 // camera-copy image are the EXACT same pixels (no html2canvas, no CSS dependency
 // → can't be broken by a stale cached stylesheet). drawCardTileCanvas is defined
 // alongside the poster engine further down (resolved at render time).
-const CardTilePreview = ({artSrc, fallbackSrc, name, meta, low, market, aLabel, bLabel, wins, singleDelta, landscape}) => {
+const CardTilePreview = ({artSrc, fallbackSrc, name, meta, low, market, aLabel, bLabel, wins, singleDelta, landscape, foilLayers}) => {
   const canvasRef = useRef(null);
   // Show a plain <img> until the canvas has painted with REAL art. If the
   // canvas art load fails (e.g. a CORS / proxy hiccup on the crossOrigin
@@ -11075,6 +11156,8 @@ const CardTilePreview = ({artSrc, fallbackSrc, name, meta, low, market, aLabel, 
   const fb = fallbackSrc || artSrc;
   return html`<div class="card-tile-preview">
     <canvas ref=${canvasRef} class="card-tile-canvas" style=${{display: drawn ? "block" : "none"}}/>
+    ${/* over the art drawn in the tile: 12px in on a 300px-wide canvas */""}
+    ${drawn && foilLayers && html`<div class=${"foil-art"+(landscape?" foil-art--sideways":"")}>${foilLayers}</div>`}
     ${!drawn && fb && (landscape
       ? landscapeArt(html`<img class="card-tile-canvas" src=${fb} alt=${name||""}/>`)
       : html`<img class="card-tile-canvas" src=${fb} alt=${name||""}/>`)}
@@ -11354,6 +11437,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   // before the leftover click lands) suppresses the click-to-enlarge that would
   // otherwise fire right after a horizontal swipe.
   const cardDetailRef = useRef(null);
+  const foil = useFoil(group);
   // Wire the touch listeners NON-PASSIVELY so we can preventDefault the moment a
   // horizontal intent is detected. Without that, on a scrollable modal iOS
   // hands the gesture to the scroller and fires touchcancel (never touchend),
@@ -11362,8 +11446,9 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   useEffect(() => {
     const el = cardDetailRef.current;
     if(!el || !onNavigate) return;
-    let sx=0, sy=0, active=false, horiz=false;
-    const onStart = (e) => { const t=e.touches[0]; if(!t) return; sx=t.clientX; sy=t.clientY; active=true; horiz=false; };
+    let sx=0, sy=0, t0=0, onFoil=false, active=false, horiz=false;
+    const onStart = (e) => { const t=e.touches[0]; if(!t) return; sx=t.clientX; sy=t.clientY; active=true; horiz=false;
+      t0=e.timeStamp; onFoil=!!e.target.closest(".foil-stage--on"); };
     const onMove = (e) => {
       if(!active) return;
       const t=e.touches[0]; if(!t) return;
@@ -11374,6 +11459,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
     const onEnd = (e) => {
       if(!active) return; active=false;
       const t=e.changedTouches[0]; if(!t) return;
+      if(onFoil && e.timeStamp - t0 > 300) return;  // that drag was tilting the card, as in the enlarged view
       const dx=t.clientX-sx, dy=t.clientY-sy;
       if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)){
         const sib=browseSibling(group, dx<0?1:-1);
@@ -11743,8 +11829,9 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
           }}
           title=${_t("Click for enlarged view")}
           style=${{cursor:"zoom-in"}}>
+          <div ...${foil.stage}><div ref=${foil.cardRef} class="foil-card">
           ${(tileRow || gradedTile)
-            ? html`<${CardTilePreview} landscape=${isLandscapeCard(group)}
+            ? html`<${CardTilePreview} foilLayers=${foil.layers(isLandscapeCard(group))} landscape=${isLandscapeCard(group)}
                 artSrc=${posterArt} fallbackSrc=${img || posterArt} name=${cardDisplayName(group)}
                 meta=${gradedTile ? gradedTile.meta : tileMeta}
                 low=${gradedTile ? gradedTile.low : tileRow.low}
@@ -11752,10 +11839,12 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                 aLabel=${gradedTile ? "LAST SOLD" : null} bLabel=${gradedTile ? "AVG LAST 5" : null}
                 wins=${gradedTile ? gradedTile.wins : null} singleDelta=${!!gradedTile}/>`
             : img
-              ? (isLandscapeCard(group)
+              ? html`<div class=${"foil-plain"+(isLandscapeCard(group)?" foil-art--sideways":"")}>${isLandscapeCard(group)
                   ? landscapeArt(html`<img src=${img} alt=${group["Product Name"]}/>`)
-                  : html`<img src=${img} alt=${group["Product Name"]}/>`)
+                  : html`<img src=${img} alt=${group["Product Name"]}/>`}${foil.layers(isLandscapeCard(group))}</div>`
               : html`<div class="card-img-placeholder" style=${{aspectRatio:"5/7",minHeight:300}}>${cardDisplayName(group)}</div>`}
+          </div></div>
+          <${FoilSwitch} foil=${foil}/>
           ${isGradedMode && (gradedCombos||[]).length > 0 && html`<div class="card-detail-gradedpick" onClick=${e=>e.stopPropagation()} style=${{cursor:"default"}}>
             <select class="cd-graded-tile-select gc-caps-select"
               value=${(gradedFocusKey && (gradedCombos||[]).some(c=>c.key===gradedFocusKey)) ? gradedFocusKey : gradedDefaultKey}

@@ -5080,7 +5080,10 @@ a.home-news-event-link:hover{color:var(--accent);}
    Escape closes the overlay (handled in JS, see EnlargedCardOverlay). */
 .enlarged-card-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);
   z-index:200;display:flex;align-items:center;justify-content:center;
-  padding:20px;animation:fadeIn 0.15s ease;cursor:zoom-out;}
+  padding:20px;animation:fadeIn 0.15s ease;cursor:zoom-out;
+  /* tallest a card may be: the 52px above and below it hold the Foil switch, on
+     every card, so stepping between cards never changes their size */
+  --ec-h:min(92svh, calc(100svh - 104px));}
 .enlarged-card-img{
   /* Force the image to scale UP to the viewport-derived size — the source
      is ~488×681px (Lorcast "normal"); without an explicit width it would
@@ -5092,8 +5095,8 @@ a.home-news-event-link:hover{color:var(--accent);}
   /* svh twins: iOS Safari's vh is the viewport with its toolbars RETRACTED, so
      a 92vh card ran under the bottom toolbar. Width and height move together
      or the 5:7 card is squashed. */
-  width:min(92vw, calc(92svh * 5 / 7), 720px);
-  height:auto;max-height:92vh;max-height:92svh;
+  width:min(92vw, calc(var(--ec-h) * 5 / 7), 720px);
+  height:auto;max-height:92vh;max-height:var(--ec-h);
   border-radius:14px;
   box-shadow:0 12px 50px rgba(0,0,0,0.7);cursor:default;}
 /* Location cards: rotate the portrait-framed art back to how the card is
@@ -5104,7 +5107,7 @@ a.home-news-event-link:hover{color:var(--accent);}
    visual width once the 7/5 box height is laid out sideways. */
 .enlarged-card-img--sideways{
   width:min(92vh, calc(92vw * 5 / 7), 720px);
-  width:min(92svh, calc(92vw * 5 / 7), 720px);
+  width:min(var(--ec-h), calc(92vw * 5 / 7), 720px);
   max-height:none;
   transform:rotate(90deg);}
 .enlarged-card-close{position:absolute;
@@ -5115,17 +5118,17 @@ a.home-news-event-link:hover{color:var(--accent);}
 .enlarged-card-close:hover{background:rgba(0,0,0,0.75);border-color:rgba(255,255,255,0.35);}
 @media (max-width:640px){
   .enlarged-card-overlay{padding:12px;}
-  .enlarged-card-img{max-width:96vw;max-height:88vh;max-height:88svh;border-radius:10px;}
+  .enlarged-card-img{max-width:96vw;max-height:88vh;max-height:var(--ec-h);border-radius:10px;}
   .enlarged-card-img--sideways{width:min(88vh, calc(96vw * 5 / 7));max-width:none;max-height:none;}
   .enlarged-card-close{top:max(12px, env(safe-area-inset-top));right:12px;
     width:36px;height:36px;font-size:20px;}
 }
-/* ── Foil view: the enlarged card's Foil button ──
+/* ── Foil view: the enlarged card and the card page ──
    .foil-stage holds still and is what the pointer is measured against; .foil-card
    tilts; each .foil-layer is a moving
    pattern (.foil-fill) times the card's official foil mask (.foil-mask), blended on.
-   --foil-x / --foil-y (0..1) are where the pointer is. The patterns are drawn here:
-   nothing is copied from the official gallery. */
+   --foil-x / --foil-y (0..1) are where the pointer is. The patterns are ours, drawn here or by
+   scripts/build_foil_textures.py: nothing is copied from the official gallery. */
 @property --foil-x{syntax:"<number>";inherits:true;initial-value:.5;}
 @property --foil-y{syntax:"<number>";inherits:true;initial-value:.5;}
 .foil-card{position:relative;}
@@ -5140,7 +5143,8 @@ a.home-news-event-link:hover{color:var(--accent);}
   /* where the light catches (white) and where it does not */
   --foil-band:linear-gradient(112deg,#1c1c1c 8%,#777 22%,#fff 31%,#666 40%,#1c1c1c 52%,#1c1c1c 60%,#bbb 71%,#1c1c1c 84%) var(--foil-at) / 230% 170%;
   --foil-soft:linear-gradient(112deg,#666 8%,#aaa 22%,#fff 31%,#999 42%,#666 54%,#ddd 71%,#666 86%) var(--foil-at) / 230% 170%;
-  --foil-spectrum:linear-gradient(115deg,#ff6b9a,#ffb35c 14%,#f6ef6a 28%,#66e8a0 42%,#58c9ff 56%,#8f8bff 70%,#e77bff 84%,#ff6b9a) var(--foil-at);}
+  --foil-spectrum:linear-gradient(115deg,#ff6b9a,#ffb35c 14%,#f6ef6a 28%,#66e8a0 42%,#58c9ff 56%,#8f8bff 70%,#e77bff 84%,#ff6b9a) var(--foil-at);
+  --foil-vivid:linear-gradient(115deg,#ff2e6e,#ff8f1f 14%,#e6d92a 28%,#2fd97c 42%,#1fb0ff 56%,#6a64ff 70%,#e04bff 84%,#ff2e6e) var(--foil-at);}
 /* A Location's art is stored on its side, so its layers turn with it and the
    pointer's axes swap. */
 .foil-layer--sideways{transform:rotate(90deg);--lx:var(--foil-y,.5);--ly:calc(1 - var(--foil-x,.5));}
@@ -5156,13 +5160,22 @@ a.home-news-event-link:hover{color:var(--accent);}
 .foil-shine--silver .foil-fill{background:var(--foil-band),linear-gradient(112deg,#b9c4d6,#f4efe6 50%,#c3b8d0);opacity:.8;}
 .foil-shine--satin .foil-fill{background:var(--foil-band),var(--foil-spectrum) / 420% 300%;filter:saturate(.7);opacity:.8;}
 /* The patterned foils sit on darker masks than Silver's: lift them or they vanish. */
-.foil-shine--rainbow .foil-mask,.foil-shine--lava .foil-mask,.foil-shine--wave .foil-mask,
-.foil-shine--spark .foil-mask,.foil-shine--lore .foil-mask{filter:brightness(1.7);}
+.foil-shine:not(.foil-shine--silver,.foil-shine--satin) .foil-mask{filter:brightness(1.7);}
 .foil-shine--rainbow .foil-fill{background:var(--foil-soft),var(--foil-spectrum) / 260% 220%;opacity:.62;}
-.foil-shine--lava .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='840'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.007 .010' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3CfeFuncG type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3CfeFuncB type='table' tableValues='.1 .1 .1 .9 .15 1 .1 .8 .15 1 .1 .1 .1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='600' height='840' filter='url(%23n)'/%3E%3C/svg%3E") 50% 50% / 110% 110%,var(--foil-soft),var(--foil-spectrum) / 300% 260%;}
-.foil-shine--wave .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='160'%3E%3Crect width='56' height='160' fill='%232a2a2a'/%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='square'%3E%3Cpath d='M10 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='7'/%3E%3Cpath d='M30 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='3' opacity='.7'/%3E%3Cpath d='M46 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='5' opacity='.45'/%3E%3Cpath d='M-10 0c14 27 14 53 0 80s-14 53 0 80' stroke-width='5' opacity='.45'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 9.4% auto,var(--foil-soft),var(--foil-spectrum) / 300% 200%;}
-.foil-shine--spark .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' fill='%231c1c1c'/%3E%3Cg stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M119 147l12 14' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M51 135l15 15' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M118 81l-6 14' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M14 156l12 16' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M170 44l-13 7' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M52 65l-12 11' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M54 136l-15 10' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M173 25l15 10' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M25 69l8 14' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M21 148l-11 7' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M21 8l-8 9' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M100 105l6 15' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M176 73l6 10' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M108 34l-8 17' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M19 123l7 16' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M118 134l-16 18' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M168 102l-11 12' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M73 155l5 9' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M158 168l-5 8' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M70 6l9 12' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M27 57l-5 15' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M163 120l-14 13' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M102 50l-9 20' stroke-width='1' opacity='1'/%3E%3Cpath d='M67 52l-16 16' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M103 127l-11 6' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M13 135l8 17' stroke-width='2.2' opacity='0.8'/%3E%3Cpath d='M69 111l9 14' stroke-width='1' opacity='1'/%3E%3Cpath d='M21 36l-12 14' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M161 22l8 20' stroke-width='1' opacity='1'/%3E%3Cpath d='M8 21l11 13' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M15 49l10 14' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M27 96l-12 11' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M137 153l-14 6' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M95 83l-5 15' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M127 21l10 8' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M119 143l16 6' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M37 91l6 16' stroke-width='1.5' opacity='0.5'/%3E%3Cpath d='M110 11l14 6' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M101 101l-14 7' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M167 33l11 17' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M152 121l12 19' stroke-width='2.2' opacity='0.5'/%3E%3Cpath d='M136 135l-9 15' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M9 62l-12 18' stroke-width='2.2' opacity='1'/%3E%3Cpath d='M128 69l-10 10' stroke-width='1' opacity='1'/%3E%3Cpath d='M160 55l-10 16' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M65 87l15 10' stroke-width='1' opacity='1'/%3E%3Cpath d='M114 55l-11 9' stroke-width='2.2' opacity='0.8'/%3E%3Cpath d='M57 38l-12 11' stroke-width='1' opacity='1'/%3E%3Cpath d='M20 74l-6 13' stroke-width='1.5' opacity='0.8'/%3E%3Cpath d='M58 109l15 14' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M84 163l10 7' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M159 14l14 11' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M148 8l-11 13' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M72 64l-5 16' stroke-width='1' opacity='0.8'/%3E%3Cpath d='M31 165l6 16' stroke-width='1' opacity='0.5'/%3E%3Cpath d='M125 69l-16 6' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M13 49l-9 18' stroke-width='1.5' opacity='1'/%3E%3Cpath d='M137 132l-11 19' stroke-width='2.2' opacity='0.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 30% auto,var(--foil-soft),var(--foil-spectrum) / 220% 220%;}
-.foil-shine--lore .foil-fill{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='108'%3E%3Crect width='72' height='108' fill='%23262626'/%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M36 6l24 48-24 48L12 54z' stroke-width='2.5'/%3E%3Cpath d='M36 26l14 28-14 28-14-28z' stroke-width='1.5' opacity='.7'/%3E%3Cpath d='M0-48l24 48L0 48l-24-48zM72-48L96 0 72 48 48 0zM0 60l24 48-24 48-24-48zM72 60l24 48-24 48-24-48z' stroke-width='1.5' opacity='.45'/%3E%3C/g%3E%3Cpath d='M36 46l4 8-4 8-4-8z' fill='%23fff'/%3E%3C/svg%3E") 50% 50% / 12.5% auto,var(--foil-soft),var(--foil-spectrum) / 300% 240%;}
+.foil-shine--lava .foil-fill{background:url(foil/tex/lava.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 260%;opacity:.72;}
+.foil-shine--magma .foil-fill{background:url(foil/tex/magma.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 260%;opacity:.72;}
+.foil-shine--wave .foil-fill{background:url(foil/tex/vertical-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 200%;opacity:.72;}
+.foil-shine--sea .foil-fill{background:url(foil/tex/sea-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
+.foil-shine--calendar .foil-fill{background:url(foil/tex/calendar-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
+.foil-shine--tinsel .foil-fill{background:url(foil/tex/tinsel.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 220%;opacity:.72;}
+.foil-shine--glitter .foil-fill{background:url(foil/tex/glitter.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 220% 220%;opacity:.72;}
+.foil-shine--form .foil-fill{background:url(foil/tex/free-form.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
+.foil-shine--tempest .foil-fill{background:url(foil/tex/tempest.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
+.foil-shine--pillars .foil-fill{background:url(foil/tex/pillars.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 240%;opacity:.72;}
+/* The Iconics: a quiet foil with small coloured lore shapes in it. Blended by exclusion, not
+   dodge: dodge turns a bright background white and the shapes vanish into it. */
+.foil-shine--lore{mix-blend-mode:exclusion;}
+.foil-shine--lore .foil-fill{background:url(foil/tex/lore.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-spectrum) / 300% 240%;}
 /* The second mask: clear gloss, or metallic ink in the card's own colour. Its shape is
    in the BLUE channel only (red and green describe the embossing), hence the filter. */
 .foil-gloss .foil-mask,.foil-hot .foil-mask{filter:url(#foil-blue);}
@@ -5173,13 +5186,41 @@ a.home-news-event-link:hover{color:var(--accent);}
 .foil-shine--lore ~ .foil-hot .foil-fill{opacity:.3;}
 .foil-glare{mix-blend-mode:soft-light;
   background:radial-gradient(farthest-corner circle at calc(var(--lx) * 100%) calc(var(--ly) * 100%),#fffb 0,#fff3 34%,#0004 90%);}
-.enlarged-card-foil{position:absolute;top:max(20px, env(safe-area-inset-top));left:max(20px, env(safe-area-inset-left));
-  height:40px;padding:0 18px;font:inherit;font-size:14px;font-weight:600;
-  background:rgba(0,0,0,0.55);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:20px;cursor:pointer;}
-.enlarged-card-foil[aria-pressed="true"]{background:#fff;color:#16141f;border-color:#fff;}
+/* Hung off the card, not in the flow, so the card stays centred whether or not it has a
+   switch. Outside .foil-stage, or reaching for it would tilt the card. */
+.foil-wrap{position:relative;}
+.foil-switch{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  height:36px;padding:0 12px;display:flex;align-items:center;gap:9px;background:none;border:0;cursor:pointer;
+  font-family:'Cinzel',serif;font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;color:rgba(255,255,255,.75);}
+.foil-switch-track{position:relative;width:32px;height:18px;border-radius:9px;background:rgba(255,255,255,.22);transition:background .15s;}
+.foil-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s;}
+.foil-switch[aria-checked="true"]{color:#fff;}
+.foil-switch[aria-checked="true"] .foil-switch-track{background:#c9a24a;}
+.foil-switch[aria-checked="true"] .foil-switch-track::after{transform:translateX(14px);}
+/* The card page: the art inside the price tile, or the bare art of a card with no price. */
+.card-detail-image .foil-stage{width:100%;max-width:300px;}
+.card-detail-image .foil-stage:has(.foil-plain.foil-art--sideways){max-width:420px;}
+.card-detail-image .foil-switch{position:static;transform:none;margin-top:8px;color:var(--text-muted);}
+.card-detail-image .foil-switch[aria-checked="true"]{color:var(--text);}
+.card-detail-image .foil-switch[aria-checked="false"] .foil-switch-track{background:var(--text-muted);}
+.foil-plain{position:relative;}
+.foil-art{position:absolute;top:0;left:4%;width:92%;margin-top:4%;aspect-ratio:276/386;pointer-events:none;}
+.foil-art.foil-art--sideways{aspect-ratio:276/197;}
+.card-detail-image .foil-layer,.card-detail-image .foil-glare{border-radius:10px;}
+.card-detail-image .foil-layer .foil-mask{width:100%;height:100%;max-width:none;max-height:none;border-radius:0;box-shadow:none;}
+.foil-art--sideways .foil-layer--sideways{inset:auto;top:50%;left:50%;width:71.4286%;aspect-ratio:5/7;transform:translate(-50%,-50%) rotate(90deg);}
+/* A Location is drawn turned inside a portrait box: its lower edge is 5/14 of the box
+   below the middle, and its right edge 7/10 of the box to the right. */
+.foil-wrap--sideways .foil-switch{top:calc(50% + 100% * 5 / 14 + 10px);}
+/* A phone on its side has no height to spare: full-size card, switch beside it. */
+@media (max-height:520px) and (orientation:landscape){
+  .enlarged-card-overlay{--ec-h:92svh;}
+  .foil-switch{top:50%;left:calc(100% + 10px);transform:translateY(-50%);}
+  .foil-wrap--sideways .foil-switch{top:50%;left:calc(120% + 10px);}
+}
 @media (max-width:640px){
   .foil-layer,.foil-glare{border-radius:10px;}
-  .enlarged-card-foil{top:max(12px, env(safe-area-inset-top));left:12px;}
+  .foil-plain:not(.foil-art--sideways){width:fit-content;margin:0 auto;}
 }
 @media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}}
 /* ── end foil view ── */
