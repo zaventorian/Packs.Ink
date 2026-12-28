@@ -13,11 +13,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as C from "../circuit.mjs";
 import { ARCHETYPES } from "../engine.mjs";
-import { CORE_SETS, normPair, setOn } from "../meta.mjs";
+import { CORE_SETS, deckKey, normPair, setOn } from "../meta.mjs";
 import { circuitPath, dbPath, tierOf } from "../profiles_local.mjs";
 
 const MIN_KNOWN = 0.8, MIN_FIELD = 32;
 const WEEKS_SHOWN = 8, MU_WEEKS = 4;
+const SWAP_GAMES = 500, SWAP_IN = [0.15, 0.9], SWAPS = 6; // a card people swap: in some lists but not nearly all, on enough games
 const RULES = JSON.parse(readFileSync(fileURLToPath(new URL("../profile_tier.json", import.meta.url)), "utf8"));
 export const metaPath = () => process.env.LIVE_META || join(dirname(dbPath()), "live_meta.json");
 const ladderPath = (q, n) => join(dirname(dbPath()), "..", `set${n}_ranked`, q, `s${n}_ranked_${q}.db`);
@@ -95,22 +96,51 @@ export function buildLadder(q, scope, n) {
   // duels.ink re-issues deck ids, and an old id can still answer for the same week: the current
   // ones are those its own profile list uses. Names are the site's where its card rules match.
   const card = db.prepare("select lower(c.full_name) n from arch_centroid_cards x join cards c using(card_id) where scope=? and period=? and archetype_id=? and x.copies>=2");
-  const decks = db.prepare(`select a.archetype_id id,a.name,a.pair,s.games g,s.wins w from arch_summary s join archetypes a using(archetype_id)
-    where s.scope=? and s.period=? and s.archetype_id in (select archetype_id from profiles where scope=? and period=?) order by g desc`).all(scope, now.s, scope, now.s).reduce((out, r) => {
-    const has = new Set(card.all(scope, now.s, r.id).map(x => x.n)), hit = ARCHETYPES.rules.find(([p, , c]) => p === r.pair && has.has(c));
+  const current = db.prepare("select a.archetype_id id,a.name,a.pair from archetypes a where a.archetype_id in (select archetype_id from profiles where scope=? and period=?)");
+  /** The decks of one week: id -> {k, arch, name}. The id and duels.ink's own name can change from week to week. */
+  const namesIn = period => new Map(current.all(scope, period).map(r => {
+    const has = new Set(card.all(scope, period, r.id).map(x => x.n)), hit = ARCHETYPES.rules.find(([p, , c]) => p === r.pair && has.has(c));
     const own = /^(midrange|control|aggro|tempo)$/i.test(r.name) || r.name === r.pair ? null : r.name;
-    const x = { k: key(r.pair), arch: hit ? hit[1] : null, name: hit ? null : own, g: r.g, w: r.w };
+    return [r.id, { k: key(r.pair), arch: hit ? hit[1] : null, name: hit ? null : own }];
+  }));
+  const nowNames = namesIn(now.s), ids = new Map(); // deck -> its ids this week
+  const decks = db.prepare("select archetype_id id,games g,wins w from arch_summary where scope=? and period=? order by g desc").all(scope, now.s).filter(r => nowNames.has(r.id)).reduce((out, r) => {
+    const x = { ...nowNames.get(r.id), g: r.g, w: r.w };
     const same = out.find(o => o.k === x.k && o.arch === x.arch && o.name === x.name); // two groups, one name
     if (same) { same.g += x.g; same.w += x.w; } else out.push(x);
+    (ids.get(same || x) || ids.set(same || x, []).get(same || x)).push(r.id);
     return out;
   }, []).sort((a, b) => b.g - a.g);
   const byPair = new Map();
   for (const x of decks) byPair.set(x.k, (byPair.get(x.k) || 0) + x.g);
   for (const [k, g] of byPair) must(g <= (pairs.get(k) || { g: 0 }).g * 1.01, `${q}/${scope}: decks on ${k} add up to ${g} of ${(pairs.get(k) || {}).g} (an id counted twice?)`);
+  // Deck against deck, and going first or second (games, mirrors left out): the same weeks as the
+  // pair matchups, joined by name. dm = {"i|j": [games, won by i]}, i < j = places in `decks`.
+  const at = new Map(decks.map((x, i) => [deckKey(x), i])), dm = {}, back = {};
+  for (const x of decks) Object.assign(x, { fp: [0, 0], sp: [0, 0] });
+  for (const w of muW) {
+    const names = namesIn(w.s), idx = id => (names.has(id) ? at.get(deckKey(names.get(id))) : undefined);
+    for (const r of db.prepare("select archetype_id a,opp_archetype_id b,mirror m,games g,wins w,fp_games fg,fp_wins fw from arch_matchups where scope=? and period=?").all(scope, w.s)) {
+      const i = idx(r.a), j = idx(r.b);
+      if (i === undefined || !names.has(r.b) || r.m || i === j) continue;
+      const x = decks[i]; x.fp[0] += r.fg; x.fp[1] += r.fw; x.sp[0] += r.g - r.fg; x.sp[1] += r.w - r.fw;
+      if (j === undefined) continue;
+      const [to, k] = i < j ? [dm, i + "|" + j] : [back, j + "|" + i], c = to[k] ||= [0, 0];
+      c[0] += r.g; c[1] += r.w;
+    }
+  }
+  for (const k of new Set([...Object.keys(dm), ...Object.keys(back)])) must(dm[k] && back[k] && dm[k][0] === back[k][0] && dm[k][1] + back[k][1] === dm[k][0], `${q}/${scope}: matchup ${k} reads ${dm[k]} one way and ${back[k]} the other`);
+  // The cards people swap: win rate with the card less the deck's own, in points. duels.ink works it out over every rank only.
+  const swap = db.prepare("select c.full_name n,l.lift x,l.presence p,l.games_with g from arch_card_lift l join cards c using(card_id) where scope=? and period=? and archetype_id=?");
+  if (scope === "all") for (const x of decks) {
+    const best = new Map();
+    for (const id of ids.get(x)) for (const r of swap.all(scope, now.s, id)) if (!best.has(r.n) || r.g > best.get(r.n).g) best.set(r.n, r);
+    x.swaps = [...best.values()].filter(r => r.g >= SWAP_GAMES && r.p >= SWAP_IN[0] && r.p <= SWAP_IN[1]).sort((a, b) => b.x - a.x).slice(0, SWAPS).map(r => [r.n, +r.x.toFixed(1), +r.p.toFixed(2)]);
+  }
   const share = [...pairs.values()].reduce((a, p) => a + p.share, 0);
   must(share > 0.97 && share < 1.001, `${q}/${scope}: shares add up to ${share}`);
   return { updated, week: { from: now.s, to: now.e }, weeks: weeks.map(w => w.s), muFrom: muW[0].s, unit: q === "bo3" ? "match" : "game",
-    n: Math.round([...pairs.values()].reduce((a, p) => a + p.g, 0) / 2), pairs: [...pairs.values()].sort((a, b) => b.g - a.g), decks, mu };
+    n: Math.round([...pairs.values()].reduce((a, p) => a + p.g, 0) / 2), pairs: [...pairs.values()].sort((a, b) => b.g - a.g), decks, dm, mu };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

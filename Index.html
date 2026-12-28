@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=611">
+<link rel="stylesheet" href="styles.css?v=613">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -12818,6 +12818,11 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
     return embed ? l.map(c => ({...c, img: c.meta.img_normal || c.img})) : l;
   }, [deck.cards, cardById, deck.coconut_card, !!embed]);
 
+  // Highlight missing, on screen inside a page only: a picture someone copies never carries it.
+  const owned = useMemo(() => embed && embed.ownedIndex
+    ? deckOwnership(cards.map(c => ({card_id: c.card_id, printing: "", quantity: c.quantity})), cardById, embed.ownedIndex) : null,
+    [cards, cardById, embed && embed.ownedIndex]);
+
   // Landscape cards, grouped into RUNS. Locations sort last, so in practice a
   // deck's Locations arrive as one contiguous run — and a run gets ONE grid
   // cell, spanning just enough columns for its cards at 1.4W each plus their
@@ -13533,7 +13538,9 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
               one gives its row none). */""}
         ${posterGroups.map(g => {
           const cell = (c, landscape) => {
-            const art = c.img && html`<img src=${proxyImg(c.img)} crossOrigin="anonymous"
+            const own = owned && owned[c.card_id + ":"];
+            // The fade is a class on the image, never a wrapper: a wrapper would rebuild and reload it.
+            const art = c.img && html`<img src=${proxyImg(c.img)} crossOrigin="anonymous" class=${own && own.short > 0 ? "poster-missing" : null}
               alt=${c.meta["Product Name"]||""}
               onError=${(e)=>{
                 // Proxy unreachable (dev server not running img-proxy, or
@@ -13564,9 +13571,11 @@ const DeckPosterModal = ({deck, cardById, shareUrl, creatorName, tournamentConte
               fontSize:14,fontWeight:800,padding:"3px 8px",borderRadius:6,
               fontVariantNumeric:"tabular-nums",letterSpacing:"-0.3px",
               boxShadow:"0 2px 5px rgba(0,0,0,0.35)"}}>${c.quantity}x</span>`;
+            const have = own && html`<span class=${"deck-tile-owned-frac poster-owned" + (landscape ? " is-lscape" : "") + (own.short > 0 ? " incomplete" : " complete")}
+              title=${own.other > 0 ? _t("{n} from another printing you own", {n: own.other}) : null}>${own.have}/${c.quantity}${own.other > 0 ? "*" : ""}</span>`;
             return landscape
-              ? html`<${React.Fragment}><div style=${{position:"relative",aspectRatio:"7/5"}}>${art}</div>${qty}</>`
-              : html`<${React.Fragment}>${art}${qty}</>`;
+              ? html`<${React.Fragment}><div style=${{position:"relative",aspectRatio:"7/5"}}>${art}</div>${qty}${have}</>`
+              : html`<${React.Fragment}>${art}${qty}${have}</>`;
           };
           if(!g.landscape){
             const c = g.items[0];
@@ -66712,7 +66721,9 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const [shot, setShot] = useState(null);             // the deck image being photographed for an event report: {deck, done}
   // The page is mounted once and outlives renders, so its bridge reads the latest props here.
   const now = useRef({});
-  Object.assign(now.current, {user, raw, onSignIn, openDeckById, onSettings, open: card || fullPoster});
+  // Highlight missing: the deck editor's own switch, so it is on in both places or neither.
+  const [missing, setMissing] = useState(() => { try { return localStorage.getItem("packsink:deckview:highlight") === "true"; } catch { return false; } });
+  Object.assign(now.current, {user, raw, missing, onSignIn, openDeckById, onSettings, open: card || fullPoster});
   const site = useMemo(() => {
     let of = null, rows = null, ids = new Map(), byId = null, prints = null, full = null;
     const index = () => {
@@ -66724,6 +66735,8 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     return {
       ready,
       signedIn: () => !!now.current.user,
+      missing: () => !!now.current.missing,
+      setMissing: (on) => { now.current.missing = on; setMissing(on); try { localStorage.setItem("packsink:deckview:highlight", String(on)); } catch {} },
       locate: SC_CAN_LOCATE ? scLocate : null, // {q: "Chicago, IL", lat, lng}, after the browser asks
       miles: haversineMi,
       signIn: () => now.current.onSignIn(),
@@ -66803,6 +66816,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       },
     };
   }, []);
+  const ownedIndex = useMemo(() => poster && user && missing ? deckOwnedIndex(collection, site.cardById()) : null, [!!poster, user, missing, collection, raw]);
   const app = useRef(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -66831,7 +66845,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     <div ref=${ref} class="lv-app"></div>
     ${poster && ReactDOM.createPortal(html`<${DeckPosterModal} key=${poster.deck.id + (poster.compact ? "c" : "")}
       deck=${poster.deck} cardById=${site.cardById()} tournamentContext=${poster.deck.ctx}
-      embed=${{compact: poster.compact, onCard: site.openCard}}/>`, poster.host)}
+      embed=${{compact: poster.compact, onCard: site.openCard, ownedIndex}}/>`, poster.host)}
     ${timeline && ReactDOM.createPortal(html`<${LiveTimeline} onOpen=${timeline.onOpen}/>`, timeline.host)}
     ${fullPoster && html`<${DeckPosterModal} viewOnly=${true}
       deck=${fullPoster} cardById=${site.cardById()} tournamentContext=${fullPoster.ctx}
