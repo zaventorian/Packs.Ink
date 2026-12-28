@@ -4,13 +4,20 @@
 // Same output shapes as live/profiles_local.mjs.
 import { boardWins } from "../live/circuit.mjs";
 import { inviteQuery, buildQualified } from "../live/qualify.mjs";
+import { noEmail } from "../live/rph.mjs";
+
+const isEmail = s => noEmail(s) !== String(s ?? "");
 
 /** Profile for one RPH user id, or null when they have no competitive results. */
 export async function profile(uid, sbRpc) {
   uid = Number(uid);
   if (!Number.isSafeInteger(uid) || uid <= 0) return null;
   const p = await sbRpc("player_profile", { p_uid: uid });
-  return p && p.player ? p : null;
+  if (!p || !p.player) return null;
+  const who = p.player; // an email address is never one of their names
+  if (who.handles) who.handles = who.handles.filter(h => !isEmail(h.handle));
+  if (isEmail(who.handle)) who.handle = who.handles && who.handles[0] ? who.handles[0].handle : `Player ${uid}`;
+  return p;
 }
 
 /** Every meeting of a and b, newest first, from a's side. */
@@ -64,7 +71,8 @@ export async function board(n, sbRpc) {
 export async function find(q, sbRpc) {
   const d = await sbRpc("rph_find", { p_q: q });
   if (!d || !Array.isArray(d.players)) throw new Error("rph_find: no answer");
-  return d;
+  // Nobody is found by an email address, and one that matched is not named as their other name.
+  return { ...d, players: d.players.filter(p => !(isEmail(p.aka) && q.includes("@"))).map(p => (isEmail(p.aka) ? { ...p, aka: undefined } : p)) };
 }
 
 /** Who earned a championship invite this season: rules + event list in live/qualify.mjs, finishers from supabase/221. */

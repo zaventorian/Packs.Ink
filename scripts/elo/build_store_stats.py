@@ -64,7 +64,7 @@ TEST_NAME = re.compile(r"\btest(ing)? store\b", re.I)
 US_STATE = re.compile(r",\s*([A-Z]{2})\s+\d{5}")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from load_rph_profiles import tier_of  # noqa: E402  what Compete already publishes (live/profile_tier.json)
+from load_rph_profiles import hide_emails, tier_of  # noqa: E402  what Compete already publishes (live/profile_tier.json)
 
 
 def rest(path, method="GET", body=None, extra=None):
@@ -184,7 +184,7 @@ def rollup(con, sets, now=None, cuts=None):
             state, won, _ = (cuts or {}).get(eid) or (0, None, ())
             if state > 1 and not won:
                 s["events"][-1][6] = "open"           # a top cut was played, but nobody recorded who won the final
-            s["champs"].append({"event_id": eid, "store_id": sid, "uid": uid, "handle": who[0], **dict(zip("wld", (x or 0 for x in who[1:])))})
+            s["champs"] += hide_emails([{"event_id": eid, "store_id": sid, "uid": uid, "handle": who[0], **dict(zip("wld", (x or 0 for x in who[1:])))}])
         for k, v in (("store_name", name), ("city", city), ("state", state), ("country", country), ("address", addr),
                      ("latitude", lat), ("longitude", lng)):
             if v not in (None, ""):

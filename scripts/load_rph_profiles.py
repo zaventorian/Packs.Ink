@@ -69,6 +69,16 @@ FUTURE_CUTOFF = (date.today() + timedelta(days=1)).isoformat()
 
 
 PAIR_RE = re.compile(r"^[a-z]+-[a-z]+$")
+EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[a-z]{2,}", re.I)
+
+
+def hide_emails(results):
+    """A few players registered with an email address as their name: publish another of their names, else "Player"."""
+    known = {r["uid"]: r["handle"] for r in results if r["handle"] and not EMAIL_RE.search(r["handle"])}
+    for r in results:
+        if EMAIL_RE.search(r["handle"] or ""):
+            r["handle"] = known.get(r["uid"], "Player")
+    return results
 
 
 def load_pairs(circuit_path):
@@ -168,7 +178,7 @@ def collect(db_path, circuit_path=None):
                             "elo_before": (elo.get((id_, uid)) or (None, None))[0],
                             "elo_after": (elo.get((id_, uid)) or (None, None))[1]})
     con.close()
-    return events, results
+    return events, hide_emails(results)
 
 
 def collect_matches(circuit_path, event_ids):

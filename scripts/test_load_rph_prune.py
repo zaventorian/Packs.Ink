@@ -114,5 +114,8 @@ ok("true_place: no cut, or the final agrees: untouched", (T(0, None, P), T(2, 1,
 ok("true_place: the final's winner moves up, those above move down", T(2, 3, P), {1: 2, 2: 3, 3: 1, 4: 4})
 ok("true_place: a cut never entered leaves no places", T(1, None, P), {1: None, 2: None, 3: None, 4: None})
 
+H = lambda *hs: [r["handle"] for r in M.hide_emails([{"uid": u, "handle": h} for u, h in hs])]
+ok("hide_emails: another of their names, else Player", H((1, "a.b@example.com"), (1, "Pat"), (2, "c@example.org D"), (3, "Bo@home"), (4, None)), ["Pat", "Pat", "Player", "Bo@home", None])
+
 print("FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

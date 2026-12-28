@@ -67,16 +67,19 @@ const CIRCUIT_WORTH = { win: 20, 2: 14, 4: 12, 8: 9, 16: 6, 32: 4, 64: 3 }, SET_
 /**
  * What a player is best known for, and the lines that say it when there is room for only `max`:
  * {lead: "circuit" | "sets" | "new", rows: [{a} one circuit award | {s} one set | {all: sets} every set in one line]}.
- * The stronger side leads; the other keeps its share of the lines, at least one.
+ * The stronger side leads; the other keeps its share of the lines, at least one. Every top cut at
+ * a DLC or bigger gets its line before a set's store wins do (Zaven, 2026-12-27).
  */
 export function feats(awards, sets, max) {
   const cw = awards.reduce((n, a) => n + (a.cut ? CIRCUIT_WORTH[a.cut] * (a.e.tier === "ccq" ? 0.45 : 1) : a.label === "Day 2" ? 2 : 4), 0), sw = sets.reduce((n, s) => n + s.tops.reduce((m, t) => m + SET_WORTH[t.cut] * t.n, 0), 0);
   if (!awards.length && !sets.length) return { lead: "new", rows: [] };
   const lead = cw >= sw ? "circuit" : "sets", fits = awards.length + sets.length <= max, A = awards.map(a => ({ a })), B = sets.map(s => ({ s }));
-  if (lead === "circuit") return { lead, rows: fits ? [...A, ...B] : [...A.slice(0, max - (sets.length ? 1 : 0)), ...(sets.length > 1 ? [{ all: sets }] : B)] };
-  const n = fits ? A.length : Math.min(A.length, Math.max(1, max - B.length, Math.round((max * cw) / (cw + sw)))), keep = new Set([...sets].sort((x, y) => SET_WORTH[y.tops[0].cut] - SET_WORTH[x.tops[0].cut]).slice(0, max - n)); // its weakest seasons go first
-  const big = n && awards[0].cut && awards[0].e.tier !== "ccq" ? 1 : 0; // a cut at a DLC or bigger is never listed under store wins
-  return { lead, rows: [...A.slice(0, big), ...B.filter(r => keep.has(r.s)), ...A.slice(big, n)] };
+  const mostly = l => [...l.slice(0, max - (sets.length ? 1 : 0)), ...(sets.length > 1 ? [{ all: sets }] : B)], big = r => r.a.cut && r.a.e.tier !== "ccq";
+  if (lead === "circuit") return { lead, rows: fits ? [...A, ...B] : mostly(A) };
+  const n = fits ? A.length : Math.max(1, max - B.length, Math.round((max * cw) / (cw + sw))), shown = A.filter((r, i) => i < n || big(r));
+  if (!fits && shown.length >= max - 1) return { lead, rows: mostly(shown) };
+  const keep = new Set([...sets].sort((x, y) => SET_WORTH[y.tops[0].cut] - SET_WORTH[x.tops[0].cut]).slice(0, max - shown.length)); // its weakest seasons go first
+  return { lead, rows: [...shown.filter(big), ...B.filter(r => keep.has(r.s)), ...shown.filter(r => !big(r))] };
 }
 
 // ---------- the few cards worth showing ----------
