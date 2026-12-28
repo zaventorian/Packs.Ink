@@ -270,7 +270,7 @@ a.lv-stop:hover,.lv-stop.lv-st:hover{border-color:var(--border-accent);backgroun
 
 /* the meta: events and the ladder side by side, never one number */
 .lv-app a.lv-pair{text-decoration:none;font-weight:600;vertical-align:middle;} .lv-app a.lv-pair:hover{color:var(--accent);}
-.lv-app .lv-meta .grp th{text-align:left;border-bottom:0;color:var(--text);padding-bottom:0;} .lv-app .lv-meta :is(th,td).sep{border-left:1px solid var(--border);}
+.lv-app .lv-meta :is(th,td).sep{border-left:1px solid var(--border);}
 .lv-thin{opacity:.5;}
 .lv-spark{vertical-align:middle;} .lv-spark polyline{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;}
 .lv-ctl{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;} .lv-ctl label{font-size:12px;color:var(--text-muted);flex:0 1 330px;min-width:0;} .lv-ctl .lv-sub{display:block;margin-bottom:4px;}
@@ -407,12 +407,33 @@ details.lv-card > summary{cursor:pointer;font-weight:600;}
 .lv-map-x{display:flex;justify-content:space-between;margin:26px 0 0 -34px;font-size:12px;color:var(--text-muted);}
 
 /* a deck as its key card */
-.lv-dks{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr));} .lv-dks.big{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-bottom:14px;}
-.lv-app a.lv-dk{display:block;min-width:0;padding-bottom:9px;text-decoration:none;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-surface);}
+.lv-dks{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr));}
+.lv-app :is(a,button).lv-dk{display:block;min-width:0;padding-bottom:9px;text-decoration:none;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-surface);}
 .lv-dk:hover{border-color:var(--border-accent);background:var(--bg-surface-hover);} .lv-dk > :not(.lv-dk-i){margin:0 10px;} .lv-dk > .lv-sub{display:block;}
-.lv-dk-i{display:block;height:96px;background:var(--border);margin-bottom:8px;overflow:hidden;} .lv-dks.big .lv-dk-i{height:120px;}
+.lv-dk-i{display:block;height:96px;background:var(--border);margin-bottom:8px;overflow:hidden;}
 .lv-dk-i img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 19%;transform:scale(1.16);} /* past the card's own border */
 .lv-dk-b{display:flex;align-items:center;justify-content:space-between;gap:6px;} .lv-dk-b b{font:700 13px/1.35 'Cinzel',serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lv-dks.m{grid-template-columns:repeat(8,minmax(0,1fr));} button.lv-dk{padding:0 0 9px;font:inherit;color:inherit;text-align:left;cursor:pointer;} .lv-app button.lv-dk.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);} .lv-dk.on .lv-dk-b b{color:var(--accent);}
+.lv-dk .kv{display:flex;justify-content:space-between;font-size:12.5px;line-height:1.5;color:var(--text-dim);} .lv-dk .kv b{color:var(--text);font-variant-numeric:tabular-nums;}
+
+/* the Meta tab: a deck's panel, the event on now, one bar per event */
+.lv-dp{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 28px;margin-top:8px;scroll-margin-top:120px;}
+.lv-mu{display:grid;grid-template-columns:190px minmax(0,1fr) 44px;gap:10px;align-items:center;min-height:32px;font-variant-numeric:tabular-nums;} .lv-mu > b{text-align:right;}
+.lv-app .lv-mu .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;} .lv-app .lv-mu .nm:hover{color:var(--accent);}
+.lv-mu .bar{position:relative;height:14px;} .lv-mu .bar::before{content:"";position:absolute;left:50%;top:-9px;bottom:-9px;width:1px;background:var(--text-muted);opacity:.6;}
+.lv-mu .bar i{position:absolute;top:0;bottom:0;right:50%;border-radius:4px 0 0 4px;background:#d3263b;} .lv-mu .bar i.up{right:auto;left:50%;border-radius:0 4px 4px 0;background:#2e9a4e;}
+.lv-db{position:relative;display:block;height:14px;min-width:70px;} .lv-db u{position:absolute;top:6px;height:2px;background:var(--red);} .lv-db u.up{background:var(--green);} .lv-db i{position:absolute;top:2px;margin-left:-5px;}
+.lv-db i,.lv-key i{box-sizing:border-box;width:10px;height:10px;border-radius:50%;background:var(--accent);} .lv-db i.f,.lv-key i.f{background:var(--bg-solid);border:2px solid var(--text-dim);}
+.lv-key{display:flex;gap:4px 16px;flex-wrap:wrap;margin:0 0 6px;font-size:12px;color:var(--text-dim);} .lv-key i{display:inline-block;margin-right:6px;} .lv-app .lv-meta th.db{width:24%;}
+.lv-run{border-color:var(--green);} .lv-run > h2 a{text-decoration:none;} .lv-rr > div{display:grid;grid-template-columns:190px minmax(0,1fr) 120px 66px;gap:12px;align-items:center;min-height:32px;font-variant-numeric:tabular-nums;} .lv-rr > div > :nth-child(n+3){text-align:right;} .lv-rr .nm{white-space:nowrap;}
+.lv-app a.lv-ev{display:grid;grid-template-columns:250px minmax(0,1fr) 150px;gap:14px;align-items:center;width:100%;text-decoration:none;} .lv-ev .nm > *{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .lv-ev:hover .nm b,.lv-ev.on .nm b{color:var(--accent);} .lv-list .lv-ev .r{max-width:none;}
+.lv-seg{display:flex;gap:2px;height:26px;} .lv-seg span{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;border-radius:3px;} .lv-seg b{padding:0 5px;border-radius:4px;font-size:12px;line-height:1.5;color:#fff;background:rgba(10,4,20,.74);}
+@media(max-width:1000px){.lv-dks.m{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:640px){
+  .lv-dks.m{grid-template-columns:repeat(2,minmax(0,1fr));} .lv-dp{grid-template-columns:minmax(0,1fr);} .lv-mu{grid-template-columns:138px minmax(0,1fr) 40px;gap:8px;}
+  .lv-rr > div{grid-template-columns:minmax(0,1fr) 118px;} .lv-rr :is(.lv-db,.lv-sub){display:none;} .lv-rr > div > :nth-child(3){grid-column:2;} .lv-run .lv-key{display:none;}
+  .lv-app a.lv-ev{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;} .lv-ev .lv-seg{grid-column:1/-1;grid-row:2;}
+}
 .lv-q{width:18px;flex:none;text-align:center;font-weight:700;color:var(--accent);} .lv-th{width:30px;height:30px;flex:none;border-radius:5px;object-fit:cover;object-position:50% 17%;}
 .lv-cl li{padding:4px 2px;}
 
@@ -449,7 +470,7 @@ button.lv-pk{flex:none;display:grid;place-items:center;width:36px;height:36px;pa
 @media(max-width:640px){
   .lv-parts{overflow-x:auto;scrollbar-width:none;position:relative;} .lv-parts a{flex:1 0 auto;padding:8px 6px;font-size:12.5px;}
   .lv-gos{gap:6px;} .lv-app a.lv-go{flex-direction:column;gap:4px;padding:8px 4px;font-size:10.5px;text-align:center;} .lv-go b{display:block;font-size:13px;}
-  .lv-dks,.lv-dks.big{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;} .lv-dk-i,.lv-dks.big .lv-dk-i{height:84px;}
+  .lv-dks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;} .lv-dk-i{height:84px;}
   .lv-arted .lv-hero-i{display:none;} .lv-arted .lv-kpis{max-width:none;} .lv-hero-t{margin:-12px -12px 10px;padding:12px;} .lv-hero h2{font-size:20px;} .lv-hero-i{width:46%;height:112px;object-position:50% 8%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%);} .lv-hero-d{min-height:42px;} .lv-hero-t > :not(.lv-hero-i){max-width:56%;} .lv-hero-t > .lv-acts{max-width:none;}
   .lv-map-p{height:230px;} .lv-map-p a{padding:2px 3px;} .lv-map-p a .lv-ink i{width:16px;height:16px;}
   .lv-cols,.lv-hows{grid-template-columns:minmax(0,1fr);}

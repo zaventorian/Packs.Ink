@@ -222,7 +222,8 @@ for (const junk of ["?x=1", "?x=2&y=3", "?r=" + Math.random()]) {
   const burst = await liveApi(new Request("https://packs.ink/live-api/now"), {}, ctx, { sbRpc: null });
   ok((await burst.json()).events[0].name === "Gen 1", "a second visitor during the refresh gets the copy too");
   await Promise.all(pending.splice(0));
-  ok(calls.length - c0 === 1, `one background refresh for the burst, got ${calls.length - c0} fetches`);
+  const refresh = calls.slice(c0).map(String);
+  ok(refresh.filter(u => u.includes("/events/?")).length === 1 && refresh.filter(u => u.endsWith("/events/77/")).length === 1 && refresh.length === 2, `one background refresh for the burst (the list, then its one event), got ${refresh.join(" ")}`);
   ok((await (await get("/live-api/now")).json()).events[0].name === "Gen 2", "the refresh replaced the copy");
   ok(/max-age=3600/.test(store.get(k).headers.get("Cache-Control")), "list kept an hour for stale serving");
   // event data never served stale

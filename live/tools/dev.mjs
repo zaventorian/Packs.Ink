@@ -209,7 +209,7 @@ createServer(async (req, res) => {
     if (rp) body = r.kind === "event" ? replayEvent(rp) : r.kind === "round" ? replayRound(rp, r.id) : { error: 404 };
     else if (r.kind === "now" && replays.size) {
       body = { v: 1, events: [...replays.values()].map(s => ({ id: s.data.event.id, name: s.name, start: s.data.event.start, status: "inProgress",
-        players: s.data.regs.length, format: s.data.event.format, store: "Replay", city: "", country: "" })), fetched: new Date().toISOString() };
+        players: s.data.regs.length, pairs: s.data.event.phases.some(p => p.pairs_shown), format: s.data.event.format, store: "Replay", city: "", country: "" })), fetched: new Date().toISOString() };
     } else {
       const key = url.pathname + url.search;
       const hit = answers.get(key);

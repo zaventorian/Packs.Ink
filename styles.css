@@ -7748,6 +7748,10 @@ a.deck-row-price:hover{background:rgba(22,163,74,0.18);border-color:rgba(22,163,
   padding:2px 6px;border-radius:4px;letter-spacing:0.3px;z-index:2;}
 .deck-tile-owned-frac.complete{background:rgba(22,163,74,0.92);}
 .deck-tile-owned-frac.incomplete{background:rgba(220,38,38,0.92);}
+/* The same badge on the deck image inside Compete, under the image's own bigger "4x". */
+.poster-owned{top:38px;right:6px;font-size:14px;padding:3px 8px;border-radius:6px;}
+.poster-owned.is-lscape{top:6px;right:auto;left:0;}
+.poster-missing{opacity:0.4;}
 
 /* +/- counter overlaid on grid + stacked deck-list tiles. Bottom-left so
    it doesn't collide with the price chip in the bottom-right. */
