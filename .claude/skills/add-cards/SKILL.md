@@ -182,7 +182,7 @@ ink warnings. Then add `--commit`. It uploads the art, upserts the rows and refr
 matview. "only Npx wide" warnings are fine — small source photos are expected.
 
 Once the cards are on the official gallery, `python scripts/build_foil_index.py --write` (then bump
-`FOIL_INDEX_VER` in Index.html) gives them their Foil button on the enlarged card.
+`FOIL_INDEX_VER` in Index.html) gives them their Foil switch.
 
 ## Stage 5 — Report
 

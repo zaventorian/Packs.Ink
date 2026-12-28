@@ -3,7 +3,7 @@
 //     node scripts/test_foil_view.mjs
 //
 // Notes: docs/claude/cards-tile-magnify-button-enlarged-card.md
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8").replace(/\r\n/g, "\n");
@@ -18,10 +18,12 @@ ok(js.length > 2000, "the foil block is still in Index.html");
 // 1. Every entry is [type, mask, top?, colour?, top2?, colour2?] with keys that make a URL.
 const KEY = /^lorcana_en_[A-Za-z0-9_]+$/, COLOUR = /^#[0-9A-Fa-f]{6}$/;
 let cards = 0;
+const types = new Set();
 for (const f of readdirSync(new URL("foil/", root))) {
+  if (f === "tex") continue;
   ok(/^set_[\w-]+\.json$/.test(f), `foil/${f} is named after a set id`);
   for (const [id, e] of Object.entries(JSON.parse(read("foil/" + f)))) {
-    cards++;
+    cards++; types.add(e[0]);
     ok(e.length >= 2 && e.length <= 6 && e[0] && e[0] !== "None" && KEY.test(e[1])
       && [2, 4].every((i) => e[i] == null || KEY.test(e[i]))
       && [3, 5].every((i) => e[i] == null || COLOUR.test(e[i])), `${id}: ${JSON.stringify(e)}`);
@@ -40,6 +42,11 @@ ok(/\.foil-shine,\.foil-hot\{background:#000;\}/.test(foilCss), "black behind th
 // 3. Every look the code can pick has a style.
 const looks = [...code.slice(code.indexOf("const FOIL_LOOK"), code.indexOf("const _foilSets")).matchAll(/:"([a-z]+)"/g)].map((m) => m[1]).concat("rainbow");
 for (const l of new Set(looks)) ok(foilCss.includes(`.foil-shine--${l} .foil-fill{`), `styles.css draws "${l}"`);
+
+// Every pattern a look asks for is a real picture (a missing one just looks plain).
+for (const [, t] of foilCss.matchAll(/url\((foil\/tex\/[\w-]+\.webp)\?v=\d+\)/g)) ok(existsSync(new URL(t, root)), `${t} exists`);
+// Every foil name in the data has a look of its own.
+for (const t of types) ok(code.includes(`${t}:"`), `FOIL_LOOK knows "${t}"`);
 
 // 4. The files reach production.
 ok(read("scripts/build_dist.mjs").includes('["foil", {}]'), "build_dist.mjs ships foil/");

@@ -858,7 +858,7 @@ Every `CardTileImpl` — browse mode AND deck-builder card browser — has a tin
 
 **⚠ A tile that opens on a click anywhere AND holds its own buttons/links is never `role="button"`** (axe nested-interactive, 2026-10-06). The wrapper keeps its onClick with `tabIndex -1`; its first child is `tileOpen(label)`, an empty handler-free button whose click bubbles to the wrapper, covering the tile but clipped and `pointer-events:none`, with the ring drawn by `.X:has(> .tile-open:focus-visible)`. The wrapper must be positioned. Card, movers, sealed movers, EV row, pins checklist, playmat, graded goal and deck-row tiles use it. Guarded by `node scripts/test_tile_open.mjs`.
 
-**⚠ Foil masks (the enlarged card's Foil button) load only as plain `<img>`**, never CSS `mask-image`, canvas or `fetch()`: ravensburger.cloud answers 403 to our CORS requests and the shine silently disappears. New set on the official gallery: `python scripts/build_foil_index.py --write`, bump `FOIL_INDEX_VER`. Guarded by `node scripts/test_foil_view.mjs`.
+**⚠ Foil masks (the Foil switch on the card page and enlarged card) load only as plain `<img>`**, never CSS `mask-image`, canvas or `fetch()`: ravensburger.cloud answers 403 to our CORS requests and the shine silently disappears. New set on the official gallery: `python scripts/build_foil_index.py --write`, bump `FOIL_INDEX_VER`. Guarded by `node scripts/test_foil_view.mjs`.
 
 ## SPA navigation: `<a href>` not `<button>` so modifier-clicks work
 
