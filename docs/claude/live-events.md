@@ -12,6 +12,14 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v611: report art, Elo for circuit regulars, Last Chance Qualifiers (2026-12-27)
+
+- **Report top** (`heroArt`; replaces v604's "two pictures only when both subjects stand near the middle"): two decks = two pictures, always. `focus()` finds the part of each worth showing (what looks unlike the picture's edges and has detail in it), so nobody ends up cut by the seam. Zaven: the pictures "looked weird" because of the crop, and a single one left the left side blank. The first card's colours, out of focus, now fill the whole top behind the words. The printed cost is cropped out. Two decks known by one card show two different cards. `subject()` stays for the page's round portrait only.
+- **Career Elo on every circuit player's report**: someone led by Set Championships gets it too, with three rated events and 1500 or more. Full width there, because "Set by set" has the column.
+- **Last Chance Qualifiers** (`podCut` in circuit.mjs): each is eight knockout pods of up to 64, so eight players go 6-0 and the Play Hub numbers them 1 to 8. **Never print an LCQ place; the record says how far they went.** `podFinish` words it everywhere (event report, event window, tables), `POD_ROUNDS` names the rounds. "Pod winner", "Pod runner-up", "Pod Top 4", "Pod Top 8" are awards with a badge; an earlier exit shows only in the counts and the latest events. A pod won ranks by a CCQ win and under a DLC's Top 8 (Zaven: "like a dlc lite / ccq almost"). Still in no circuit record, top-cut count or Elo: eLorcana rates none of them.
+- **Event report with no known deck**: the promo of that season's set, as the player report does, not an empty top.
+- Someone with an LCQ and no circuit event keeps the `new` rules: where they played, not how it went.
+
 ## v604: the card redrawn, pictures on screen first, opponents (2026-12-26)
 
 From Zaven's notes on v603. Migration **231** (`player_opponents`) goes in BEFORE the deploy.

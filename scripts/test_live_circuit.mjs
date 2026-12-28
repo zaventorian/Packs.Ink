@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as C from "../live/circuit.mjs";
-import { buildModel, undefeated, ARCHETYPES } from "../live/engine.mjs";
+import { bracket, buildModel, undefeated, ARCHETYPES } from "../live/engine.mjs";
 import { CORE_SETS, setOn } from "../live/meta.mjs";
 import { calendarEventId } from "../live/qualify.mjs";
 
@@ -126,6 +126,16 @@ eq(f(7, 2000) > f(1, 128), true, "7th of 2,000 beats 1st of 128");
   eq(C.ranked(L).map(r => [r.uid, r.rank]), [[2, 1], [3, 2], [1, 2], [4, 4]], "ties share a place");
   eq(C.boardRows({ fields: { 7: 128 }, rows: [[9, "a", 7, 1, 8, 0, 1, 1, 7, 1700], [8, "b", 0, 1, 0, 3, 0, null, null, null]] }),
     [{ uid: 9, handle: "a", score: 7, events: 1, w: 8, l: 0, d: 1, elo: 1700, best: { place: 1, event_id: 7, players: 128 } }, { uid: 8, handle: "b", score: 0, events: 1, w: 0, l: 3, d: 0, elo: null, best: null }], "board rows");
+}
+
+// A Last Chance Qualifier is eight pods: a finish is how far someone went in theirs, and the rounds are the pod's.
+{
+  const f = (w, l) => C.podFinish({ id: 886050, w, l, place: 2 });
+  eq([f(6, 0), f(5, 1), f(4, 1), f(3, 1)].map(x => `${x.v} ${x.of}`), ["1st in pod", "2nd in pod", "Top 4 in pod", "Top 8 in pod"], "LCQ finishes");
+  eq([f(0, 1), C.podFinish({ id: 7, w: 6, l: 0, place: 1 })], [null, null], "none for a first-round loss or another event");
+  const model = id => ({ event: { id, phases: [{ type: "cut", rounds_planned: 6 }] }, cutRounds: [256, 128, 64, 32, 16, 8].map((n, i) => ({ g: i + 1, n: i + 1, status: "COMPLETE", matches: Array.from({ length: n }, (_, k) => [k, k * 2 + 1, "a", null, k * 2 + 2, "b", null, "a", 2, 0]) })) });
+  eq(bracket(model(886050)).map(r => r.label), C.POD_ROUNDS, "LCQ rounds are the pod's");
+  eq(bracket(model(7)).map(r => r.label)[0], "Top 512", "another event's are the whole field's");
 }
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
