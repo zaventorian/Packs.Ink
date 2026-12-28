@@ -555,6 +555,15 @@ def ack_reason(state: dict, key: str, today: str) -> str | None:
 
 # ------------------------------------------------------------------- the sweep
 
+def _refuses_github(src: dict, e: BaseException) -> bool:
+    """lorcanaplayer.com answers 403 to every GitHub runner (each run since 2026-12-14), and reads
+    fine from Zaven's PC, where the daily intake runs this same sweep. A finding nobody can act on
+    kept the run red and hid the real ones. Only a 403, only that site, only on GitHub: the same
+    403 on the PC is still a finding."""
+    return (os.environ.get("GITHUB_ACTIONS") == "true" and "lorcanaplayer.com" in src["site"]
+            and isinstance(e, urllib.error.HTTPError) and e.code == 403)
+
+
 def collect(state: dict, only: set[str] | None = None) -> list[dict]:
     findings: list[dict] = []
     for src in SOURCES:
@@ -565,6 +574,10 @@ def collect(state: dict, only: set[str] | None = None) -> list[dict]:
         try:
             found = src["extract"]()
         except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError) as e:
+            if _refuses_github(src, e):
+                print(f"::warning::{sid} not read: lorcanaplayer.com refuses GitHub. "
+                      "The daily intake reads it from the PC.")
+                continue
             findings.append({
                 "kind": "source_error", "source": sid, "key": f"{sid}:fetch",
                 "name": f"{src['what']} — {type(e).__name__}: {e}",
@@ -685,7 +698,7 @@ def run_report(fail: bool, only: set[str] | None, json_path: str | None) -> int:
     print("=" * 72)
 
     if not fresh:
-        print("\nNothing new. Every site we research from lists what it listed last time.")
+        print("\nNothing new. Every site read lists what it listed last time.")
     else:
         by_kind: dict[str, list[dict]] = {}
         for f in fresh:

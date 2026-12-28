@@ -331,9 +331,9 @@
       "until": "2026-10-22"
     },
     "card_no_pid:EPCOT Festival of the Arts|19": {
-      "why": "intake 2026-12-02: still no Creative Inspiration 19/DIS promo SKU on TCGCSV group 23234; re-check at lapse",
-      "added": "2026-12-02",
-      "until": "2026-12-16"
+      "why": "intake 2026-12-23: renewed. TCGCSV group 23234 read today: still no Creative Inspiration 19/DIS product. The festival opens 2027-01-15, so a listing is likely after that",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "card_no_pid:Ravensburger Play Hub Promos|4": {
       "why": "2026-10-08 intake: promo printing of a Hyperia City booster card. TCGplayer group 24740 lists only the booster SKUs (e.g. Judy Hopps 722504 is #154/204), so no promo pid exists to link; the booster pid would price the wrong printing. Short ack: a promo SKU arriving later shows as an unacknowledged missing_single.",
@@ -380,19 +380,19 @@
       "until": "2026-10-24"
     },
     "card_no_pid:Ravensburger Play Hub Promos|6": {
-      "why": "intake 2026-12-02: still no Honey Lemon 6/RPH promo SKU on TCGCSV group 23234; re-check at lapse",
-      "added": "2026-12-02",
-      "until": "2026-12-16"
+      "why": "intake 2026-12-23: renewed. TCGCSV group 23234 read today: still no Honey Lemon - Testing the Limits 6/RPH product; Lorcast's own 6/RPH row has no pid either",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "card_no_pid:Ravensburger Play Hub Promos|7": {
-      "why": "intake 2026-12-02: still no Honey Lemon 7/RPH promo SKU on TCGCSV group 23234; re-check at lapse",
-      "added": "2026-12-02",
-      "until": "2026-12-16"
+      "why": "intake 2026-12-23: renewed. TCGCSV group 23234 read today: still no Honey Lemon - Testing the Limits 7/RPH product; Lorcast's own 7/RPH row has no pid either",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "card_no_pid:Promo Set 4|17": {
-      "why": "intake 2026-12-01: ack lapsed 11/30, renewed. TCGplayer 725254 'Minnie Mouse - Urban Visionary (JP Exclusive)', Number 17, is this card (17/P4 JA); linking a pid to a JP exclusive waits on the promo-printing-policy ruling, same as missing_single:725254",
-      "added": "2026-12-01",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. TCGplayer 725254 (JP Exclusive) is this card, 17/P4 JA; whether a JP exclusive gets a TCGplayer link is still Zaven's ruling (promo-printing-policy)",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "card_no_pid:Into the Inklands|223": {
       "why": "Lorcast's duplicate of the Deep Trouble Piglet #223 (crd_318c41d06e2340debaba878e3c926cdc, indexed 2026-10-03). Suppressed in SUPPRESSED_CARD_IDS; the card we carry is crd_custom_544487_piglet_pooh with pid 544487. Its 4 graded sales were moved there 2026-10-03.",
@@ -400,14 +400,14 @@
       "until": "2026-11-02"
     },
     "missing_sealed:722932": {
-      "why": "intake 2026-11-18: renewed. Ink Drop counters (Hyperia City) are modelled as CUSTOM_CARDS extras:ink-drop-en*; sealed loader classifies them Promo Single and skips them by design",
-      "added": "2026-11-18",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. Ink Drop counters are modelled as CUSTOM_CARDS extras:ink-drop-en*, not sealed product",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_sealed:722933": {
-      "why": "intake 2026-11-18: renewed. Ink Drop counters (Hyperia City) are modelled as CUSTOM_CARDS extras:ink-drop-en*; sealed loader classifies them Promo Single and skips them by design",
-      "added": "2026-11-18",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. Ink Drop counters are modelled as CUSTOM_CARDS extras:ink-drop-en*, not sealed product",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_sealed:722695": {
       "why": "2026-10-08: modelled as a CUSTOM_CARDS entry in Index.html (extras:ink-drop-en, extras:ink-drop-en-blue, extras:vine-tendril). The sealed loader classifies it Promo Single and skips it, so it never reaches sealed_products by design.",
@@ -450,24 +450,24 @@
       "until": "2026-10-24"
     },
     "missing_single:725254": {
-      "why": "intake 2026-11-18: renewed; 17/P4 JA is our crd_prestage_p4_17 (JAPAN_ONLY); linking a pid to a JP exclusive waits on Zaven's promo-printing-policy ruling",
-      "added": "2026-11-18",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. 17/P4 JA is our crd_prestage_p4_17 (JAPAN_ONLY); whether a JP exclusive gets a TCGplayer link is still Zaven's ruling (promo-printing-policy)",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_single:729853": {
-      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
-      "added": "2026-12-03",
-      "until": "2026-12-17"
+      "why": "intake 2026-12-23: renewed. Serial-numbered Challenge prize printing of Hades - Dark Usurper. Searched today: the base card is still not in Lorcast or our cards table, so there is nothing to clone",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_single:729854": {
-      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
-      "added": "2026-12-03",
-      "until": "2026-12-17"
+      "why": "intake 2026-12-23: renewed. Serial-numbered Challenge prize printing of Hades - Dark Usurper. Searched today: the base card is still not in Lorcast or our cards table, so there is nothing to clone",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_single:729855": {
-      "why": "intake 2026-12-03: renewed; serial-numbered Challenge 2026-27 prize printing of Hades - Dark Usurper. Base card still not in Lorcast (search 'usurper' returns only Scar) or our cards table, so nothing to hang a printing on (prepare-and-stop once indexed)",
-      "added": "2026-12-03",
-      "until": "2026-12-17"
+      "why": "intake 2026-12-23: renewed. Serial-numbered Challenge prize printing of Hades - Dark Usurper. Searched today: the base card is still not in Lorcast or our cards table, so there is nothing to clone",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_sealed:730030": {
       "why": "2026-11-04 intake: JP Hyperia City ink drop counter (gold front) - the same object as the CUSTOM_CARDS entry extras:ink-drop-ja-merlin (matched by photo). The sealed loader classifies it Promo Single, so it never reaches sealed_products by design. Intake 2026-12-05: the 12-04 until lapsed; extras:ink-drop-ja-merlin re-checked present in Index.html; renewed. Optional later: add tcgplayer_product_id 730030 to that entry (needs image_small kept + a CACHE_KEY bump).",
@@ -545,9 +545,9 @@
       "until": "2026-12-13"
     },
     "missing_set:set_d7dea16c31dd4f52b8055014f1e4bf85": {
-      "why": "intake 2026-11-18: not missing; held as set_rph_promos (id minted before Lorcast indexed it). Converging ids is a migration decision for Zaven; keeping ours until then",
-      "added": "2026-11-18",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. Held as set_rph_promos. Lorcast now lists its own 6/RPH and 7/RPH Honey Lemon rows, so loading it would duplicate ours; converging the ids is a migration for Zaven to decide",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_single:734014": {
       "why": "intake 2026-12-03: ack lapsed today, renewed. C3 promo printing still prepared on intake/2026-11-19 (REPRINT_PROMOS); resolves once pushed and patch_pid_overrides.py runs (2/C3 Ursula)",
@@ -595,9 +595,9 @@
       "until": "2026-12-18"
     },
     "sealed_no_set:732601": {
-      "why": "intake 2026-12-04: not a sealed product. 732601 is the single card Beast - Snowfield Troublemaker 1/PD1 (photo read again today); TCGplayer renamed it '(Gift Box Promo)' on 2026-12-02, so the sealed loader's 'gift box' rule filed it as a Gift Set. Its card link sits unpushed on intake/2026-11-11; once that is live the loader skips the pid, and the stray sealed_products row then needs removing by hand (Zaven's call, the routine never deletes).",
-      "added": "2026-12-04",
-      "until": "2026-12-18"
+      "why": "intake 2026-12-23: renewed. Not sealed: it is the single Beast - Snowfield Troublemaker 1/PD1, whose cards row is linked and live. Only the stray sealed_products row (typed Gift Set) remains; removing it is Zaven's call, the routine never deletes",
+      "added": "2026-12-23",
+      "until": "2027-01-15"
     },
     "missing_single:732636": {
       "why": "intake 2026-12-09: linked on intake/2026-12-09 (TCG_PID_OVERRIDES; the photo reads 12/DIS, Lilo - Patient Weaver, crd_prestage_dis_12); not on origin/main yet, waiting for push",

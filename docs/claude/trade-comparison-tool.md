@@ -61,6 +61,8 @@ so #7 there is five different cards.
   Ebenezer `1/RAV` (739418, Winterspell #152, the 2026 holiday card sent to Play Hub stores). **RAV is not
   RPH**: both come from Play Hub stores, but the printed code decides. A clone with new art needs its artist
   in `REPRINT_ILLUSTRATORS`, or it keeps the base card's.
+- **PD2 is OUR OWN set row** (migration 226, code NULL like P5): the product promos after PD1. One card, Mickey Mouse -
+  Expedition Leader `1/PD2` (Wilds Unknown #26, no TCGplayer listing yet), packed in the Visual Guide book.
 - **PD1** — product/prerelease promos: #1-8 printed `/PD1` (checked 2026-09-18), #15 Pegasus
   (Lorebook), #16 With a Few Good Friends (Q3), #17 The Beanstalk, **#18 Sulley - Protective
   Monster / #19 Violet Parr - Super Resilient** (Best Buddies Bundle, 2026-09-19; TCGplayer
