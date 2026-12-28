@@ -15,7 +15,7 @@ const M = await import("data:text/javascript," + encodeURIComponent([
   "let _setCodeById = new Map();",
   grab("const SLAB_CODE_SET_ID = ", "assumed: options.length > 1 && !!pick && !v.length};\n};"),
   grab("const planSlabSave = ", "\n};"),
-  "export {parseSlabLabel, parseSlabRight, matchSlabLabel, slabNameOk, planSlabSave};",
+  "export {parseSlabLabel, parseSlabRight, matchSlabLabel, slabNameOk, planSlabSave, sameCert};",
 ].join("\n")));
 
 const codeById = new Map([["s1", "1"], ["s2", "2"], ["s9", "9"], ["s10", "10"], ["s13", "13"], ["p1", "P1"], ["p3", "P3"], ["d23", "D23"], ["dis", "DIS"], ["set_e0eb34fc0fbb446886f84c34381d4dce", "CP"]]);
@@ -70,6 +70,8 @@ const g = (...right) => M.parseSlabRight(label([], ["#1", ...right, "99934207"])
 eq([g("NM-MT+", "8.5"), g("NM-MT", "8"), g("MINT"), g("9"), g("EX-MT", "6"), g("NM", "7")], [8.5, 8, 9, 9, 6, 7], "grades");
 eq([g("NM-MT+", "8"), g("GEM MT", "9"), g("MINT(OC)", "9"), g("AUTHENTIC")], [null, null, null, null], "word and number must agree; qualifiers are not filed");
 eq(M.parseSlabRight(label([], ["#2", "GEMMT", "10", "158882071", "4"]), 1000).grade, 10, "a number on the card below is not the grade");
+eq([["121295355", "21295355"], ["175956797", "175956798"], ["21295355", "21295356"], [null, "21295355"]].map(c => M.sameCert(...c)), [true, false, false, false], "a lost first digit is the same slab, a neighbouring cert is not");
+eq([["GEMMT", "10"], ["GEMMT"], ["10"], ["MINT", "8"]].map(L => run(["2023DISNEYLORCANAEN1", "MUFASA"], ["#155", ...L, "99934207"]).p.sure), [true, false, false, false], "a grade is sure only when its word and number both read and agree");
 // saving
 const slab = (cert, card_id, printing, grade) => ({cert, card_id, printing, grade});
 let q = M.planSlabSave([slab("1", "a", "Holofoil", 10), slab("2", "a", "Holofoil", 10), slab("3", "a", "Holofoil", 9)],

@@ -20,6 +20,8 @@
 - ~~`supabase/126_deck_versions_grants.sql`~~ — **APPLIED 2026-08-24 by Zaven; verified** (an authenticated read of `deck_versions` returns 200, was a flat 403). Original note: 125 created `deck_versions` with RLS policies but **no table GRANT**, so an owner reading their own history gets a flat 403 (`42501`) before RLS is ever consulted; Postgres's own hint names the fix. Same rule CLAUDE.md already states for matviews: a new relation grants nothing implicitly. Until it lands the History modal shows its "isn't switched on yet" branch — `deckVersionsUnavailable` can't tell "no such table" from "no permission", and shouldn't try. It also deletes one empty probe row left behind while diagnosing.
 
 **Migration ledger.** Claude applies migrations itself, drops included (Zaven, 2026-09-30: *"im fine with claude having access to do everything"*) — see "Running SQL" under Ops for the two routes. A file is STAGED only when something outside the database has to happen first.
+- ~~`supabase/226_promo_set_pd2.sql`~~ — **APPLIED 2026-12-28**, before the merge: `patch_pid_overrides.py` points a promo
+  at this set row, and the whole promo batch fails on the foreign key without it.
 - ~~`supabase/222_promo_sets_p5_rav.sql`~~ — **APPLIED 2026-12-21** through the connector, before the merge. Set rows for
   Promo Set 5 and Ravensburger Promos (RAV). `scripts/patch_pid_overrides.py` upserts every promo reprint in one batch,
   so a set row it points at must exist first or the whole batch fails on the foreign key.

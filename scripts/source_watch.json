@@ -660,9 +660,9 @@
       "until": "2026-12-23"
     },
     "duels-renders:reveal renders:0": {
-      "acked": "2026-12-11",
-      "why": "intake 2026-12-11: not a real drop. duels.ink/api/cards no longer returns an imageSource field on any of its 3,477 cards (checked today), so the watch counts 0 reveal renders and 0 placeholders and can no longer tell them apart. Donald Duck - Taxi Driver 14-P4-1 still has an image there. The extractor (and import_duels_art.py's reveal filter) needs a new signal if the field stays gone; re-check at lapse",
-      "until": "2026-12-18"
+      "acked": "2026-12-23",
+      "why": "intake 2026-12-23: renewed. Full paged read today still counts 0 reveal renders and 0 placeholders because the API no longer fills imageSource. The watch and import_duels_art.py need another signal",
+      "until": "2027-01-15"
     },
     "lp-counters:wilds-unknown-trove-lore-counter": {
       "acked": "2026-12-15",
@@ -675,6 +675,18 @@
     "lp-sets:ravensburger-promo": {
       "acked": "2026-12-22",
       "why": "intake 2026-12-22: Ravensburger Promo (RAV) is a promo set, not a booster; its first card, Scrooge McDuck - Reformed Ebenezer 1/RAV, shipped in v590 (#300)"
+    },
+    "lp-sets:pd-promo-set-2": {
+      "acked": "2026-12-23",
+      "why": "intake 2026-12-23: PD2 is the product-promo series after PD1, not a booster set. Its first card, Mickey Mouse - Expedition Leader 1/PD2, is prepared on intake/2026-12-23"
+    },
+    "lp-products:archazias-island-booster-pack": {
+      "acked": "2026-12-23",
+      "why": "intake 2026-12-23: ordinary Archazia's Island booster pack (March 2025), an old product with a new page; nothing to add"
+    },
+    "lp-products:archazias-island-sleeved-booster-pack": {
+      "acked": "2026-12-23",
+      "why": "intake 2026-12-23: ordinary Archazia's Island sleeved booster pack (March 2025), an old product with a new page; nothing to add"
     }
   }
 }

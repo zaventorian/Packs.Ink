@@ -657,7 +657,7 @@ const deckVersionsUnavailable = (err) => {
 
 // Local cache: render instantly on subsequent loads, then refresh in background.
 // Bump the version suffix any time the row shape changes (or to bust a bad cache).
-const CACHE_KEY = "packsink:catalog:v73";  // v73: Promo Set 5 and Ravensburger Promos (RAV) join the promo set lists (2026-12-21), which decide each cached row's rarity and printing. (v72: Coconut rebalance (Beta 2.1, 2026-11-26) — Pocahontas, John Silver, Aladdin & Genie and Judy Hopps ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v69: a stale price row's Low is replaced while the rows are built (staleLowPx), so a cache replay would keep the $200,000 and $0.25 fossils for 24h. v68: four Hunny Rescue quest cards move out of their booster sets into Extras, and Vine Tendril leaves Extras for the Q3 quest set (a real cards row now), so a cache replay would keep the old homes for 24h. v67: three NEW synthetic CUSTOM_CARDS rows (English Ink Drop counters x2, Vine Tendril) are baked in by transformSupabaseData, so a cache replay would leave them out for 24h. v66: the 12 Starter Deck Foil tiles are the Holofoil printing (was the in-pack Cold Foil) and relabelled "Starter Deck Foil"; migration 187 moves their collection entries, so a replayed v65 record keys them as Cold Foil and shows those owners' tiles as unowned for 24h. v65: Lorcast's duplicate Piglet #223 (Into the Inklands) is suppressed; same row count in `cards`, so the count probe would not refetch on its own. v64: art for three Palace Heist oversized cards and the quest battlegrounds now stored sideways like Locations; same row count, so the cards-count probe would not refetch. (v63: Illumineer's Quest cards are their own sets with rarity "Quest" (no longer Promo), and Q3's set name is the display name, both baked into cached rows. (v62: Coconut leader The Black Cauldron (cn 27, the first versionless one) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v61: two ink drop counter rows (Extras & Oddities, Hyperia City) are NEW synthetic rows baked in by transformSupabaseData, and Minnie Mouse 17/P4 gains its "Japanese Exclusive" label and moves to the Normal printing there, so a cache replay would show neither for 24h. (v60: Coconut rebalance — Snow White (Beta 1.1) + The Madrigal Family (Beta 2.1) ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v59: Coconut leader Pete - Bad Guy (cn 26) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v58: rows carry `added_at` (cards.inserted_at) for the new-card reveal reel — a replayed v57 record has no such field, so every card reads as "not new" and the reel stays dark for 24h on exactly the sessions a reveal wave is meant to reach. (v57: promo-set rework — SUPPRESSED_CARD_IDS, one placeholder row per unpriced P4/PD1 card, the P3 #63 "Japanese Exclusive" label, and the cards-count freshness probe (a v56 record has no cardCount). (v56: Coconut Beta 2 — The Vine - Towering Stalk is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v55: Elsa - Exploring the Unknown 59/P3 (JA) moved to JAPAN_ONLY_NONFOIL, so its img_* now point at the JP scan — the English frame is baked into cached rows and a replay would keep showing it for 24h. v54: Coconut Beta 1.1 — Stitch/Mufasa/Donald Duck/Robin Hood ability text + their re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording searchable for 24h. v53: retired the 6 crd_prestage_avp_* rows (superseded by Lorcast's PD1 twins — same pid) + the crd_custom_692489 P3 #57 reprint row; a replayed cache would keep showing the duplicate tiles for 24h. Cold-fetch required. v52: Coconut leader merge/suppress.)) v71: Coconut leader Scrooge McDuck - Reformed Ebenezer (cn 31) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. v69: a stale price row's Low is replaced while the rows are built (staleLowPx), so a cache replay would keep the $200,000 and $0.25 fossils for 24h. v68: four Hunny Rescue quest cards move out of their booster sets into Extras, and Vine Tendril leaves Extras for the Q3 quest set (a real cards row now), so a cache replay would keep the old homes for 24h. v67: three NEW synthetic CUSTOM_CARDS rows (English Ink Drop counters x2, Vine Tendril) are baked in by transformSupabaseData, so a cache replay would leave them out for 24h. v66: the 12 Starter Deck Foil tiles are the Holofoil printing (was the in-pack Cold Foil) and relabelled "Starter Deck Foil"; migration 187 moves their collection entries, so a replayed v65 record keys them as Cold Foil and shows those owners' tiles as unowned for 24h. v65: Lorcast's duplicate Piglet #223 (Into the Inklands) is suppressed; same row count in `cards`, so the count probe would not refetch on its own. v64: art for three Palace Heist oversized cards and the quest battlegrounds now stored sideways like Locations; same row count, so the cards-count probe would not refetch. (v63: Illumineer's Quest cards are their own sets with rarity "Quest" (no longer Promo), and Q3's set name is the display name, both baked into cached rows. (v62: Coconut leader The Black Cauldron (cn 27, the first versionless one) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v61: two ink drop counter rows (Extras & Oddities, Hyperia City) are NEW synthetic rows baked in by transformSupabaseData, and Minnie Mouse 17/P4 gains its "Japanese Exclusive" label and moves to the Normal printing there, so a cache replay would show neither for 24h. (v60: Coconut rebalance — Snow White (Beta 1.1) + The Madrigal Family (Beta 2.1) ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v59: Coconut leader Pete - Bad Guy (cn 26) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v58: rows carry `added_at` (cards.inserted_at) for the new-card reveal reel — a replayed v57 record has no such field, so every card reads as "not new" and the reel stays dark for 24h on exactly the sessions a reveal wave is meant to reach. (v57: promo-set rework — SUPPRESSED_CARD_IDS, one placeholder row per unpriced P4/PD1 card, the P3 #63 "Japanese Exclusive" label, and the cards-count freshness probe (a v56 record has no cardCount). (v56: Coconut Beta 2 — The Vine - Towering Stalk is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v55: Elsa - Exploring the Unknown 59/P3 (JA) moved to JAPAN_ONLY_NONFOIL, so its img_* now point at the JP scan — the English frame is baked into cached rows and a replay would keep showing it for 24h. v54: Coconut Beta 1.1 — Stitch/Mufasa/Donald Duck/Robin Hood ability text + their re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording searchable for 24h. v53: retired the 6 crd_prestage_avp_* rows (superseded by Lorcast's PD1 twins — same pid) + the crd_custom_692489 P3 #57 reprint row; a replayed cache would keep showing the duplicate tiles for 24h. Cold-fetch required. v52: Coconut leader merge/suppress.))
+const CACHE_KEY = "packsink:catalog:v74";  // v74: PD2 joins the promo set lists (2026-12-23), which decide each cached row's rarity and printing. v73: Promo Set 5 and Ravensburger Promos (RAV) join the promo set lists (2026-12-21), which decide each cached row's rarity and printing. (v72: Coconut rebalance (Beta 2.1, 2026-11-26) — Pocahontas, John Silver, Aladdin & Genie and Judy Hopps ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v69: a stale price row's Low is replaced while the rows are built (staleLowPx), so a cache replay would keep the $200,000 and $0.25 fossils for 24h. v68: four Hunny Rescue quest cards move out of their booster sets into Extras, and Vine Tendril leaves Extras for the Q3 quest set (a real cards row now), so a cache replay would keep the old homes for 24h. v67: three NEW synthetic CUSTOM_CARDS rows (English Ink Drop counters x2, Vine Tendril) are baked in by transformSupabaseData, so a cache replay would leave them out for 24h. v66: the 12 Starter Deck Foil tiles are the Holofoil printing (was the in-pack Cold Foil) and relabelled "Starter Deck Foil"; migration 187 moves their collection entries, so a replayed v65 record keys them as Cold Foil and shows those owners' tiles as unowned for 24h. v65: Lorcast's duplicate Piglet #223 (Into the Inklands) is suppressed; same row count in `cards`, so the count probe would not refetch on its own. v64: art for three Palace Heist oversized cards and the quest battlegrounds now stored sideways like Locations; same row count, so the cards-count probe would not refetch. (v63: Illumineer's Quest cards are their own sets with rarity "Quest" (no longer Promo), and Q3's set name is the display name, both baked into cached rows. (v62: Coconut leader The Black Cauldron (cn 27, the first versionless one) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v61: two ink drop counter rows (Extras & Oddities, Hyperia City) are NEW synthetic rows baked in by transformSupabaseData, and Minnie Mouse 17/P4 gains its "Japanese Exclusive" label and moves to the Normal printing there, so a cache replay would show neither for 24h. (v60: Coconut rebalance — Snow White (Beta 1.1) + The Madrigal Family (Beta 2.1) ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v59: Coconut leader Pete - Bad Guy (cn 26) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v58: rows carry `added_at` (cards.inserted_at) for the new-card reveal reel — a replayed v57 record has no such field, so every card reads as "not new" and the reel stays dark for 24h on exactly the sessions a reveal wave is meant to reach. (v57: promo-set rework — SUPPRESSED_CARD_IDS, one placeholder row per unpriced P4/PD1 card, the P3 #63 "Japanese Exclusive" label, and the cards-count freshness probe (a v56 record has no cardCount). (v56: Coconut Beta 2 — The Vine - Towering Stalk is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v55: Elsa - Exploring the Unknown 59/P3 (JA) moved to JAPAN_ONLY_NONFOIL, so its img_* now point at the JP scan — the English frame is baked into cached rows and a replay would keep showing it for 24h. v54: Coconut Beta 1.1 — Stitch/Mufasa/Donald Duck/Robin Hood ability text + their re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording searchable for 24h. v53: retired the 6 crd_prestage_avp_* rows (superseded by Lorcast's PD1 twins — same pid) + the crd_custom_692489 P3 #57 reprint row; a replayed cache would keep showing the duplicate tiles for 24h. Cold-fetch required. v52: Coconut leader merge/suppress.)) v71: Coconut leader Scrooge McDuck - Reformed Ebenezer (cn 31) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. v69: a stale price row's Low is replaced while the rows are built (staleLowPx), so a cache replay would keep the $200,000 and $0.25 fossils for 24h. v68: four Hunny Rescue quest cards move out of their booster sets into Extras, and Vine Tendril leaves Extras for the Q3 quest set (a real cards row now), so a cache replay would keep the old homes for 24h. v67: three NEW synthetic CUSTOM_CARDS rows (English Ink Drop counters x2, Vine Tendril) are baked in by transformSupabaseData, so a cache replay would leave them out for 24h. v66: the 12 Starter Deck Foil tiles are the Holofoil printing (was the in-pack Cold Foil) and relabelled "Starter Deck Foil"; migration 187 moves their collection entries, so a replayed v65 record keys them as Cold Foil and shows those owners' tiles as unowned for 24h. v65: Lorcast's duplicate Piglet #223 (Into the Inklands) is suppressed; same row count in `cards`, so the count probe would not refetch on its own. v64: art for three Palace Heist oversized cards and the quest battlegrounds now stored sideways like Locations; same row count, so the cards-count probe would not refetch. (v63: Illumineer's Quest cards are their own sets with rarity "Quest" (no longer Promo), and Q3's set name is the display name, both baked into cached rows. (v62: Coconut leader The Black Cauldron (cn 27, the first versionless one) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v61: two ink drop counter rows (Extras & Oddities, Hyperia City) are NEW synthetic rows baked in by transformSupabaseData, and Minnie Mouse 17/P4 gains its "Japanese Exclusive" label and moves to the Normal printing there, so a cache replay would show neither for 24h. (v60: Coconut rebalance — Snow White (Beta 1.1) + The Madrigal Family (Beta 2.1) ability text and re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording for 24h. (v59: Coconut leader Pete - Bad Guy (cn 26) is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v58: rows carry `added_at` (cards.inserted_at) for the new-card reveal reel — a replayed v57 record has no such field, so every card reads as "not new" and the reel stays dark for 24h on exactly the sessions a reveal wave is meant to reach. (v57: promo-set rework — SUPPRESSED_CARD_IDS, one placeholder row per unpriced P4/PD1 card, the P3 #63 "Japanese Exclusive" label, and the cards-count freshness probe (a v56 record has no cardCount). (v56: Coconut Beta 2 — The Vine - Towering Stalk is a NEW synthetic row baked in by transformSupabaseData, so a cache replay would leave it out of Cards browse and smart search for 24h. (v55: Elsa - Exploring the Unknown 59/P3 (JA) moved to JAPAN_ONLY_NONFOIL, so its img_* now point at the JP scan — the English frame is baked into cached rows and a replay would keep showing it for 24h. v54: Coconut Beta 1.1 — Stitch/Mufasa/Donald Duck/Robin Hood ability text + their re-revved art URLs are baked into the cached synthetic rows, so a replay would keep the old wording searchable for 24h. v53: retired the 6 crd_prestage_avp_* rows (superseded by Lorcast's PD1 twins — same pid) + the crd_custom_692489 P3 #57 reprint row; a replayed cache would keep showing the duplicate tiles for 24h. Cold-fetch required. v52: Coconut leader merge/suppress.))
 // Per-deploy sentinel for the price-derived auxiliary caches (movers, sealed,
 // per-card history, setsMeta, colvalue, etc.). Bump this whenever an ETL or
 // matview change makes those caches stale faster than their TTLs would catch.
@@ -2306,6 +2306,7 @@ const SET_ORDER = [
   "Curator's Collection: Beauty and the Beast", // 2026-10-01 — premium 6-card promo set (CC2)
   "Promo Set 5",                    // 2026-11-13 — P5; our own set row (migration 222)
   "Ravensburger Promos (RAV)",      // 2026-12-18 — RAV, sent to Play Hub stores; not RPH. Our own row (222)
+  "PD2",                            // 2027-01-15 — product promos after PD1; our own set row (migration 226)
   ...MAINLINE_SETS,
 ];
 
@@ -2661,6 +2662,7 @@ const UNIFIED_TILE_SETS = new Set([
   "Curator's Collection: Heroines",
   "Curator's Collection: Beauty and the Beast",
   "PD1",
+  "PD2",
   "Ravensburger Play Hub Promos",
   "Ravensburger Promos (RAV)",
 ]);
@@ -2683,6 +2685,7 @@ const PROMO_RARITY_SETS = new Set([
   "Promo Set 4",
   "Promo Set 5",
   "PD1",
+  "PD2",
   "Ravensburger Play Hub Promos",
   "Ravensburger Promos (RAV)",
 ]);
@@ -2723,11 +2726,11 @@ const CHALLENGE_PRINTING_BY_NUMBER = {
 // purpose: that map DROPS price rows, and a C3 foil TCGCSV prices only as
 // "Normal" would vanish if it were listed there unchecked.
 //   C2: 11-14 foil of 15-18 (2026 Championships); 19 foil / 20 non-foil Minnie
-//       (Worlds 2026). C3: foil = non-foil + 12 (1-5 → 13-17).
+//       (Worlds 2026). C3: foil = non-foil + 12 (1-5 → 13-17, 11 → 23).
 const CHALLENGE_FINISH_BY_NUMBER = {
   "Lorcana Challenge Promo (C2)": {...YEAR3_PRINTING_BY_NUMBER, 20:"normal"},
-  "Lorcana Challenge Promo (C3)": {1:"normal", 2:"normal", 3:"normal", 4:"normal", 5:"normal",
-    13:"foil", 14:"foil", 15:"foil", 16:"foil", 17:"foil"},
+  "Lorcana Challenge Promo (C3)": {1:"normal", 2:"normal", 3:"normal", 4:"normal", 5:"normal", 11:"normal",
+    13:"foil", 14:"foil", 15:"foil", 16:"foil", 17:"foil", 23:"foil"},
 };
 const challengeFinishOf = (setName, number) => {
   const m = CHALLENGE_FINISH_BY_NUMBER[setName];
@@ -3167,7 +3170,7 @@ const collapsePromoPrintings = (rows) => {
 };
 // Promo sets that print one card per number — no Normal + Cold Foil placeholder
 // pair for an unpriced card, and row-flow layout in the Collection set detail.
-const NUMBERED_PROMO_SETS = new Set(["Promo Set 1", "Promo Set 2", "Promo Set 3", "Promo Set 4", "Promo Set 5", "PD1", "Ravensburger Play Hub Promos", "Ravensburger Promos (RAV)"]);
+const NUMBERED_PROMO_SETS = new Set(["Promo Set 1", "Promo Set 2", "Promo Set 3", "Promo Set 4", "Promo Set 5", "PD1", "PD2", "Ravensburger Play Hub Promos", "Ravensburger Promos (RAV)"]);
 const LOCALIZED_TCG_LINK = {
   "Snow White - Unexpected Houseguest|41": 626546, // JP-exclusive (Promo Set 1)
 };
@@ -7789,7 +7792,7 @@ const SET_NICKNAMES = {
   "promo set 4":"Promo Set 4", "promo 4":"Promo Set 4", "ps4":"Promo Set 4", "p4":"Promo Set 4",
   "promo set 5":"Promo Set 5", "promo 5":"Promo Set 5", "ps5":"Promo Set 5", "p5":"Promo Set 5",
   "rav":"Ravensburger Promos (RAV)", "ravensburger promo":"Ravensburger Promos (RAV)", "ravensburger promos":"Ravensburger Promos (RAV)",
-  "pd1":"PD1", "rph":"Ravensburger Play Hub Promos", "play hub":"Ravensburger Play Hub Promos", "play hub promos":"Ravensburger Play Hub Promos",
+  "pd1":"PD1", "pd2":"PD2", "rph":"Ravensburger Play Hub Promos", "play hub":"Ravensburger Play Hub Promos", "play hub promos":"Ravensburger Play Hub Promos",
   "cc1":"Curator's Collection: Heroines", "cc2":"Curator's Collection: Beauty and the Beast",
   // Illumineer's Quests. "deep trouble" and "palace heist" are deliberately NOT
   // here: the boxes' own foil promos sit in Extras under those labels, and a
@@ -19433,7 +19436,7 @@ const ART_WORKER_URL = "scanner-art-worker.js?v=601";
 // + SIMD, NO WebGPU — WebGPU crashes iOS Safari) so a slow number read never
 // stalls the live hover loop. Replaces Tesseract.js: printed text reads the same
 // in a photo as in the DB, so the NAME is the primary, domain-gap-immune identity.
-const OCR_WORKER_URL = "scanner-ocr-worker.js?v=608";
+const OCR_WORKER_URL = "scanner-ocr-worker.js?v=614";
 // Reciprocal Rank Fusion: combine ranked lists by RANK (not score) so we never
 // reconcile a colour distance against a text score. Weighted per signal.
 function scanRRF(lists, weights, k){
@@ -19873,7 +19876,7 @@ const slabLines = (lines) => (lines || []).map(l => ({...l, up: String(l.text ||
 // The label's right column: number, grade, cert. lines: [{text, x0, y0, x1, y1}]
 // in pixels of an image `w` wide.
 const parseSlabRight = (lines, w) => {
-  const out = {num: null, grade: null, cert: null};
+  const out = {num: null, grade: null, cert: null, sure: false};
   let word = null, plus = false, digit = null, odd = false;
   for(const l of slabLines(lines)){
     if((l.x0 + l.x1) / 2 <= w * 0.5) continue;
@@ -19890,8 +19893,12 @@ const parseSlabRight = (lines, w) => {
   // disagreement is no grade at all: a wrong one would file the wrong slab.
   const worded = word == null ? null : word + (plus ? 0.5 : 0);
   if(!odd && !(worded != null && digit != null && worded !== digit)) out.grade = worded != null ? worded : digit;
+  out.sure = out.grade != null && word != null && digit != null;   // sure: both were read, and agree
   return out;
 };
+// A read can lose a cert's first digit (121295355 as 21295355): still the same slab.
+// Same length must match exactly, since a PSA return is often consecutive numbers.
+const sameCert = (a, b) => !!a && !!b && (a === b || (a.length !== b.length && (a.endsWith(b) || b.endsWith(a))));
 const parseSlabLabel = (lines, w, codes) => {
   const out = {isLorcana: false, lang: null, code: null, year: null, num: null, name: null, variety: [], grade: null, cert: null};
   const L = slabLines(lines), head = L.find(l => /OR.ANA/.test(l.up));
@@ -20114,11 +20121,13 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
   }, [user, saved]);
   useEffect(() => {
     let live = true, stream = null, timer = 0, pending = null;
-    // Two full reads must agree on card, finish, grade and cert before a slab
-    // counts: one misread digit is a different slab. first = the read waiting for
-    // that. watch = the last slab is still in the box, so only the right column
-    // (cert) is read, at a third of the cost, until another one shows up.
-    let first = null, watch = null, since = 0;
+    // One full read is enough for a report when it checks itself: set, number and
+    // name all agree with the catalog, and the grade's word with its number. A pile
+    // to save gets a second look at the right column (number, grade, cert): pend =
+    // the slab waiting for it. Anything less sure needs two full reads that agree:
+    // first = the read waiting for that. watch = the last slab is still in the box,
+    // so only its cert is read, at a third of the cost, until another one shows up.
+    let first = null, pend = null, watch = null, since = 0, reads = 0;
     const worker = new Worker(OCR_WORKER_URL);
     const crop = () => {
       const v = videoRef.current, st = stageRef.current;
@@ -20135,34 +20144,51 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
       if(!live) return;
       // A report on screen holds the camera, so the slab can't change under "Add".
       const held = !stack && rowsRef.current.length > 0;
-      if(held){ first = null; watch = rowsRef.current[0].cert; since = 0; }
+      if(held){ first = pend = null; watch = rowsRef.current[0].cert; since = 0; }
       const c = !held && document.visibilityState === "visible" && rawRef.current && rawRef.current.length ? crop() : null;
       if(!c){ timer = setTimeout(read, 300); return; }
       const w = c.width, h = c.height, buffer = c.getContext("2d").getImageData(0, 0, w, h).data.buffer;
       c.width = c.height = 1;
-      const right = !!watch;
-      pending = (m) => { logRef.current.ms.push(m.ms); (right ? onWatch : onRead)(m, w); timer = setTimeout(read, 60); };
+      const right = !!(watch || pend);
+      pending = (m) => { logRef.current.ms.push([m.ms, m.det, m.width]); (watch ? onWatch : pend ? onConfirm : onRead)(m, w); timer = setTimeout(read, 60); };
       worker.postMessage({type: "slab", id: 1, right, buffer, w, h}, [buffer]);
     };
-    const onWatch = (m, w) => { if(parseSlabRight(m.lines, w).cert !== watch) watch = null; };
+    const onWatch = (m, w) => { if(!sameCert(parseSlabRight(m.lines, w).cert, watch)) watch = null; };
+    const rowKey = (r) => [r.card.card_id, r.printing, r.grade, r.cert].join("|");
     const onRead = (m, w) => {
       const p = parseSlabLabel(m.lines, w, slabCodes()), hit = matchSlabLabel(p, rawRef.current, _setCodeById);
-      if(!p.isLorcana) since = 0; else if(!since) since = Date.now() - m.ms;
-      if(stack && p.cert && (_slabsAdded.has(p.cert) || rowsRef.current.some(r => r.cert === p.cert))){
-        watch = p.cert; first = null; since = 0; setStatus(_slabsAdded.has(p.cert) ? "added" : "got"); return;
+      if(!p.isLorcana) since = 0; else { if(!since){ since = Date.now() - m.ms; reads = 0; } reads++; }
+      const was = stack && [..._slabsAdded].some(c => sameCert(c, p.cert));
+      if(was || (stack && rowsRef.current.some(r => sameCert(r.cert, p.cert)))){
+        watch = p.cert; first = null; since = 0; setStatus(was ? "added" : "got"); return;
       }
       const why = hit.why || (p.grade == null ? "grade" : !p.cert ? "cert" : null);
       if(why){
         if(p.isLorcana){ const L = logRef.current.misses; L.push(why + ": " + m.lines.map(l => l.text).join(" / ")); if(L.length > 30) L.shift(); }
         setStatus(why); return;
       }
-      const key = [hit.card.card_id, hit.printing, p.grade, p.cert].join("|");
-      if(first !== key){ first = key; setStatus("again"); return; }
-      first = null; watch = stack ? p.cert : null;
-      logRef.current.got.push(`${hit.card.Set} #${hit.card.Number} ${hit.card["Product Name"]} · ${hit.printing || "finish?"} · PSA ${p.grade} · ${p.cert} · ${((Date.now() - since) / 1000).toFixed(1)}s`);
+      const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
+      if(first === rowKey(row)){ accept(row); return; }
+      // A missed FOIL line looks like a non-foil, so before saving that needs the whole label again.
+      if(p.sure && !(stack && hit.assumed)){
+        first = null;
+        if(stack){ pend = {row, num: p.num}; setStatus("again"); } else accept(row);
+        return;
+      }
+      first = rowKey(row); setStatus("again");
+    };
+    const onConfirm = (m, w) => {
+      const {row, num} = pend, r = parseSlabRight(m.lines, w);
+      pend = null; reads++;
+      if(r.num === num && r.grade === row.grade && r.cert === row.cert){ accept(row); return; }
+      first = rowKey(row);   // so a second full read that agrees settles it, or this would loop
+      logRef.current.misses.push("second look: " + m.lines.map(l => l.text).join(" / "));
+    };
+    const accept = (row) => {
+      first = null; watch = row.cert;
+      logRef.current.got.push(`${row.card.Set} #${row.card.Number} ${row.card["Product Name"]} · ${row.printing || "finish?"} · PSA ${row.grade} · ${row.cert} · ${((Date.now() - since) / 1000).toFixed(1)}s, ${reads} reads`);
       since = 0;
       try { navigator.vibrate && navigator.vibrate(30); } catch {}
-      const row = {cert: p.cert, grade: p.grade, card: hit.card, options: hit.options, printing: hit.printing, assumed: hit.assumed};
       setSaved(0);
       setRows(prev => stack ? (prev.some(r => r.cert === row.cert) ? prev : [row, ...prev]) : [row]);
       setStatus("got");
@@ -20214,8 +20240,8 @@ function SlabScanner({raw, stack, user, onSignIn, onCard, onClose}){
     setSaved(toSave.length);
   };
   const copyLog = async () => {
-    const {ms, got, misses} = logRef.current, s = ms.slice().sort((a, b) => a - b);
-    try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads, median " + s[s.length >> 1] + " ms", ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
+    const {ms, got, misses} = logRef.current, s = ms.slice().sort((a, b) => a[0] - b[0]);
+    try { await navigator.clipboard.writeText([navigator.userAgent, s.length + " reads. Total ms/finding text ms/text width: " + s.map(x => x.join("/")).join(" "), ...got, "Reads that failed:", ...misses].join("\n")); flashToast("Copied"); }
     catch { flashToast("Couldn't copy"); }
   };
   const one = !stack && rows[0], added = one && _slabsAdded.has(one.cert);
@@ -27861,7 +27887,7 @@ function buildImportNameIndex(raw){
 const DREAMBORN_CN_SUFFIX_SETS = {
   p1: "Promo Set 1", p2: "Promo Set 2", p3: "Promo Set 3", p4: "Promo Set 4", p5: "Promo Set 5",
   c1: "Lorcana Challenge Promo (C1)", c2: "Lorcana Challenge Promo (C2)", c3: "Lorcana Challenge Promo (C3)",
-  pd1: "PD1", d23: "D23 Collection", rph: "Ravensburger Play Hub Promos",
+  pd1: "PD1", pd2: "PD2", d23: "D23 Collection", rph: "Ravensburger Play Hub Promos",
   rav: "Ravensburger Promos (RAV)",
 };
 
