@@ -22,10 +22,41 @@ the plain name says what the page is to somebody who has never seen it.
   keyword-shaped SEO title ("Lorcana Release & Event Calendar").
 
 
+## v607 (2026-12-27): My events, and a switch per type
+
+Zaven: *"there filter kinda leaves off stuff like set champs, lqs, that stuff, all of it is tied
+to my stores/my events. I think we should have more toggles there"*, and "my upcoming events" for
+people who picked their Play Hub player.
+
+- **The chips are `CAL_FILTERS`, not `CALENDAR_KINDS`.** A store event is still `kind: "store"` in
+  the data (lanes, hides, saves and the finder all key on that); `calFilterKey` splits it into
+  `sc` / `lq` / `prerelease` / `local` for the chips only. Filter with `calFilterOn(ev, kinds)`,
+  never `kinds.includes(ev.kind)`.
+- **`mine` is an OR**: with "My events" on, an event you are signed up for shows whatever else is
+  off. The chip appears once a player is linked. Mine events come first in a cell, are outlined,
+  and are never folded into a "×3" (`calCellItems`).
+- **Saved choices moved to `packsink:cal:filters`**; `packsink:cal:kinds` is read once. The old
+  `store` token (saved, or in a `?ck=` link) means all four. The map's own kinds chips are gone:
+  `?cmk=` is still read, and a pointed map link writes `ck` even when everything is on.
+- **"Near me" (was "SCs near me")** adds Set Champs, LQs and prereleases in the finder's radius,
+  never locals. On by default once a place is known, by one-shot stamp (`calReadNearPref`), with
+  the place and radius editable beside it. It no longer counts as a filter in the badge.
+- **Sign-ups**: the Play Hub has no lookup by player (checked 2026-12-27: every per-user filter is
+  ignored, every per-user path is a 404), so `scripts/elo/sync_signups.py` reads each upcoming
+  event's public list daily (discover_scs.yml) into `rph_signups` (migration 232). A sign-up can
+  take a day to show.
+- **⚠ `rph_signups` is private and must stay so.** "Where will this person be on Saturday" is only
+  answered for the signed-in account's own pick: `my_signups()` takes no player id. The pick is
+  unverified, so somebody could pick another player; do not make that easier with a public route.
+- **The pick is Compete's** (`setMe`, live/app.mjs). `useRphMe` reads it, `pickRphMe` sets it and
+  fires `packsink:me`. `setMe` returns the save, because `my_signups()` reads the account.
+- **Home**: `MyEventsPanel` (panel `myEvents`, top of the right rail) asks "Which player are you?"
+  until one is picked or it is dismissed for good (`packsink:rphAskOff`), then lists the next four.
+
 "What's coming for the GAME", the sibling of the geo box above: set releases,
 product drops not tied to a set, Disney Lorcana Challenge weekends, Challenge
 Championship Qualifiers, plus every event at the stores you follow. List view and
-month grid, timeline, five filter chips, `.ics` + Google Calendar export.
+month grid, timeline, filter chips, `.ics` + Google Calendar export.
 Guarded by `node scripts/test_calendar.mjs` (507 checks).
 
 - **⚠ The page OPENS ON THE MONTH GRID** (2026-09-21, Zaven), as the home panel

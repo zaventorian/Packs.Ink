@@ -653,7 +653,7 @@ section("15. deep-link param registration");
      "a link's view does not repoint the reader's saved preference");
   ok(src.includes("usePrefWrite(CAL_MAP_SCOPE_LS, mapScope, seed.cms != null)"),
      "nor its scope");
-  ok(src.includes('usePrefWrite(CAL_MAP_KINDS_LS, mapStoreKinds.join(","), seed.cmk != null)'),
+  ok(src.includes('usePrefWrite(CAL_KINDS_LS, kinds.join(","), seed.ck != null || seed.cmk != null)'),
      "nor its kinds");
 
   // /!\ Written in map mode ONLY. A `cmap` left behind after switching to List
@@ -673,13 +673,14 @@ section("15. deep-link param registration");
   // filter had been swapped underneath it.
   ok(src.includes('aimed ? url.searchParams.set("cms", mapScope)'),
      "a pointed map link states its scope even when it is the default");
-  ok(src.includes('aimed ? url.searchParams.set("cmk", mapStoreKinds.join(","))'),
+  // The chips above the map say which kinds since v607; `cmk` is only still read, for older links.
+  ok(src.includes('(!calKindsNarrowed(kinds, true) && !aimed) ? url.searchParams.delete("ck") : url.searchParams.set("ck", kinds.join(","))'),
      "and its kinds even when they are all of them");
   // ...and the reader has to prefer the link over their own stored value, or
   // writing it changes nothing.
   ok(src.includes('if(seed.cms) return seed.cms === "mine" ? "mine" : "all";'),
      "and the reader takes the link's scope over their own");
-  ok(src.includes("if(seed.cmk) return scParseKinds(seed.cmk);"),
+  ok(src.includes("useState(() => calReadKindPref(seed.ck, seed.cmk))"),
      "and the link's kinds over their own");
 }
 

@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="38", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="39", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=606">
+<link rel="stylesheet" href="styles.css?v=607">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -3845,6 +3845,33 @@ const CALENDAR_KIND_LONG = {
   store: "Events at the stores you follow, and anything you pinned",
 };
 
+// ── What the filter chips offer ─────────────────────────────────────────────
+// A store event is one kind ("store") in the data, but the chips split it by what is played, so
+// Set Champs and LQs have switches of their own instead of sharing one "My stores" switch with
+// every league night (Zaven, 2026-12-27). Whose stores is a separate question: the ones you
+// follow, plus "Near me". `mine` is what the linked Play Hub player is signed up for, and it is
+// an OR: with it on, those events show whatever else is off.
+const CAL_FILTERS = [
+  {key: "mine",       label: "My events",   icon: "check",   hue: "#4fb3bf", long: "Events your Play Hub player is signed up for"},
+  ...CALENDAR_KINDS.filter(k => k.key !== "store").map(k => ({...k, long: CALENDAR_KIND_LONG[k.key]})),
+  {key: "sc",         label: "Set Champs",  icon: "trophy",  hue: "#5bb98c", long: "Set Championships near you and at the stores you follow"},
+  {key: "lq",         label: "LQs",         icon: "pennant", hue: "#5bb98c", long: "Local Qualifiers near you and at the stores you follow"},
+  {key: "prerelease", label: "Prereleases", icon: "sparkle", hue: "#5bb98c", long: "Prereleases near you and at the stores you follow"},
+  {key: "local",      label: "Locals",      icon: "store",   hue: "#5bb98c", long: "League nights and everything else at the stores you follow"},
+];
+const CAL_FILTER_KEYS = CAL_FILTERS.map(k => k.key);
+const CAL_STORE_FILTER_KEYS = ["sc", "lq", "prerelease", "local"];
+const calFilterKey = (ev) => ev.kind !== "store" ? ev.kind : ev.is_lq ? "lq"
+  : ev.rph_kind === "sc" || ev.rph_kind === "prerelease" ? ev.rph_kind : "local";
+const calFilterOn = (ev, kinds) => kinds.includes(calFilterKey(ev)) || (!!ev.mine && kinds.includes("mine"));
+// "store" is what a link or a saved choice from before the split calls all four.
+const calParseFilters = (raw) => {
+  const want = new Set(String(raw || "").split(",").map(x => x.trim()));
+  if(want.has("store")) CAL_STORE_FILTER_KEYS.forEach(k => want.add(k));
+  const out = CAL_FILTER_KEYS.filter(k => want.has(k));
+  return out.length ? out : null;
+};
+
 // ── One icon per kind of thing that happens ─────────────────────────────────
 // The five CALENDAR_KINDS are FILTER categories, not event types, and two of
 // them cover several genuinely different events. Drawing one glyph per category
@@ -3882,7 +3909,7 @@ const calendarEventIcon = (ev, artIndex) => {
     if(ev.kind === "set"){
       icon = CAL_SET_PHASE_ICONS[_calSetPhase(ev)] || icon;
     } else if(ev.kind === "store"){
-      icon = CAL_STORE_KIND_ICONS[ev.rph_kind] || CAL_STORE_KIND_ICONS.other;
+      icon = ev.is_lq ? "pennant" : CAL_STORE_KIND_ICONS[ev.rph_kind] || CAL_STORE_KIND_ICONS.other;
     }
   }
   // ⚠ A set date resolves NO automatic photo any more — the three phases share
@@ -4419,6 +4446,14 @@ const calendarCombine = (curated, store) => {
     (store || []).filter(e => e && !claimed.has(Number(e.event_id)))));
 };
 
+// The events you are signed up for, laid over everything else. A curated row (a DLC, a CCQ) keeps
+// its own entry and is only marked; the rest join as store events, once each.
+const calendarWithMine = (curated, store, mine) => {
+  const ids = new Set((mine || []).map(e => Number(e.event_id)));
+  return calendarCombine((curated || []).map(e => e.event_id != null && ids.has(Number(e.event_id)) ? {...e, mine: true} : e),
+    calendarMergeStore(mine, store));
+};
+
 // ── Hiding one event ────────────────────────────────────────────────────────
 // "Show me European CCQs, except that one." A hide is keyed on the entry's own
 // id, which is stable for all three shapes the calendar renders: a curated row's
@@ -4474,6 +4509,7 @@ const calendarStoreEntry = (ev, extra) => {
     event_id: ev.event_id,
     store_id: ev.store_id != null ? String(ev.store_id) : null,
     rph_kind: ev.kind || "other",
+    is_lq: !!ev.is_lq,
     // What the shop WROTE about it. ~45% of RPH events carry one (59-60% of
     // Set Championships and prereleases), and it is where the entry fee, the
     // start time and the prize split live.
@@ -47516,6 +47552,9 @@ const HOME_PANELS = [
   // countdown, a subtitle AND a title, and at 240px every one of them ellipsed.
   {key:"tools",       label:"Analytics toolbox",    col:"left"},
   {key:"setEv",       label:"Set EV",               col:"left"},
+  // The linked player's next events; until a player is linked it asks which one you are. First in
+  // the rail because it is the only panel here about where YOU have to be.
+  {key:"myEvents",    label:"My events",            col:"right"},
   // On now, the last major event and the newest CCQ winners; its title opens /compete.
   // Above the calendar: what just happened, then what is coming.
   {key:"events",      label:"Majors & CCQs",        col:"right"},
@@ -47593,7 +47632,7 @@ const HOME_PANEL_LABELS = Object.fromEntries(HOME_PANELS.map(p => [p.key, p.labe
 // every width instead of only above 1100px.
 // ⚠ Keep this on ONE line — scripts/test_share_links.mjs extracts it with a
 // single-line grab, and splitting it truncated the const to a syntax error.
-const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "events" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
+const HOME_POPOUT_KEYS = new Set(HOME_PANEL_KEYS.filter(k => k !== "calendar" && k !== "events" && k !== "myEvents" && k !== "reveals" && !HOME_FIXED_KEYS.has(k)));
 // Panels whose title goes to their own section at EVERY width, because the
 // pop-out would show the same thing the panel already shows. News joined it
 // 2026-12-21 (Zaven: "if you click the News link, it should have a news page,
@@ -47660,6 +47699,7 @@ const HOME_LAYOUT_REVEALS_KEY = "packsink:homeLayoutReveals";
 // One-shot stamp for the events panel (2026-12-21), same reason: seat it directly
 // above the calendar, wherever the calendar is.
 const HOME_LAYOUT_EVENTS_KEY = "packsink:homeLayoutEvents";
+const HOME_LAYOUT_MYEV_KEY = "packsink:homeLayoutMyEvents";   // seats "My events" above it, the same way
 // Movers-banner ordering (edit mode ▲▼). null = the built-in order, where
 // the newest-set banner floats top during release week and bottom after; a
 // stored order is explicit and retires that heuristic.
@@ -49695,7 +49735,7 @@ const calStoreAllows = (sub, evKind) => {
   return k.includes(CAL_STORE_KIND_KEYS.includes(evKind) ? evKind : "other");
 };
 
-const CAL_EVENT_COLS = "event_id,kind,name,set_name,store_id,store_name,start_datetime,end_datetime,timezone,city,state,country,latitude,longitude,gameplay_format,url,capacity,registered_user_count";
+const CAL_EVENT_COLS = "event_id,kind,name,set_name,store_id,store_name,start_datetime,end_datetime,timezone,city,state,country,latitude,longitude,gameplay_format,url,capacity,registered_user_count,is_lq";
 // ⚠ `description` is asked for SEPARATELY and degrades once, because this fetch
 // cannot afford to fail: supabase-js returns {data, error} rather than throwing,
 // so selecting a column the database does not have yields data:null with NO
@@ -49798,18 +49838,16 @@ function useStoreCalendarEvents(subs){
   }, [rows, subs, eventIds]);
 }
 
-// ── Set Championships local to you ─────────────────────────────────────────
+// ── Set Championships, LQs and prereleases local to you ────────────────────
 // ⚠ This is the ONE place the live RPH feed reaches the calendar without a
-// follow, and it is bounded to SET CHAMPIONSHIPS on purpose. The standing rule
-// is that ~17k upcoming events must never wash into a month grid — but an SC
-// inside your own radius is a dozen a season, and "where is the season being
-// played near me" is a question the followed-store layer cannot answer, because
-// you have to already know a shop exists to follow it.
+// follow, and it leaves LOCALS out on purpose. The standing rule is that ~17k
+// upcoming events must never wash into a month grid — but the Set Champs inside
+// your own radius are a dozen a season, and "where is the season being played
+// near me" is a question the followed-store layer cannot answer, because you
+// have to already know a shop exists to follow it.
 //
 // It reuses the event finder's OWN saved ZIP and radius rather than asking
-// again. Those are already set for anybody who has used the finder once, and a
-// second postal-code box on a second screen is two answers to one question that
-// can then disagree.
+// again: two postal-code boxes are two answers to one question.
 const CAL_NEAR_LS_ZIP = "packsink:scZip";
 const CAL_NEAR_LS_RADIUS = "packsink:scRadius";
 const CAL_NEAR_LS_COUNTRY = "packsink:scCountry";
@@ -49823,11 +49861,23 @@ const calNearOrigin = () => {
     };
   } catch { return {zip: "", radius: 50, country: "US"}; }
 };
-// Module-scope, so flipping the chip off and on again inside one session costs
-// nothing — the RPC walks every upcoming event in the table and is the most
-// expensive read on this screen by a wide margin.
+// On unless switched off, once a place is known. It used to start off, and every visit saves the
+// choice, so everyone who has opened the page holds an "off" they never picked: moved once, by
+// stamp, and only when there is a place to use.
+const CAL_NEAR_DEFAULT_KEY = "packsink:cal:nearDefault";
+const calReadNearPref = (seed) => {
+  if(seed != null) return seed === "1";
+  try {
+    if(!localStorage.getItem(CAL_NEAR_DEFAULT_KEY) && scZipReady(calNearOrigin().zip)){
+      localStorage.setItem(CAL_NEAR_DEFAULT_KEY, "1");
+      localStorage.setItem(CAL_NEAR_ON_LS, "1");
+    }
+    return localStorage.getItem(CAL_NEAR_ON_LS) === "1";
+  } catch { return false; }
+};
+// Module-scope, so flipping the chip off and on again inside one session costs nothing.
 const _calNearCache = new Map();
-function useNearbyScEvents(on){
+function useNearbyEvents(on){
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
   // ⚠ Read on EVERY render, never memoized on `on`: a first-time visitor sets
@@ -49850,21 +49900,17 @@ function useNearbyScEvents(on){
         // and forcing it would stop a stale value ever falling through to a
         // town lookup or another country. scDetectCountry reads the same key.
         const o = await scResolveOrigin(origin.zip);
-        const {data, error} = await sbClient.rpc("get_nearby_lorcana_events", {
-          p_lat: o.lat, p_lng: o.lng, p_radius_mi: origin.radius, p_kind: "sc",
-        });
-        if(error) throw error;
-        // The RPC returns SERIES; an SC is a one-off, but a shop that runs two
-        // of them in a season lands as one series with two dates, so the
-        // occurrences are what actually go on the chart.
+        // A box around the place, then the real distance. Not get_nearby_lorcana_events: it takes
+        // one kind or all of them, and "all" is every league night in the radius.
+        const dLat = origin.radius / 69, dLng = dLat / Math.max(0.1, Math.cos(o.lat * Math.PI / 180));
+        const data = await sbFetchAll("lorcana_events", {select: CAL_EVENT_COLS + ",description", kind: "in.(sc,prerelease)",
+          and: `(latitude.gte.${o.lat - dLat},latitude.lte.${o.lat + dLat},longitude.gte.${o.lng - dLng},longitude.lte.${o.lng + dLng})`,
+          start_datetime: "gte." + new Date(Date.now() - 86400000).toISOString(), order: "start_datetime.asc,event_id.asc"});
         const out = [];
-        for(const sr of data || []){
-          for(const oc of (sr.occurrences || [])){
-            const entry = calendarStoreEntry({...sr, ...oc, event_id: oc.event_id,
-              name: oc.name || sr.name, start_datetime: oc.start_datetime,
-              end_datetime: oc.end_datetime}, {near: true, distance_mi: sr.distance_mi});
-            if(entry) out.push(entry);
-          }
+        for(const r of data){
+          const mi = haversineMi(o.lat, o.lng, r.latitude, r.longitude);
+          const entry = mi <= origin.radius && calendarStoreEntry(r, {near: true, distance_mi: mi});
+          if(entry) out.push(entry);
         }
         _calNearCache.set(key, out);
         if(!cancelled) setRows(out);
@@ -49876,6 +49922,89 @@ function useNearbyScEvents(on){
   }, [on, ready, key]);
   return {rows: rows || [], err, ready, ...origin};
 }
+
+// ── The linked Play Hub player, and what they are signed up for ────────────
+// The pick itself belongs to Compete (setMe in live/app.mjs: this device, plus live_me on the
+// account). The account's answer wins, as syncMe has it there, and an account that never had one
+// takes this device's.
+const RPH_ME_EVENT = "packsink:me";
+const readRphMe = () => { try { return JSON.parse(localStorage.getItem("packsink:live:me") || "null"); } catch { return null; } };
+const resolveRphMe = async () => {
+  const {data} = await sbClient.auth.getSession();
+  const u = data && data.session && data.session.user, local = readRphMe();
+  if(!u) return local;
+  const m = (u.user_metadata || {}).live_me;
+  if(m !== undefined) return m && m.uid > 0 ? m : null;
+  if(local) await sbClient.auth.updateUser({data: {live_me: local}});
+  return local;
+};
+const pickRphMe = async (p) => {
+  await (await import("/live/app.mjs")).setMe(p && {uid: p.uid, name: p.handle}, sbClient);
+  window.dispatchEvent(new Event(RPH_ME_EVENT));
+};
+// {me, ready}: `ready` once the account has been asked, so nothing acts on a pick it overrules.
+const useRphMe = (userId) => {
+  const [st, setSt] = useState(() => ({me: readRphMe(), ready: false}));
+  useEffect(() => {
+    let off = false;
+    const load = () => resolveRphMe().catch(readRphMe).then(me => { if(!off) setSt({me, ready: true}); });
+    load();
+    window.addEventListener(RPH_ME_EVENT, load);
+    return () => { off = true; window.removeEventListener(RPH_ME_EVENT, load); };
+  }, [userId]);
+  return st;
+};
+// Search for a Play Hub name and pick it. In the settings menu and on the home page.
+const RphPlayerSearch = ({onPick}) => {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState(null); // null | "busy" | "failed" | players
+  useEffect(() => {
+    const s = q.trim().toLowerCase();
+    if(s.length < 2){ setFound(null); return; }
+    let off = false;
+    setFound(f => Array.isArray(f) ? f : "busy");
+    const t = setTimeout(() => fetch("/live-api/find?q=" + encodeURIComponent(s.slice(0, 40)))
+      .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { if(!off) setFound(d.players.slice(0, 6)); }, () => { if(!off) setFound("failed"); }), 200);
+    return () => { off = true; clearTimeout(t); };
+  }, [q]);
+  const pick = (p) => pickRphMe(p).then(() => onPick && onPick(p), () => setFound("failed"));
+  return html`<div class="rph-find">
+    <input type="search" class="settings-me-q" value=${q} onInput=${e=>setQ(e.target.value)} autocomplete="off"
+      placeholder=${_t("Search your Play Hub name")} aria-label=${_t("Search your Play Hub name")}/>
+    ${found === "busy" ? html`<div class="settings-home-hint">${_t("Loading…")}</div>`
+      : found === "failed" ? html`<div class="settings-home-hint">${_t("Search didn't answer. Try again in a moment.")}</div>`
+      : found && (found.length ? found.map(p => html`<button key=${p.uid} type="button" class="settings-action settings-me-hit" onClick=${()=>pick(p)}>
+          <b>${p.handle}</b><span>${_t("{n} events", {n: p.events})}</span></button>`)
+        : html`<div class="settings-home-hint">${_t("No player by that name.")}</div>`)}
+  </div>`;
+};
+// Upcoming sign-ups of the linked player (my_signups, migration 232; refreshed once a day).
+// Signed in only: the database answers for the account's own pick and nobody else's.
+// rows: null = not asked or on its way, false = failed. Two panels on the home page ask, so the
+// answer is shared for ten minutes.
+let _mySignups = {key: "", at: 0, p: null};
+const loadMySignups = (key) => {
+  if(_mySignups.key !== key || Date.now() - _mySignups.at > 600000)
+    _mySignups = {key, at: Date.now(), p: sbClient.rpc("my_signups").then(({data, error}) => {
+      if(error){ _mySignups.key = ""; throw error; }
+      return (data || []).map(r => calendarStoreEntry(r, {mine: true})).filter(Boolean);
+    })};
+  return _mySignups.p;
+};
+const useMySignups = (user) => {
+  const {me, ready} = useRphMe(user && user.id);
+  const [rows, setRows] = useState(null);
+  const key = user && ready && me ? user.id + ":" + me.uid : null;
+  useEffect(() => {
+    setRows(null);
+    if(!key) return;
+    let off = false;
+    loadMySignups(key).then(r => { if(!off) setRows(r); }, () => { if(!off) setRows(false); });
+    return () => { off = true; };
+  }, [key]);
+  return {me, ready, rows};
+};
 
 // Every Lorcana event around a POINT, for the map. Same RPC as the box above,
 // with two differences that are the whole feature:
@@ -50425,6 +50554,10 @@ const KindIcon = ({icon, hue, img, size, cls}) => {
       onLoad=${photo.onLoad} onError=${hideBrokenImg}/>`}
   </span>`;
 };
+// What one event IS, on its own card. The "My stores" name of the store kind is a lane, not a
+// type, and is wrong for a shop that is only near you.
+const calKindName = (ev, k) => ev.kind !== "store" ? (k && k.label) || _t("Event")
+  : _t(ev.is_lq ? "Local Qualifier" : SC_KIND_LABEL[ev.rph_kind] || "Event");
 const CalendarKindDot = ({kind, ev, art}) => {
   const {icon, hue, img} = calendarEventIcon(ev || {kind}, art);
   return html`<${KindIcon} icon=${icon} hue=${hue} img=${img}/>`;
@@ -50481,6 +50614,9 @@ const CAL_KIND_PLURAL = {
   dlc: "Challenges", ccq: "qualifiers", store: "store events",
 };
 const calGroupKindLabel = (kind, n) => _t(`{n} ${CAL_KIND_PLURAL[kind] || "events"}`, {n});
+// What a collapsed chip says before its "×6": store events by type, since "Store ×6" named nothing.
+const calGroupShort = (it) => it.kind !== "store" ? CAL_KIND_SHORT[it.kind] || _t("Event")
+  : _t(CAL_FILTERS.find(k => k.key === calFilterKey(it.events[0])).label);
 // One entry per rendered chip: {group:true, events:[...]} for a collapse, {ev}
 // for a single.
 //
@@ -50490,10 +50626,11 @@ const calGroupKindLabel = (kind, n) => _t(`{n} ${CAL_KIND_PLURAL[kind] || "event
 // little logos". Clicking one opens the day's list instead, so the answer to
 // "what are these three" is a list of three names rather than three more icons.
 const calCellItems = (events, art, date) => {
+  // One you are signed up for comes first and is never folded into a "×3".
   const groups = [], by = new Map();
-  for(const ev of (events || [])){
+  for(const ev of (events || []).slice().sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0))){
     const g = calendarEventIcon(ev, art) || {};
-    const key = date + "|" + (ev.kind || "") + "|" + (g.icon || "") + "|" + (g.img || "");
+    const key = date + "|" + (ev.mine ? ev.id : "") + "|" + (ev.kind || "") + "|" + (g.icon || "") + "|" + (g.img || "");
     const seen = by.get(key);
     if(seen) seen.events.push(ev);
     else { const n = {key, kind: ev.kind, group: true, events: [ev]}; by.set(key, n); groups.push(n); }
@@ -50559,7 +50696,7 @@ const CalendarHoverCard = ({evs, day, rect, art}) => {
   return html`<div class="cal-hover" ref=${ref} role="tooltip"
     style=${{width: CAL_HOVER_W + "px", left: (pos ? pos.left : -9999) + "px", top: (pos ? pos.top : 0) + "px",
              visibility: pos ? "visible" : "hidden"}}>
-    <div class="cal-hover-kind"><${CalendarKindDot} kind=${ev.kind} ev=${ev} art=${art}/>${n || (k && k.label) || _t("Event")}</div>
+    <div class="cal-hover-kind"><${CalendarKindDot} kind=${ev.kind} ev=${ev} art=${art}/>${n || calKindName(ev, k)}</div>
     <div class="cal-hover-title">${calEventTitle(ev)}${calEstBadge(ev)}</div>
     ${sub && html`<div class="cal-hover-sub">${sub}</div>`}
     <div class="cal-hover-when">${calWhenLabel(ev)}${count && html`<em>${count}</em>`}</div>
@@ -51603,7 +51740,7 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
             whether a Challenge falls before or after it. */""}
       <div class="cal-modal-kind"><${CalendarKindDot} kind=${ev.kind} ev=${ev} art=${art}/>${
         (isSet && calSetOrdinalLabel(ev.set_name || ev.title, SET_RELEASE_DATES, UPCOMING_SET_NAMES))
-        || (k && k.label) || _t("Event")}</div>
+        || calKindName(ev, k)}</div>
       <h3 class="cal-modal-title">${title}</h3>
       ${/* The title is the STORE on a store row, so this line is what the shop
             actually calls the event. It is also the first place a curated row's
@@ -51816,11 +51953,11 @@ const CalendarMonthView = ({month, events, today, onOpen, onOpenDay, groupLabel,
                 aria-label=${_t("{what} on {day} - list them", {what: calGroupKindLabel(it.kind, it.events.length), day: calDayLabel(day.date)})}
                 ...${hover.bindMany(it.events, day.date)}
                 onClick=${() => { hover.close(); onOpenDay && onOpenDay(day.date, day.events); }}>
-                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${groupLabel ? groupLabel(it.events[0]) : CAL_KIND_SHORT[it.kind] || _t("Event")}</span><span class="cal-chip-x">×${it.events.length}</span>
+                <${CalendarKindDot} kind=${it.kind} ev=${it.events[0]} art=${art}/><span>${groupLabel ? groupLabel(it.events[0]) : calGroupShort(it)}</span><span class="cal-chip-x">×${it.events.length}</span>
               </button>`
             : html`<button key=${it.ev.id} type="button"
-                class=${"cal-chip" + (calEstimated(it.ev) ? " cal-chip--est" : "")}
-                aria-label=${calEventFullLabel(it.ev)} ...${hover.bind(it.ev)}
+                class=${"cal-chip" + (calEstimated(it.ev) ? " cal-chip--est" : "") + (it.ev.mine ? " cal-chip--mine" : "")}
+                aria-label=${calEventFullLabel(it.ev) + (it.ev.mine ? ", " + _t("You're signed up") : "")} ...${hover.bind(it.ev)}
                 onClick=${() => onOpen(it.ev)}>
                 <${CalendarKindDot} kind=${it.ev.kind} ev=${it.ev} art=${art}/><span>${calChipLabel(it.ev)}</span>
               </button>`)}
@@ -52400,7 +52537,8 @@ const CalendarAdminModal = ({row, onClose, onSaved}) => {
   </div>`;
 };
 
-const CAL_KINDS_LS = "packsink:cal:kinds";
+const CAL_KINDS_LS = "packsink:cal:filters";
+const CAL_KINDS_OLD_LS = "packsink:cal:kinds";     // before the store types split: read once, never written
 const CAL_VIEW_LS = "packsink:cal:view";
 const CAL_VIEW_MODES = ["list", "month", "timeline", "map"];
 // ⚠ Global, not the finder's 50-mile fit. The circuit is ~17 Challenges across
@@ -52412,7 +52550,6 @@ const CAL_MAP_VIEW_H = 480;
 // suburbs fit, which is the scale "what is near me" is asked at.
 const CAL_MAP_FOCUS_Z = 9, CAL_MAP_FOCUS_MIN = 3, CAL_MAP_FOCUS_MAX = 13;
 const CAL_MAP_SCOPE_LS = "packsink:cal:mapScope";
-const CAL_MAP_KINDS_LS = "packsink:cal:mapKinds";
 // The label a focus wears when no town is behind it — a drag, or a shared link
 // that carried only coordinates. One const because the drag handler and the
 // `?cmap` codec both have to spell it the same way or a dragged map and a link
@@ -52565,27 +52702,42 @@ const CalendarRegionChips = ({region, onChange, counts, compact}) => {
     </button>`)}
   </div>`;
 };
-const calReadKindPref = (seed) => {
-  const parse = (raw) => {
-    const wanted = String(raw || "").split(",").map(s => s.trim()).filter(s => CALENDAR_KIND_KEYS.includes(s));
-    return wanted.length ? wanted : null;
-  };
-  return parse(seed) || (() => { try { return parse(localStorage.getItem(CAL_KINDS_LS)); } catch { return null; } })()
-    || CALENDAR_KIND_KEYS.slice();
+// `cmk` is the map's own Set Champs / Prereleases / Locals filter, from links made before the
+// chips above the map took that over.
+const calReadKindPref = (seed, cmk) => {
+  const linked = calParseFilters(seed) || (cmk ? CAL_FILTER_KEYS : null);
+  if(linked){
+    if(!cmk) return linked;
+    const keep = scParseKinds(cmk);
+    return linked.filter(k => !CAL_STORE_FILTER_KEYS.includes(k)
+      || keep.includes(k === "lq" ? "sc" : k === "local" ? "other" : k));
+  }
+  try {
+    const now = calParseFilters(localStorage.getItem(CAL_KINDS_LS));
+    if(now) return now;
+    const old = calParseFilters(localStorage.getItem(CAL_KINDS_OLD_LS));
+    if(old) return ["mine", ...old];
+  } catch {}
+  return CAL_FILTER_KEYS.slice();
 };
+// "My events" switched off narrows nothing for somebody with no player linked.
+const calKindsNarrowed = (kinds, linked) => CAL_FILTER_KEYS.some(k => !kinds.includes(k) && (linked || k !== "mine"));
+const calToggleFilter = (kinds, k) => kinds.includes(k) ? kinds.filter(x => x !== k)
+  : CAL_FILTER_KEYS.filter(x => kinds.includes(x) || x === k);
 
 // The chip row. Same invariant as the movers banners' chip groups: the LAST
 // active chip cannot be switched off, because an empty calendar's only way back
 // is the chip you just used to empty it.
-const CalendarFilterChips = ({kinds, onToggle, counts, compact}) => html`<div class=${"cal-chips" + (compact ? " cal-chips--compact" : "")}>
-  ${CALENDAR_KINDS.map(k => {
+// "My events" is offered once a player is linked; until then it can match nothing.
+const CalendarFilterChips = ({kinds, onToggle, counts, compact, linked}) => html`<div class=${"cal-chips" + (compact ? " cal-chips--compact" : "")}>
+  ${CAL_FILTERS.filter(k => linked || k.key !== "mine").map(k => {
     const on = kinds.includes(k.key);
-    const last = on && kinds.length === 1;
+    const last = on && !kinds.some(x => x !== k.key && (linked || x !== "mine"));
     return html`<button key=${k.key} type="button"
       class=${"cal-chip-filter" + (on ? " on" : "") + (compact ? " compact" : "")}
       style=${on ? {borderColor: k.hue, "--chip-hue": k.hue} : null}
       aria-pressed=${on ? "true" : "false"}
-      title=${last ? _t("At least one type has to stay on") : _t(CALENDAR_KIND_LONG[k.key])}
+      title=${last ? _t("At least one type has to stay on") : _t(k.long)}
       onClick=${() => { if(!last) onToggle(k.key); }}>
       ${uiIcon(k.icon, 13)}<span>${_t(k.label)}</span>
       ${counts && counts[k.key] != null && html`<span class="cal-chip-n">${counts[k.key]}</span>`}
@@ -52601,7 +52753,9 @@ const CalendarPanel = ({panelNav, user, onFindEvents, finderOpen, sealedPrices})
   const storeEvents = useStoreCalendarEvents(subs.subs);
   // Filters are SHARED with /calendar (one preference about you); the list/month
   // choice is not (a grid in a 240px rail is a different proposition).
-  const [kinds, setKinds] = useState(calReadKindPref);
+  const [kinds, setKinds] = useState(() => calReadKindPref());
+  const signups = useMySignups(user);
+  const near = useNearbyEvents(useMemo(() => calReadNearPref(), []));
   const [region, setRegion] = useState(calReadRegionPref);
   const [mode, setMode] = useState(calReadPanelViewPref);
   const [openFilters, setOpenFilters] = useState(false);
@@ -52615,11 +52769,11 @@ const CalendarPanel = ({panelNav, user, onFindEvents, finderOpen, sealedPrices})
   useEffect(() => { try { localStorage.setItem(CAL_PANEL_VIEW_LS, mode); } catch {} }, [mode]);
 
   const pool = useMemo(() => calendarApplyHidden(
-      calendarCombine(events, storeEvents),
+      calendarWithMine(events, calendarMergeStore(storeEvents, near.rows), signups.rows || []),
       calendarHiddenSet(subs.subs),
       new Set(subs.subs.filter(x => x.kind === "event").map(x => String(x.ref))))
-    .filter(e => kinds.includes(e.kind) && calMatchesRegion(e, region)),
-    [events, storeEvents, kinds, region, subs.subs]);
+    .filter(e => calFilterOn(e, kinds) && calMatchesRegion(e, region)),
+    [events, storeEvents, near.rows, signups.rows, kinds, region, subs.subs]);
   // ⚠ Between a retail release and the next set's announcement there is
   // genuinely nothing ahead — weeks of it, several times a year. A box that goes
   // blank in that window reads as broken and earns a Hide, so it falls back to
@@ -52635,7 +52789,7 @@ const CalendarPanel = ({panelNav, user, onFindEvents, finderOpen, sealedPrices})
   const art = useMemo(() => calendarArtIndex(sealedPrices,
     pool.filter(e => e.kind === "set" || e.kind === "product").map(e => e.set_name || e.title)),
     [sealedPrices, pool]);
-  const nFilters = (kinds.length < CALENDAR_KIND_KEYS.length ? 1 : 0) + (region !== "all" ? 1 : 0);
+  const nFilters = (calKindsNarrowed(kinds, signups.me) ? 1 : 0) + (region !== "all" ? 1 : 0);
   // The same destination the title uses. `calendar` is in HOME_ALWAYS_SECTION, so
   // this resolves at every width rather than only on a wide home page.
   const calNav = panelNav ? panelNav("calendar", "Lorcana Calendar") : null;
@@ -52688,9 +52842,8 @@ const CalendarPanel = ({panelNav, user, onFindEvents, finderOpen, sealedPrices})
       </div>
     </div>
     ${openFilters && html`<div class="cal-panel-filters">
-      <${CalendarFilterChips} kinds=${kinds} compact=${true}
-        onToggle=${(k) => setKinds(p => p.includes(k) ? p.filter(x => x !== k)
-          : CALENDAR_KIND_KEYS.filter(x => p.includes(x) || x === k))}/>
+      <${CalendarFilterChips} kinds=${kinds} compact=${true} linked=${!!signups.me}
+        onToggle=${(k) => setKinds(p => calToggleFilter(p, k))}/>
       <${CalendarRegionChips} region=${region} onChange=${setRegion} compact=${true}/>
     </div>`}
     ${curatedFailed && html`<div class="cal-panel-note cal-panel-note--warn" role="status">
@@ -52806,6 +52959,38 @@ const CalendarPanelList = ({rows, today, onOpen, art}) => {
   </ul>${hover.card}<//>`;
 };
 
+// The home page's "My events": what the linked player is signed up for next, or, with nobody
+// linked, the question. × puts the question away for good; the settings menu keeps the picker.
+const RPH_ASK_OFF_LS = "packsink:rphAskOff";
+const MY_EVENTS_ROWS = 4;
+const MyEventsPanel = ({user, onSignIn, calNav}) => {
+  const {me, ready, rows} = useMySignups(user);
+  const today = useCalToday();
+  const [sel, setSel] = useState(null);
+  const [asked, setAsked] = useState(() => { try { return !!localStorage.getItem(RPH_ASK_OFF_LS); } catch { return false; } });
+  const [picked, setPicked] = useState(false);     // linked just now: say so even when there is nothing to list
+  if(!ready) return null;
+  const box = (title, body, x) => html`<aside class="home-feed myev">
+    <div class="myev-head"><div class="home-feed-title home-feed-title--chase">${title}</div>${x}</div>${body}</aside>`;
+  if(!me) return asked ? null : box(_t("Which player are you?"), html`<${React.Fragment}>
+      <p class="myev-note muted">${_t("Pick your Play Hub name to track the events you're signed up for.")}</p>
+      <${RphPlayerSearch} onPick=${() => setPicked(true)}/></>`,
+    html`<button type="button" class="myev-x" aria-label=${_t("Don't ask again")} title=${_t("Don't ask again")}
+      onClick=${() => { try { localStorage.setItem(RPH_ASK_OFF_LS, "1"); } catch {} setAsked(true); }}>${uiIcon("close", 12)}</button>`);
+  const who = html`<span class="myev-who muted">${me.name}</span>`;
+  if(!user) return box(_t("My events"), html`<p class="myev-note muted">${_t("Sign in to see the events you're signed up for.")}${" "}
+    <button type="button" class="cal-linkish" onClick=${onSignIn}>${_t("Sign in")}</button></p>`, who);
+  if(!rows) return rows === false ? box(_t("My events"), html`<p class="myev-note muted">${_t("Couldn't load your events.")}</p>`, who) : null;
+  const next = rows.filter(e => e.starts_on >= today);
+  if(!next.length) return picked ? box(_t("My events"),
+    html`<p class="myev-note muted">${_t("No upcoming sign-ups. New ones show up here within a day.")}</p>`, who) : null;
+  return html`<${React.Fragment}>${box(_t("My events"), html`<${React.Fragment}>
+      <${CalendarPanelList} rows=${next.slice(0, MY_EVENTS_ROWS).map(e => ({...e, mine: false}))} today=${today} onOpen=${setSel}/>
+      ${next.length > MY_EVENTS_ROWS && calNav && html`<a class="myev-more" href=${calNav.href} onClick=${navHandler(calNav.go)}>
+        ${_t("{n} more on the calendar", {n: next.length - MY_EVENTS_ROWS})}</a>`}</>`, who)}
+    ${sel && html`<${CalendarDetailModal} ev=${{...sel, mine: true}} onClose=${() => setSel(null)}/>`}</>`;
+};
+
 function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   const isAdmin = useContext(GradedAdminContext);
   const {events, rows: curated, unavailable, failed: curatedFailed, reload} = useCalendarEvents();
@@ -52819,7 +53004,9 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
               ce: q.get("ce")}; }
     catch { return {}; }
   }, []);
-  const [kinds, setKinds] = useState(() => calReadKindPref(seed.ck));
+  const [kinds, setKinds] = useState(() => calReadKindPref(seed.ck, seed.cmk));
+  const signups = useMySignups(user);
+  const linked = !!signups.me;
   const [region, setRegion] = useState(() => calReadRegionPref(seed.cr));
   // Where the MAP is pointed. Null is the whole season, which is the map's job
   // and therefore its default: auto-zooming to somebody's metro on arrival would
@@ -52856,24 +53043,6 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
     if(Number.isFinite(fromUrl) && fromUrl > 0) return Math.min(500, fromUrl);
     return calNearOrigin().radius;
   });
-  // ⚠ The RPH kind (Set Champs / Prereleases / Locals) is a DIFFERENT axis from
-  // the chips above, which are the calendar's own kinds (sets, products, DLCs,
-  // CCQs, my stores). A store event is one row under "My stores" whether it is a
-  // Set Championship or a Thursday league night, so narrowing between those
-  // three needs its own control — the same three the finder has.
-  const [mapStoreKinds, setMapStoreKinds] = useState(() => {
-    // ⚠ scParseKinds, not a second parser — it is the same three keys the finder
-    // filters on, it takes the same aliases a hand-typed link might carry, and an
-    // unparseable value means EVERYTHING rather than nothing. A filter nobody
-    // asked for, silently hiding most of the map, is the worse failure.
-    if(seed.cmk) return scParseKinds(seed.cmk);
-    try {
-      const raw = (localStorage.getItem(CAL_MAP_KINDS_LS) || "").split(",").filter(Boolean)
-        .filter(k => CAL_STORE_KIND_KEYS.includes(k));
-      return raw.length ? raw : CAL_STORE_KIND_KEYS.slice();
-    } catch { return CAL_STORE_KIND_KEYS.slice(); }
-  });
-  usePrefWrite(CAL_MAP_KINDS_LS, mapStoreKinds.join(","), seed.cmk != null);
   const [mapBusy, setMapBusy] = useState(false);
   const [mapErr, setMapErr] = useState(null);
   const mapSeq = useRef(0);
@@ -52953,13 +53122,19 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   useEffect(() => {
     try { localStorage.setItem(CAL_REGIONS_OPEN_LS, regionsOpen ? "1" : "0"); } catch {}
   }, [regionsOpen]);
-  // Off by default: it is an extra geo query, and most of what it finds is at
-  // shops you do not go to. The chip is how you ask.
-  const [near, setNear] = useState(() => {
-    try { return seed.cn != null ? seed.cn === "1" : localStorage.getItem(CAL_NEAR_ON_LS) === "1"; }
-    catch { return false; }
-  });
-  const nearby = useNearbyScEvents(near);
+  const [near, setNear] = useState(() => calReadNearPref(seed.cn));
+  // The place box beside the chip. It saves the finder's own keys, which useNearbyEvents reads on
+  // every render, so saving only has to cause one.
+  const [nearQ, setNearQ] = useState(() => calNearOrigin().zip);
+  const setNearPlace = (q) => {
+    const text = String(q || "").trim();
+    if(!scZipReady(text)) return;
+    try { localStorage.setItem(CAL_NEAR_LS_ZIP, text); } catch {}
+    setNearQ(text); setNear(true); nearSaved();
+  };
+  const [, nearSaved] = React.useReducer(n => n + 1, 0);
+  const [nearRadius, setNearRadius] = useState(() => calNearOrigin().radius);
+  const nearby = useNearbyEvents(near);
   const today = useCalToday();
 
   // ⚠ A LINK MAY CHOOSE FOR YOU, NEVER OVER YOU — the rule the map prefs
@@ -52967,7 +53142,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   // included, and CAL_KINDS_LS / CAL_REGION_LS are SHARED with the home panel:
   // opening somebody's "Europe CCQs" link quietly narrowed the reader's own home
   // tile. usePrefWrite skips the first write of a value that arrived by URL.
-  usePrefWrite(CAL_KINDS_LS, kinds.join(","), seed.ck != null);
+  usePrefWrite(CAL_KINDS_LS, kinds.join(","), seed.ck != null || seed.cmk != null);
   usePrefWrite(CAL_REGION_LS, region, seed.cr != null);
   usePrefWrite(CAL_VIEW_LS, mode, seed.cv != null);
   usePrefWrite(CAL_SPAN_LS, String(span), seed.cspan != null);
@@ -52978,8 +53153,9 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   useEffect(() => {
     try {
       const url = new URL(location.href);
-      const all = kinds.length === CALENDAR_KIND_KEYS.length;
-      all ? url.searchParams.delete("ck") : url.searchParams.set("ck", kinds.join(","));
+      const onMap = mode === "map";
+      const aimed = onMap && !!mapFocus;
+      (!calKindsNarrowed(kinds, true) && !aimed) ? url.searchParams.delete("ck") : url.searchParams.set("ck", kinds.join(","));
       // Always written: Month is the default now (calReadViewPref), so a List
       // link with no cv opened in the reader's own stored mode, i.e. Month.
       url.searchParams.set("cv", mode);
@@ -53015,11 +53191,9 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
       // the thing that gets sent, so it carries its whole state; a bare
       // `?cv=map` — the home tile's own Map button — is "open MY map", where
       // inheriting your own preferences is exactly right, so it stays short.
-      const onMap = mode === "map";
-      const aimed = onMap && !!mapFocus;
       aimed ? url.searchParams.set("cmap", calMapFocusParam(mapFocus)) : url.searchParams.delete("cmap");
       aimed ? url.searchParams.set("cms", mapScope) : url.searchParams.delete("cms");
-      aimed ? url.searchParams.set("cmk", mapStoreKinds.join(",")) : url.searchParams.delete("cmk");
+      url.searchParams.delete("cmk");     // its old kinds filter: `ck` says it now
       // Radius rides only when it can matter: a "Just mine" map runs no nearby
       // query at all, so a radius on it would describe nothing.
       (aimed && mapScope === "all")
@@ -53027,7 +53201,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
       if(url.toString() !== location.href) history.replaceState(history.state, "", url.toString());
     } catch {}
   }, [kinds, mode, month, region, today, query, span, near, group,
-      mapFocus, mapScope, mapStoreKinds, mapNearRadius]);
+      mapFocus, mapScope, mapNearRadius]);
 
   const hidden = useMemo(() => calendarHiddenSet(subs.subs), [subs.subs]);
   const savedIds = useMemo(() => new Set(subs.subs.filter(x => x.kind === "event").map(x => String(x.ref))),
@@ -53039,8 +53213,8 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
     [storeEvents, nearby.rows]);
   const nearAdded = storeAll.length - storeEvents.length;
   const all = useMemo(() => calendarApplyHidden(
-    calendarCombine(events, storeAll), hidden, savedIds),
-    [events, storeAll, hidden, savedIds]);
+    calendarWithMine(events, storeAll, signups.rows || []), hidden, savedIds),
+    [events, storeAll, signups.rows, hidden, savedIds]);
   // Built once over the names actually on the calendar rather than per row:
   // the sealed catalog is ~600 products and the walk is a substring match.
   const art = useMemo(() => calendarArtIndex(sealedPrices,
@@ -53069,7 +53243,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   // option switched off still says what it would add.
   const counts = useMemo(() => {
     const c = {};
-    for(const k of CALENDAR_KIND_KEYS) c[k] = 0;
+    for(const k of CAL_FILTER_KEYS) c[k] = 0;
     const base = all.filter(e => calMatchesRegion(e, region) && calMatchesQuery(e, dQuery));
     let pool;
     if(mode === "month" || mode === "timeline"){
@@ -53079,7 +53253,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
         return a && b && a <= hi && b >= lo && !(mode === "timeline" && calTimelineSkip(e));
       });
     } else pool = showPast ? base : calendarUpcoming(base, today, 0);
-    for(const e of pool) if(c[e.kind] != null) c[e.kind]++;
+    for(const e of pool){ c[calFilterKey(e)]++; if(e.mine) c.mine++; }
     return c;
   }, [all, today, dQuery, region, mode, month, span, showPast]);
   // Region counts are computed BEFORE the region filter is applied — a picker
@@ -53090,7 +53264,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
     // The SAME view-aware pool the kind chips count (see `counts`): upcoming
     // only, the chips read 0 and dimmed on a past month that plainly had
     // events in it.
-    const base = all.filter(e => kinds.includes(e.kind) && calMatchesQuery(e, dQuery));
+    const base = all.filter(e => calFilterOn(e, kinds) && calMatchesQuery(e, dQuery));
     let pool;
     if(mode === "month" || mode === "timeline"){
       const lo = month, hi = mode === "month" ? month : calShiftMonth(month, span - 1);
@@ -53110,7 +53284,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
     return c;
   }, [all, kinds, today, dQuery, mode, month, span, showPast]);
   const shown = useMemo(() => all.filter(e =>
-    kinds.includes(e.kind) && calMatchesRegion(e, region) && calMatchesQuery(e, dQuery)),
+    calFilterOn(e, kinds) && calMatchesRegion(e, region) && calMatchesQuery(e, dQuery)),
     [all, kinds, region, dQuery]);
   const upcoming = useMemo(() => calendarUpcoming(shown, today, 0), [shown, today]);
   // `?ce=<id>` opens ONE event. Resolved against `all` (it lands as the curated
@@ -53185,21 +53359,14 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   // keys on event_id, so a shop you follow is not drawn twice.
   const mapRows = useMemo(() => {
     // ⚠ The nearby feed passes the SAME filters as everything else on the page.
-    // It skipped all of them, so with "My stores" off, a region picked or a
+    // It skipped all of them, so with Locals off, a region picked or a
     // search typed, zooming in still poured every league night in the radius
     // onto the map while the Filters badge said the view was narrowed.
-    const nearOk = (e) => kinds.includes("store") && calMatchesRegion(e, region)
+    const nearOk = (e) => calFilterOn(e, kinds) && calMatchesRegion(e, region)
       && calMatchesQuery(e, dQuery) && (!hidden.has(String(e.id)) || savedIds.has(calSavedRefOf(e)));
-    const base = (mapScope === "all" && mapFocus)
-      ? calendarMergeStore(listed, mapNear.rows.filter(nearOk))
-      : listed;
-    // ⚠ Only STORE rows carry an rph_kind, and only they are filtered. A DLC, a
-    // CCQ and a set release are not "locals" and must not vanish because the
-    // Locals chip is off — the chips above own those.
-    if(mapStoreKinds.length === CAL_STORE_KIND_KEYS.length) return base;
-    const keep = new Set(mapStoreKinds);
-    return base.filter(e => e.kind !== "store" || keep.has(e.rph_kind || "other"));
-  }, [mapScope, mapFocus, listed, mapNear.rows, hidden, savedIds, mapStoreKinds, kinds, region, dQuery]);
+    if(mapScope === "mine") return listed.filter(e => !e.near);
+    return mapFocus ? calendarMergeStore(listed, mapNear.rows.filter(nearOk)) : listed;
+  }, [mapScope, mapFocus, listed, mapNear.rows, hidden, savedIds, kinds, region, dQuery]);
   const byMonth = useMemo(() => {
     const m = new Map();
     for(const ev of listed){
@@ -53214,16 +53381,16 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   // read as the whole season. Empty when nothing is filtered.
   const filterCaption = useMemo(() => {
     const bits = [];
-    if(kinds.length < CALENDAR_KIND_KEYS.length)
-      bits.push(kinds.map(k => (CALENDAR_KIND_BY_KEY.get(k) || {}).label || k).join(" \u00b7 "));
+    if(calKindsNarrowed(kinds, linked))
+      bits.push(CAL_FILTERS.filter(k => kinds.includes(k.key) && (linked || k.key !== "mine")).map(k => k.label).join(" \u00b7 "));
     const regionSet = calRegionSet(region);
     if(regionSet) bits.push(CALENDAR_REGIONS.filter(r => regionSet.has(r.key)).map(r => r.label).join(" \u00b7 "));
     if(dQuery.trim()) bits.push(`\u201c${dQuery.trim()}\u201d`);
     // A shared picture must say it is carrying somebody's local shops, or the
     // reader takes a Chicagoland SC for part of the published season.
-    if(near && nearby.ready) bits.push(`+ SCs within ${nearby.radius} mi of ${nearby.zip}`);
+    if(near && nearby.ready) bits.push(`+ events within ${nearby.radius} mi of ${nearby.zip}`);
     return bits.join("  \u2014  ");
-  }, [kinds, region, dQuery, near, nearby.ready, nearby.radius, nearby.zip]);
+  }, [kinds, linked, region, dQuery, near, nearby.ready, nearby.radius, nearby.zip]);
 
   const followedStores = subs.subs.filter(s => s.kind === "store");
   const followedSeries = subs.subs.filter(s => s.kind === "series");
@@ -53250,8 +53417,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
   // damage rather than as state. Same rule countActiveFilters follows on Cards.
   const activeFilters = (query.trim() ? 1 : 0)
     + (region !== "all" ? 1 : 0)
-    + (near ? 1 : 0)
-    + (kinds.length < CALENDAR_KIND_KEYS.length ? 1 : 0)
+    + (calKindsNarrowed(kinds, linked) ? 1 : 0)
     + (showPast && (mode === "list" || mode === "map") ? 1 : 0);
 
   return html`<div class=${"cal-view" + (mode === "timeline" ? " cal-view--wide" : "")}>
@@ -53259,7 +53425,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
       <div>
         <h2 class="cal-h1">${uiIcon("calendar", 20)} ${_t("Lorcana Calendar")}</h2>
         <p class="cal-lede">
-          ${_t("Set releases, product drops, Challenges and Qualifiers — plus every event at the stores you follow.")}
+          ${_t("Set releases, Challenges and Qualifiers, plus the Set Champs, LQs and prereleases near you and every event at the stores you follow.")}
         </p>
       </div>
       ${/* ⚠ "Near me" USED to sit HERE, beside a "SCs near me" chip two rows
@@ -53303,8 +53469,8 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
       so the page still works either way.</div>`}
 
     <div class="cal-toolbar">
-      <${CalendarFilterChips} kinds=${kinds} counts=${counts}
-        onToggle=${(k) => setKinds(p => p.includes(k) ? p.filter(x => x !== k) : CALENDAR_KIND_KEYS.filter(x => p.includes(x) || x === k))}/>
+      <${CalendarFilterChips} kinds=${kinds} counts=${counts} linked=${linked}
+        onToggle=${(k) => setKinds(p => calToggleFilter(p, k))}/>
       <div class="cal-toolbar-right">
         <div class="seg-toggle cal-modes">
           <button type="button" class=${mode === "list" ? "active" : ""} onClick=${() => setMode("list")}>
@@ -53362,28 +53528,29 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
         </button>
         ${regionsOpen && html`<${CalendarRegionChips} region=${region} counts=${regionCounts} onChange=${setRegion}/>`}
       </div>
-      ${/* The "SCs local to you" half of the ask. It reuses the finder's saved
-            ZIP, so for anyone who has used the finder once this is a single
-            click; for anyone who has not, the chip says where to set one. */""}
+      ${/* Set Champs, LQs and prereleases in reach, whoever runs them. The place and radius are the
+            finder's own, editable right here: sending somebody to the finder to set a postal code
+            and then back to switch this on was two trips for one answer. */""}
       <button type="button" class=${"cal-near-chip" + (near ? " on" : "")}
         aria-pressed=${near ? "true" : "false"}
-        title=${nearby.ready
-          ? _t("Set Championships within {mi} miles of {place}", {mi: nearby.radius, place: nearby.zip})
-          : _t("Set a postal code in the event finder first")}
-        onClick=${() => {
-          if(!nearby.ready){
-            flashToast(_t("Set a postal code in the event finder first"));
-            if(onFindEvents) onFindEvents("sc");
-            return;
-          }
-          setNear(v => !v);
-        }}>
-        ${uiIcon("trophy", 12)}<span>${_t("SCs near me")}</span>
+        title=${_t("Set Champs, LQs and prereleases near you, whether you follow the store or not")}
+        onClick=${() => setNear(v => !v)}>
+        ${uiIcon("trophy", 12)}<span>${_t("Near me")}</span>
         ${near && nearAdded > 0 && html`<em>${nearAdded}</em>`}
       </button>
+      ${/* The map has a place and radius of its own, right above it. */
+        near && mode !== "map" && html`<form class="cal-near-place" onSubmit=${e => { e.preventDefault(); setNearPlace(nearQ); }}>
+        <input type="text" value=${nearQ} maxLength=${40} title=${SC_ZIP_TITLE} placeholder=${_t("Postal code or town")}
+          aria-label=${_t("Postal code or town")} onInput=${e => setNearQ(e.target.value)} onBlur=${() => setNearPlace(nearQ)}/>
+        <select value=${String(nearRadius)} aria-label=${_t("Search radius")}
+          onChange=${e => { const v = Number(e.target.value); try { localStorage.setItem(CAL_NEAR_LS_RADIUS, String(v)); } catch {} setNearRadius(v); }}>
+          ${[...new Set([10, 25, 50, 100, 200, nearRadius])].sort((a, b) => a - b).map(r => html`<option key=${r} value=${String(r)}>${_t("{n} mi", {n: r})}</option>`)}
+        </select>
+        ${!nearby.ready && html`<${ScHereButton} onPlace=${setNearPlace}/>`}
+      </form>`}
       ${/* ⚠ The finder's twin, beside the chip that answers the same
-            question the other way round: "SCs near me" is every shop within a
-            radius for ONE event type, this is how a shop becomes permanently
+            question the other way round: "Near me" is every shop within a
+            radius for the big events, this is how a shop becomes permanently
             yours. It reads as a pair, which is why it sits here and not only
             in the My-calendar drawer — the drawer hides it behind a click,
             and following a shop is the single thing that makes this page
@@ -53412,11 +53579,16 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
           <span>${_t("Show past")}</span></label>`}
         ${activeFilters > 0 && html`<button
           type="button" class="cal-linkish cal-filters-reset"
-          onClick=${() => { setQuery(""); setRegion("all"); setNear(false); setKinds(CALENDAR_KIND_KEYS.slice()); setShowPast(false); }}>
+          onClick=${() => { setQuery(""); setRegion("all"); setKinds(CAL_FILTER_KEYS.slice()); setShowPast(false); }}>
           ${_t("Reset filters")}</button>`}
       </div>
     </div>`}
 
+    ${/* With no place set and nothing followed, the Set Champs and LQs chips read 0 and look broken. */
+      mode !== "map" && (!near || !nearby.ready) && (kinds.includes("sc") || kinds.includes("lq")) && !all.some(e => e.kind === "store")
+      && html`<p class="cal-near-hint muted">${_t("Set Champs and LQs show up here once the calendar knows where you play.")}${" "}
+        <button type="button" class="cal-linkish" onClick=${() => { setFiltersOpen(true); setNear(true);
+          setTimeout(() => { const i = document.querySelector(".cal-near-place input"); if(i) i.focus(); }, 0); }}>${_t("Show ones near me")}</button></p>`}
     ${/* ⚠ "My stores + saved events" until 2026-09-14. It named two of the four
           things in the drawer (a pinned series and a hidden event are in here
           too), it was the longest label on the page, and a "+" in a control
@@ -53555,25 +53727,6 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
                   ${[...new Set([10, 25, 50, 100, 200, mapNearRadius])].sort((a, b) => a - b).map(r => html`<option key=${r} value=${String(r)}>${_t("{n} mi", {n: r})}</option>`)}
                 </select>
               </label>`}
-              ${/* ⚠ The last active chip cannot be switched off — the movers
-                   chip-group rule, and the calendar's own. A filter that can
-                   empty the map leaves you with nothing on screen to undo it
-                   except the control you just used. */""}
-              <span class="cal-map-kinds" role="group" aria-label=${_t("Kinds of store event")}>
-                ${CAL_STORE_KINDS.map(k => {
-                  const on = mapStoreKinds.includes(k.key);
-                  const last = on && mapStoreKinds.length === 1;
-                  return html`<button key=${k.key} type="button"
-                    class=${"cal-map-kind" + (on ? " on" : "")}
-                    aria-pressed=${on}
-                    title=${last ? _t("Keep at least one — turn another on first") : _t(k.long)}
-                    onClick=${() => { if(last) return;
-                      setMapStoreKinds(p => p.includes(k.key)
-                        ? p.filter(x => x !== k.key)
-                        : CAL_STORE_KIND_KEYS.filter(x => p.includes(x) || x === k.key)); }}>
-                    ${_t(k.label)}</button>`;
-                })}
-              </span>
               ${mapNear.busy && html`<span class="cal-map-note muted">${_t("Finding events…")}</span>`}
               ${mapNear.err && html`<span class="cal-map-note cal-map-note--err"
                 title=${mapNear.err}>${_t("Couldn't load nearby events")}</span>`}
@@ -53608,12 +53761,11 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
                 ? `Nothing you follow is near ${mapFocus.label}. Switch to All events, or zoom out.`
                 : mapNear.busy ? `Finding events near ${mapFocus.label}…`
                 // Name the filter that emptied it — distance was blamed even
-                // when "My stores" was off or a search had removed everything.
-                : !kinds.includes("store") ? `Local events are hidden while "My stores" is switched off above.`
+                // when the types were off or a search had removed everything.
+                : (mapNear.rows.length > 0 && !mapNear.rows.some(e => calFilterOn(e, kinds)))
+                  ? `The events near ${mapFocus.label} are types you've switched off above.`
                 : (mapNear.rows.length > 0 && (dQuery || calRegionSet(region)))
                   ? `Your search or region filter hides the ${mapNear.rows.length} event${mapNear.rows.length === 1 ? "" : "s"} near ${mapFocus.label}.`
-                : (mapNear.rows.length > 0 && mapStoreKinds.length < CAL_STORE_KIND_KEYS.length)
-                  ? `The events near ${mapFocus.label} are the kinds you've switched off. Turn them back on above the map.`
                 : `No Lorcana events near ${mapFocus.label} within ${mapNearRadius} mi. Try a wider radius, or zoom out.`}
             onPick=${setSel}/>
         </div>`
@@ -53628,7 +53780,7 @@ function CalendarView({user, onSignIn, onFindEvents, sealedPrices}){
           onMonth=${setMonth} art=${art}/>`
       : listed.length === 0
         ? (() => {
-            const off = CALENDAR_KINDS.filter(k => !kinds.includes(k.key)).map(k => _t(k.label));
+            const off = CAL_FILTERS.filter(k => !kinds.includes(k.key) && (linked || k.key !== "mine")).map(k => _t(k.label));
             const last = shown.length ? shown[shown.length - 1] : null;
             return html`<div class="cal-empty">
               <p>${off.length ? _t("Nothing coming up in the types you've got switched on.") : _t("Nothing coming up.")}</p>
@@ -54099,6 +54251,7 @@ const scIsLq = (row) => !!(row && (row.occurrences || []).some(o => o && o.is_lq
 const scSignupFull = (o) => !!(o && o.capacity && o.registered_user_count != null && o.registered_user_count >= o.capacity);
 const scSignupLabel = (o) => {
   if(!o) return "";
+  if(o.mine) return [_t("You're signed up"), scSignupLabel({...o, mine: false})].filter(Boolean).join(" · ");
   const n = o.registered_user_count, cap = o.capacity;
   if(n != null && cap) return scSignupFull(o) ? _t("Full ({cap})", {cap}) : _t("{n}/{cap} signed up", {n, cap});
   return n ? _t("{n} signed up", {n}) : "";
@@ -57273,6 +57426,8 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         panelNav=${panelTitleNav}/>`;
       case "tools":      return html`<${HomeToolboxPanel} key="tools" onOpenTool=${openAnalyticsTool}
         panelNav=${panelTitleNav}/>`;
+      case "myEvents":   return html`<${MyEventsPanel} key="myEvents" user=${user} onSignIn=${onSignIn}
+        calNav=${panelTitleNav("calendar", "Lorcana Calendar")}/>`;
       case "events":     return html`<${HomeEventsPanel} key="events" panelNav=${panelTitleNav} openView=${openView}/>`;
       case "calendar":   return html`<${CalendarPanel} key="calendar" user=${user}
         panelNav=${panelTitleNav} onFindEvents=${openEventFinder} finderOpen=${finderOpen}
@@ -66089,45 +66244,15 @@ const LiveTimeline = ({onOpen}) => {
 // "Which player are you" on Compete, in the settings menu. The page itself owns the pick (setMe in
 // live/app.mjs saves it on the device and the account); this only searches and shows it.
 const CompetePlayer = ({focus}) => {
-  const read = () => { try { return JSON.parse(localStorage.getItem("packsink:live:me") || "null"); } catch { return null; } };
-  const [me, setMe] = useState(read);
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState(null); // null | "busy" | "failed" | players
-  // Signed in, the account's pick wins, as syncMe has it on the page: this device may never have opened Compete.
-  useEffect(() => {
-    sbClient.auth.getSession().then(({data}) => {
-      const m = data && data.session && data.session.user.user_metadata && data.session.user.user_metadata.live_me;
-      if(m !== undefined) setMe(m && m.uid > 0 ? m : null);
-    }).catch(() => {});
-  }, []);
-  useEffect(() => {
-    const s = q.trim().toLowerCase();
-    if(s.length < 2){ setFound(null); return; }
-    let off = false;
-    setFound(f => Array.isArray(f) ? f : "busy");
-    const t = setTimeout(() => fetch("/live-api/find?q=" + encodeURIComponent(s.slice(0, 40)))
-      .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
-      .then(d => { if(!off) setFound(d.players.slice(0, 6)); }, () => { if(!off) setFound("failed"); }), 200);
-    return () => { off = true; clearTimeout(t); };
-  }, [q]);
-  const pick = async (p) => {
-    try { (await import("/live/app.mjs")).setMe(p && {uid: p.uid, name: p.handle}, sbClient); setMe(read()); setQ(""); }
-    catch { setFound("failed"); }
-  };
+  const {me} = useRphMe();
   const ref = useRef(null);
   useEffect(() => { if(focus && ref.current){ ref.current.scrollIntoView({block: "center"}); const i = ref.current.querySelector("input"); if(i) i.focus({preventScroll: true}); } }, []);
   return html`<div class="settings-row settings-row--block" ref=${ref}>
-    <span class="settings-row-label">${_t("Your Compete player")}</span>
+    <span class="settings-row-label">${_t("Your Play Hub player")}</span>
     ${me ? html`<div class="settings-lang-row"><b class="settings-me">${me.name}</b>
-        <button class="settings-action link" onClick=${()=>pick(null)}>${_t("Remove")}</button></div>`
-      : html`<div class="settings-home-hint">${_t("Pick your Play Hub name and your season, rating and results lead the Compete pages.")}</div>
-        <input type="search" class="settings-me-q" value=${q} onInput=${e=>setQ(e.target.value)} autocomplete="off"
-          placeholder=${_t("Search your Play Hub name")} aria-label=${_t("Search your Play Hub name")}/>
-        ${found === "busy" ? html`<div class="settings-home-hint">${_t("Loading…")}</div>`
-          : found === "failed" ? html`<div class="settings-home-hint">${_t("Search didn't answer. Try again in a moment.")}</div>`
-          : found && (found.length ? found.map(p => html`<button key=${p.uid} class="settings-action settings-me-hit" onClick=${()=>pick(p)}>
-              <b>${p.handle}</b><span>${_t("{n} events", {n: p.events})}</span></button>`)
-            : html`<div class="settings-home-hint">${_t("No player by that name.")}</div>`)}`}
+        <button class="settings-action link" onClick=${()=>pickRphMe(null).catch(() => {})}>${_t("Remove")}</button></div>`
+      : html`<div class="settings-home-hint">${_t("Pick your Play Hub name to see the events you're signed up for, and your season on Compete.")}</div>
+        <${RphPlayerSearch}/>`}
   </div>`;
 };
 function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById, onSettings}){
@@ -66154,7 +66279,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
       locate: SC_CAN_LOCATE ? scLocate : null, // {q: "Chicago, IL", lat, lng}, after the browser asks
       miles: haversineMi,
       signIn: () => now.current.onSignIn(),
-      settings: () => now.current.onSettings(), // the settings menu, at "Your Compete player"
+      settings: () => now.current.onSettings(), // the settings menu, at "Your Play Hub player"
       cardOpen: () => !!now.current.open,
       cardById: () => { index(); return byId || (byId = Object.fromEntries(rows)); },
       poster: (host, deck, compact) => setPoster(host && {host, deck, compact}),
@@ -67898,7 +68023,7 @@ function App(){
   // deliberate re-pick of Top afterwards survives the next load.
   const [homeLayout, setHomeLayout] = useState(() => {
     let fixNews = false, hoistTools = false, onShortcuts = false, hoistCal = false, swapRails = false,
-        seatReveals = false, seatEvents = false;
+        seatReveals = false, seatEvents = false, seatMine = false;
     try {
       fixNews = !localStorage.getItem(HOME_LAYOUT_NEWS_FIX_KEY);
       if(fixNews) localStorage.setItem(HOME_LAYOUT_NEWS_FIX_KEY, "1");
@@ -67914,6 +68039,8 @@ function App(){
       if(seatReveals) localStorage.setItem(HOME_LAYOUT_REVEALS_KEY, "1");
       seatEvents = !localStorage.getItem(HOME_LAYOUT_EVENTS_KEY);
       if(seatEvents) localStorage.setItem(HOME_LAYOUT_EVENTS_KEY, "1");
+      seatMine = !localStorage.getItem(HOME_LAYOUT_MYEV_KEY);
+      if(seatMine) localStorage.setItem(HOME_LAYOUT_MYEV_KEY, "1");
     } catch {}
     try {
       const stored = localStorage.getItem(HOME_LAYOUT_KEY);
@@ -67995,6 +68122,12 @@ function App(){
           list = list.filter(p => p.key !== "events");
           const at = list.findIndex(p => p.key === "calendar");
           list.splice(at, 0, {...ev, col: list[at].col});
+        }
+        if(seatMine){
+          const mine = list.find(p => p.key === "myEvents");
+          list = list.filter(p => p.key !== "myEvents");
+          const at = list.findIndex(p => p.key === "events");
+          list.splice(at, 0, {...mine, col: list[at].col});
         }
         return list;
       }

@@ -241,6 +241,16 @@ jobs:
           python scripts/elo/test_attendance_targets.py
           python scripts/elo/scrape_event_attendance.py --recheck-days 3
 
+      # Who is signed up for what, for "My events" on the calendar and the home page
+      # (rph_signups, migration 232). Reads the counts the scan above refreshed; about
+      # 4,500 one-page reads, ~10 minutes. Its guard runs on every PR.
+      - name: Sync event sign-ups
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.skip_discover != 'true') }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/elo/sync_signups.py
+
       # 3. Propose Challenge Championship Qualifiers for the curated calendar.
       #    continue-on-error, and deliberately so: unlike the two steps above,
       #    nothing here is load-bearing for a displayed price or a store's stats —
