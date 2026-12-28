@@ -2,21 +2,28 @@
 import build_foil_index as b
 
 U = b.CDN + "lorcana_en_set15_%s_abc/"
-def variant(n, kind="Silver"):
-    return [{"foil_type": "None"}, {"foil_type": kind, "foil_mask_url": U % n}]
 
-gallery = {1: variant(1), 2: variant(2, "Lore"), 3: variant(3), 4: [{"foil_type": "None"}]}
-lj = [{"id": i, "externalLinks": {"tcgPlayerId": 100 + i}} for i in (1, 2, 3, 4)]
-ours = [{"id": f"crd_{i}", "set_id": "set_new", "tcgplayer_product_id": 100 + i} for i in (1, 2, 3, 4)]
-ours.append({"id": "crd_5", "set_id": "set_new", "tcgplayer_product_id": None})
+def page(n, name, sub, kind="Silver", ident=None):
+    foil = '{detail_image_url:"x",foil_mask_url:"%s",foil_type:"%s"}' % (U % n, kind) if kind else ""
+    return ('{card_identifier:"%s",card_sets:$R[1]=[$R[2]={id:"set15",name:"Into the Inkdark"}],culture_invariant_id:%d,'
+            'name:"%s",rarity:"COMMON",%svariants:$R[3]=[$R[4]={detail_image_url:"x",foil_type:"None"},$R[5]=%s],card_type:"Character"}'
+            % (ident or f"{n}/204 EN 15", n, name, f'subtitle:"{sub}",' if sub else "", foil))
 
-sets = b.build(gallery, lj, ours)
+html = "".join([page(1, "Elsa", "Snow Queen"), page(2, "Owen Burnett", "Xanatos\\'s Assistant", "Lore"),
+                page(3, "Goofy", "Ghost Hunter"), page(4, "Simba", "Cub", None), page(5, "Be Our Guest", None),
+                page(6, "Belle", "Not Ours")])
+gallery = b.parse_gallery(html)
+assert [g["name"] for g in gallery[:2]] == ["Elsa", "Owen Burnett"], gallery   # not the set's name
+assert gallery[1]["subtitle"] == "Xanatos's Assistant" and gallery[4]["subtitle"] is None
+
+row = lambda n, name, version: {"id": f"crd_{n}", "set_id": "set_new", "name": name, "version": version, "collector_number": str(n)}
+ours = [row(1, "Elsa", "Snow Queen"), row(2, "Owen Burnett", "Xanatos's Assistant"), row(3, "Goofy", "Ghost Hunter"),
+        row(4, "Simba", "Cub"), row(5, "Be Our Guest", None), row(6, "Jafar", "Somebody Else")]
+sets = b.build(gallery, ours, [{"id": "set_new", "code": "15"}])
 asked = []
-got = b.late(sets, {"crd_1"}, lambda k: asked.append(k) or "_3_" not in k)
-assert got == {"crd_2": ["Lore", "lorcana_en_set15_2_abc"]}, got   # 1 is shipped, 3 has no picture, 4 no foil, 5 no id
-assert len(asked) == 2, asked                                      # a shipped card's mask is not fetched again
-bad = next(iter(b.NO_MASK))
-row = [{"id": bad, "set_id": "s", "tcgplayer_product_id": 101}]
-assert not b.build(gallery, lj, row)["s"] and bad in b.build(gallery, lj, row, skip=())["s"]
+got = b.late(sets, {"crd_1": []}, lambda k: asked.append(k) or "_3_" not in k)
+# 1 is shipped, 3 has no picture yet, 4 has no foil, 6 is a different card under that number
+assert got == {"crd_2": ["Lore", "lorcana_en_set15_2_abc"], "crd_5": ["Silver", "lorcana_en_set15_5_abc"]}, got
+assert len(asked) == 3, asked                                      # a shipped card's mask is not fetched again
 assert len(b.shipped()) > 3000
 print("foil late OK")

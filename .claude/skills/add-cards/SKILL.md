@@ -181,7 +181,7 @@ source image to find the real card edges) and re-run until the sheet is clean an
 ink warnings. Then add `--commit`. It uploads the art, upserts the rows and refreshes the price
 matview. "only Npx wide" warnings are fine — small source photos are expected.
 
-Foil needs nothing from you: once a card is on the official gallery and has its TCGplayer id here,
+Foil needs nothing from you: once a card is on the official gallery,
 the daily Localized cards workflow gives it its Foil switch.
 
 ## Stage 5 — Report
