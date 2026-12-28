@@ -9262,7 +9262,7 @@ const foilEntryFor = (group) => {
 // writes them to storage, so a new set or promo needs no deploy. Asked for once, and only
 // when a card is missing from the shipped files.
 let _foilLate = null;
-const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v1/object/public/card-art/foil/late.json`)
+const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v1/object/public/discord-reports/foil/late.json`)
   .then(r => r.ok ? r.json() : {}).catch(() => { _foilLate = null; return {}; });
 // One shine layer: a moving pattern with the card's foil mask multiplied over it, then
 // the pair is blended onto the card (styles.css). Black in the mask leaves the card
@@ -11438,8 +11438,9 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   useEffect(() => {
     const el = cardDetailRef.current;
     if(!el || !onNavigate) return;
-    let sx=0, sy=0, active=false, horiz=false;
-    const onStart = (e) => { const t=e.touches[0]; if(!t) return; sx=t.clientX; sy=t.clientY; active=true; horiz=false; };
+    let sx=0, sy=0, t0=0, onFoil=false, active=false, horiz=false;
+    const onStart = (e) => { const t=e.touches[0]; if(!t) return; sx=t.clientX; sy=t.clientY; active=true; horiz=false;
+      t0=e.timeStamp; onFoil=!!e.target.closest(".foil-stage--on"); };
     const onMove = (e) => {
       if(!active) return;
       const t=e.touches[0]; if(!t) return;
@@ -11450,6 +11451,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
     const onEnd = (e) => {
       if(!active) return; active=false;
       const t=e.changedTouches[0]; if(!t) return;
+      if(onFoil && e.timeStamp - t0 > 300) return;  // that drag was tilting the card, as in the enlarged view
       const dx=t.clientX-sx, dy=t.clientY-sy;
       if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)){
         const sib=browseSibling(group, dx<0?1:-1);

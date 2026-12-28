@@ -10,7 +10,7 @@ Writes foil/<set_id>.json (card id -> entry) from two public sources (no keys ne
 Only the KEYS are stored; the masks load from ravensburger.cloud when somebody turns Foil on.
 
 New cards take care of themselves: the daily Localized cards workflow runs --late --commit,
-which puts every card foil/ lacks into card-art/foil/late.json in storage, where the site
+which puts every card foil/ lacks into discord-reports/foil/late.json in storage, where the site
 looks next. --write folds them into foil/ (then bump FOIL_INDEX_VER in Index.html and
 deploy); worth doing now and then, never urgent.
 
@@ -126,9 +126,10 @@ def mask_ok(k):
 
 
 def publish(cards):
+    # discord-reports, not card-art: card-art accepts pictures only.
     from supabase_client import Supabase
     sb = Supabase()
-    r = requests.post(f"{sb.url}/storage/v1/object/card-art/foil/late.json",
+    r = requests.post(f"{sb.url}/storage/v1/object/discord-reports/foil/late.json",
                       headers={**sb.auth_headers(), "Content-Type": "application/json", "x-upsert": "true",
                                "Cache-Control": "max-age=3600"},
                       data=json.dumps(cards, separators=(",", ":"), sort_keys=True), timeout=60)
@@ -161,7 +162,7 @@ def main():
                 print(f"::warning::new foil type {t}: shown as a plain rainbow until FOIL_LOOK has a look for it")
         if args.commit:
             publish(new)
-            print("uploaded card-art/foil/late.json")
+            print("uploaded discord-reports/foil/late.json")
         return
     if args.write:
         os.makedirs(OUT, exist_ok=True)
