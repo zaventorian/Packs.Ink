@@ -20,6 +20,10 @@ applied.
 - Shown **faded** beside a name only where this event has no pair of its own, only while the event isn't
   over, with a one-line note under the list. It is NOT this event's deck: it never enters `p.pair`, so
   ink-pair shares, matchups, "Most played" and downloads don't see it.
+- **The inks are a column, not part of the name** (Zaven, 12/28): `who()` puts them in `.lv-ic`, which every row
+  of a list keeps, empty or not, once any row has inks. On a phone's round tables the two are stacked.
+- Ink icons are stylesheet backgrounds (`.lv-ink i`), not `<img>`: a live page is redrawn on every update and
+  new images blinked out each time (missing in 26 of 47 filmed frames, now none).
 - Sign-up names link to `/compete?player=<uid>`; someone with no record gets a short page with their name
   (`NAMES` in rph.mjs, filled by the lists that were shown).
 - **`/compete?name=<name>`**: for the Tournaments pages, whose results carry a name and no player id. One

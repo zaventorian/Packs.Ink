@@ -98,10 +98,10 @@ const fmtTime = (iso, tz) => {
 const inDays = d => { const n = Math.round((Date.parse(d) - Date.parse(today())) / 864e5); return n <= 0 ? "now" : n === 1 ? "tomorrow" : n < 14 ? `in ${n} days` : n < 60 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.4)} months`; };
 
 // ink pairs, names
+// Drawn by live.css, not <img>: a live page is redrawn on every update, and new images blinked out each time.
 function inks(pair, lg) {
   if (!pair) return "";
-  return `<span class="lv-ink${lg ? " lg" : ""}" title="${esc(E.pairLabel(pair))}">${pair.split("-").map(i => INK_IMG[i]
-    ? `<img src="/Logos/inks/${INK_IMG[i]}.png" alt="${esc(i)}" loading="lazy">` : "").join("")}</span>`;
+  return `<span class="lv-ink${lg ? " lg" : ""}" role="img" aria-label="${esc(E.pairLabel(pair))}" title="${esc(E.pairLabel(pair))}">${pair.split("-").map(i => INK_IMG[i] ? `<i class="${i}"></i>` : "").join("")}</span>`;
 }
 let ANY_DECK = false; // whether any deck is known at this event (build)
 const archKeyLabel = k => {
@@ -116,13 +116,15 @@ const lastOf = uid => (LAST && LAST.get(uid)) || "";
 const fadedInks = uid => { const k = lastOf(uid); return k ? inks(k).replace('class="lv-ink"', 'class="lv-ink last"').replace('title="', 'title="Last seen on ') : ""; };
 /** One line saying what the faded inks are, where any of these players has them. */
 const fadedNote = ps => (ps.some(p => !p.pair && !pkPair(p.uid) && lastOf(p.uid)) ? `<p class="lv-note">Faded inks are the last pair we saw that player on, at an earlier event.</p>` : "");
-function pname(uid, name, pair, { tap = true } = {}) {
+const inksOf = (uid, pair) => inks(pair || (LAST && pkPair(uid))) || fadedInks(uid);
+function pname(uid, name, pair, { tap = true, ink = true } = {}) {
   const mark = isMe(uid) ? ` <span class="lv-pill gold">you</span>` : isFollowed(uid) ? ` <span class="lv-star" title="You follow this player">★</span>` : "";
-  return `<span class="lv-nm"${tap && uid != null ? ` data-player="${uid}"` : ""}>${inks(pair || (LAST && pkPair(uid))) || fadedInks(uid)}<b>${esc(name || "Unknown")}</b>${mark}</span>`;
+  return `<span class="lv-nm"${tap && uid != null ? ` data-player="${uid}"` : ""}>${ink ? inksOf(uid, pair) : ""}<b>${esc(name || "Unknown")}</b>${mark}</span>`;
 }
-// Name + a muted second line: the row shape used in standings and lists.
+// The row shape used in standings, tables and lists: the inks in a column of their own (it takes no room in a
+// list where nobody's are known), then the name with a muted second line.
 function who(uid, name, pair, sub = "") {
-  return `<span class="grow">${pname(uid, name, pair, { tap: false })}${sub ? `<div class="lv-sub">${sub}</div>` : ""}</span>`;
+  return `<span class="grow lv-who"><span class="lv-ic">${inksOf(uid, pair)}</span><span class="lv-who-n">${pname(uid, name, pair, { tap: false, ink: false })}${sub ? `<div class="lv-sub">${sub}</div>` : ""}</span></span>`;
 }
 // Inline glyphs beside text: the site's own line icons (Index.html UI_ICON_PATHS), never emoji
 // (scripts/test_no_emoji.mjs covers this file). Sized in em so they take the text's size.
@@ -2110,7 +2112,7 @@ function overview(m) {
       ${od ? `<div style="margin-top:6px">Likely final line: ${projected || "–"}</div>` : EV.oddsFailed ? `<p class="lv-note">The odds couldn't be worked out in this browser just now.</p>` : `<div class="lv-load">Simulating the rest of the Swiss…</div>`}
       ${bubble.length ? `<h3 class="lv-h3">On the bubble</h3><table class="lv-t"><tbody>${bubble.map(({ s, p }) => {
         const pl = m.players.get(s.uid);
-        return `<tr class="tap ${isMine(s.uid) ? "me" : ""}" data-player="${s.uid}"><td class="n rk">${s.rank}</td><td class="lv-pl">${pname(s.uid, pl.name, pl.pair, { tap: false })}</td><td class="n">${esc(E.recordStr(s))}</td><td class="n"><b>${pctOdds(p)}</b></td></tr>`;
+        return `<tr class="tap ${isMine(s.uid) ? "me" : ""}" data-player="${s.uid}"><td class="n rk">${s.rank}</td><td class="lv-pl">${who(s.uid, pl.name, pl.pair)}</td><td class="n">${esc(E.recordStr(s))}</td><td class="n"><b>${pctOdds(p)}</b></td></tr>`;
       }).join("")}</tbody></table>` : ""}
       ${od ? `<p class="lv-note">From ${od.sims} simulated finishes: real pairings where posted, then players paired by points, every match a coin flip with draws at this event's rate (${pct(od.drawRate, 1)}).${d2 ? " Day 2 needs two losses or draws at most." : ""}</p>` : ""}</section>`;
   }
@@ -2307,7 +2309,7 @@ function tableRows(m, r, rows) {
   const pl = uid => m.players.get(uid);
   const recOf = uid => { const s = rec.get(uid); return s ? E.recordStr(s) : r.type === "swiss" && r.g === 1 ? "" : "0-0"; };
   const side = (uid, name, pair, won, cls) => uid == null ? `<span class="${cls} lv-muted">–</span>` :
-    `<span class="p ${cls} ${won ? "win" : ""}" data-player="${uid}">${pname(uid, name, pl(uid) ? pl(uid).pair || pair : pair, { tap: false })}<div class="lv-sub">${esc(recOf(uid))}</div></span>`;
+    `<span class="p ${cls} ${won ? "win" : ""}" data-player="${uid}">${who(uid, name, pl(uid) ? pl(uid).pair || pair : pair, esc(recOf(uid)))}</span>`;
   const result = mm => {
     const [, , , , , , , res, gw, gl] = mm;
     if (res === "p") return `<span class="lv-muted">vs</span>`;

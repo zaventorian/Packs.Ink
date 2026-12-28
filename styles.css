@@ -11347,10 +11347,10 @@ html[data-mode="light"] .cal-chip-filter.on{color:color-mix(in srgb, var(--chip-
 /* The names on the sign-up list, in the event popup. */
 .cal-signups{margin-top:12px;font-size:12px;}
 .cal-signups p{margin:0;}
-.cal-signups ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:3px 14px;color:var(--text-dim);}
-.cal-signups li{min-width:0;overflow-wrap:anywhere;}
+.cal-signups ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:3px 18px;color:var(--text-dim);}
+.cal-signups li{min-width:0;max-width:200px;overflow-wrap:anywhere;display:flex;align-items:center;gap:8px;} .cal-signups li a{min-width:0;} .cal-signups .cal-signup-inks{order:1;margin-left:auto;}
 .cal-signups li a{color:inherit;text-decoration:none;} .cal-signups li a:hover{color:var(--accent);text-decoration:underline;}
-.cal-signup-inks{display:inline-flex;gap:1px;margin-right:4px;vertical-align:-2px;opacity:.55;} .cal-signup-inks img{width:13px;height:13px;}
+.cal-signup-inks{display:flex;flex:none;gap:1px;width:27px;opacity:.6;} .cal-signup-inks img{width:13px;height:13px;}
 .cal-signups ul + p{margin-top:6px;}
 .cal-signups li.me{font-weight:700;color:var(--accent);}
 .cal-signups a.cal-desc-more{display:inline-block;text-decoration:none;}

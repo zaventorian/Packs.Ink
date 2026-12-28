@@ -51739,16 +51739,16 @@ const inksOf = (pair) => pair.split("-").map(k => k[0].toUpperCase() + k.slice(1
 const EventSignups = ({roster, me, more, onClose}) => {
   if(roster && !roster.on) return null;
   const on = roster ? roster.on : [], mine = (p) => !!me && p.uid === me.uid;
-  const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN);
+  const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN), inked = shown.some(p => p.pair);
   return html`<div class="cal-signups">
     <div class="cal-desc-head">${uiIcon("people", 12)} ${_t("Who's signed up")}</div>
     ${roster === null ? html`<p class="muted">${_t("Loading…")}</p>`
       : roster === false ? html`<p class="muted">${_t("Couldn't load the sign-up list just now.")}</p>`
       : !on.length ? html`<p class="muted">${_t("Nobody yet.")}</p>`
       : html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>
-          ${p.pair && html`<span class="cal-signup-inks" title=${_t("Last seen on {pair}", {pair: inksOf(p.pair).map(_t).join("/")})}>${inksOf(p.pair).map(k => html`<img key=${k} src=${INK_ICONS[k]} alt=""/>`)}</span>`}
+          ${inked && html`<span class="cal-signup-inks" title=${p.pair ? _t("Last seen on {pair}", {pair: inksOf(p.pair).map(_t).join("/")}) : null}>${p.pair && inksOf(p.pair).map(k => html`<img key=${k} src=${INK_ICONS[k]} alt=""/>`)}</span>`}
           ${p.uid ? html`<a href=${"/compete?player=" + p.uid} onClick=${navHandler(() => { onClose(); goPath("/compete?player=" + p.uid); })}>${p.name || _t("Player")}</a>` : p.name || _t("Player")}</li>`)}</ul>
-        ${shown.some(p => p.pair) && html`<p class="muted">${_t("Inks are the last pair we saw them on.")}</p>`}`}
+        ${inked && html`<p class="muted">${_t("Inks are the last pair we saw them on.")}</p>`}`}
     ${on.length > shown.length && more}
   </div>`;
 };
