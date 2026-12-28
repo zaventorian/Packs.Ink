@@ -4,7 +4,6 @@
     "Elo (with STORE_VIEWS and storeStanding, its Store Status tab) / Scout / SeasonReview": "The Elo pages and team scouting are left English on purpose (Zaven, 2026-10-03): a Chicagoland tool for one English-speaking scene.",
     "FAQView": "How it works is translated WHOLE (i18n/src/faq/<lang>.html, baked as faqHtml); its English template is the source, not UI.",
     "Admin": "Admin- and allowlist-only screens (feedback inbox, Amazon stock check, calendar editor, graded-sale editing, tournament upload/edit, scout members) are only ever seen by the site's own admins. ScanReviewModal is the scanner's sample-review tool (graded admins only).",
-    "SlabScanTest / SLAB_HINT": "The phone test of the PSA label scan (/scan?slab=1), linked from nowhere. Translate it when it becomes a real screen.",
     "Brands": "Product and company names are not translated.",
     "Legal": "GradedTosModal is the graded-data licence terms: the binding text stays English, like a contract.",
     "Patterns": "${l.label} is a language's own name in the language picker (日本語, Deutsch) and must never be translated; ${mapFocus.label} is a place name typed by the reader.",
@@ -28,7 +27,6 @@
     "TournamentBulkEditModal",
     "TournamentBulkUploadModal",
     "TournamentDeckEditModal",
-    "SlabScanTest", "SLAB_HINT",
     "GradedTosModal",
     "SITE_LANGS",
     "ELO_.*",
@@ -43,6 +41,9 @@
     "ScanReviewModal"
   ],
   "strings": [
+    "Copied",
+    "Couldn't copy",
+    "Copy scan details",
     "TCGplayer",
     "Packs.Ink",
     "packs.ink",
