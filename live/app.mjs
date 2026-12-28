@@ -305,7 +305,7 @@ async function onClick(e) {
   if (shop && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); return SITE.openPage(shop.getAttribute("href")); } // the Stores tab, without a reload
   if (a || t.closest("a[href]:not([href='#'])")) return;
   const at = (sel, attr) => { const el = t.closest(sel); return el ? el.getAttribute(attr) : null; };
-  if (t.classList.contains("lv-pic")) return closePicture();
+  if (t.classList.contains("lv-pic")) return $(".lv-load", t) ? null : closePicture(); // the second click of a double click lands here while it draws
   if (t.closest("[data-close]") || t.classList.contains("lv-pop")) return closePlayer();
   const el = t.closest("[data-act]");
   if (el) { e.preventDefault(); return act(el.getAttribute("data-act"), el); }
@@ -2697,8 +2697,9 @@ function eloOf(m) {
 }
 /** The numbers a player's event leads with, for the window and for the picture:
     [{k: class, l: label, v: value, of: beside it, mv: change, n: under it}]. */
+const fieldOf = m => m.standings.length || (EV.data.regs || []).length; // a straight knockout has no Swiss standings
 function summaryOf(uid) {
-  const m = EV.model, p = m.players.get(uid), s = playerStats(m, uid), od = oddsNow(), field = m.standings.length, out = [];
+  const m = EV.model, p = m.players.get(uid), s = playerStats(m, uid), od = oddsNow(), field = fieldOf(m), out = [];
   // Until the rounds load, the roster has the place and the record.
   const reg = !s && (EV.data.regs || []).find(x => x[0] === uid), rec = s ? E.recordStr(s) : reg && reg[3] + reg[4] + reg[5] ? E.recordStr({ w: reg[3], l: reg[4], d: reg[5] }) : "";
   const at = p.place || (s && s.rank), share = at && field ? at / field : 1, cut = cutNote(m, p);
@@ -2707,7 +2708,7 @@ function summaryOf(uid) {
   const cw = p.hist.filter(h => h.type === "cut" && h.res === "W").length, cl = p.hist.filter(h => h.type === "cut" && h.res === "L").length;
   const days = daysOf(m, p);
   if (days) for (const x of days) out.push({ k: "", l: x.l === "Top cut" ? x.l : `${x.l} Swiss`, v: x.rec, n: x.l === "Day 2" ? `${rec} over both days` : "" });
-  else out.push({ k: "", l: cw + cl ? "Swiss record" : "Record", v: rec || "–", n: cw + cl ? `${cw}-${cl} in the top cut` : s ? `${s.pts} points` : "" });
+  else out.push({ k: "", l: s && cw + cl ? "Swiss record" : "Record", v: rec || "–", n: s && cw + cl ? `${cw}-${cl} in the top cut` : s ? `${s.pts} points` : "" });
   if (od && !swissOver(m)) out.push({ k: "", l: `Top ${od.cut} chance`, v: pctOdds(od.odds.get(uid) ?? 0), n: od.day2 && od.day2.has(uid) ? `Day 2: ${pctOdds(od.day2.get(uid))}` : "" });
   const dp = !EV.partial && E.deckPlace(m, uid);
   if (dp) out.push({ k: "", l: `Among ${E.pairLabel(p.pair)}`, v: `#${dp.pair.place}`, of: `of ${fmtN(dp.pair.of)}`, n: dp.deck && dp.deck.of < dp.pair.of ? `#${dp.deck.place} of ${fmtN(dp.deck.of)} on ${p.archetype}` : "" });
@@ -2754,7 +2755,7 @@ function showPlayer(uid) {
   popFrame(p.name, `${popHead(p.name, `${inks(p.pair || pkPair(uid))} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(uid)) || "Ink pair not posted")}${p.dropped && !finished(m.event) ? " · dropped" : ""}`, `<div class="lv-acts" style="margin-top:8px"><a class="lv-b on" href="${href({ player: uid })}">Player page ›</a>
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(p.name)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button>
       <button class="lv-b" data-act="share" data-uid="${uid}" data-name="${esc(p.name)}">Share</button>
-      ${SITE && s && !EV.partial && p.hist.length ? `<button class="lv-b" data-act="report" data-uid="${uid}" title="A picture of this event, to post">${glyph("image")} Event report</button>` : ""}</div>`, stepper(uid))}
+      ${SITE && !EV.partial && p.hist.length ? `<button class="lv-b" data-act="report" data-uid="${uid}" title="A picture of this event, to post">${glyph("image")} Event report</button>` : ""}</div>`, stepper(uid))}
     ${sumBar(summaryOf(uid))}
     ${canWhatIf ? box("What the next result does", wi === "failed" ? `<div class="lv-note">Couldn't run this one just now.</div>` : wi && wi !== "busy"
       ? `<div class="lv-kpis">${["W", "D", "L"].map(r => `<div class="lv-kpi"><div class="lv-kpi-l">${r === "W" ? "Win" : r === "D" ? "Draw" : "Loss"}</div><div class="lv-kpi-v">${pctOdds(wi[r].cut)}</div>${wi[r].day2 != null ? `<div class="lv-kpi-n">Day 2 ${pctOdds(wi[r].day2)}</div>` : ""}</div>`).join("")}</div>
@@ -2843,7 +2844,7 @@ async function eventPicture(uid) {
   // Our deck image, minus its title row: the report has already said who and where.
   const list = deck && hits ? await SITE.deckShot(posterDeck(uid)).catch(() => null) : null;
   return eventReport({
-    event: evShort(ev), when: [fmtDate(day), C.placeOf(ev).text, plural(m.standings.length, "player")].filter(Boolean).join(" · "),
+    event: evShort(ev), when: [fmtDate(day), C.placeOf(ev).text, plural(fieldOf(m), "player")].filter(Boolean).join(" · "),
     name: p.name, inks: pair ? pair.split("-") : [], deck: pair ? (p.archetype ? archKeyLabel(`${pair}|${p.archetype}`) : E.pairLabel(pair)) : "",
     finish: fin, stats: rest.filter(c => rest.length < 6 || !/^Opponents/.test(c.l)).map(c => ({ ...c, mv: c.mv != null ? move(c.mv) : null })),
     hasElo: !!(elo && elo.by), parts: (days || [{ hs: p.hist }]).map(x => ({ l: x.l, rec: x.rec, rounds: x.hs.map(h => {
@@ -3132,10 +3133,10 @@ function playerDecks(uid, evs) {
     const own = deck ? faces(deck) : [], art = own.length ? null : named && artOf(named.sig); // no list: the card that ink pair's usual deck is known by
     return { label, note, pair: e.pair, e, arch: cls && cls.pair === e.pair ? cls.archetype : null, busy: got === "loading", faces: own.length ? own : art ? [{ name: named.sig, img: art, art }] : [] };
   };
-  const often = `${plural(top.events, "event")} · ${recW(top)}`;
-  if (same) return [at(last, top.events > 1 ? "Latest and most played" : "Latest deck", often)];
+  const often = `${plural(top.events, "event")} · ${recW(top)}`, low = top.l > top.w; // low: a losing record stays off the pictures
+  if (same) return [{ ...at(last, top.events > 1 ? "Latest and most played" : "Latest deck", often), low }];
   const e = cir.find(x => x.pair === top.pair);
-  return [at(last, "Latest deck", ""), at(e, "Most played", often)];
+  return [at(last, "Latest deck", ""), { ...at(e, "Most played", often), low }];
 }
 // Does the Play Hub show this player's list? A known ink pair doesn't say so: London and Tampa's
 // Main Event 2 took their lists down afterwards. False until it has answered.
@@ -3189,7 +3190,7 @@ function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, best }) {
   const elo = el && el.current >= 1500 && { v: el.current.toFixed(0), l: "Career|Elo" }, ranked = rank && rank.rank * 10 <= standingsOf(n).players && { v: ord(rank.rank), l: `${C.seasonByN(n).label} standing` };
   const champs = l => { const w = l.filter(s => s.tops[0].cut === "win"), t = l.flatMap(s => s.tops); return w.length ? { label: `Champion${wins > 1 ? ` ×${wins}` : ""}`, tone: "gold", of: w } : { label: `Top ${Math.max(...t.map(x => x.cut))}${tops > 1 ? ` ×${tops}` : ""}`, tone: "bronze", of: l }; };
   const setRow = s => ({ label: timesOf(s.tops[0]), tone: s.tone, where: `${s.set} Set Championship${s.tops[0].n > 1 ? "s" : ""}` });
-  const rows = best.rows.map(r => (r.a ? { label: r.a.label, tone: r.a.tone, where: `${evShort(r.a.e)}, ${monthOf(r.a.e.date)}` } : r.s ? setRow(r.s) : (c => ({ label: c.label, tone: c.tone, where: `Set Championships: ${c.of.map(s => s.set).join(", ")}` }))(champs(r.all))));
+  const rows = best.rows.map(r => (r.a ? { label: r.a.label, tone: r.a.tone, where: `${evShort(r.a.e)}, ${monthOf(r.a.e.date)}` } : r.s ? setRow(r.s) : (c => ({ label: c.label, tone: c.tone, where: c.of.length > 2 ? `Set Championships across ${c.of.length} sets` : `Set Championships: ${c.of.map(s => s.set).join(", ")}` }))(champs(r.all))));
   // One line of numbers for the circuit and one for Set Championships, each saying what it counts; nothing
   // else a player entered is in them. A losing record stays off, and then their match wins stand in.
   const band = (l, evs, S, more) => { const good = S.winPct >= 0.5 && { v: recW(S), l: `Record · ${pct(S.winPct)}` }, st = some([good, ...more]), won = evs.reduce((a, e) => a + (e.w || 0), 0); return evs.length ? { l, n: plural(evs.length, "event"), stats: st.length > 1 ? st : some([...st, !good && num(won, "Match wins", "Match win")]) } : null; };
@@ -3197,7 +3198,9 @@ function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, best }) {
   if (best.lead === "circuit") return { hex: elo || num(cir.length, "Events"), side: ranked || null, bands: some([onC, onS]), rows };
   if (best.lead === "sets") return { hex: wins ? { v: fmtN(wins), l: `Set Champ|win${wins > 1 ? "s" : ""}` } : { v: fmtN(SC.top8), l: `Set Champ|Top 8${SC.top8 > 1 ? "s" : ""}` }, side: null, bands: some([onS, onC]), rows };
   const bands = some([onS, onC]);
-  return { hex: num(evs.length, "Events"), side: null, bands, rows: evs.slice(0, 5).map(e => ({ label: C.kindOf(e), where: `${atOf(e)}, ${monthOf(e.date)}` })) };
+  // A side event has no kind worth naming, so it goes by its month; the same one played twice is one line.
+  const been = new Map(evs.map(e => { const k = C.kindOf(e), mon = monthOf(e.date), r = k === "Other" ? { label: mon, where: atOf(e) } : { label: k, where: `${atOf(e)}, ${mon}` }; return [r.label + r.where, r]; }));
+  return { hex: num(evs.length, "Events"), side: null, bands, rows: [...been.values()].slice(0, 5) };
 }
 /** The player card's one picture: the latest deck's best-known card, in its Enchanted, Iconic or Epic art when one of the top three has it. */
 function cardArt(deck, arts) { const f = deck && deck.faces.slice(0, 3).find(c => c.full); return f ? { arts: [bigArt(f.full)], full: true } : { arts: arts.slice(0, 1) }; }
@@ -3209,7 +3212,7 @@ async function playerPicture(uid, draw) {
   const evs = eventsOf(uid, got), n = NOW_SEASON(), busy = () => !SITE.ready() || playerDecks(uid, evs).some(d => d.busy || (!d.faces.length && avgOf() === "loading")) || (inCat(evs, "circuit").some(e => C.seasonOf(e) === n) && placeIn(n, uid) === "loading");
   if (!evs.length) throw new Error("No events on record for this player yet.");
   await until(() => !busy(), 9000);
-  const cir = inCat(evs, "circuit"), sc = inCat(evs, "setchamp"), S = PS.sectionStats(cir), SC = PS.sectionStats(sc), el = PS.eloStats(cir), decks = playerDecks(uid, evs), at = placeIn(n, uid), since = monthOf(evs[evs.length - 1].date);
+  const cir = inCat(evs, "circuit"), sc = inCat(evs, "setchamp"), S = PS.sectionStats(cir), SC = PS.sectionStats(sc), el = PS.eloStats(cir), decks = playerDecks(uid, evs), at = cir.some(e => C.seasonOf(e) === n) ? placeIn(n, uid) : null, since = monthOf(evs[evs.length - 1].date);
   const awards = circuitAwards(evs), sets = setAwards(evs), best = feats(awards, sets, draw === playerCard ? 5 : 7), trophy = trophyCards(evs), arts = decks.map(d => d.faces[0] && bigArt(d.faces[0].art)).filter(Boolean), promo = evs.map(setCard).find(Boolean), alt = promo && (SITE.printing(promo.set, promo.num) || {}).art;
   const base = {
     name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : "", since, url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE,
@@ -3222,15 +3225,16 @@ async function playerPicture(uid, draw) {
   const line = e => ({ date: monthOf(e.date), place: soft ? "" : e.place > 0 ? ord(e.place) : "–", of: soft || !(e.place > 0) ? "" : `of ${fmtN(e.players)}`, record: C.played(e) && !(soft && e.l > e.w) ? recW(e) : "", inks: e.pair ? e.pair.split("-") : [] });
   return draw({
     ...base, local, counts: [cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : ""].filter(Boolean),
-    decks: decks.map(k => ({ label: k.label, inks: k.pair.split("-"), name: E.pairLabel(k.pair) + (k.arch ? ` ${k.arch}` : ""), note: soft ? evShort(k.e) : k.note || `${evShort(k.e)}, ${ord(k.e.place)}` })),
+    decks: decks.map(k => ({ label: k.label, inks: k.pair.split("-"), name: E.pairLabel(k.pair) + (k.arch ? ` ${k.arch}` : ""), note: soft || k.low ? evShort(k.e) : k.note || `${evShort(k.e)}, ${ord(k.e.place)}` })),
     stats, wall: eventWall(evs).slice(0, 12).map(a => ({ tone: a.tone, badge: badgeText(a.e), ...wallWords(a) })), played: eventWall(evs).length,
     sets: sets.map(s => ({ set: s.set, tone: s.tone, label: timesOf(s.tops[0]), rest: s.tops.slice(1).map(timesOf).join(" · ") })), setNote: [`${fmtN(sc.length)} played`, SC.winPct >= 0.5 ? `${pct(SC.winPct)} win rate` : ""].filter(Boolean).join(" · "),
     badge: BADGE, trophies: trophy,
     elo: !local && el && !(soft && el.current < el.start) ? { now: Math.round(el.current), peak: Math.round(el.peak), pts: el.series.map(p => p.after), start: el.start, from: monthOf(el.series[0].date), to: monthOf(el.series[el.series.length - 1].date) } : null,
-    seasons: local && !soft ? setSeasons(evs).map(s => ({ set: s.set, played: s.played, record: s.w + s.l + s.d ? recW(s) : "", best: s.tops[0] ? timesOf(s.tops[0]) : "", tone: s.tone })) : [],
-    pairs: S.decks.slice(0, 5).map(k => { const g = k.w + k.l + k.d; return { inks: k.pair.split("-"), name: E.pairLabel(k.pair), events: k.events, record: soft ? "" : recW(k), pct: g && !soft ? k.w / g : null }; }),
+    seasons: local && !soft ? setSeasons(evs).map(s => ({ set: s.set, played: s.played, record: s.w + s.l + s.d && s.w >= s.l ? recW(s) : "", best: s.tops[0] ? timesOf(s.tops[0]) : "", tone: s.tone })) : [],
+    pairs: S.decks.slice(0, 5).map(k => { const g = k.w + k.l + k.d; return { inks: k.pair.split("-"), name: E.pairLabel(k.pair), events: k.events, record: soft || k.l > k.w ? "" : recW(k), pct: g && !soft && k.w >= k.l ? k.w / g : null }; }),
+    latest: local ? "Latest Set Championships" : cir.length ? "Latest circuit events" : "Latest events",
     recent: local ? sc.slice(0, 8).map(e => ({ ...line(e), name: atOf(e), top: e.place === 1, elo: null }))
-      : cir.slice(0, 8).map(e => ({ ...line(e), name: evShort(e), top: e.place > 0 && e.place <= 8, elo: !soft && e.elo_after != null ? { t: signed1(e.elo_after - e.elo_before), k: e.elo_after > e.elo_before ? "w" : e.elo_after < e.elo_before ? "l" : "" } : null })),
+      : (cir.length ? cir : evs).slice(0, 8).map(e => ({ ...line(e), name: evShort(e), top: e.place > 0 && e.place <= 8, elo: !soft && e.elo_after != null ? { t: signed1(e.elo_after - e.elo_before), k: e.elo_after > e.elo_before ? "w" : e.elo_after < e.elo_before ? "l" : "" } : null })),
   }, PIC);
 }
 

@@ -12,6 +12,10 @@
 //
 // No dependencies: runs in Workers, Node 18+ and the browser.
 
+// A few players typed their email address as that handle: noEmail() takes it out of every answer
+// (worker/live_api.mjs) and link preview.
+export const noEmail = s => String(s ?? "").replace(/[^\s@"<>(),;:]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, "Player");
+
 export const API = "https://api.ravensburgerplay.com/api/v2";
 export const INKS = ["amber", "amethyst", "emerald", "ruby", "sapphire", "steel"];
 const PAGE = 100;

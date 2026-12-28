@@ -13,6 +13,7 @@
 // the anon key, so there is no owner name.
 
 import { titleOf } from "../live/circuit.mjs";
+import { profile as playerProfile } from "./live_profiles.mjs";
 import { faceScore } from "../live/engine.mjs";
 import { listsByEvent, nameTerms, pickTournament } from "../live/pklists.mjs";
 
@@ -216,7 +217,7 @@ export async function competePreview(at, sbGet, sbRpc) {
       if (row || t.stop) event = { name: clean(t.full, 100), when: row ? zoned(row.start_datetime, row.timezone) : null, start: row && row.start_datetime };
     })(),
     uid && (async () => {
-      const p = await sbRpc("player_profile", { p_uid: uid }).catch(() => null);
+      const p = await playerProfile(uid, sbRpc).catch(() => null);
       if (p && p.player && p.player.handle) { who = clean(p.player.handle, 60); profile = p; }
     })(),
   ]);

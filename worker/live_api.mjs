@@ -14,7 +14,7 @@
 // /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
 // /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
-import { route, serve } from "../live/rph.mjs";
+import { route, serve, noEmail } from "../live/rph.mjs";
 import { profile, search, h2h, season, standings, board, find, qualified, eventElo, opponents } from "./live_profiles.mjs";
 import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
@@ -45,7 +45,10 @@ function reply(body, status, ttl, keep = ttl) {
   // calls it fresh for `ttl` (see STALE_OK). Cloudflare's docs don't say how cache.put reads
   // "max-age=0, s-maxage=N" (and say a put that Cache-Control forbids fails), so the stored
   // copy carries a plain max-age, and toClient() gives browsers no-cache on the way out.
-  return new Response(JSON.stringify(body), {
+  // Every answer passes here, so no email address someone registered as their name gets out.
+  let text = JSON.stringify(body);
+  if (text.includes("@") && noEmail(text) !== text) text = JSON.stringify(body, (k, v) => (typeof v === "string" ? noEmail(v) : v));
+  return new Response(text, {
     status,
     headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${keep}`,
       "X-Live-Fresh-Until": String(Date.now() + ttl * 1000), ...(keep > ttl ? { "X-Live-Swr": "1" } : {}) },
@@ -94,6 +97,7 @@ export async function liveApi(request, env, ctx, { sbRpc, sbGet }) {
   // raw URL, /live-api/event/1?junk=<random> would miss every time and turn packs.ink into a
   // way to hammer the Play Hub (17+ upstream fetches per hit) from Cloudflare's IPs.
   const canon = new URL(url.pathname, url.origin);
+  canon.searchParams.set("names", "2"); // copies kept from before v605 could carry an email address as a name
   if (r && r.kind === "search") { canon.searchParams.set("q", r.q); if (r.from) canon.searchParams.set("from", r.from); if (r.to) canon.searchParams.set("to", r.to); }
   if (pp) { canon.searchParams.set("f", pp.f); canon.searchParams.set("before", pp.before); }
   if (kp) canon.searchParams.set("date", kp.date);

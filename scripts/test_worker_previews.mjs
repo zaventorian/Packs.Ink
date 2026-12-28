@@ -51,7 +51,7 @@ globalThis.fetch = async (u, init) => {
     const code = JSON.parse(init.body).p_code;
     return Response.json(code === "abcdef234567" ? [{ deck_id: DECK, share_token: null }] : []);
   }
-  if (s.startsWith("rpc/player_profile")) return Response.json(JSON.parse(init.body).p_uid === 24587 ? { player: { uid: 24587, handle: "Jsho" }, events: profileEvents } : null);
+  if (s.startsWith("rpc/player_profile")) return Response.json(JSON.parse(init.body).p_uid === 24587 ? { player: { uid: 24587, handle: "Jsho" }, events: profileEvents } : JSON.parse(init.body).p_uid === 77 ? { player: { uid: 77, handle: "pat@example.com" }, events: [] } : null);
   for (const [re, rows] of DB) if (re.test(s)) return Response.json(rows);
   return Response.json([]);
 };
@@ -104,6 +104,8 @@ for (const path of ["compete", "live"]) {
   check(`/${path}: an event by name and date`, /^Desert Valley Showdown/.test(m[T]) && /Dec 19, 2026/.test(m[D]) && m[U] === "https://packs.ink/compete?e=1225619&t=standings", m);
   m = await c("?v=decks&l=1323660-24587");
   check(`/${path}: a finish names the player and the DLC, no database row needed`, m[T] === "Jsho at DLC Tampa · Main Event 1 | Packs.Ink", m);
+  m = await c("?player=77");
+  check("an email address is never the title", !JSON.stringify(m).includes("example.com") && JSON.stringify(m).includes("Player 77"));
   m = await c("?player=24587");
   check(`/${path}: a player`, m[T] === "Jsho | Packs.Ink", m);
   m = await c("?v=deck&k=amber-emerald");

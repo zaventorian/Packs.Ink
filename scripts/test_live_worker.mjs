@@ -9,9 +9,10 @@ const ok = (c, m) => { if (!c) { fails++; console.error("FAIL " + m); } };
 
 // caches.default stand-in (Workers Cache API subset).
 const store = new Map();
+const at = u => { const x = new URL(u); if (x.pathname.startsWith("/live-api/")) { if (x.searchParams.get("names") !== "2") throw new Error("unversioned key " + u); x.searchParams.delete("names"); } return x.toString(); };
 globalThis.caches = { default: {
-  async match(req) { const r = store.get(req.url); return r ? r.clone() : undefined; },
-  async put(req, res) { store.set(req.url, res); },
+  async match(req) { const r = store.get(at(req.url)); return r ? r.clone() : undefined; },
+  async put(req, res) { store.set(at(req.url), res); },
 } };
 const pending = [];
 const ctx = { waitUntil: p => pending.push(p) };
@@ -87,6 +88,19 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   ok((await get("/live-api/player/8", { LIVE_PROFILES: "1" }, sb)).status === 404, "unknown profile 404");
   const s = await get("/live-api/players?q=xy", { LIVE_PROFILES: "1" }, sb);
   ok(s.status === 200 && (await s.json()).players.length === 1, "player search on");
+}
+
+// An email address someone registered as their name never leaves the site.
+{
+  const mail = "pat.doe@example.com", P = { LIVE_PROFILES: "1" };
+  const rpc = async (fn, a) => fn === "player_profile" ? { player: a.p_uid === 71 ? { uid: 71, handle: mail, handles: [{ handle: mail }, { handle: "Pat" }] } : { uid: 81, handle: mail + " D", handles: [{ handle: mail + " D" }] }, events: [] }
+    : fn === "rph_find" ? { players: [{ uid: 7, handle: "Pat", aka: mail }, { uid: 9, handle: "Bo@home" }], events: [] }
+    : fn === "player_opponents" ? [[7, mail + " D", []]] : null;
+  const p7 = (await (await get("/live-api/player/71", P, rpc)).json()).player, p8 = (await (await get("/live-api/player/81", P, rpc)).json()).player;
+  ok(p7.handle === "Pat" && p7.handles.length === 1 && p8.handle === "Player 81" && !p8.handles.length, "profile: another name, else the number");
+  const f = await (await get("/live-api/find?q=pat", P, rpc)).json(), g = await (await get("/live-api/find?q=pat.doe%40ex", P, rpc)).json();
+  ok(f.players.length === 2 && !f.players[0].aka && f.players[1].handle === "Bo@home" && !g.players.some(x => x.uid === 7), "search: never named or found by it");
+  ok((await (await get("/live-api/opponents/5", P, rpc)).json()).opponents[0][1] === "Player D", "every other answer: the address is replaced");
 }
 
 // The Season hub: same switch, validated dates, one canonical cache key per window.

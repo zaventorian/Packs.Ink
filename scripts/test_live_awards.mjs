@@ -36,6 +36,11 @@ const best = l => { const f = feats(circuitAwards(l), setAwards(l), 7); return f
 ok(best([dlc(508677, 1), ...win(2, SETS[0])]) === "circuit:as", "a DLC title leads, the Set Championships follow: " + best([dlc(508677, 1), ...win(2, SETS[0])]));
 ok(best([1, 2, 3, 4, 5, 6, 7].map(i => dlc(i, 5)).concat(win(1, SETS[0]), win(1, SETS[1]))) === "circuit:aaaaaa*", "no room for each set: all of them in one line");
 ok(best([dlc(1, 60), ...SETS.flatMap(d => win(2, d))]) === "sets:assssss", "a store regular: one top cut at a DLC, then the sets");
+ok(best([dlc(1, 60), dlc(2, 60), dlc(3, 60), ...SETS.flatMap(d => win(3, d))]) === "sets:aaassss", "every DLC top cut has its line before the sets: " + best([dlc(1, 60), dlc(2, 60), dlc(3, 60), ...SETS.flatMap(d => win(3, d))]));
+{ // a real card, 12/27: a Top 4 and three store lines, with two Top 16s left out
+  const l = [dlc(1, 4), ev(2, "ccq", "2025-12-06", 2, 333), dlc(3, 14), ev(886104, "championship", "2026-08-29", 15, 136), dlc(4, 48), ...SETS.slice(0, 5).flatMap(d => win(3, d))], f = feats(circuitAwards(l), setAwards(l), 5);
+  ok(f.lead === "sets" && f.rows.map(r => (r.a ? r.a.label : "*")).join() === "Top 4,Runner-up,Top 16,Top 16,*", `circuit finishes fill the card, the sets share a line: ${f.lead} ${f.rows.map(r => (r.a ? r.a.label : "*")).join()}`);
+}
 ok(best([ev(1, "dlc", "2026-06-19", 900, 1747)]) === "new:", "neither");
 
 const wall = eventWall([...life, ev(5, "ccq", "2026-06-19", 90, 120), ev(6, "ccq", "2026-06-20", 3, 120), ev(508677 + 1e6, "dlc", "2026-08-19", 1200, 1747)]);

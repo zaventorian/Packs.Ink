@@ -10,12 +10,15 @@ const SERIF = "Cinzel, Georgia, serif", SANS = "'Nunito Sans', system-ui, sans-s
 const GOLD = "#e8c35a", CREAM = "#f6efe0", DIM = "#c3b6d6", MUTED = "#95879f", LINE = "rgba(232,195,90,.2)";
 const TONE = { w: "#6fd596", l: "#f08a7b", d: "#e8c35a", "": "#a79bb8" };
 const INK = { amber: "#f4b223", amethyst: "#8b4fb3", emerald: "#2e9a4e", ruby: "#d3263b", sapphire: "#1f8fd1", steel: "#8f9aa6" };
-const LOGO = "/Logos/packs-ink-logo.png", inkSrc = i => `/Logos/inks/${i.toUpperCase()}.png`;
+const LOGO = "/Logos/packs-ink-logo-sm.png?v=5", BIG_LOGO = "/Logos/packs-ink-logo.png?v=5", // the small one is 19 KB and already on the page, the big one 870
+      inkSrc = i => `/Logos/inks/${i.toUpperCase()}.png`;
 
 // ---------- the pen ----------
 const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = Math.round(w * S); c.height = Math.round(h * S); const x = c.getContext("2d"); x.scale(S, S); return [c, x]; };
 const fonts = () => Promise.all(["700 40px Cinzel", "600 18px 'Nunito Sans'", "700 18px 'Nunito Sans'", "800 18px 'Nunito Sans'", "600 18px Cinzel"].map(f => document.fonts.load(f))).catch(() => {});
-const toBlob = c => new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error("no picture"))), "image/png"));
+/** Hands a canvas's memory back now: a phone's browser keeps up to 35 MB for each one until it gets round to it. */
+const free = c => { c.width = c.height = 0; };
+const toBlob = c => new Promise((ok, no) => c.toBlob(b => { free(c); b ? ok(b) : no(new Error("no picture")); }, "image/png"));
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.roundRect(X, Y, w, h, r); }
 /** One line of text, cut with "…" at max. Returns the width it took. */
 function text(x, s, X, Y, { size = 18, weight = 600, family = SANS, color = CREAM, max = 1e9, align = "left", italic = false, track = 0 } = {}) {
@@ -66,7 +69,7 @@ async function sheet(inks, draw) {
   const [c, x] = canvasOf(W, 3600), H = Math.ceil(draw(x)), [out, o] = canvasOf(W, H);
   const g = o.createLinearGradient(0, 0, W * 0.3, H); g.addColorStop(0, "#26143c"); g.addColorStop(0.45, "#180d28"); g.addColorStop(1, "#0f0818"); o.fillStyle = g; o.fillRect(0, 0, W, H);
   [[0, 120, 620, inks[0]], [W, H - 260, 640, inks[1] || inks[0]]].forEach(([X, Y, r, i]) => { if (!i) return; const k = o.createRadialGradient(X, Y, 10, X, Y, r); k.addColorStop(0, INK[i] + "55"); k.addColorStop(1, INK[i] + "00"); o.fillStyle = k; o.fillRect(0, 0, W, H); });
-  o.drawImage(c, 0, 0, c.width, out.height, 0, 0, W, H);
+  o.drawImage(c, 0, 0, c.width, out.height, 0, 0, W, H); free(c);
   o.strokeStyle = "rgba(232,195,90,.55)"; o.lineWidth = 2; rr(o, 13, 13, W - 26, H - 26, 20); o.stroke();
   return toBlob(out);
 }
@@ -94,7 +97,7 @@ function heroArt(x, pics, h) {
     k.strokeStyle = GOLD; k.lineWidth = 3; k.beginPath(); k.moveTo(cut[0], 0); k.lineTo(cut[1], h); k.stroke();
   } else art(k, pics[0], 0, 0, w, h);
   fade(k, 0, 0, w, h, 0, 0, w, 0, [[0, 0], [0.5, 0.85], [1, 1]]); fade(k, 0, 0, w, h, 0, 0, 0, h, [[0, 1], [0.55, 1], [1, 0]]);
-  x.save(); rr(x, 14, 14, W - 28, h, [19, 19, 0, 0]); x.clip(); x.drawImage(c, 0, 0, c.width, c.height, W - w - 14, 14, w, h); x.restore();
+  x.save(); rr(x, 14, 14, W - 28, h, [19, 19, 0, 0]); x.clip(); x.drawImage(c, 0, 0, c.width, c.height, W - w - 14, 14, w, h); x.restore(); free(c);
 }
 function masthead(x, logo, over, under) {
   const lw = 74, lh = logo ? lw * logo.naturalHeight / logo.naturalWidth : 0; // the logo keeps its corner in every picture
@@ -104,7 +107,7 @@ function masthead(x, logo, over, under) {
   x.font = `700 ${z}px ${SERIF}`; const l = wrap(x, over, 640, 2), Y = l.length > 1 ? 60 : 74; // a store's own event name can be a sentence
   l.forEach((s, i) => text(x, s, X, Y + i * 25, { size: z, weight: 700, family: SERIF, max: 640 })); note(x, under, X, Y + l.length * 25 + 2, { size: 17, max: 640 }); x.restore();
 }
-function bigName(x, name, Y) { const z = fit(x, name, 640, 70, 38); x.save(); x.shadowColor = "rgba(15,8,24,.95)"; x.shadowBlur = 18; text(x, name, PAD, Y, { size: z, weight: 700, family: SERIF, max: 700 }); x.restore(); }
+function bigName(x, name, Y) { const z = fit(x, name, 640, 70, 22); x.save(); x.shadowColor = "rgba(15,8,24,.95)"; x.shadowBlur = 18; text(x, name, PAD, Y, { size: z, weight: 700, family: SERIF, max: 700 }); x.restore(); }
 /** [{l, v, of, mv, n}] in one framed strip. */
 function strip(x, cells, Y) {
   const w = IN / cells.length, max = w - 34; x.font = `600 14.5px ${SERIF}`; const h = cells.some(c => wrap(x, c.n || "", max, 2).length > 1) ? 136 : cells.some(c => c.n) ? 118 : 94;
@@ -131,7 +134,7 @@ function foot(x, res, d, Y) {
   const q = 132;
   x.fillStyle = LINE; x.fillRect(PAD, Y, IN, 1.5);
   qrTile(x, res.qr, W - PAD - q, Y + 26, q);
-  const cw = (IN - q - 40) / 2, link = (l, v, X) => { text(x, l, X, Y + 68, { size: fit(x, l, cw - 20, 25, 15), weight: 700, family: SERIF, max: cw - 20 }); text(x, v, X, Y + 104, { size: fit(x, v, cw - 20, 25, 15, 800, SANS), weight: 800, color: GOLD }); };
+  const cw = (IN - q - 40) / 2, link = (l, v, X) => { text(x, l, X, Y + 68, { size: fit(x, l, cw - 20, 25, 11), weight: 700, family: SERIF, max: cw - 20 }); text(x, v, X, Y + 104, { size: fit(x, v, cw - 20, 25, 15, 800, SANS), weight: 800, color: GOLD }); };
   link(d.name, d.shown, PAD); link("Create your own", d.make, PAD + cw);
   return Y + 26 + q + 40;
 }
@@ -197,7 +200,7 @@ export async function eventReport(d, io) {
     y = Math.max(...ends);
     if (d.list) {
       y = heading(x, "Decklist", `${d.count} cards`, y + 48);
-      const h = IN * d.list.height / d.list.width; x.save(); rr(x, PAD, y, IN, h, 14); x.clip(); x.drawImage(d.list, PAD, y, IN, h); x.restore(); y += h;
+      const h = IN * d.list.height / d.list.width; x.save(); rr(x, PAD, y, IN, h, 14); x.clip(); x.drawImage(d.list, PAD, y, IN, h); x.restore(); d.list.close(); y += h;
     }
     return foot(x, res, d, y + 40);
   });
@@ -277,7 +280,7 @@ export async function playerReport(d, io) {
       y = Math.max(a, b);
     }
     if (d.recent.length) {
-      y = heading(x, d.local ? "Latest Set Championships" : "Latest circuit events", "", y + 52);
+      y = heading(x, d.latest, "", y + 52);
       d.recent.forEach((r, i) => {
         const Y = y + i * 42, mid = Y + 28;
         if (i % 2 === 0) { x.fillStyle = "rgba(255,255,255,.04)"; rr(x, PAD, Y + 1, IN, 40, 8); x.fill(); }
@@ -302,12 +305,12 @@ export async function playerReport(d, io) {
 export async function playerCard(d, io) {
   const CW = 1000, CH = 1400, M = 30, w = CW - 2 * M, L = M + 30, R = CW - M - 30, res = await gather(io, d.url, d.arts), [c, x] = canvasOf(CW, CH), inks = d.inks.length ? d.inks : ["amethyst", "sapphire"], A = INK[inks[0]], B = INK[inks[1]] || A;
   const NIGHT = "#150b23", PALE = "#ecd9a6", SOFT = "#cdbfe0", NH = 118, FH = 78, BH = 84, q = 148, Y1 = CH - M - FH, rows = d.rows, rh = 46, list = Math.max(rows.length * rh, q + 8);
-  const AH = Math.min(860, Y1 - M - NH - d.bands.length * BH - list - 34), pic = d.arts.map(res.pic).find(Boolean), across = (a, b) => { const g = x.createLinearGradient(M, 0, CW - M, 0); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  const AH = Math.min(860, Y1 - M - NH - d.bands.length * BH - list - 34), pic = d.arts.map(res.pic).find(Boolean), big = pic ? null : await io.image(BIG_LOGO), across = (a, b) => { const g = x.createLinearGradient(M, 0, CW - M, 0); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
   x.fillStyle = "#0b0612"; rr(x, 0, 0, CW, CH, 46); x.fill(); x.save(); rr(x, M, M, w, CH - 2 * M, 26); x.clip();
   x.fillStyle = NIGHT; x.fillRect(M, M, w, CH); x.fillStyle = across(A + "26", B + "26"); x.fillRect(M, M, w, CH);
-  if (pic && d.full) { const iw = pic.naturalWidth, sw = iw * 0.93; x.drawImage(pic, iw * 0.035, pic.naturalHeight * 0.026, sw, (sw * AH) / w, M, M, w, AH); } // full art: as printed, our corner over its cost
+  if (pic && d.full) { const iw = pic.naturalWidth, ih = pic.naturalHeight, sw = Math.min(iw * 0.93, (ih * 0.53 * w) / AH); x.drawImage(pic, iw * 0.035 + (iw * 0.93 - sw) / 2, ih * 0.026, sw, (sw * AH) / w, M, M, w, AH); } // full art: as printed, our corner over its cost, never down to its name
   else if (pic) art(x, pic, M - 60, M - 50, w + 70, AH + 55); // the card's own cost stays out of the corner
-  else if (res.logo) x.drawImage(res.logo, CW / 2 - 190, M + (AH - 380) / 2, 380, 380 * res.logo.naturalHeight / res.logo.naturalWidth);
+  else if (big) x.drawImage(big, CW / 2 - 190, M + (AH - 380) / 2, 380, 380 * big.naturalHeight / big.naturalWidth);
   // a dark corner, so the cost printed there never shows round ours
   if (pic) { const g = x.createRadialGradient(M + 50, M + 52, 0, M + 50, M + 52, 200); g.addColorStop(0, "#0b0612"); g.addColorStop(0.5, "#0b0612"); g.addColorStop(1, "rgba(11,6,18,0)"); x.fillStyle = g; x.fillRect(M, M, 260, 260); }
   // name plate
