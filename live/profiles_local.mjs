@@ -314,6 +314,15 @@ export async function season(from, to) {
   return { from, to, leaders: leaders.slice(0, 200), events: evs };
 }
 
+/** The pair each player was last seen on, {pair: [uid, ...]} (SQL: player_last_pairs, supabase/233). */
+export function lastPairs() {
+  const from = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10), out = {};
+  for (const [uid, rows] of load().byUid) {
+    const r = rows.filter((x) => x.pair && x.w + x.l + x.d > 0 && x.ev.date >= from).sort(newest)[0];
+    if (r) (out[r.pair] = out[r.pair] || []).push(uid);
+  }
+  return out;
+}
 /** One DLC season (SQL: season_standings, supabase/225): top 300 by Season Elo, and its events. */
 export async function standings(n) { const s = await seasonBoard(n); return { ...s, leaders: s.leaders.slice(0, 300) }; }
 /** The same season for every player, as short rows (SQL: season_board, supabase/225). */

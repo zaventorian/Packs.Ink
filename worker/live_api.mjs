@@ -13,9 +13,10 @@
 // /live-api/board?season=N is that season's standings for every player (supabase/225).
 // /live-api/meta is the meta feed (table live_meta, one JSON row built by live/tools/build_meta.mjs).
 // /live-api/qualified is this season's championship invites (live/qualify.mjs + supabase/221).
+// /live-api/pairs is the ink pair each player was last seen on (supabase/233).
 // /live-api/season?from=&to= is the older date-window board; pages opened before v586 still ask.
 import { route, serve, noEmail } from "../live/rph.mjs";
-import { profile, search, h2h, season, standings, board, find, qualified, eventElo, opponents } from "./live_profiles.mjs";
+import { profile, search, h2h, season, standings, board, find, qualified, eventElo, opponents, lastPairs } from "./live_profiles.mjs";
 import { seasonByN } from "../live/circuit.mjs";
 import { seasonDates } from "../live/profile_stats.mjs";
 import { paperRoute, loadPaper } from "../live/paper.mjs";
@@ -74,7 +75,7 @@ const DONE_KEEP = 7 * 86400;
 const STALE_OK = { now: 3600, upcoming: 86400, recent: 86400, search: 3600, paper: 86400, pklists: 86400 };
 
 const isMeta = p => p === "/live-api/meta";
-const isDb = p => /^\/live-api\/(season|standings|board|players|find|qualified|(?:final|opponents)\/\d{1,9})$/.test(p);
+const isDb = p => /^\/live-api\/(season|standings|board|pairs|players|find|qualified|(?:final|opponents)\/\d{1,9})$/.test(p);
 
 const ELO_RE = /^\/live-api\/elo\/(\d{1,9})$/;
 
@@ -159,6 +160,8 @@ async function produce(r, env, sbRpc, pm, canon, url, sbGet) {
         res = reply(await standings(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
       } else if (url.pathname === "/live-api/board") {
         res = reply(await board(Number(canon.searchParams.get("season")), sbRpc), 200, 3600, 86400);
+      } else if (url.pathname === "/live-api/pairs") {
+        res = reply({ v: 1, pairs: await lastPairs(sbRpc) }, 200, 3600, 86400);
       } else if (url.pathname === "/live-api/qualified") {
         res = reply(await qualified(sbRpc), 200, 3600);
       } else if (em) {

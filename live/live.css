@@ -134,6 +134,7 @@
 .lv-nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lv-ink{display:inline-flex;gap:1px;flex:none;vertical-align:-3px;}
 .lv-ink img{width:16px;height:16px;display:block;}
+.lv-ink.last{opacity:.6;} /* last seen on, not this event's */
 .lv-ink.lg img{width:20px;height:20px;}
 .lv-pair{display:inline-flex;align-items:center;gap:6px;}
 

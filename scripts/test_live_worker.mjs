@@ -3,6 +3,7 @@
 //
 //   node scripts/test_live_worker.mjs [--live]
 import { liveApi } from "../worker/live_api.mjs";
+import { lastPairs } from "../live/rph.mjs";
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.error("FAIL " + m); } };
@@ -142,6 +143,10 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   await get("/live-api/board?season=3", on, brpc);
   ok(bseen.length === 1 && (await get("/live-api/board?season=99", on, brpc)).status === 400, "board cached under one key, unknown season 400");
   ok((await get("/live-api/board?season=2", on, async () => { throw new Error("no function"); })).status === 502, "no season_board yet: 502, the page keeps the 300");
+  const pseen = [], prpc = async (fn, args) => { pseen.push([fn, args]); return { "amber-steel": [7, 9] }; };
+  const lp = await (await get("/live-api/pairs?junk=1", on, prpc)).json();
+  await get("/live-api/pairs", on, prpc);
+  ok(JSON.stringify(pseen) === '[["player_last_pairs",{}]]' && [...lastPairs(lp)].join() === "7,amber-steel,9,amber-steel", "last pairs: one RPC, one cache key, uid -> pair");
   const fd = await (await get("/live-api/find?q=%20Just%20", on, rpc)).json();
   await get("/live-api/find?q=just", on, rpc);
   ok(fd.players.length === 1 && seen.length === 2 && seen[1][0] === "rph_find" && seen[1][1].p_q === "just", "find RPC, trimmed and lowercased: " + JSON.stringify(seen[1]));

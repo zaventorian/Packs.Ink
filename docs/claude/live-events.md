@@ -12,6 +12,20 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v609: ink pairs from earlier events, and every name opens a profile (2026-12-28)
+
+- **`/live-api/pairs`** = `player_last_pairs()` (**233 must be applied**; until then it answers 502 and the
+  page simply shows no faded inks): the newest pair on record per player, events of the last 180 days.
+  Same rows `player_profile` already publishes. Never fed from team-recorded decks.
+- Shown **faded** beside a name only where this event has no pair of its own, only while the event isn't
+  over, with a one-line note under the list. It is NOT this event's deck: it never enters `p.pair`, so
+  ink-pair shares, matchups, "Most played" and downloads don't see it.
+- Sign-up names link to `/compete?player=<uid>`; someone with no record gets a short page with their name
+  (`NAMES` in rph.mjs, filled by the lists that were shown).
+- **`/compete?name=<name>`**: for the Tournaments pages, whose results carry a name and no player id. One
+  player by exactly that name goes to their page; several are listed; none says so. Measured 12/28: 9,586
+  of 10,907 results match exactly one player. `TourneyPlayer` in Index.html is the button.
+
 ## v609: before round 1 (2026-12-28)
 
 `signedUp(EV.data)` (live/rph.mjs) is the sign-up list until a round exists, then null. While it is a

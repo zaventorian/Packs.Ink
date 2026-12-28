@@ -34397,6 +34397,10 @@ const ELO_URL_PARAMS = ["p", "e", "sub", "store"];
 const STORES_URL_PARAMS = ["sid", "stab", "sv"];
 const storesUrl = (sid) => "/stores" + (sid ? "?sid=" + encodeURIComponent(sid) : "");
 // To another page of the site by its address, without a reload: App and the page itself both read it back.
+// A tournament result knows its player by name alone; /compete finds whose page that is. A button,
+// because most of these sit inside a tile that is itself a link.
+const TourneyPlayer = ({name, fallback, label = name}) => name ? html`<button class="player-link" title=${_t("Player profile")}
+  onClick=${e => { e.preventDefault(); e.stopPropagation(); goPath("/compete?name=" + encodeURIComponent(name)); }}>${label}</button>` : html`<span>${fallback}</span>`;
 const goPath = (url) => {
   try { window.history.pushState({}, "", url); } catch {}
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -37108,7 +37112,7 @@ function EloStorePage({sid, user, subs, onBack}){
       <thead><tr><th>Winner</th><th>Set</th><th>Date</th><th class="num">Players</th></tr></thead>
       <tbody>${scs.map(e => { const x = champOf.get(e[0]); return html`<tr key=${e[0]}>
         <td>${!x ? html`<span class="muted">${d.champs === null ? "Couldn't load" : "No winner on record"}</span>` : html`
-          ${x.profile ? html`<a class="elo-sp-who" ...${inApp("/compete?player=" + x.uid)}>${x.handle || "Player " + x.uid}</a>` : html`<span class="elo-sp-who">${x.handle || "Player " + x.uid}</span>`}
+          <a class="elo-sp-who" ...${inApp("/compete?player=" + x.uid)}>${x.handle || "Player " + x.uid}</a>
           <small>${[x.w, x.l].join("-") + (x.d ? "-" + x.d : "")}${wins[x.uid] > 1 ? ` · ${wins[x.uid]} wins here` : ""}${e[6] === "open" ? html` · <em class="elo-sp-open">${STORE_NOTES.open}</em>` : ""}</small>`}</td>
         <td>${inferEventSet(e[2], e[1]) || e[7]}</td><td>${evLink(e[0], storeDay(e[1]))}</td><td class="num">${e[5]}</td></tr>`; })}</tbody>
     </table></div>
@@ -51681,10 +51685,12 @@ const loadRoster = (id) => {
   const p = Promise.all([
     fetch("/live-api/event/" + id).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }),
     import("/live/rph.mjs"),
-  ]).then(([d, m]) => {
+    fetch("/live-api/pairs").then(r => r.ok ? r.json() : null).catch(() => null),
+  ]).then(([d, m, pairs]) => {
+    const last = pairs ? m.lastPairs(pairs) : new Map();
     const on = m.signedUp(d);
     if(on) SC_LIVE_COUNTS.set(Number(id), {registered_user_count: on.length, capacity: d.event.capacity});
-    return {on: on && on.map(r => ({uid: r[0], name: r[1]})).sort((a, b) => a.name.localeCompare(b.name))};
+    return {on: on && on.map(r => { m.NAMES.set(r[0], r[1]); return {uid: r[0], name: r[1], pair: last.get(r[0])}; }).sort((a, b) => a.name.localeCompare(b.name))};
   });
   p.catch(() => _rosters.delete(id));
   _rosters.set(id, {at: Date.now(), p});
@@ -51729,7 +51735,8 @@ const useEventDistance = (ev) => {
   return on && o && o.zip === zip ? {mi: haversineMi(o.lat, o.lng, ev.latitude, ev.longitude), from: zip} : null;
 };
 const ROSTER_SHOWN = 24;
-const EventSignups = ({roster, me, more}) => {
+const inksOf = (pair) => pair.split("-").map(k => k[0].toUpperCase() + k.slice(1));
+const EventSignups = ({roster, me, more, onClose}) => {
   if(roster && !roster.on) return null;
   const on = roster ? roster.on : [], mine = (p) => !!me && p.uid === me.uid;
   const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN);
@@ -51738,7 +51745,10 @@ const EventSignups = ({roster, me, more}) => {
     ${roster === null ? html`<p class="muted">${_t("Loading…")}</p>`
       : roster === false ? html`<p class="muted">${_t("Couldn't load the sign-up list just now.")}</p>`
       : !on.length ? html`<p class="muted">${_t("Nobody yet.")}</p>`
-      : html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>${p.name || _t("Player")}</li>`)}</ul>`}
+      : html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>
+          ${p.pair && html`<span class="cal-signup-inks" title=${_t("Last seen on {pair}", {pair: inksOf(p.pair).map(_t).join("/")})}>${inksOf(p.pair).map(k => html`<img key=${k} src=${INK_ICONS[k]} alt=""/>`)}</span>`}
+          ${p.uid ? html`<a href=${"/compete?player=" + p.uid} onClick=${navHandler(() => { onClose(); goPath("/compete?player=" + p.uid); })}>${p.name || _t("Player")}</a>` : p.name || _t("Player")}</li>`)}</ul>
+        ${shown.some(p => p.pair) && html`<p class="muted">${_t("Inks are the last pair we saw them on.")}</p>`}`}
     ${on.length > shown.length && more}
   </div>`;
 };
@@ -51849,7 +51859,7 @@ const CalendarDetailModal = ({ev: given, subs, onClose, onFindEvents, art, backL
         ${scSignupLabel(ev) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(ev)}</dd></div>`}
         ${end && html`<div><dt>${_t("Runs")}</dt><dd>${_t("{n} days", {n: calDayDiff(ev.starts_on, end) + 1})}</dd></div>`}
       </dl>
-      ${pageId && !over && html`<${EventSignups} roster=${roster} me=${me} more=${live && pageLink("cal-desc-more", _t("See all {n}", {n: live.length}))}/>`}
+      ${pageId && !over && html`<${EventSignups} roster=${roster} me=${me} onClose=${onClose} more=${live && pageLink("cal-desc-more", _t("See all {n}", {n: live.length}))}/>`}
       ${ev.rph_kind === "sc" && html`<div class="cal-sc-struct">
         <div class="cal-sc-struct-head">${_t("Set Championship format")}</div>
         <table><thead><tr><th>${_t("Players")}</th><th>${_t("Swiss rounds")}</th><th>${_t("Cut")}</th></tr></thead><tbody>
@@ -59035,7 +59045,7 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact, arche
       ${inks.length > 0 && inkShields("tdc-inks")}
       ${arch && html`<span class="tdc-arch">${arch}</span>`}
       ${titleText && html`<span class="tdc-title">${titleText}</span>`}
-      <span class="tdc-by muted">${playerName}</span>
+      <span class="tdc-by muted"><${TourneyPlayer} name=${r.player_name} fallback=${playerName}/></span>
       ${showEvent && event && html`<span class="tdc-event muted" title=${event.name}>${event.name}</span>`}
       <span class="tdc-actions">
         <button disabled=${!hasDeck} aria-label=${_t("Copy share link")}
@@ -59070,7 +59080,7 @@ const TournamentDeckTile = ({r, theme, event, showEvent, isAdmin, compact, arche
     <div class="deck-card-tourney" title=${_t("Placed {place}", {place: localizePlace(r.place) || "—"})}>
       <span class="dct-trophy">${uiIcon("trophy", 13)}</span>
       <span class="dct-place">${r.place || "—"}</span>
-      <span class="dct-name">${_t("by {name}", {name: playerName})}</span>
+      <span class="dct-name"><${TourneyPlayer} name=${r.player_name} label=${_t("by {name}", {name: playerName})} fallback=${_t("by {name}", {name: playerName})}/></span>
     </div>
     ${(inks.length > 0 || arch) && html`<div class="deck-card-chips">
       ${inks.length > 0 && inkShields("deck-card-inks")}
@@ -62103,7 +62113,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
             ${tctx.place && html`<span class="dct-place">${localizePlace(tctx.place)}</span>`}
             ${tctx.num_players ? html`<span class="muted">· ${tctx.num_players}p</span>` : null}
           </div>
-          <div class="deck-card-meta">${_t("by")} ${tctx.player_name || _t("Unknown player")} · ${s.total}${s.total < 60 ? " / 60" : ""} ${_t("cards")} · ${fmtUSD(s.value)}${extOwnedPct}${favCount>0?` · ★ ${favCount}`:""}${viewCount>0?html` · ${uiIcon("eye", 11)} ${viewCount}`:""}</div>`
+          <div class="deck-card-meta">${_t("by")} <${TourneyPlayer} name=${tctx.player_name} fallback=${_t("Unknown player")}/> · ${s.total}${s.total < 60 ? " / 60" : ""} ${_t("cards")} · ${fmtUSD(s.value)}${extOwnedPct}${favCount>0?` · ★ ${favCount}`:""}${viewCount>0?html` · ${uiIcon("eye", 11)} ${viewCount}`:""}</div>`
         : html`<div class="deck-card-meta">${_t("by")} ${creatorName} · ${s.total}${s.total < 60 ? " / 60" : ""} ${_t("cards")} · ${fmtUSD(s.value)}${extOwnedPct}${favCount>0?` · ★ ${favCount}`:""}${viewCount>0?html` · ${uiIcon("eye", 11)} ${viewCount}`:""}</div>`}
       ${renderDeckChips(s)}
       ${d.updated_at && html`<div class="deck-card-updated" title=${_t("Last updated {when} (your local time)", {when: absoluteLocalTime(d.updated_at)})}>${_t("Updated {when}", {when: relativeTime(d.updated_at)})}</div>`}
@@ -63296,7 +63306,7 @@ const DecksView = ({raw, user, collection, updateQty, tabClickNonce, incomingDec
                       const shownDeckName = isInkOnlyName ? "" : rawName;
                       return html`<li key=${r.result_id} class="tc-top8-row">
                         <span class="tc-top8-place">${r.place || "—"}</span>
-                        <span class="tc-top8-player">${r.player_name || "—"}</span>
+                        <span class="tc-top8-player"><${TourneyPlayer} name=${r.player_name} fallback="—"/></span>
                         ${shownDeckName ? html`<span class="tc-top8-deck">${shownDeckName}</span>` : null}
                         <span class="tc-top8-inks">
                           ${(r.deck_inks||[]).map((ink, i) => {
@@ -65417,7 +65427,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
         <div class="deck-readonly-by">
           <span>${_t("by")} </span>
           ${tournamentContext
-            ? html`<span>${tournamentContext.player_name || _t("Unknown player")}</span>`
+            ? html`<${TourneyPlayer} name=${tournamentContext.player_name} fallback=${_t("Unknown player")}/>`
             : (creator?.display_name && onOpenCreator
               ? html`<button class="deck-creator-link" onClick=${onOpenCreator}
                   title=${_t("View this creator's public decks")}>${creator.display_name}</button>`

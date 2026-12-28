@@ -264,6 +264,12 @@ export async function loadEvent(fetchJson, id) {
  */
 export const signedUp = d => (d.event.phases.some(p => p.rounds.length) ? null : d.regs.filter(r => r[2] === "COMPLETE"));
 
+/** uid -> name, from sign-up lists shown: a player with no record has no other place to get one. */
+export const NAMES = new Map();
+
+/** /live-api/pairs as uid -> the ink pair that player was last seen on. */
+export const lastPairs = d => new Map(Object.entries(d.pairs).flatMap(([pair, uids]) => uids.map(u => [u, pair])));
+
 export async function loadRound(fetchJson, roundId) {
   const ms = await pagesOf(fetchJson, `tournament-rounds/${roundId}/matches/paginated/`);
   if (ms.error) return { error: ms.error };
