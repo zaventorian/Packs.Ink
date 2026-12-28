@@ -274,7 +274,7 @@ function ctcDecode(data, T, C) {
 }
 
 // det a region of srcCanvas, rec every box -> [{text, x0, h}] (source coords).
-function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep) {
+function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep, tail) {
   var pre = preprocDet(srcCanvas, sx, sy, sw, sh, limitType, side);
   var ort = self.ort;
   var t = new ort.Tensor("float32", pre.data, [1, 3, pre.rh, pre.rw]);
@@ -284,6 +284,7 @@ function ocrRegion(srcCanvas, sx, sy, sw, sh, limitType, side, squeeze, keep) {
     var oh = out.dims[2], ow = out.dims[3];
     var boxes = ccBoxes(out.data, ow, oh, ow / sw, oh / sh);
     if (keep) boxes = boxes.filter(keep);
+    if (tail) boxes.forEach(function (b) { b.x1 = Math.min(sw, b.x1 + tail * (b.y1 - b.y0)); });
     // chain the rec calls (one at a time keeps memory flat)
     var res = [];
     return boxes.reduce(function (chain, b) {
@@ -409,14 +410,16 @@ function handleRec(d) {
 // the lines mean is parseSlabLabel's job (Index.html). `right` reads only the right
 // column (number, grade, cert): enough to confirm a read, at a third of the cost.
 // Reading a line costs its WIDTH, and PSA's type is wide, so lines are squeezed.
-var SLAB_SQUEEZE = 0.7;
+// The text boxes end a touch early, which cost the last character ("EN 11" read as
+// "EN 1", a cert's final 2 as 7), so each is widened by a share of its height.
+var SLAB_SQUEEZE = 0.7, SLAB_TAIL = 0.3;
 function handleSlab(d) {
   var t0 = Date.now(), s = null;
   Promise.resolve().then(function () {
     s = scratch(d.w, d.h);
     s.ctx.putImageData(new ImageData(new Uint8ClampedArray(d.buffer), d.w, d.h), 0, 0);
-    return ocrRegion(s.c, 0, 0, d.w, d.h, "max", 640, d.squeeze || SLAB_SQUEEZE,
-      d.right ? function (b) { return (b.x0 + b.x1) / 2 > d.w * 0.5; } : null);
+    return ocrRegion(s.c, 0, 0, d.w, d.h, "max", 640, SLAB_SQUEEZE,
+      d.right ? function (b) { return (b.x0 + b.x1) / 2 > d.w * 0.5; } : null, SLAB_TAIL);
   }).then(function (lines) {
     release(s);
     self.postMessage({ type: "slab", id: d.id, lines: lines, ms: Date.now() - t0 });

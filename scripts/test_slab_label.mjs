@@ -43,6 +43,7 @@ eq(card(run(["2024 DISNEY LORCANA EN D23", "OSWALD", "D23 COLLECTION"], ["#06", 
 eq(card(run(["2026DISNEYLORCANAEN13", "POOH&PIGLET", "ENCHANTED"], ["#234", "GEMMT", "10", "174944858"])), "s13234", "PSA shortens a name");
 eq(card(run(["2026 DISNEY LORCANA FN 13", "ALADDIN & GENIE", "ENCHANTED"], ["#232", "GEMMT", "10", "177779130"])), "s13232", "FN is EN");
 eq(card(run(["2O26DISNEYTORCANAEN13", "ALADDIN & GENIE", "ENCHANTED"], ["#232", "GEMMT", "10", "177779130"])), "s13232", "TORCANA is LORCANA");
+eq(card(run(["2026DISNEYLORCANAEN1", "MUFASA"], ["#155", "GEMMT", "10", "181979696"])), "set", "EN 11 cut to EN 1 never lands on set 1");
 // finish
 eq(run(["2O23DISNEYLORCANAEN1", "MUFASA", "FOl"], ["#155", "GEMMT", "10", "99934207"]).h.row?.tcg_printing, "Cold Foil", "FOIL line, misread");
 eq(run(["2O23DISNEYLORCANAEN1", "MUFASA"], ["#155", "GEMMT", "10", "99934207"]).h.row?.tcg_printing, "Normal", "no variety line is the non-foil");
@@ -59,5 +60,6 @@ eq(card(run(["2023 POKEMON SVP EN", "PIKACHU"], ["#085", "GEM MT", "10", "999342
 const g = (...right) => M.parseSlabRight(label([], ["#1", ...right, "99934207"]), 1000).grade;
 eq([g("NM-MT+", "8.5"), g("NM-MT", "8"), g("MINT"), g("9"), g("EX-MT", "6"), g("NM", "7")], [8.5, 8, 9, 9, 6, 7], "grades");
 eq([g("NM-MT+", "8"), g("GEM MT", "9"), g("MINT(OC)", "9"), g("AUTHENTIC")], [null, null, null, null], "word and number must agree; qualifiers are not filed");
+eq(M.parseSlabRight(label([], ["#2", "GEMMT", "10", "158882071", "4"]), 1000).grade, 10, "a number on the card below is not the grade");
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

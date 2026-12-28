@@ -19868,7 +19868,7 @@ const parseSlabRight = (lines, w) => {
     const d = slabDigits(l.up), g = SLAB_GRADES[l.up.replace(/[^A-Z]/g, "")];
     if(/^\d{8,9}$/.test(d)) out.cert = d;
     else if(g && word == null){ word = g; plus = l.up.includes("+"); }
-    else if(/^(10|[1-9](\.5)?)$/.test(d)) digit = +d;
+    else if(/^(10|[1-9](\.5)?)$/.test(d)){ if(digit == null) digit = +d; }   // the card's own numbers come after
     // "MINT(OC)", "AUTHENTIC": a grade this scan does not file for you.
     else if(/AUTH|\((OC|MC|ST|PD|OF|MK)\)?$/.test(l.up)) odd = true;
   }
@@ -19909,6 +19909,8 @@ const matchSlabLabel = (p, raw, codeById) => {
   if(p.lang && p.lang !== "EN") return {why: "lang"};
   if(!p.num) return {why: "number"};
   const wantId = p.code && SLAB_CODE_SET_ID[p.code];
+  // "EN 11" can lose its last digit and read as set 1, whose labels all say 2023.
+  if(p.code === "1" && p.year !== 2023) return {why: "set"};
   // The 2022 D23 Expo labels print no set code; PSA and the catalog file them in P1.
   const code = p.code || (p.year === 2022 ? "P1" : null);
   if(!code) return {why: "set"};
@@ -19933,7 +19935,7 @@ const matchSlabLabel = (p, raw, codeById) => {
 // matches; it saves nothing and uploads nothing. English on purpose
 // (i18n/src/english_on_purpose.json) until it becomes a real screen.
 const SLAB_HINT = {
-  label: "Fill the box with the label on the front of a PSA slab",
+  label: "Put the slab's front label inside the box. Back up if it looks blurry",
   lang: "This label is not English. Only English cards work for now",
   number: "Can't read the card number yet. Hold steady, tilt away from glare",
   set: "Can't read the set yet. Hold steady, tilt away from glare",
