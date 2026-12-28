@@ -147,6 +147,7 @@ PROMO_RARITY_SETS = {
     "Promo Set 4",
     "Promo Set 5",
     "PD1",
+    "PD2",
     "Ravensburger Play Hub Promos",
     "Ravensburger Promos (RAV)",
 }

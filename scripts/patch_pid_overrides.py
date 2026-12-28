@@ -400,6 +400,7 @@ def main() -> None:
     C3_SET = "set_challenge_c3"  # our own row (migration 178); Lorcast has no C3 yet
     P5_SET = "set_promo_p5"    # our own rows (migration 222); Lorcast has neither yet
     RAV_SET = "set_promo_rav"
+    PD2_SET = "set_promo_pd2"  # our own row (migration 226)
     REPRINT_PROMOS = [
         # Printed 1/P5 (EN 9) and 1/RAV (EN 11), read off TCGplayer's photos
         # 2026-12-21. Mickey is the Ink Pair Prizing promo of DLC London and
@@ -408,6 +409,11 @@ def main() -> None:
         # RAV is its own code, not RPH. Base is Winterspell #152.
         (650047, P5_SET,  "1", "crd_p5_1_mickey_mouse_brave_little_prince",   735908),
         (672433, RAV_SET, "1", "crd_rav_1_scrooge_mcduck_reformed_ebenezer", 739418),
+        # Printed 1/PD2 (EN 12), read off the card image 2026-12-23: the glimmer
+        # foil packed in the book "A Visual Guide Through the Magical Realm".
+        # Same art as the base, Wilds Unknown #26. TCGplayer has not listed it.
+        (690520, PD2_SET, "1", "crd_pd2_1_mickey_mouse_expedition_leader", None,
+         "Logos/cards/mickey-mouse-expedition-leader-pd2-1.jpg"),
         # C2 #11 / #12 / #14: the FOIL printings of C2 #15 / #16 / #18, which
         # Lorcast does not index. Printed 11/C2, 12/C2 and 14/C2 (read off
         # TCGplayer's photos 2026-09-30). Bases are the booster printings:
@@ -436,6 +442,9 @@ def main() -> None:
         (650029, C3_SET, "2",  "crd_c3_2_ursula_deceiver",                    734014),  # Fabled #90 (EN 9)
         (506077, C3_SET, "3",  "crd_c3_3_be_prepared",                        734009),  # The First Chapter #128 (EN 1)
         (704551, C3_SET, "16", "crd_c3_16_gaston_superior_archer_foil",       733751),  # foil of 4/C3; AotV #15 (EN 13)
+        # Listed 2026-12-22 with no price yet. Printed 11/C3 and 23/C3 (EN 12), same artist as the base.
+        (692191, C3_SET, "11", "crd_c3_11_syndrome_out_for_revenge",          739583),  # Wilds Unknown #172, not the Enchanted #238
+        (692191, C3_SET, "23", "crd_c3_23_syndrome_out_for_revenge_foil",     739584),  # foil of 11/C3
         (702677, DIS_SET, "4",  "crd_avp_9_maleficent_exultant",      705086),  # Magical Places promo, 4/DIS (was mis-filed AVP #9 — id kept so owned collection refs don't orphan)
         (659628, DIS_SET, "6",  "crd_dis_6_mickey_mouse_amber_champion",  712042),  # Magical Places promo, 6/DIS
         (555245, DIS_SET, "7",  "crd_dis_7_elsa_the_fifth_spirit",        712044),  # Magical Places promo, 7/DIS

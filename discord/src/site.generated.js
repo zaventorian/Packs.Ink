@@ -154,6 +154,7 @@ const SET_ORDER = [
   "Curator's Collection: Beauty and the Beast", // 2026-10-01 — premium 6-card promo set (CC2)
   "Promo Set 5",                    // 2026-11-13 — P5; our own set row (migration 222)
   "Ravensburger Promos (RAV)",      // 2026-12-18 — RAV, sent to Play Hub stores; not RPH. Our own row (222)
+  "PD2",                            // 2027-01-15 — product promos after PD1; our own set row (migration 226)
   ...MAINLINE_SETS,
 ];
 // ---- site ----
@@ -179,6 +180,7 @@ const PROMO_RARITY_SETS = new Set([
   "Promo Set 4",
   "Promo Set 5",
   "PD1",
+  "PD2",
   "Ravensburger Play Hub Promos",
   "Ravensburger Promos (RAV)",
 ]);
