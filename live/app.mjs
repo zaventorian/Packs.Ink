@@ -1877,7 +1877,8 @@ function roundLabel(m, g) {
   return `Round ${m.swissRounds.indexOf(r) + 1}`;
 }
 // A narrow column's label: "R7", "QF", "SF", "F", "Top 16".
-const shortRound = l => l.replace(/^Pod (.)/, (_, c) => c.toUpperCase()).replace(/^Round /, "R").replace(/^Quarterfinals$/, "QF").replace(/^Semifinals$/, "SF").replace(/^Final$/, "F");
+const podRound = l => l.replace(/^Pod (.)/, (_, c) => c.toUpperCase());
+const shortRound = l => podRound(l).replace(/^Round /, "R").replace(/^Quarterfinals$/, "QF").replace(/^Semifinals$/, "SF").replace(/^Final$/, "F");
 const IDLE_MS = 4 * 36e5;
 // The last sign of life is the later of the round clock and the event's own update stamp: a
 // store can run the clock in round 1 and report five more rounds without it. Between phases
@@ -1961,12 +1962,12 @@ const TAB_RENDER = { lists: (m, q) => listsTab(m, q), overview: (m, q) => overvi
 // nothing to pair, rank or count.
 function navTabs(m) {
   const early = signedUp(EV.data);
-  return [["overview", "Overview"], ["pairings", "Pairings"], ["standings", "Standings"], ["lists", "Decklists"], ["meta", "Meta"], ["top", "Top cut"], ["follow", "My players"]]
+  return [["overview", "Overview"], ["pairings", "Pairings"], ["standings", "Standings"], ["lists", "Decklists"], ["meta", "Meta"], ["top", C.isLcq(m.event) ? "Brackets" : "Top cut"], ["follow", "My players"]]
     .filter(([k]) => !(early && /^(pairings|standings|meta)$/.test(k)) && (k === "lists" ? hasLists(m) || loosePk(m).length : k !== "top" || m.cutRounds.length || (m.cutSize && swissOver(m))));
 }
 // While the rounds load (a big event has 15+), the roster already carries the final places.
 function firstLook(n) {
-  const rows = (EV.data.regs || []).filter(r => r[7] > 0).sort((a, b) => a[7] - b[7]).slice(0, n);
+  const rows = (C.isLcq(EV.data.event) ? [] : EV.data.regs || []).filter(r => r[7] > 0).sort((a, b) => a[7] - b[7]).slice(0, n);
   return `${rows.length ? `<section class="lv-card"><h2>${EV.data.event.phases.some(p => p.type === "cut") ? "Standings" : "Final standings"}</h2><table class="lv-t"><tbody>${rows.map(r => `<tr class="tap ${isMine(r[0]) ? "me" : ""}" data-player="${r[0]}"><td class="n rk">${r[7]}</td><td class="lv-pl"><span class="lv-nm"><b>${esc(r[1])}</b></span></td><td class="n">${r[3]}-${r[4]}${r[5] ? "-" + r[5] : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
     <div class="lv-load">Loading every round…</div>`;
 }
@@ -2063,7 +2064,7 @@ const STATE = { ovQ: "", aliveShow: 8, fwQ: "", fwG: "all", stQ: "", stShow: 100
   mCut: "bo3-all", mSort: "ev", mSrc: "", mDeck: "", mAll: 0, dkFin: 10, dkAll: 0, evAhead: 8, near: null, nearBusy: false, qlQ: "", qlShow: 50, qlEv: 10, dkSort: "best", hubEv: 0, boAll: 0,
   liQ: "", liRec: "", liShow: 50, dkQ: "", cmpDiff: 0, suQ: "", suShow: 40 };
 function downloadCsv(m) {
-  const rows = [["rank", "player", "ink_pair", "archetype", "w", "l", "d", "points", "omw", "gw", "ogw", "dropped"]];
+  const rows = C.isLcq(m.event) ? [["player", "finish", "w", "l"], ...podOrder(m).map(x => [x.p.name, x.text, x.w, x.l])] : [["rank", "player", "ink_pair", "archetype", "w", "l", "d", "points", "omw", "gw", "ogw", "dropped"]];
   for (const s of m.standings) {
     const p = m.players.get(s.uid);
     rows.push([s.rank, p.name, E.pairLabel(p.pair), p.archetype || "", s.w, s.l, s.d, s.pts, (s.omw * 100).toFixed(2), (s.gwp * 100).toFixed(2), (s.ogw * 100).toFixed(2), p.dropped ? "yes" : ""]);
@@ -2113,7 +2114,7 @@ function tile(m, p, od) {
   const strip = p.hist.map(h => `<span class="${h.res}" data-tip="${esc(`${roundLabel(m, h.g)}: ${resText(h)}${h.oppName ? "\nv " + h.oppName : ""}`)}">${h.res === "P" ? "•" : h.res === "B" ? "B" : h.res}</span>`).join("");
   return `<div class="lv-tile ${now ? "now" : ""}" data-player="${p.uid}">
     <div class="lv-tile-h"><span style="min-width:0;flex:1">${pname(p.uid, p.name, p.pair, { tap: false })}
-      <div class="lv-sub">${esc([p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair), s ? `${E.recordStr(s)} · ${s.pts} pts · #${s.rank}` : "Registered"].filter(Boolean).join(" · "))}${p.dropped ? " · dropped" : ""}</div></span></div>
+      <div class="lv-sub">${esc([p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair), s ? `${E.recordStr(s)} · ${s.pts} pts · #${s.rank}` : podLine(m, p) || "Registered"].filter(Boolean).join(" · "))}${p.dropped ? " · dropped" : ""}</div></span></div>
     <div class="lv-tile-m">${now ? `<span class="lv-pill gold">${last.table != null ? `Table ${last.table}` : "Paired"}</span> ${esc(rl)} vs <b>${esc(last.oppName || "?")}</b> ${inks(last.oppPair)}`
       : last ? `${esc(rl)}: <span class="${resClass(last.res)}">${esc(resText(last))}</span>${last.oppName ? ` vs ${esc(last.oppName)}` : ""}` : `<span class="lv-muted">Round 1 pairing shows here when it's posted.</span>`}</div>
     ${rings.length ? `<div class="lv-rings">${rings.join("")}</div>` : ""}
@@ -2194,12 +2195,14 @@ function overview(m) {
   const running = !fin && now && now.matches && now.matches.length ? now : null; // the round on the tables
   const undKnown = und.some(s => m.players.get(s.uid).pair), undCard = !fin && und.length && (und.length <= 24 || undKnown);
   const top = !thin && known.rows.find(r => r.key); // always the pair: named decks trickle in and would flip it
+  const yours = mine.length ? `<section class="lv-card"><h2>${mine.length === 1 && isMe(mine[0].uid) ? "You" : "Your players"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "follow" })}">Manage ›</a></span></h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></section>` : "";
+  if (C.isLcq(m.event)) return yours + podWinners(m);
   const pairsCard = `${pairs.length ? `<section class="lv-card"><h2>${by === "arch" ? "Archetypes" : "Ink pairs"}<span class="lv-sp"></span>${byToggle(m)}</h2><table class="lv-t"><thead><tr><th>${by === "arch" ? "Archetype" : "Ink pair"}</th><th>Share</th><th class="n">Win %</th></tr></thead><tbody>${pairs.map(r => `<tr class="tap" data-deck="${esc(r.key)}" data-by="${by}"><td><span class="lv-pair">${inks(r.key.split("|")[0])} <span>${esc(keyLabel(r.key, by)).replace("/", "/<wbr>")}</span></span></td>
         <td style="width:30%"><div class="lv-bar"><i style="width:${(r.share / pmax * 100).toFixed(1)}%;background:${INK_COLOR[r.key.split(/[-|]/)[0]] || "var(--accent)"}"></i></div><span class="lv-sub">${pct(r.share, 1)} · ${fmtN(r.players)}</span></td><td class="n">${r.n ? pct(r.wr, 1) : "–"}</td></tr>`).join("")}</tbody></table>
         <a class="lv-b" style="margin-top:12px" href="${href({ e: m.event.id, t: "meta" })}">All of them, with matchups ›</a></section>` : ""}`, records = `${st.length ? `<section class="lv-card"><h2>Records${fin || !now ? "" : " so far"}</h2><div class="lv-hist">${buckets.map(b => `<div><em>${fmtN(b.n)}</em><i style="--h:${(b.n / bmax).toFixed(3)}"></i><span>${b.losses === 4 ? "4+ losses" : plural(b.losses, "loss", "losses")}</span></div>`).join("")}</div>
         <p class="lv-note">Draws don't count as losses here. Players who left early are left out${d2 ? "; those who missed Day 2 are counted" : ""}.</p></section>` : ""}`;
   return `${championLine(m)}
-  ${mine.length ? `<section class="lv-card"><h2>${mine.length === 1 && isMe(mine[0].uid) ? "You" : "Your players"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "follow" })}">Manage ›</a></span></h2><div class="lv-tiles">${mine.map(p => tile(m, p, od)).join("")}</div></section>` : ""}
+  ${yours}
   <section class="lv-card"><div class="lv-kpis">
     ${running ? roundKpis(m, running) : ""}
     ${kpi("Played", fmtN(field), noShows ? plural(noShows, "no-show") : "")}
@@ -2357,7 +2360,7 @@ function roundStepper(m, selG, tab, { swissOnly = false, final = false } = {}) {
     items.push(link(m.swissRounds[i], String(i + 1), `Round ${i + 1}`));
   }
   if (!swissOnly && m.cutRounds.length) {
-    items.push(`<span class="day">Top ${m.cutSize || ""}</span>`);
+    if (!C.isLcq(m.event)) items.push(`<span class="day">Top ${m.cutSize || ""}</span>`);
     for (const r of m.cutRounds) items.push(link(r, cutShort(roundLabel(m, r.g)), roundLabel(m, r.g)));
   }
   if (final) items.push(`<a class="${selG == null ? "on" : "done"}" href="${href({ e: m.event.id, t: tab, cut: Q().get("cut") })}" data-keep>${finished(m.event) || E.champion(m) != null ? "Final" : "Top cut"}</a>`);
@@ -2375,7 +2378,8 @@ function tableRows(m, r, rows) {
   const before = E.standings(m, { through: r.g - 1 });
   const rec = new Map(before.map(s => [s.uid, s]));
   const pl = uid => m.players.get(uid);
-  const recOf = uid => { const s = rec.get(uid); return s ? E.recordStr(s) : r.type === "swiss" && r.g === 1 ? "" : "0-0"; };
+  const recOf = uid => { if (C.isLcq(m.event)) { const h = (pl(uid) ? pl(uid).hist : []).filter(x => x.g < r.g); return h.length ? `${h.filter(x => x.res !== "L").length}-${h.filter(x => x.res === "L").length}` : ""; }
+    const s = rec.get(uid); return s ? E.recordStr(s) : r.type === "swiss" && r.g === 1 ? "" : "0-0"; };
   const side = (uid, name, pair, won, cls) => uid == null ? `<span class="${cls} lv-muted">–</span>` :
     `<span class="p ${cls} ${won ? "win" : ""}" data-player="${uid}">${who(uid, name, pl(uid) ? pl(uid).pair || pair : pair, esc(recOf(uid)))}</span>`;
   const result = mm => {
@@ -2401,7 +2405,7 @@ function pairings(m, q) {
   if (qq) rows = rows.filter(({ mm }) => String(mm[0]) === qq || (mm[2] || "").toLowerCase().includes(qq) || (mm[5] || "").toLowerCase().includes(qq));
   const shown = rows.slice(0, STATE.prShow);
   return `${roundStepper(m, r.g, "pairings")}
-  <div class="lv-card"><h2>${esc(roundLabel(m, r.g))}<span class="lv-hs">${r.status === "COMPLETE" ? plural(r.total, "table") : `${fmtN(r.reported)} of ${fmtN(r.total)} tables reported`} · ${r.type === "cut" ? "Swiss records" : "records going into the round"}</span></h2>
+  <div class="lv-card"><h2>${esc(roundLabel(m, r.g))}<span class="lv-hs">${r.status === "COMPLETE" ? plural(r.total, "table") : `${fmtN(r.reported)} of ${fmtN(r.total)} tables reported`} · ${r.type === "cut" && !C.isLcq(m.event) ? "Swiss records" : "records going into the round"}</span></h2>
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="prQ" type="search" placeholder="Find a player or table number" value="${esc(STATE.prQ)}" aria-label="Search pairings"></div>
     ${rows.some(x => x.mm[12] === "f") ? `<div class="lv-sub" style="margin-bottom:4px">★ feature match</div>` : ""}
     <div class="lv-prs">${tableRows(m, r, shown)}</div>${fadedNote(playersAt(m, shown))}
@@ -2412,6 +2416,7 @@ function pairings(m, q) {
 
 // ---------- standings ----------
 function standingsTab(m, q) {
+  if (C.isLcq(m.event)) return podStandings(m);
   if (!m.standings.length) return `<div class="lv-card"><div class="lv-empty">Standings start after round 1 results come in.</div></div>`;
   const swissG = m.swissRounds.filter(r => r.matches && r.matches.length).map(r => r.g);
   const latest = swissG[swissG.length - 1];
@@ -2519,7 +2524,7 @@ function followTab(m) {
     ${qq.length >= 2 ? (found.length ? `${found.length > 1 && found.length <= 40 ? `<div class="lv-row" style="margin:8px 0;flex-wrap:wrap"><span class="lv-sub">${found.length} match${found.length === 1 ? "" : "es"}: add all to</span>${Object.entries(GROUPS).map(([k, l]) => `<button class="lv-b" data-follow-all="${k}" data-list="${esc(JSON.stringify(found.map(p => [p.uid, p.name])))}">${l}</button>`).join("")}</div>` : ""}
       <ul class="lv-list" style="margin-top:6px">${found.slice(0, 15).map(p => {
       const s = playerStats(m, p.uid);
-      return `<li>${who(p.uid, p.name, p.pair, esc(s ? `#${s.rank} · ${E.recordStr(s)} · ${s.pts} pts` : "Registered"))}<span class="grow"></span>${groupPicker(p.uid, p.name)}
+      return `<li>${who(p.uid, p.name, p.pair, esc(s ? `#${s.rank} · ${E.recordStr(s)} · ${s.pts} pts` : podLine(m, p) || "Registered"))}<span class="grow"></span>${groupPicker(p.uid, p.name)}
         ${isFollowed(p.uid) ? `<button class="lv-b" data-follow="${p.uid}" title="Stop following">✕</button>` : ""}</li>`;
     }).join("")}</ul>${found.length > 15 ? `<div class="lv-note">Showing 15 of ${found.length}. Type more of the name to narrow it.</div>` : ""}` : `<div class="lv-empty">Nobody in this event by that name.</div>`) : ""}
     <div class="lv-note">Players you add get a tile here and on the overview, stand out in pairings and standings, and send you an alert when they're paired or report (with alerts on and this page open).</div>
@@ -2666,8 +2671,47 @@ function cutState(m) {
 }
 function deckOf(p) { return p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(p.uid)) || (ANY_DECK ? "Deck not posted" : ""); }
 
+// ---------- a Last Chance Qualifier: eight pods, each its own knockout ----------
+const podLine = (m, p) => { if (!C.isLcq(m.event)) return ""; const x = podRun(m, p); return `${x.text} · ${x.w}-${x.l}`; };
+const podOrder = m => [...m.players.values()].map(p => ({ p, ...podRun(m, p) })).sort((a, b) => (b.w - a.w) || (a.l - b.l) || String(a.p.name).localeCompare(String(b.p.name)));
+function podWinners(m) {
+  const pods = E.pods(m);
+  return `<section class="lv-card"><h2>Pod winners<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">Everyone ›</a></span></h2>
+    <p class="lv-note">${plural(m.players.size, "player")} in ${pods.length} separate knockouts, so there are ${pods.length} winners and no overall place.</p>
+    <ul class="lv-list">${pods.map(x => { const w = m.players.get(x.winner), l = m.players.get(x.loser), f = x.final;
+      return `<li class="tap" data-player="${x.winner}"><span class="lv-star">${glyph("trophy", "1.1em", "Winner")}</span>${who(x.winner, w.name, w.pair, `beat ${esc(l.name)} ${f.gw}–${f.gl} in the final`)}<a class="lv-b" href="${href({ e: m.event.id, t: "top", pod: x.winner })}">Bracket ›</a></li>`; }).join("")}</ul></section>`;
+}
+function podBrackets(m, q) {
+  const pods = E.pods(m), x = pods.find(y => y.winner === Number(q.get("pod"))) || pods.find(y => [...y.uids].some(isMine)) || pods[0], all = q.get("all") === "1";
+  if (!x) return `<div class="lv-card"><div class="lv-empty">The brackets aren't in yet.</div></div>`;
+  const name = u => esc(m.players.get(u).name), to = (pod, a) => href({ e: m.event.id, t: "top", pod, all: a ? 1 : null });
+  return `<nav class="lv-chips" style="margin:0 0 12px" aria-label="Pods, by winner">${pods.map(y => `<a class="lv-b ${y === x ? "on" : ""}" href="${to(y.winner, all)}" data-keep>${name(y.winner)}</a>`).join("")}</nav>
+  <div class="lv-card"><h2>${name(x.winner)}'s pod<span class="lv-hs">${plural(x.uids.size, "player")}</span><span class="lv-sp"></span><a class="lv-b" href="${to(x.winner, !all)}" data-keep>${all ? "From the quarterfinals" : "Show every round"}</a></h2>
+    <div class="lv-br">${bracketCols(m, x.rounds.slice(all ? 0 : -3).map(r => ({ ...r, label: podRound(r.label) })))}</div></div>`;
+}
+function podStandings(m) {
+  const qq = STATE.stQ.trim().toLowerCase(), all = podOrder(m), count = new Map();
+  for (const x of all) count.set(x.text, (count.get(x.text) || 0) + 1);
+  const rows = all.filter(x => !qq || (x.p.name || "").toLowerCase().includes(qq)), shown = rows.slice(0, STATE.stShow);
+  return `<div class="lv-card"><h2>Final standings<span class="lv-hs">${plural(rows.length, "player")}</span></h2>
+    <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="stQ" type="search" placeholder="Find a player" value="${esc(STATE.stQ)}" aria-label="Search standings"></div>
+    <table class="lv-t"><thead><tr><th>Player</th><th class="n">Record</th></tr></thead><tbody>${shown.map((x, i) => `${!i || shown[i - 1].text !== x.text ? `<tr class="lv-sep"><td colspan="2">${x.text} · ${count.get(x.text)}</td></tr>` : ""}<tr class="tap ${isMine(x.p.uid) ? "me" : ""}" data-player="${x.p.uid}"><td class="lv-pl">${who(x.p.uid, x.p.name, x.p.pair)}</td><td class="n">${x.w}-${x.l}</td></tr>`).join("") || `<tr><td colspan="2" class="lv-empty">Nobody here matches “${esc(STATE.stQ.trim())}”.</td></tr>`}</tbody></table>
+    ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="stShow=${STATE.stShow + 300}">Show more (${rows.length - shown.length} left)</button>` : ""}
+    <p class="lv-note">By how far each player got in their own pod, then by name.</p></div>`;
+}
+
 // ---------- top cut ----------
+function bracketCols(m, br, seed = new Map()) {
+  const side = (uid, name, won, lost, games) => uid == null ? `<div class="lv-br-p"><span class="lv-muted">—</span></div>`
+    : `<div class="lv-br-p ${won ? "won" : ""} ${lost ? "lost" : ""}" data-player="${uid}"><span class="sd">${seed.get(uid) || ""}</span>${pname(uid, name, (m.players.get(uid) || {}).pair, { tap: false })}<span class="g">${games ?? ""}</span></div>`;
+  return br.map(r => `<div><div class="lv-h2">${esc(r.label)}</div><div class="lv-br-c">${(r.matches.length ? r.matches : []).map(mm => {
+    const aw = mm.res === "a" || mm.res === "y", bw = mm.res === "b";
+    const ga = mm.res === "p" ? "" : aw ? mm.gw : bw ? mm.gl : mm.gw, gb = mm.res === "p" ? "" : bw ? mm.gw : aw ? mm.gl : mm.gl;
+    return `<div class="lv-br-m ${mm.res === "p" ? "live" : ""}">${side(mm.a, mm.aName, aw, bw, ga)}${side(mm.b, mm.bName, bw, aw, gb)}${mm.res === "p" && mm.table != null ? `<div class="lv-sub" style="padding:3px 10px 5px">Playing · table ${mm.table}</div>` : ""}</div>`;
+  }).join("") || `<div class="lv-empty">Not paired yet</div>`}</div></div>`).join("");
+}
 function top(m) {
+  if (C.isLcq(m.event)) return podBrackets(m, Q());
   const br = E.bracket(m);
   const st = m.standings;
   const cutN = m.cutSize || 8;
@@ -2709,14 +2753,7 @@ function top(m) {
         }).join("")}</ul></div>` : ""}
       </div></div>`;
   }
-  // bracket
-  const side = (uid, name, won, lost, games) => uid == null ? `<div class="lv-br-p"><span class="lv-muted">—</span></div>`
-    : `<div class="lv-br-p ${won ? "won" : ""} ${lost ? "lost" : ""}" data-player="${uid}"><span class="sd">${seed.get(uid) || ""}</span>${pname(uid, name, (m.players.get(uid) || {}).pair, { tap: false })}<span class="g">${games ?? ""}</span></div>`;
-  const cols = br.map(r => `<div><div class="lv-h2">${esc(r.label)}</div><div class="lv-br-c">${(r.matches.length ? r.matches : []).map(mm => {
-    const aw = mm.res === "a" || mm.res === "y", bw = mm.res === "b";
-    const ga = mm.res === "p" ? "" : aw ? mm.gw : bw ? mm.gl : mm.gw, gb = mm.res === "p" ? "" : bw ? mm.gw : aw ? mm.gl : mm.gl;
-    return `<div class="lv-br-m ${mm.res === "p" ? "live" : ""}">${side(mm.a, mm.aName, aw, bw, ga)}${side(mm.b, mm.bName, bw, aw, gb)}${mm.res === "p" && mm.table != null ? `<div class="lv-sub" style="padding:3px 10px 5px">Playing · table ${mm.table}</div>` : ""}</div>`;
-  }).join("") || `<div class="lv-empty">Not paired yet</div>`}</div></div>`).join("");
+  const cols = bracketCols(m, br, seed);
   // Everyone in the cut, best first
   const rows = order.map((o, i) => {
     const p = m.players.get(o.uid), s = playerStats(m, o.uid), run = runs.get(o.uid);
@@ -2843,13 +2880,19 @@ function eloOf(m) {
 /** The numbers a player's event leads with, for the window and for the picture:
     [{k: class, l: label, v: value, of: beside it, mv: change, n: under it}]. */
 const fieldOf = m => m.standings.length || (EV.data.regs || []).length; // a straight knockout has no Swiss standings
+// A Last Chance Qualifier: someone's own record there, and in words how far it took them in their pod.
+function podRun(m, p) {
+  const n = (...r) => p.hist.filter(h => r.includes(h.res)).length, reg = p.hist.length ? null : (EV.data.regs || []).find(x => x[0] === p.uid);
+  const e = { id: m.event.id, w: reg ? reg[3] : n("W", "B"), l: reg ? reg[4] : n("L") }, k = C.podCut(e);
+  return { ...e, k, text: k === "win" ? "Pod winner" : k === 2 ? "Pod runner-up" : k ? `Pod Top ${k}` : e.l ? "Out in round 1" : "No matches" };
+}
 function summaryOf(uid) {
   const m = EV.model, p = m.players.get(uid), s = playerStats(m, uid), od = oddsNow(), field = fieldOf(m), out = [];
   // Until the rounds load, the roster has the place and the record.
   const reg = !s && (EV.data.regs || []).find(x => x[0] === uid), rec = s ? E.recordStr(s) : reg && reg[3] + reg[4] + reg[5] ? E.recordStr({ w: reg[3], l: reg[4], d: reg[5] }) : "";
   const at = p.place || (s && s.rank), share = at && field ? at / field : 1, cut = cutNote(m, p);
   if (C.isLcq(m.event)) { // eight pods numbered as one field: how far they went in theirs, never the place
-    const n = (...r) => p.hist.filter(h => r.includes(h.res)).length, e = { id: m.event.id, w: p.hist.length ? n("W", "B") : reg ? reg[3] : 0, l: p.hist.length ? n("L") : reg ? reg[4] : 0 }, f = C.podFinish(e), k = C.podCut(e);
+    const e = podRun(m, p), f = C.podFinish(e), k = e.k;
     out.push({ k: "main", l: "Finish", v: f ? f.v : e.l ? "Round 1" : "–", of: k === "win" ? "Pod winner" : k === 2 ? "Pod runner-up" : f ? f.of : "", n: "" });
   } else out.push({ k: "main", l: p.place ? "Finish" : swissOver(m) ? "Seed" : "Standing", v: at ? ord(at) : "–", of: at && field ? `of ${fmtN(field)}` : "", n: cut || (share <= 0.5 && field >= 16 ? topPct(share).replace("t", "T") : "") });
   // Standings count the Swiss rounds, so a top cut's matches are named beside them.

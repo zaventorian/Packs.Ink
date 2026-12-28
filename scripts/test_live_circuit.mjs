@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as C from "../live/circuit.mjs";
-import { bracket, buildModel, undefeated, ARCHETYPES } from "../live/engine.mjs";
+import { bracket, buildModel, pods, undefeated, ARCHETYPES } from "../live/engine.mjs";
 import { CORE_SETS, setOn } from "../live/meta.mjs";
 import { calendarEventId } from "../live/qualify.mjs";
 
@@ -136,6 +136,15 @@ eq(f(7, 2000) > f(1, 128), true, "7th of 2,000 beats 1st of 128");
   const model = id => ({ event: { id, phases: [{ type: "cut", rounds_planned: 6 }] }, cutRounds: [256, 128, 64, 32, 16, 8].map((n, i) => ({ g: i + 1, n: i + 1, status: "COMPLETE", matches: Array.from({ length: n }, (_, k) => [k, k * 2 + 1, "a", null, k * 2 + 2, "b", null, "a", 2, 0]) })) });
   eq(bracket(model(886050)).map(r => r.label), C.POD_ROUNDS, "LCQ rounds are the pod's");
   eq(bracket(model(7)).map(r => r.label)[0], "Top 512", "another event's are the whole field's");
+  // Two pods of four at tables that say nothing about who shares one, and a player nobody was seated with.
+  const row = (t, a, b, res) => [t, a, "p" + a, null, b, b && "p" + b, null, res, res === "n" ? 0 : 2, 0];
+  const R = [[row(1, 1, 5, "a"), row(2, 2, 6, "b"), row(3, 3, 7, "a"), row(4, 8, 4, "b"), row(null, 9, null, "n")], [row(1, 1, 4, "b"), row(2, 3, 6, "a")]];
+  const ev = id => ({ id, lifecycle: "EVENT_FINISHED", phases: [{ order: 1, type: "cut", rounds_planned: 2, rounds: R.map((_, i) => ({ id: i + 1, number: i + 1, status: "COMPLETE" })) }] });
+  const lcq = buildModel({ event: ev(886050), regs: [], decks: {}, rounds: Object.fromEntries(R.map((ms, i) => [i + 1, { matches: ms, total: ms.length, reported: ms.length }])) });
+  eq(pods(lcq).map(p => [p.winner, p.loser, [...p.uids].sort()]), [[4, 1, [1, 4, 5, 8]], [3, 6, [2, 3, 6, 7]]], "pods follow the matches, not the tables");
+  eq(pods(lcq)[0].rounds.map(r => r.matches.map(m => [m.a, m.b])), [[[1, 5], [8, 4]], [[1, 4]]], "a pod's rounds are in bracket order");
+  eq([lcq.finalOpen, lcq.cutMissing, [...lcq.players.values()].some(p => p.noShow)], [false, false, false], "no missing final, and losing round 1 isn't a no-show");
+  eq(pods({ event: { id: 7 } }), [], "no pods anywhere else");
 }
 
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
