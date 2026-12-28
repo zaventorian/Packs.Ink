@@ -30,7 +30,7 @@
 // Contract with LiveView: mount(el, {sb, user}), unmount(), setUser(user), home(). Every listener,
 // timer and worker is created in mount and gone after unmount; popups live inside `el`.
 import * as E from "./engine.mjs";
-import { betweenPhases, isRunning } from "./rph.mjs";
+import { betweenPhases, isRunning, signedUp } from "./rph.mjs";
 import { paperQueryFor } from "./paper.mjs";
 import { pickTournament, matchPlayers, handleKey, placeFits, pkDeckUrl, nameTerms, listsByEvent } from "./pklists.mjs";
 import * as PS from "./profile_stats.mjs";
@@ -622,7 +622,7 @@ let pollTimer = null;
 
 async function openEvent(id) {
   if (EV.id === id && EV.data) return;
-  Object.assign(STATE, { liQ: "", liRec: "", liShow: 50, ovQ: "", stQ: "", stShow: 100, prQ: "", prShow: 120, cdQ: "" });
+  Object.assign(STATE, { liQ: "", liRec: "", liShow: 50, ovQ: "", suQ: "", suShow: 40, stQ: "", stShow: 100, prQ: "", prShow: 120, cdQ: "" });
   Object.assign(EV, { id, data: null, done: new Set(), model: null, fetched: 0, error: null, gone: false, partial: false, odds: new Map(), oddsFailed: null, decks: {},
     deckState: "idle", deckDone: 0, deckTotal: 0, siblings: null, paper: null, pk: null, prevStandings: null, noList: new Set(), saved: new Map() });
   await refreshEvent(true);
@@ -947,7 +947,7 @@ function rerender() {
   window.scrollTo(0, y);
 }
 // Boxes that filter what is on the page: id -> [state key, what else a new search resets].
-const FILTERS = { ovQ: {}, stQ: { stShow: 100 }, prQ: { prShow: 120 }, cdQ: {}, fwQ: {}, seasonQ: { seasonShow: 25 }, qlQ: { qlShow: 50 }, liQ: { liShow: 50 }, dkQ: { dkFin: 10 } };
+const FILTERS = { ovQ: {}, suQ: { suShow: 40 }, stQ: { stShow: 100 }, prQ: { prShow: 120 }, cdQ: {}, fwQ: {}, seasonQ: { seasonShow: 25 }, qlQ: { qlShow: 50 }, liQ: { liShow: 50 }, dkQ: { dkFin: 10 } };
 
 // A redraw replaces every element, so a keyboard user would start again at the top of the page:
 // put focus back on the same control, or on the row a closed window was opened from.
@@ -1849,16 +1849,16 @@ function renderEvent(app, q) {
   // A link straight to Decklists waits there while Packs.Ink's own lists are looked up.
   const tabs = navTabs(m), tab = tabs.some(x => x[0] === t) || t === "weekend" || (t === "lists" && listsPending()) ? t : "overview";
   const st = statusLine(m), r = st.r;
-  const players = (EV.data.regs || []).length || ev.starting || m.standings.length;
+  const early = signedUp(EV.data), players = early ? early.length : (EV.data.regs || []).length || ev.starting || m.standings.length;
   const mine = mineList().filter(f => m.players.has(f.uid)).length;
   document.title = `${T.full} — Packs.Ink`;
   app.innerHTML = `<header class="lv-head"><div class="lv-head-r"><div><h1>${esc(T.full)}</h1>
-      <p class="lv-lede">${[esc(fmtDate(String(ev.start || "").slice(0, 10))), esc(C.placeOf(ev).text), T.stop || !ev.store ? "" : ev.store.id && ev.store.name ? `<a href="/stores?sid=${ev.store.id}">${esc(ev.store.name)}</a>` : esc(ev.store.name), esc(ev.format || ""), players ? plural(players, "player") : ""].filter(Boolean).join(" · ")}</p>
+      <p class="lv-lede">${[esc(fmtDate(String(ev.start || "").slice(0, 10))), esc(C.placeOf(ev).text), T.stop || !ev.store ? "" : ev.store.id && ev.store.name ? `<a href="/stores?sid=${ev.store.id}">${esc(ev.store.name)}</a>` : esc(ev.store.name), esc(ev.format || ""), early ? `${fmtN(players)} signed up` : players ? plural(players, "player") : ""].filter(Boolean).join(" · ")}</p>
       <p class="lv-lede${fin ? " lv-hide-s" : ""}">${st.live ? `<span class="lv-dot"></span> ` : ""}<b>${esc(st.text)}</b>${r && r.total && !fin ? ` · ${fmtN(r.reported)} of ${fmtN(r.total)} tables reported` : ""}${fin ? "" : ` · <span class="lv-muted">updated <span data-ago="${esc(EV.data.fetched)}">${esc(ago(EV.data.fetched))}</span></span>`}${EV.data.replay ? ` <span class="lv-pill gold">replay</span>` : ""}</p>
       ${st.idle ? `<p class="lv-note">Nothing has been reported since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</p>` : ""}
       ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}</div>
       ${st.idle ? "" : clockHtml(ev)}
-      <div class="lv-acts"><button class="lv-b" data-act="copy">Copy link</button><button class="lv-b lv-hide-s" data-act="csv">Download standings</button><a class="lv-b" href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ${glyph("ext", "0.85em")}</a></div></div>
+      <div class="lv-acts"><button class="lv-b" data-act="copy">Copy link</button>${early ? "" : `<button class="lv-b lv-hide-s" data-act="csv">Download standings</button>`}<a class="lv-b" href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ${glyph("ext", "0.85em")}</a></div></div>
     ${r && r.total && st.live ? `<div class="lv-prog"><i style="width:${(r.reported / r.total * 100).toFixed(1)}%"></i></div>` : ""}
     ${weekendLinks(m, tab)}
     <nav class="lv-tabs" aria-label="Event sections">${tabs.map(([k, l]) => `<a href="${href({ e: ev.id, t: k === "overview" ? null : k, cut: q.get("cut") })}" class="${k === tab ? "on" : ""}" ${k === tab ? 'aria-current="page"' : ""} data-keep>${l}${k === "follow" && mine ? ` <span class="ct">${mine}</span>` : ""}</a>`).join("")}</nav></header>
@@ -1871,10 +1871,12 @@ function renderEvent(app, q) {
   else dropPop();
 }
 const TAB_RENDER = { lists: (m, q) => listsTab(m, q), overview: (m, q) => overview(m, q), pairings: (m, q) => pairings(m, q), follow: m => followTab(m), standings: (m, q) => standingsTab(m, q), meta: (m, q, l) => metaTab(m, q, l), top: m => top(m), weekend: m => weekendView(m) };
-// Matchups and Decks live under Meta; Top cut only when there is one.
+// Matchups and Decks live under Meta; Top cut only when there is one. Before round 1 there is
+// nothing to pair, rank or count.
 function navTabs(m) {
+  const early = signedUp(EV.data);
   return [["overview", "Overview"], ["pairings", "Pairings"], ["standings", "Standings"], ["lists", "Decklists"], ["meta", "Meta"], ["top", "Top cut"], ["follow", "My players"]]
-    .filter(([k]) => (k === "lists" ? hasLists(m) || loosePk(m).length : k !== "top" || m.cutRounds.length || (m.cutSize && swissOver(m))));
+    .filter(([k]) => !(early && /^(pairings|standings|meta)$/.test(k)) && (k === "lists" ? hasLists(m) || loosePk(m).length : k !== "top" || m.cutRounds.length || (m.cutSize && swissOver(m))));
 }
 // While the rounds load (a big event has 15+), the roster already carries the final places.
 function firstLook(n) {
@@ -1973,7 +1975,7 @@ function weekendLinks(m, tab) {
 const STATE = { ovQ: "", aliveShow: 8, fwQ: "", fwG: "all", stQ: "", stShow: 100, prQ: "", prShow: 120, by: store.get("by", "arch"), mxMin: 12, cdQ: "", cdSort: "decks", cdShow: 60,
   seasonQ: "", seasonShow: 25, seasonSort: "rank", seasonDir: 1, seasonKind: "all", seasonEv: 12, plSeason: 0, plAw: innerWidth <= 640 ? 9 : 16, plLi: 5, plCir: 15, plSc: 5, plOther: false,
   mCut: "bo3-all", mSort: "ev", mSrc: "ev", dkFin: 10, dkAll: 0, evAhead: 8, near: null, nearBusy: false, qlQ: "", qlShow: 50, qlEv: 10, dkSort: "best", hubEv: 0, boAll: 0,
-  liQ: "", liRec: "", liShow: 50, dkQ: "", cmpDiff: 0 };
+  liQ: "", liRec: "", liShow: 50, dkQ: "", cmpDiff: 0, suQ: "", suShow: 40 };
 function downloadCsv(m) {
   const rows = [["rank", "player", "ink_pair", "archetype", "w", "l", "d", "points", "omw", "gw", "ogw", "dropped"]];
   for (const s of m.standings) {
@@ -2040,7 +2042,36 @@ function championLine(m) {
   return `<section class="lv-card lv-champ" data-player="${champ}"><span class="cup">${glyph("trophy", "1em", "Winner")}</span><div class="grow"><div class="n">${esc(cp.name)}</div>
     <div class="lv-sub">${cp.pair || pkPair(champ) ? `Won it with ${inks(cp.pair || pkPair(champ))} ${esc(deckOf(cp))}` : "Won it"}${s ? ` · ${esc(E.recordStr(s))} in the Swiss` : ""}${run ? `, ${run.wins}-0 in the cut` : ""}</div></div></section>`;
 }
+/** What the store wrote about an event, from the site's own copy of the listing. */
+const aboutOf = id => (SB ? load(`about:${id}`, 60, async () => {
+  const { data, error } = await SB.from("lorcana_events").select("description").eq("event_id", id).maybeSingle();
+  if (error) throw error;
+  return { text: (data && data.description) || "" };
+}) : null);
+/** Before round 1 there is nothing to rank: who is coming, and what you need to get there. */
+function beforeStart(m, on) {
+  const ev = m.event, b = boardOf(NOW_SEASON()), elo = new Map(ready(b) ? b.rows.map(r => [r.uid, r.score]) : []), about = aboutOf(ev.id);
+  const qq = STATE.suQ.trim().toLowerCase(), mine = mineList().map(f => m.players.get(f.uid)).filter(Boolean);
+  const rows = on.map(r => ({ uid: r[0], name: r[1] || "Player", elo: elo.get(r[0]) })).filter(r => !qq || r.name.toLowerCase().includes(qq))
+    .sort((a, z) => isMine(z.uid) - isMine(a.uid) || (z.elo || 0) - (a.elo || 0) || a.name.localeCompare(z.name));
+  const where = ev.address.replace(/\s*\n\s*/g, ", "), cost = ev.cost_cents == null ? "" : ev.cost_cents === 0 ? "Free" : new Intl.NumberFormat("en-US", { style: "currency", currency: ev.currency || "USD" }).format(ev.cost_cents / 100);
+  const left = ev.capacity && !finished(ev) ? ev.capacity - on.length : null;
+  return `<section class="lv-card"><div class="lv-kpis">
+      ${kpi("Signed up", fmtN(on.length), ev.capacity ? `${fmtN(ev.capacity)} spots${left == null ? "" : left > 0 ? `, ${fmtN(left)} left` : ", full"}` : "")}
+      ${kpi("Starts", esc(fmtTime(ev.start, ev.tz)), esc(fmtDate(ev.start, ev.tz)))}
+      ${cost ? kpi("Entry", esc(cost)) : ""}</div>
+    ${where ? `<p class="lv-note">${esc(where)} · <a href="https://www.google.com/maps/dir/?api=1&destination=${ev.lat != null ? `${ev.lat},${ev.lng}` : encodeURIComponent(where)}" target="_blank" rel="noopener">Directions</a></p>` : ""}</section>
+  <div class="lv-grid"><div><section class="lv-card"><h2>Who's signed up<span class="lv-hs">${fmtN(on.length)}</span></h2>
+      ${on.length > 12 ? `<input class="lv-input" id="suQ" type="search" autocomplete="off" placeholder="Find a player" value="${esc(STATE.suQ)}" aria-label="Find a player on the sign-up list">` : ""}
+      ${rows.length ? `<ul class="lv-list">${rows.slice(0, STATE.suShow).map(r => `<li${r.uid ? ` class="tap ${isMine(r.uid) ? "me" : ""}" data-player="${r.uid}"` : ""}>${who(r.uid, r.name, "")}${r.elo ? `<b>${Math.round(r.elo)}</b>` : ""}</li>`).join("")}</ul>${rows.length > STATE.suShow ? `<button class="lv-b" style="margin-top:12px" data-set="suShow=5000">Show all ${fmtN(rows.length)}</button>` : ""}`
+        : `<div class="lv-empty">${on.length ? "Nobody by that name is signed up." : "Nobody has signed up yet."}</div>`}
+      <p class="lv-note">From the Play Hub, checked again while this page is open. Walk-ins aren't on it.${rows.some(r => r.elo) ? " The number is Season Elo, for players with a match at a circuit event this season." : ""}</p></section></div>
+    <div>${ready(about) && about.text ? `<section class="lv-card"><h2>From the store</h2><p style="white-space:pre-line;overflow-wrap:anywhere;margin:0">${esc(about.text)}</p></section>` : ""}
+      ${mine.length ? `<section class="lv-card"><h2>Your players here<span class="lv-hs"><a href="${href({ e: ev.id, t: "follow" })}">Manage ›</a></span></h2><ul class="lv-list">${mine.map(p => `<li class="tap" data-player="${p.uid}">${who(p.uid, p.name, "")}</li>`).join("")}</ul></section>` : ""}</div></div>`;
+}
 function overview(m) {
+  const early = signedUp(EV.data);
+  if (early) return beforeStart(m, early);
   const od = oddsNow(), st = m.standings, fin = finished(m.event) || E.champion(m) != null;
   const mine = mineList().map(f => m.players.get(f.uid)).filter(Boolean);
   const field = st.filter(s => !m.players.get(s.uid).noShow).length, noShows = st.length - field;

@@ -12,6 +12,13 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v609: before round 1 (2026-12-28)
+
+`signedUp(EV.data)` (live/rph.mjs) is the sign-up list until a round exists, then null. While it is a
+list, Overview is `beforeStart`: count and spots, start, entry, address, who is signed up (Season Elo
+beside the players who have one), and what the store wrote. Pairings, Standings and Meta are hidden.
+It turns into the normal event page by itself on the poll that first carries a round.
+
 ## v604: the card redrawn, pictures on screen first, opponents (2026-12-26)
 
 From Zaven's notes on v603. Migration **231** (`player_opponents`) goes in BEFORE the deploy.

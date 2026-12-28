@@ -257,6 +257,13 @@ export async function loadEvent(fetchJson, id) {
   return { v: 1, event: ev, regs: regs.rows.map(slimRegistration), fetched: new Date().toISOString() };
 }
 
+/**
+ * Who is signed up, from what loadEvent gives: roster rows, or null once a round exists (from then on
+ * it is a field, not a sign-up list). Before that a withdrawn sign-up stays in the list under
+ * another status. Same rule as scripts/elo/sync_signups.py.
+ */
+export const signedUp = d => (d.event.phases.some(p => p.rounds.length) ? null : d.regs.filter(r => r[2] === "COMPLETE"));
+
 export async function loadRound(fetchJson, roundId) {
   const ms = await pagesOf(fetchJson, `tournament-rounds/${roundId}/matches/paginated/`);
   if (ms.error) return { error: ms.error };

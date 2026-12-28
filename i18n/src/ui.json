@@ -3512,5 +3512,9 @@
  "Set Championships near you and at the stores you follow": ["近くと、フォロー中のお店のセットチャンピオンシップ", "Set-Meisterschaften in deiner Nähe und in Läden, denen du folgst", "Championnats de set près de chez vous et dans les boutiques suivies", "Campionati di set vicino a te e nei negozi che segui"],
  "Local Qualifiers near you and at the stores you follow": ["近くと、フォロー中のお店のローカル予選", "Local Qualifiers in deiner Nähe und in Läden, denen du folgst", "Local Qualifiers près de chez vous et dans les boutiques suivies", "Local Qualifier vicino a te e nei negozi che segui"],
  "Prereleases near you and at the stores you follow": ["近くと、フォロー中のお店のプレリリース", "Prereleases in deiner Nähe und in Läden, denen du folgst", "Avant-premières près de chez vous et dans les boutiques suivies", "Prerelease vicino a te e nei negozi che segui"],
+ "Who's signed up": ["参加登録者", "Wer angemeldet ist", "Qui est inscrit", "Chi è iscritto"],
+ "Couldn't load the sign-up list just now.": ["参加登録者リストを読み込めませんでした。", "Die Anmeldeliste konnte gerade nicht geladen werden.", "Impossible de charger la liste des inscrits pour le moment.", "Impossibile caricare l'elenco degli iscritti in questo momento."],
+ "Nobody yet.": ["まだいません。", "Noch niemand.", "Personne pour l'instant.", "Ancora nessuno."],
+ "Player": ["プレイヤー", "Spieler", "Joueur", "Giocatore"],
  "League nights and everything else at the stores you follow": ["フォロー中のお店のリーグ戦やその他のイベント", "Ligaabende und alles andere in Läden, denen du folgst", "Soirées de ligue et tout le reste dans les boutiques suivies", "Serate di lega e tutto il resto nei negozi che segui"]
 }

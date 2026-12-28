@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="39", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="40", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=607">
+<link rel="stylesheet" href="styles.css?v=609">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -4522,6 +4522,11 @@ const calendarStoreEntry = (ev, extra) => {
     // Sign-ups against spots ("12/32 signed up"), as of the day's intake run.
     capacity: ev.capacity != null ? ev.capacity : null,
     registered_user_count: ev.registered_user_count != null ? ev.registered_user_count : null,
+    gameplay_format: ev.gameplay_format || null,
+    cost_cents: ev.cost_cents != null ? ev.cost_cents : null,
+    currency: ev.currency || null,
+    full_address: ev.full_address || null,
+    store_website: ev.store_website || null,
     ...(extra || {}),
   };
 };
@@ -36348,7 +36353,7 @@ function EloRosterScout({onPlayerClick, onOpenScout, isEloAdmin}){
   </div>`;
 }
 
-function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick, onScoutEvent}){
+function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick}){
   const [rows, setRows] = useState(null);
   const [rosterEventId, setRosterEventId] = useState(null);
   const [rosterMeta, setRosterMeta] = useState(null);
@@ -36472,39 +36477,12 @@ function EloUpcomingSCs({canViewStore, canScout, onStoreClick, onPlayerClick, on
         </button>`)}
       </div>
     </div>`)}
-    ${sel && (() => {
-      const cost = fmtSCCost(sel.cost_cents, sel.currency);
-      return html`<div class="sc-modal-overlay" onClick=${()=>setSel(null)}>
-        <div class="sc-modal" onClick=${e=>e.stopPropagation()} role="dialog" aria-modal="true">
-          <button class="sc-modal-close" onClick=${()=>setSel(null)} aria-label="Close">×</button>
-          <div class="sc-modal-set">${sel.set_name} Set Championship</div>
-          <h3 class="sc-modal-store">${sel.store_name}</h3>
-          ${sel.name && sel.name.toLowerCase() !== `${(sel.set_name||"").toLowerCase()} set championship` && html`<div class="sc-modal-evname">${sel.name}</div>`}
-          <div class="sc-modal-when">${fmtSCDate(sel.start_datetime, sel.timezone)} · ${fmtSCTime(sel.start_datetime, sel.timezone)}</div>
-          <dl class="sc-modal-rows">
-            <div><dt>Where</dt><dd>${sel.full_address || `${sel.city}, ${sel.state}`}</dd></div>
-            ${origin && sel._mi != null && html`<div><dt>Distance</dt><dd>${fmtSCMiles(sel._mi)} from ${origin.zip}</dd></div>`}
-            ${sel.gameplay_format && html`<div><dt>Format</dt><dd>${sel.gameplay_format}</dd></div>`}
-            ${cost && html`<div><dt>Entry</dt><dd>${cost}</dd></div>`}
-            ${sel.capacity != null && html`<div><dt>Capacity</dt><dd>${sel.capacity} players</dd></div>`}
-            ${eloOf(sel) != null && html`<div><dt>Avg Elo</dt><dd>${eloOf(sel)} · last 4 events</dd></div>`}
-          </dl>
-          ${canViewStore && html`<button class="sc-modal-cta sc-modal-cta--report"
-            onClick=${()=>{ const st = sel.store_name; setSel(null); onStoreClick && onStoreClick(st); }}>${uiIcon("clipboard")} Store scouting report</button>`}
-          ${canScout && sel.event_id && onScoutEvent && html`<button class="sc-modal-cta sc-modal-cta--scout"
-            onClick=${()=>{ const ev = {event_id: sel.event_id, store_name: sel.store_name, name: sel.name,
-              capacity: sel.capacity, start_datetime: sel.start_datetime, timezone: sel.timezone};
-              setSel(null); onScoutEvent(ev); }}>${uiIcon("clipboard")} Scout this event</button>`}
-          ${canViewStore && !canScout && sel.event_id && html`<button class="sc-modal-cta sc-modal-cta--roster"
-            onClick=${()=>{ const id = sel.event_id, meta = {store_name: sel.store_name, name: sel.name, capacity: sel.capacity}; setSel(null); setRosterMeta(meta); setRosterEventId(id); }}>${uiIcon("people")} Who's signed up + field Elo</button>`}
-          <div class="sc-modal-actions">
-            ${safeHttpUrl(sel.url) && html`<a class="sc-modal-cta" href=${safeHttpUrl(sel.url)} target="_blank" rel="noopener noreferrer">${_t("Register on Ravensburger Play")} ${extIcon()}</a>`}
-            <a class="sc-modal-link" href=${`https://www.google.com/maps/dir/?api=1&destination=${sel.latitude},${sel.longitude}`} target="_blank" rel="noopener noreferrer">Directions ${extIcon()}</a>
-            ${safeHttpUrl(sel.store_website) && html`<a class="sc-modal-link" href=${safeHttpUrl(sel.store_website)} target="_blank" rel="noopener noreferrer">${_t("Store website")} ${extIcon()}</a>`}
-          </div>
-        </div>
-      </div>`;
-    })()}
+    ${sel && html`<${CalendarDetailModal} ev=${calendarStoreEntry({...sel, kind: "sc"})} onClose=${()=>setSel(null)}
+      extra=${canViewStore && html`<div class="cal-modal-team">
+        ${eloOf(sel) != null && html`<p class="muted">Avg Elo ${eloOf(sel)}, last 4 events</p>`}
+        <button class="cal-modal-link" onClick=${()=>{ const st = sel.store_name; setSel(null); onStoreClick && onStoreClick(st); }}>${uiIcon("clipboard", 13)} Store scouting report</button>
+        ${!canScout && html`<button class="cal-modal-link" onClick=${()=>{ const id = sel.event_id, meta = {store_name: sel.store_name, name: sel.name, capacity: sel.capacity}; setSel(null); setRosterMeta(meta); setRosterEventId(id); }}>${uiIcon("people", 13)} Field Elo</button>`}
+      </div>`}/>`}
     ${rosterEventId && html`<${EloEventRoster} eventId=${rosterEventId} eventMeta=${rosterMeta}
       onClose=${()=>setRosterEventId(null)} onPlayerClick=${onPlayerClick}/>`}
   </div>`;
@@ -36810,24 +36788,25 @@ function StoresView({user, nonce}){
   const open = (id) => { scrollY.current = window.scrollY; go({sid: id}); };
   const subs = useCalendarSubs(user);
   return html`<div class="sto">
-    ${listOn && html`<div hidden=${!!sid}><${StoresHome} tab=${tab} view=${view} go=${(t, v, replace) => { scrollY.current = 0; go({tab: t, view: v || "list"}, replace); }} open=${open} subs=${subs}/></div>`}
+    ${listOn && html`<div hidden=${!!sid}><${StoresHome} tab=${tab} view=${view} go=${(t, v, replace) => { scrollY.current = 0; go({tab: t, view: v || "list"}, replace); }} open=${open} subs=${subs} user=${user}/></div>`}
     ${sid && html`<${EloStorePage} key=${sid} sid=${sid} user=${user} subs=${subs}
       onBack=${() => (window.history.state || {}).storesIn && listOn ? window.history.back() : go({})}/>`}
   </div>`;
 }
 
-function StoresHome({tab, view, go, open, subs}){
+function StoresHome({tab, view, go, open, subs, user}){
+  const mineIds = useMineIds(user);
   const place = useStoresPlace(), {at, radius} = place;
   const focus = useMemo(() => at && {lat: at.lat, lng: at.lng, zoom: CAL_MAP_NEAR_MIN_Z}, [at]);
   // That lookup rounds its centre by up to 7% of the radius: ask a little wider, then trim by the true distance.
   const near = useMapNearbyEvents(focus, Math.ceil(radius * 1.1), !!at);
   const today = calTodayYmd(), week = calAddDays(today, 6);
-  const rows = useMemo(() => near.rows.filter(e => e.starts_on >= today && at && haversineMi(at.lat, at.lng, e.latitude, e.longitude) <= radius).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [near.rows, today, at, radius]);
+  const rows = useMemo(() => near.rows.filter(e => e.starts_on >= today && at && haversineMi(at.lat, at.lng, e.latitude, e.longitude) <= radius).map(e => ({...e, mine: mineIds.has(Number(e.event_id))})).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))), [near.rows, today, at, radius, mineIds]);
   const {stores, failed} = useStoresNear(at, radius, rows);
   // The calendar's own list also holds yesterday, and single events pinned at shops not followed.
   const saved = useStoreCalendarEvents(subs.subs);
   const follows = useMemo(() => subs.subs.filter(s => s.kind === "store").sort((a, b) => String(a.label).localeCompare(String(b.label))), [subs.subs]);
-  const mine = useMemo(() => { const ids = new Set(follows.map(f => String(f.ref))); return saved.filter(e => e.starts_on >= today && ids.has(String(e.store_id))); }, [saved, follows, today]);
+  const mine = useMemo(() => { const ids = new Set(follows.map(f => String(f.ref))); return saved.filter(e => e.starts_on >= today && ids.has(String(e.store_id))).map(e => ({...e, mine: mineIds.has(Number(e.event_id))})); }, [saved, follows, today, mineIds]);
   const [kinds, setKinds] = useState(() => SC_KIND_KEYS.slice());
   const [span, setSpan] = useState("7");
   const [sel, setSel] = useState(null);
@@ -36999,6 +36978,7 @@ function EloStoreList({open, at, radius, place}){
 const STORE_NOTES = {reg: "sign-ups only", empty: "nobody signed up", canceled: "canceled, not counted", open: "final not entered"};
 const STORE_KINDS = {sc: "Set Championship", pre: "Prerelease", prerelease: "Prerelease"};
 const STORE_PAST_PAGE = 20, STORE_NEXT_PAGE = 8;
+const STORE_MAP_FIT = {maxZoom: 14, fallbackZoom: 14}, storeMapIcon = () => ({icon: "store"});
 
 function EloStorePage({sid, user, subs, onBack}){
   const [d, setD] = useState(null);                    // {st, page, champs, next} or {missing} / {err}
@@ -37007,6 +36987,8 @@ function EloStorePage({sid, user, subs, onBack}){
   const [canceled, setCanceled] = useState(false);
   const [pastN, setPastN] = useState(STORE_PAST_PAGE);
   const [nextN, setNextN] = useState(STORE_NEXT_PAGE);
+  const [sel, setSel] = useState(null);
+  const mineIds = useMineIds(user);
 
   useEffect(() => {
     let off = false;
@@ -37016,7 +36998,7 @@ function EloStorePage({sid, user, subs, onBack}){
         const [st, page, next, champs] = await Promise.all([
           sbFetchAll("rph_store_stats", {select: STORE_STATS_COLS + ",seasons", store_id: eq}, null),
           sbFetchAll("rph_store_pages", {select: "address,events", store_id: eq}, null),
-          sbFetchAll("lorcana_events", {select: "event_id,kind,name,start_datetime,timezone,registered_user_count,capacity,cost_cents,currency,gameplay_format,url,store_website,full_address,store_name,city,state,country,is_lq",
+          sbFetchAll("lorcana_events", {select: "event_id,store_id,kind,name,start_datetime,end_datetime,timezone,registered_user_count,capacity,cost_cents,currency,gameplay_format,url,store_website,full_address,store_name,city,state,country,latitude,longitude,is_lq",
             store_id: eq, start_datetime: "gte." + since, display_status: "neq.canceled", order: "start_datetime.asc"}, null).catch(() => null),
           sbClient.rpc("store_champions", {p_store_id: sid}).then(({data, error}) => error ? null : data),
         ]);
@@ -37042,6 +37024,10 @@ function EloStorePage({sid, user, subs, onBack}){
     const t = document.title = name + " — Lorcana Store — Packs.Ink";
     return () => { if(document.title === t) document.title = _t(VIEW_TITLES.stores); };   // another page may have set its own already
   }, [name]);
+
+  const spot = st && st.latitude != null ? st : first || {};
+  const mapRows = useMemo(() => [{latitude: spot.latitude, longitude: spot.longitude}], [spot.latitude, spot.longitude]);
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${spot.latitude},${spot.longitude}`;
 
   const back = html`<button class="elo-back" onClick=${onBack}>← Stores</button>`;
   if(!d) return html`<div>${back}<div class="elo-loading">Loading store…</div></div>`;
@@ -37108,10 +37094,10 @@ function EloStorePage({sid, user, subs, onBack}){
     ${week.length > 0 && html`<p class="elo-sp-week">Usually plays ${week.slice(0, 3).map((w, i) => html`<span key=${w.day}>${i ? ", " : ""}<b>${w.day}</b> (about ${w.avg} players)</span>`)}.</p>`}
     ${d.next === null ? html`<div class="elo-empty">Couldn't load upcoming events. Try again in a minute.</div>`
       : !next.length ? html`<div class="elo-empty">Nothing listed on Ravensburger Play right now.</div>`
-      : html`<ul class="elo-sp-list">${next.slice(0, nextN).map(e => { const cost = fmtSCCost(e.cost_cents, e.currency), url = safeHttpUrl(e.url); return html`<li key=${e.event_id}>
+      : html`<ul class="elo-sp-list">${next.slice(0, nextN).map(e => { const cost = fmtSCCost(e.cost_cents, e.currency), mine = mineIds.has(Number(e.event_id)); return html`<li key=${e.event_id}>
           <span class="elo-sp-when">${when(e)}</span>
-          <span class="elo-sp-what">${url ? html`<a href=${url} target="_blank" rel="noopener">${e.name}</a>` : e.name}
-            <small>${[e.gameplay_format, cost, scSignupLabel(e)].filter(Boolean).join(" · ")}</small></span>
+          <span class="elo-sp-what"><a href=${"/compete?e=" + e.event_id} onClick=${navHandler(() => setSel(calendarStoreEntry(e, {mine})))}>${e.name}</a>
+            <small>${[e.gameplay_format, cost, scSignupLabel({...e, mine})].filter(Boolean).join(" · ")}</small></span>
           ${STORE_KINDS[e.kind] ? html`<span class="elo-tier elo-tier--standard">${e.is_lq ? "Local Qualifier" : STORE_KINDS[e.kind]}</span>` : ""}
         </li>`; })}</ul>
         ${next.length > nextN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setNextN(nextN + 20)}>Show more (${num(next.length - nextN)} left)</button>` : ""}`}
@@ -37152,6 +37138,12 @@ function EloStorePage({sid, user, subs, onBack}){
     </table></div>
     ${shownPast.length > pastN ? html`<button class="elo-chip elo-ss-more" onClick=${() => setPastN(pastN + 50)}>Show more (${num(shownPast.length - pastN)} left)</button>` : ""}`}
     <p class="elo-ss-note"><b>Tickets</b> are one per player per event. <b>Fans</b> are different people. An unlisted event counts, but we don't show its name: the store chose to hide it.</p>
+
+    ${spot.latitude != null && html`<h3 class="elo-sp-h">Where it is</h3>
+    <${EventMapView} events=${mapRows} fit=${STORE_MAP_FIT} iconOf=${storeMapIcon} labelOf=${() => name} subLabelOf=${() => address || place}
+      onPick=${() => window.open(directions, "_blank", "noopener")}/>
+    <p class="elo-sp-links"><a href=${directions} target="_blank" rel="noopener">Directions</a></p>`}
+    ${sel && html`<${CalendarDetailModal} ev=${sel} subs=${subs} onClose=${() => setSel(null)}/>`}
   </div>`;
 }
 
@@ -37347,7 +37339,7 @@ function EloView({eloPinned, setEloPinned, user, onSignIn}){
 
     ${tab==="leaderboard" && html`<${EloLeaderboard} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}
     ${tab==="tournaments" && html`<${EloTournaments} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick}/>`}
-    ${tab==="upcoming" && html`<${EloUpcomingSCs} canViewStore=${canViewStore} canScout=${canScout} onStoreClick=${onStoreClick} onPlayerClick=${onPlayerClick} onScoutEvent=${onScoutEvent}/>`}
+    ${tab==="upcoming" && html`<${EloUpcomingSCs} canViewStore=${canViewStore} canScout=${canScout} onStoreClick=${onStoreClick} onPlayerClick=${onPlayerClick}/>`}
     ${tab==="scout" && canScout && html`<${EloRosterScout} onPlayerClick=${onPlayerClick} onOpenScout=${onScoutEvent} isEloAdmin=${isEloAdmin}/>`}
     ${tab==="player" && html`<${EloPlayerProfile} playerId=${playerId} onBack=${goBack(backToLeaderboard)} backLabel=${backLabel} onEventClick=${onEventClick} onPlayerClick=${onPlayerClick} aliasMap=${aliasMap}/>`}
     ${tab==="event" && html`<${EloEventDetail} eventId=${eventId} onBack=${goBack(backToTournaments)} backLabel=${backLabel} onPlayerClick=${onPlayerClick} canViewStore=${canViewStore} onStoreClick=${onStoreClick} canScout=${canScout} onOpenScout=${onScoutEvent}/>`}
@@ -50006,6 +49998,11 @@ const useMySignups = (user) => {
   return {me, ready, rows};
 };
 
+const useMineIds = (user) => {
+  const {rows} = useMySignups(user);
+  return useMemo(() => new Set((rows || []).map(e => Number(e.event_id))), [rows]);
+};
+
 // Every Lorcana event around a POINT, for the map. Same RPC as the box above,
 // with two differences that are the whole feature:
 //
@@ -51672,14 +51669,90 @@ const SET_OP_NOTES = {
   "Hyperia City": {lgs: "Buy-a-box promo: stores give a free Minnie Mouse - Urban Visionary (4/RPH) with a full booster display box picked up in store, while supplies last. Not before Friday, October 16."},
 };
 
-const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) => {
+// ── One event, the same facts on every screen ───────────────────────────────
+// The calendar, My events, Stores, a store's page, the finder and Upcoming SCs all open the popup
+// below, and each of them loads its own columns. So the popup reads the event's own row when it
+// opens, and the Play Hub's live sign-up list (/live-api/event: the public list, slimmed by
+// live/rph.mjs, no account names). Never fetched per list row.
+const _rosters = new Map();                      // event id -> {at, p}, for a minute
+const loadRoster = (id) => {
+  const hit = _rosters.get(id);
+  if(hit && Date.now() - hit.at < 60000) return hit.p;
+  const p = Promise.all([
+    fetch("/live-api/event/" + id).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }),
+    import("/live/rph.mjs"),
+  ]).then(([d, m]) => {
+    const on = m.signedUp(d);
+    if(on) SC_LIVE_COUNTS.set(Number(id), {registered_user_count: on.length, capacity: d.event.capacity});
+    return {on: on && on.map(r => ({uid: r[0], name: r[1]})).sort((a, b) => a.name.localeCompare(b.name))};
+  });
+  p.catch(() => _rosters.delete(id));
+  _rosters.set(id, {at: Date.now(), p});
+  return p;
+};
+// `ev` with its own row laid over it.
+const useEventRow = (ev) => {
+  const [row, setRow] = useState(null);
+  const id = ev && ev.kind === "store" ? ev.event_id : null;
+  useEffect(() => {
+    if(id == null) return;
+    let off = false;
+    sbClient.from("lorcana_events").select("*").eq("event_id", id).maybeSingle()
+      .then(({data}) => { if(!off && data) setRow(data); }, () => {});
+    return () => { off = true; };
+  }, [id]);
+  return useMemo(() => row && row.event_id === id ? {...ev, ...calendarStoreEntry(row)} : ev, [ev, row, id]);
+};
+// null = not here yet, false = didn't load, {on: null} = it has started: pairings, not sign-ups.
+const useRoster = (id) => {
+  const [got, setGot] = useState(null);
+  useEffect(() => {
+    if(!id) return;
+    let off = false;
+    loadRoster(id).then(r => { if(!off) setGot({id, r}); }, () => { if(!off) setGot({id, r: false}); });
+    return () => { off = true; };
+  }, [id]);
+  return got && got.id === id ? got.r : null;
+};
+// How far from the place this browser has saved. The finder passes its own: a shared link searches
+// around somebody else's place.
+const useEventDistance = (ev) => {
+  const [o, setO] = useState(null);
+  const zip = calNearOrigin().zip, own = !!(ev && ev.distance_from), on = !!ev && ev.kind === "store" && ev.latitude != null && !own && scZipReady(zip);
+  useEffect(() => {
+    if(!on) return;
+    let off = false;
+    scResolveOrigin(zip).then(r => { if(!off) setO({zip, lat: r.lat, lng: r.lng}); }, () => {});
+    return () => { off = true; };
+  }, [on, zip]);
+  if(own) return {mi: ev.distance_mi, from: ev.distance_from};
+  return on && o && o.zip === zip ? {mi: haversineMi(o.lat, o.lng, ev.latitude, ev.longitude), from: zip} : null;
+};
+const ROSTER_SHOWN = 24;
+const EventSignups = ({roster, me, more}) => {
+  if(roster && !roster.on) return null;
+  const on = roster ? roster.on : [], mine = (p) => !!me && p.uid === me.uid;
+  const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN);
+  return html`<div class="cal-signups">
+    <div class="cal-desc-head">${uiIcon("people", 12)} ${_t("Who's signed up")}</div>
+    ${roster === null ? html`<p class="muted">${_t("Loading…")}</p>`
+      : roster === false ? html`<p class="muted">${_t("Couldn't load the sign-up list just now.")}</p>`
+      : !on.length ? html`<p class="muted">${_t("Nobody yet.")}</p>`
+      : html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>${p.name || _t("Player")}</li>`)}</ul>`}
+    ${on.length > shown.length && more}
+  </div>`;
+};
+
+// `extra`: what only the caller has to add (the team's store report, on Upcoming SCs).
+const CalendarDetailModal = ({ev: given, subs, onClose, onFindEvents, art, backLabel, extra}) => {
   // Same rule as ScoutEventModal: the scouting panel's player-history dialog —
   // and the ✚ menu — open on top of this one, and Esc belongs to whichever is
   // innermost. useCalDialog owns that now, plus focus in and out.
   const dlgRef = useRef(null);
   useCalDialog(dlgRef, onClose);
-  const isSet = !!ev && ev.kind === "set";
-  const products = useSetProducts(isSet ? ev.title : null, isSet);
+  const row = useEventRow(given), {me} = useRphMe(), away = useEventDistance(row);
+  const isSet = !!given && given.kind === "set";
+  const products = useSetProducts(isSet ? given.title : null, isSet);
   // Scouting is offered on any real RPH listing. It used to be gated here on
   // elo_tracked_stores as well, which made the out-of-bubble events a scout
   // most wants a sheet for the exact ones with no tab — migration 148 lets them
@@ -51687,19 +51760,28 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
   // there an event to scout": get_scout_event still enforces the real scope
   // server-side, and its refusal now carries the Add button.
   const canScout = useContext(ScoutContext);
-  const scoutable = !!(canScout && ev && ev.event_id != null);
+  const scoutable = !!(canScout && given && given.event_id != null);
   const [tab, setTab] = useState("details");
-  useEffect(() => { setTab("details"); }, [ev && ev.id]);
+  useEffect(() => { setTab("details"); }, [given && given.id]);
   // A DLC or CCQ has a page on Compete. Which one is live/qualify.mjs's to know.
   const [liveId, setLiveId] = useState(null);
   useEffect(() => {
     let off = false;
     setLiveId(null);
-    if(ev && (ev.kind === "dlc" || ev.kind === "ccq"))
-      import("/live/qualify.mjs").then(m => { if(!off) setLiveId(m.calendarEventId(ev)); }, () => {});
+    if(given && (given.kind === "dlc" || given.kind === "ccq"))
+      import("/live/qualify.mjs").then(m => { if(!off) setLiveId(m.calendarEventId(given)); }, () => {});
     return () => { off = true; };
-  }, [ev && ev.id]);
-  if(!ev) return null;
+  }, [given && given.id]);
+  // Every store event has that page too, under its own Play Hub id.
+  const pageId = given && given.kind === "store" ? given.event_id : liveId;
+  const over = !!given && (CAL_D(given.ends_on) || CAL_D(given.starts_on)) < calTodayYmd();
+  const roster = useRoster(over ? null : pageId);
+  if(!given) return null;
+  // The live list has the last word on who is on it, and on how many.
+  const live = roster && roster.on;
+  const ev = !live ? row : {...row, event_id: row.event_id != null ? row.event_id : pageId, mine: me ? live.some(p => p.uid === me.uid) : row.mine};
+  const pageLink = (cls, label) => html`<a class=${cls} href=${"/compete?e=" + pageId}
+    onClick=${navHandler(() => { onClose(); goPath("/compete?e=" + pageId); })}>${label}</a>`;
   const k = CALENDAR_KIND_BY_KEY.get(ev.kind);
   const end = calYmdParts(CAL_D(ev.ends_on)) && CAL_D(ev.ends_on) > CAL_D(ev.starts_on) ? CAL_D(ev.ends_on) : null;
   const when = calWhenLabel(ev);
@@ -51757,13 +51839,17 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
         eventMeta=${{store_name: ev.subtitle || ev.location, name: ev.title,
           start_datetime: ev.starts_at, timezone: ev.timezone}}/>` : html`<${React.Fragment}>
       <dl class="cal-modal-rows">
-        ${ev.location && html`<div><dt>${_t("Where")}</dt><dd>${ev.location}</dd></div>`}
+        ${(ev.full_address || ev.location) && html`<div><dt>${_t("Where")}</dt><dd>${ev.full_address ? ev.full_address.replace(/\s*\n\s*/g, ", ") : ev.location}</dd></div>`}
+        ${away && html`<div><dt>${_t("Distance")}</dt><dd>${_t("{dist} from {place}", {dist: fmtSCMiles(away.mi), place: away.from})}</dd></div>`}
         ${!ev.location && ev.country && html`<div><dt>${_t("Where")}</dt><dd>${ev.country}</dd></div>`}
         ${region && ev.country && html`<div><dt>${_t("Region")}</dt><dd>${_t(region.label)}</dd></div>`}
         ${ev.rph_kind === "sc" && html`<div><dt>${_t("Type")}</dt><dd>${_t("Set Championship")}</dd></div>`}
+        ${ev.gameplay_format && html`<div><dt>${_t("Format")}</dt><dd>${ev.gameplay_format}</dd></div>`}
+        ${fmtSCCost(ev.cost_cents, ev.currency) && html`<div><dt>${_t("Entry")}</dt><dd>${fmtSCCost(ev.cost_cents, ev.currency)}</dd></div>`}
         ${scSignupLabel(ev) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(ev)}</dd></div>`}
         ${end && html`<div><dt>${_t("Runs")}</dt><dd>${_t("{n} days", {n: calDayDiff(ev.starts_on, end) + 1})}</dd></div>`}
       </dl>
+      ${pageId && !over && html`<${EventSignups} roster=${roster} me=${me} more=${live && pageLink("cal-desc-more", _t("See all {n}", {n: live.length}))}/>`}
       ${ev.rph_kind === "sc" && html`<div class="cal-sc-struct">
         <div class="cal-sc-struct-head">${_t("Set Championship format")}</div>
         <table><thead><tr><th>${_t("Players")}</th><th>${_t("Swiss rounds")}</th><th>${_t("Cut")}</th></tr></thead><tbody>
@@ -51810,14 +51896,11 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
         <p class="cal-products-aff">${_t("As an Amazon Associate I earn from qualifying purchases. TCGplayer links are affiliate links.")}</p>
       </div>`}
 
+      ${extra}
       <div class="cal-modal-actions">
-        ${liveId && html`<a class="cal-modal-cta" href=${"/compete?e=" + liveId} onClick=${navHandler(() => {
-          onClose();
-          window.history.pushState({}, "", "/compete?e=" + liveId);
-          window.dispatchEvent(new PopStateEvent("popstate"));
-        })}>${uiIcon("trophy", 13)} ${CAL_D(ev.starts_on) > calTodayYmd() ? _t("Event page") : _t("Results and standings")}</a>`}
+        ${pageId && pageLink("cal-modal-cta", html`${uiIcon("trophy", 13)} ${CAL_D(ev.starts_on) > calTodayYmd() || live ? _t("Event page") : _t("Results and standings")}`)}
         ${link && html`<a class="cal-modal-cta" href=${link} target="_blank" rel="noopener noreferrer">
-          ${_t("More details")} ${extIcon()}</a>`}
+          ${ev.kind === "store" && !over ? _t("Register on Ravensburger Play") : _t("More details")} ${extIcon()}</a>`}
         ${ev.kind === "store" && ev.store_id && html`<a class="cal-modal-link" href=${storesUrl(ev.store_id)}
           onClick=${navHandler(() => { onClose(); goPath(storesUrl(ev.store_id)); })}>${uiIcon("store", 13)} ${_t("Store page")}</a>`}
         ${/* A prerelease date is only useful once you know where to play it, and
@@ -51828,6 +51911,7 @@ const CalendarDetailModal = ({ev, subs, onClose, onFindEvents, art, backLabel}) 
         ${ev.kind === "store" && ev.latitude != null && html`<a class="cal-modal-link"
           href=${`https://www.google.com/maps/dir/?api=1&destination=${ev.latitude},${ev.longitude}`}
           target="_blank" rel="noopener noreferrer">${_t("Directions")} ${extIcon()}</a>`}
+        ${safeHttpUrl(ev.store_website) && html`<a class="cal-modal-link" href=${safeHttpUrl(ev.store_website)} target="_blank" rel="noopener noreferrer">${_t("Store website")} ${extIcon()}</a>`}
         ${googleCalUrl(ev) && html`<a class="cal-modal-link" href=${googleCalUrl(ev)} target="_blank" rel="noopener noreferrer">
           ${uiIcon("link", 13)} ${_t("Google Calendar")} ${extIcon()}</a>`}
         <button type="button" class="cal-modal-link" onClick=${() => {
@@ -53870,7 +53954,7 @@ const scPinDay = (iso, tz) => { try { return new Date(iso).toLocaleDateString("e
 const fmtSCDate = (iso, tz) => { try { return new Date(iso).toLocaleDateString("en-US", {timeZone: tz||undefined, weekday:"short", month:"short", day:"numeric"}); } catch { return (iso||"").slice(0,10); } };
 const fmtSCTime = (iso, tz) => { try { return new Date(iso).toLocaleTimeString("en-US", {timeZone: tz||undefined, hour:"numeric", minute:"2-digit", timeZoneName:"short"}); } catch { return ""; } };
 const fmtSCMiles = (m) => m < 1 ? "<1 mi" : Math.round(m) + " mi";
-const fmtSCCost = (c, cur) => c == null ? null : (c === 0 ? "Free" : "$" + (c/100).toFixed(2) + (cur && cur !== "USD" ? " " + cur : ""));
+const fmtSCCost = (c, cur) => c == null ? null : (c === 0 ? "Free" : new Intl.NumberFormat("en-US", {style: "currency", currency: cur || "USD"}).format(c/100));
 // ── Universal place search: a postal code OR a town, with no country picker ──
 // This box used to make you choose a country before you could type, because
 // zippopotam's URL is /{country}/{code}. Two things retire the picker:
@@ -54248,12 +54332,15 @@ const scIsLq = (row) => !!(row && (row.occurrences || []).some(o => o && o.is_lq
 // Sign-ups against spots, the way the Discord bot shows them: "12/32 signed up",
 // "Full (32)". Pre-registration as of the day's intake run, so it lags by up to
 // a day and never counts walk-ins. Nothing when RPH gives neither number.
-const scSignupFull = (o) => !!(o && o.capacity && o.registered_user_count != null && o.registered_user_count >= o.capacity);
+// An event opened since then has its live count here (loadRoster), and every list uses it.
+const SC_LIVE_COUNTS = new Map();
+const scCounts = (o) => (o && SC_LIVE_COUNTS.get(Number(o.event_id))) || o || {};
+const scSignupFull = (o) => { const c = scCounts(o); return !!(c.capacity && c.registered_user_count != null && c.registered_user_count >= c.capacity); };
 const scSignupLabel = (o) => {
   if(!o) return "";
   if(o.mine) return [_t("You're signed up"), scSignupLabel({...o, mine: false})].filter(Boolean).join(" · ");
-  const n = o.registered_user_count, cap = o.capacity;
-  if(n != null && cap) return scSignupFull(o) ? _t("Full ({cap})", {cap}) : _t("{n}/{cap} signed up", {n, cap});
+  const {registered_user_count: n, capacity: cap} = scCounts(o);
+  if(n != null && cap) return scSignupFull(o) ? _t("Full ({cap})", {cap: n > cap ? n + "/" + cap : cap}) : _t("{n}/{cap} signed up", {n, cap});
   return n ? _t("{n} signed up", {n}) : "";
 };
 const scModeHasLq = (raw) => String(raw || "").toLowerCase().split(/[,+\s]+/).includes("lq");
@@ -54574,9 +54661,6 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
     try { return localStorage.getItem("packsink:scMap") === "1"; } catch { return false; }
   });
   usePrefWrite("packsink:scMap", mapOn ? "1" : "0", !!pView);
-  // Scouting from the finder: same panel as the Elo tab and the calendar.
-  const canScoutBox = useContext(ScoutContext);
-  const [scoutEv, setScoutEv] = useState(null);
   const [openSeries, setOpenSeries] = useState({}); // series_key -> showing its full date list
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem("packsink:scCollapsed") === "1"; } catch { return false; } });
   const [expanded, setExpanded] = useState(() => overlay || !!pZip);  // a deep-link opens straight into the full-screen view
@@ -54640,7 +54724,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
   useEffect(() => {
     if(!expanded) return;
     const onKey = (e) => {
-      if(e.key !== "Escape" || document.querySelector(CAL_DIALOG_INNER + ", .sc-modal-overlay")) return;
+      if(e.key !== "Escape" || document.querySelector(CAL_DIALOG_INNER + ", .cal-modal-overlay")) return;
       closeExpanded();
     };
     document.addEventListener("keydown", onKey);
@@ -54648,16 +54732,17 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
   }, [expanded]);
-  // The result modal had no Esc of its own.
+  // The popup's links go to other pages of the site, and full screen would stay on top of them.
   useEffect(() => {
-    if(!sel) return;
-    const onKey = (e) => {
-      if(e.key !== "Escape" || document.querySelector(CAL_DIALOG_INNER + ", .scout-modal")) return;
-      setSel(null);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [sel]);
+    if(!expanded) return;
+    window.addEventListener("popstate", closeExpanded);
+    return () => window.removeEventListener("popstate", closeExpanded);
+  }, [expanded, closeExpanded]);
+  const mineIds = useMineIds(user), mark = (o) => ({...o, mine: mineIds.has(Number(o.event_id))});
+  // The venue, format and place are the series'; the date, price and sign-ups are the one date's.
+  const finderEntry = (s, o) => calendarStoreEntry({...s, ...o, event_id: o.event_id, name: o.name || s.name, description: o.description,
+    start_datetime: o.start_datetime, end_datetime: o.end_datetime},
+    {mine: mineIds.has(Number(o.event_id)), ...(origin ? {distance_mi: s.distance_mi, distance_from: origin.zip} : {})});
   const todayStr = new Date().toLocaleDateString("en-CA");
 
   // One RPC does the bounding box, the haversine refine AND the collapse into
@@ -55013,7 +55098,7 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
           labelOf=${(e) => e && e.store_name}
           subLabelOf=${(e) => e && e._next
             ? [fmtSCDate(e._next.start_datetime, e.timezone), fmtSCTime(e._next.start_datetime, e.timezone),
-               scSignupLabel(e._next)].filter(Boolean).join(" · ")
+               scSignupLabel(mark(e._next))].filter(Boolean).join(" · ")
             : null}
           iconOf=${scSeriesIcon} listTitle="On the map"
           onPick=${(e) => setSel({series: e, occ: e._next})}/>`}
@@ -55056,8 +55141,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
                         thing telling an LQ from a plain Set Championship. */""}
                   ${scIsLq(e) && html`<span class="sc-tile-kind sc-tile-kind--lq" title=${_t("Local Qualifier")}>${_t("LQ")}</span>`}
                   ${e.city}, ${e.state}
-                  ${scSignupLabel(next) && html`<span class=${"sc-tile-signup"+(scSignupFull(next)?" full":"")}
-                    title=${_t("Signed up on Ravensburger Play, as of today's update")}> · ${scSignupLabel(next)}</span>`}
+                  ${scSignupLabel(mark(next)) && html`<span class=${"sc-tile-signup"+(scSignupFull(next)?" full":"")}
+                    title=${_t("Signed up on Ravensburger Play, as of today's update")}> · ${scSignupLabel(mark(next))}</span>`}
                 </span>
               </span>
               <span class="sc-tile-mi">${fmtSCMiles(e._mi)}</span>
@@ -55089,64 +55174,8 @@ const UpcomingSCsBox = ({user, overlay, embed, subs, onClose}) => {
       ${!loading && !results && !err && html`<div class="sc-msg muted">
         ${_t("Enter a postal code or a town to find {what} near you.", {what: isAll ? _t("locals, prereleases & Set Championships") : isPre ? _t("set-launch Prereleases") : KIND_PLURAL})}</div>`}
     </div>`}
-    ${sel && (() => {
-      // The venue/format/geo live on the series; the date, price, capacity and
-      // registration link belong to the single occurrence the user picked.
-      const s = sel.series, o = sel.occ || {};
-      const cost = fmtSCCost(o.cost_cents, o.currency);
-      const selLabel = scKindLabel(s);
-      const evName = (o.name || s.name || "").trim();
-      const cadence = s.occurrence_count > 1 ? scCadence(s._occ) : null;
-      return html`<div class="sc-modal-overlay" onClick=${()=>setSel(null)}>
-        <div class="sc-modal" onClick=${e=>e.stopPropagation()} role="dialog" aria-modal="true">
-          <button class="sc-modal-close" onClick=${()=>setSel(null)} aria-label=${_t("Close")}>×</button>
-          <div class="sc-modal-set">${[s.set_name, selLabel].filter(Boolean).join(" ")}${scIsLq(s) ? " · " + _t("Local Qualifier") : ""}</div>
-          <h3 class="sc-modal-store">${s.store_name}</h3>
-          ${evName && evName.toLowerCase() !== `${(s.set_name||"").toLowerCase()} ${selLabel.toLowerCase()}` && html`<div class="sc-modal-evname">${evName}</div>`}
-          <div class="sc-modal-when">${fmtSCDate(o.start_datetime, s.timezone)} · ${fmtSCTime(o.start_datetime, s.timezone)}</div>
-          <dl class="sc-modal-rows">
-            <div><dt>${_t("Where")}</dt><dd>${s.full_address || `${s.city}, ${s.state}`}</dd></div>
-            <div><dt>${_t("Distance")}</dt><dd>${origin ? _t("{dist} from {place}", {dist: fmtSCMiles(s.distance_mi), place: origin.zip}) : fmtSCMiles(s.distance_mi)}</dd></div>
-            ${s.gameplay_format && html`<div><dt>${_t("Format")}</dt><dd>${s.gameplay_format}</dd></div>`}
-            ${cost && html`<div><dt>${_t("Entry")}</dt><dd>${cost}</dd></div>`}
-            ${o.capacity != null && html`<div><dt>${_t("Capacity")}</dt><dd>${_t("{n} players", {n: o.capacity})}</dd></div>`}
-            ${scSignupLabel(o) && html`<div><dt>${_t("Signed up")}</dt><dd>${scSignupLabel(o)}</dd></div>`}
-            ${cadence && html`<div><dt>${_t("Runs")}</dt><dd>${scCadenceLabel(cadence, s.dow, s.local_time)} · ${_t("{n} upcoming", {n: s.occurrence_count})}</dd></div>`}
-          </dl>
-          ${/* ⚠ The OCCURRENCE's, not the series'. Each date carries its own, and
-                a shop that rewrites the text for one week means the series' first
-                entry would be describing a different night. It arrives truncated
-                at 1,000 characters (see migration 164) — the table keeps it whole,
-                the calendar reads the column direct, and this is the one path
-                that pays per row. */""}
-          <${EventDescription} text=${o.description}/>
-          ${/* Scouting rides the same rule everywhere: any real RPH listing.
-               get_scout_event is the scope, and since migration 148 its refusal
-               is where an out-of-bubble event gets added — so pre-filtering on
-               the tracked-store list here would hide the button on exactly the
-               events a scout most wants a sheet for. */
-            canScoutBox && o.event_id && html`<button class="sc-modal-cta sc-modal-cta--scout"
-              onClick=${()=>{ const ev = {event_id: o.event_id, store_name: s.store_name,
-                name: o.name || s.name, capacity: o.capacity,
-                start_datetime: o.start_datetime, timezone: s.timezone};
-                setSel(null); setScoutEv(ev); }}>${uiIcon("clipboard")} ${_t("Scout this event")}</button>`}
-          <div class="sc-modal-actions">
-            ${safeHttpUrl(o.url) && html`<a class="sc-modal-cta" href=${safeHttpUrl(o.url)} target="_blank" rel="noopener noreferrer">${_t("Register on Ravensburger Play")} ${extIcon()}</a>`}
-            <a class="sc-modal-link" href=${`https://www.google.com/maps/dir/?api=1&destination=${s.latitude},${s.longitude}`} target="_blank" rel="noopener noreferrer">${_t("Directions")} ${extIcon()}</a>
-            ${safeHttpUrl(s.store_website) && html`<a class="sc-modal-link" href=${safeHttpUrl(s.store_website)} target="_blank" rel="noopener noreferrer">${_t("Store website")} ${extIcon()}</a>`}
-            ${(() => {
-              // This ONE date, not the series — the tile's ✚ is where you take
-              // the whole recurring slot or follow the shop.
-              const entry = calendarStoreEntry({...s, ...o, event_id: o.event_id,
-                name: o.name || s.name, start_datetime: o.start_datetime, end_datetime: o.end_datetime});
-              return entry ? html`<${CalendarAddMenu} ev=${entry} subs=${calSubs}/>` : null;
-            })()}
-          </div>
-        </div>
-      </div>`;
-    })()}
-    ${scoutEv && canScoutBox && html`<${ScoutEventModal} eventId=${scoutEv.event_id} eventMeta=${scoutEv}
-      onClose=${()=>setScoutEv(null)}/>`}
+    ${sel && html`<${CalendarDetailModal} subs=${calSubs} onClose=${() => setSel(null)}
+      ev=${finderEntry(sel.series, sel.occ || {})}/>`}
   </section>`;
   // Expanded = a solid box floating over a dimmed backdrop; clicking the
   // backdrop (away) or the ✕ / Esc closes it back to the home page.

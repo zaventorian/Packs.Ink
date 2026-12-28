@@ -11341,6 +11341,15 @@ html[data-mode="light"] .cal-chip-filter.on{color:color-mix(in srgb, var(--chip-
 .cal-desc-more{margin-top:6px;padding:0;border:none;background:none;font-family:inherit;
   font-size:11px;font-weight:700;color:var(--accent);cursor:pointer;}
 .cal-desc-more:hover{text-decoration:underline;}
+/* The names on the sign-up list, in the event popup. */
+.cal-signups{margin-top:12px;font-size:12px;}
+.cal-signups p{margin:0;}
+.cal-signups ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:3px 14px;color:var(--text-dim);}
+.cal-signups li{min-width:0;overflow-wrap:anywhere;}
+.cal-signups li.me{font-weight:700;color:var(--accent);}
+.cal-signups a.cal-desc-more{display:inline-block;text-decoration:none;}
+.cal-modal-team{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;font-size:12px;}
+.cal-modal-team p{margin:0;flex:1 0 100%;}
 
 /* ── one day's events, as a list ──────────────────────────────────── */
 /* ⚠ No width override here. One would sit BEFORE .cal-modal in this file and
