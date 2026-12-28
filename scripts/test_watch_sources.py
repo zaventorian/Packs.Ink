@@ -86,6 +86,32 @@ f = sweep("lp-pins", boom, {"count": 41, "items": ["ursula-deceiver-pin"]}, comp
 check("fetch failure is reported", kinds(f), ["source_error"])
 check("...and names the exception", "getaddrinfo failed" in f[0]["name"], True)
 
+print("\n== lorcanaplayer's 403 is quiet on GitHub, and only there ==")
+
+
+def refused(code):
+    def extract():
+        raise W.urllib.error.HTTPError("https://x.test/", code, "no", {}, None)
+    return extract
+
+
+def on(github, source, code):
+    saved = os.environ.pop("GITHUB_ACTIONS", None)
+    if github:
+        os.environ["GITHUB_ACTIONS"] = "true"
+    try:
+        return kinds(sweep(source, refused(code), {"count": 1, "items": ["a"]}, compare=None))
+    finally:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        if saved is not None:
+            os.environ["GITHUB_ACTIONS"] = saved
+
+
+check("a 403 on GitHub is not a finding", on(True, "lp-pins", 403), [])
+check("a 403 on the PC still is", on(False, "lp-pins", 403), ["source_error"])
+check("a 404 on GitHub still is", on(True, "lp-pins", 404), ["source_error"])
+check("another site's 403 on GitHub still is", on(True, "duels-renders", 403), ["source_error"])
+
 print("\n== fetch retries a server FAILURE, never a REFUSAL ==")
 # Both directions are silent in production: without the retry a one-off 500
 # turns the run red for nothing (it did, 2026-10-06); with a retry on 403 the
