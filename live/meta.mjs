@@ -5,7 +5,7 @@
 // (Play Hub), `ld` = ranked play on duels.ink. Win rates leave mirrors out at events and count a
 // draw as half; duels.ink's own pair totals hold mirrors, which sit at 50%.
 import { INKS } from "./rph.mjs";
-import { wilson } from "./engine.mjs";
+import { metaTable, wilson } from "./engine.mjs";
 
 // Each set's Core window. The feed covers the newest set that has a qualifying event, so a new set
 // takes over by itself: until its first big event is in, the page still shows the last one, by name.
@@ -70,6 +70,20 @@ export function ladderVs(cut, a, b) {
   const [x, y] = a < b ? [a, b] : [b, a], c = cut && cut.mu[x + "|" + y];
   if (!c) return rate(0, 0);
   return a === x ? rate(c[1], c[0] - c[1]) : rate(c[0] - c[1], c[1]);
+}
+/** One name for a duels.ink deck: its ink pair and what it is called there or here. */
+export const deckKey = x => `${x.k}|${x.arch || x.name || ""}`;
+/** Deck i against deck j of a ladder cut (places in cut.decks), from i's side. Games, not matches. */
+export function deckVs(cut, i, j) {
+  const c = cut && cut.dm && cut.dm[i < j ? `${i}|${j}` : `${j}|${i}`];
+  if (!c) return rate(0, 0);
+  return i < j ? rate(c[1], c[0] - c[1]) : rate(c[0] - c[1], c[1]);
+}
+/** An event still being played: each ink pair's share of the field beside its share of the leaders. */
+export function runningRows(model) {
+  const t = metaTable(model, "pair"), top = t.field >= 128 ? 32 : t.field >= 64 ? 16 : 8;
+  const lead = model.standings.slice(0, top).map(s => (model.players.get(s.uid) || {}).pair).filter(Boolean);
+  return { top, known: t.known, field: t.field, rows: t.rows.map(r => ({ ...r, k: r.key, topShare: lead.length ? lead.filter(p => p === r.key).length / lead.length : 0 })) };
 }
 /** Every opponent of one deck, most met at events first. */
 export function matchupsOf(d, k, cutKey, keys) {

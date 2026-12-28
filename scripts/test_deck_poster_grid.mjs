@@ -195,7 +195,7 @@ check("the old forced full-width span is gone",
 // The card's own box is 7/5 and IN FLOW, so a row of nothing but Locations
 // still has a height. Its badge is right-aligned over the cost hexagon.
 check("a Location's box is 7/5, with its badge above the cost",
-  src.includes('? html`<${React.Fragment}><div style=${{position:"relative",aspectRatio:"7/5"}}>${art}</div>${qty}</>`') &&
+  src.includes('? html`<${React.Fragment}><div style=${{position:"relative",aspectRatio:"7/5"}}>${art}</div>${qty}${have}</>`') &&
     src.includes("top:6,right:landscape ? 0 : 6,"),
   "the landscape box lost its 7/5 aspect, or its badge is no longer right-" +
   "aligned over the cost (Zaven, 2026-09-30: \"line up above the ink cost\").");
