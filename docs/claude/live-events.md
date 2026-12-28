@@ -12,6 +12,14 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
+## v618: a Last Chance Qualifier's own page (2026-12-28)
+
+An LCQ has no Swiss, so the page built for Swiss and a top cut said 0 played, had no standings, called everyone who lost round 1 a no-show, and drew eight brackets as one.
+
+- **`pods(model)`** (engine.mjs): the Play Hub never says who shares a pod, and tables don't either. Each pod is followed back from its final, round by round, which also puts every round in bracket order. All four LCQs come out as eight pods, the same as grouping everyone who met. The few players who never had an opponent (2 to 9 an event) belong to no pod.
+- **Overview** = the eight pod winners. **Brackets** (`t=top`, `pod=<winner's uid>`, `all=1` for every round) = one pod at a time, from its quarterfinals. **Standings** and the download = grouped by pod finish, no place. **Pairings** = records going into the round.
+- `settlePlaces` leaves LCQs alone (no champion, no missing final), the no-show rule needs a Swiss round 1, and someone knocked out isn't "dropped".
+
 ## v616: ink pairs from earlier events, and every name opens a profile (2026-12-28)
 
 - **`/live-api/pairs`** = `player_last_pairs()` (**233 must be applied**; until then it answers 502 and the

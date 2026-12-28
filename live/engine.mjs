@@ -157,12 +157,13 @@ export function buildModel(data) {
     // Tampa's Main Event 1 was). Someone who sat down for the last Swiss round didn't drop.
     const lastSwiss = swissRounds[swissRounds.length - 1];
     const sawItOut = lastSwiss && lastSwiss.status === "COMPLETE" && swissRounds.length >= swissPlanned && p.hist.some(h => h.g === lastSwiss.g);
-    p.dropped = /DROP/i.test(p.status || "") && !sawItOut;
+    p.dropped = /DROP/i.test(p.status || "") && !sawItOut && !isLcq(ev); // knocked out isn't dropped
   }
   // Round-1 no-shows: lost round 1 and never paired again once round 2 exists (as refresh.py).
   // A PENDING later pairing counts as paired: filtering pending rows out flagged everyone who
   // lost round 1 as a no-show while round 2 was being played (170 of 345 on London ME2).
-  if (rounds.length > 1 && rounds[1].matches && rounds[1].matches.length) {
+  // Swiss only: in a knockout everyone who loses round 1 is never paired again.
+  if (rounds.length > 1 && rounds[0].type === "swiss" && rounds[1].matches && rounds[1].matches.length) {
     for (const p of players.values()) {
       const r1 = p.hist.find(h => h.g === 1);
       if (r1 && r1.res === "L" && !p.hist.some(h => h.g > 1)) p.noShow = true;
@@ -565,6 +566,25 @@ export function champion(model) {
   return won != null && bracket(model).slice(0, -1).some(r => r.matches.some(m => (m.a === won && m.res === "b") || (m.b === won && m.res === "a"))) ? null : won;
 }
 
+/**
+ * A Last Chance Qualifier's pods, each a knockout of its own: [{winner, loser, final, uids, rounds: [{g, label, matches}]}],
+ * in the order of the finals' tables. The Play Hub never says who shares a pod, so each one is followed back from its
+ * final. Every round is in bracket order: a match sits level with the two it came from.
+ */
+export function pods(model) {
+  if (!isLcq(model.event)) return [];
+  const br = bracket(model), last = br[br.length - 1];
+  return ((last && last.matches) || []).filter(f => f.res === "a" || f.res === "b").sort((x, y) => x.table - y.table).map(final => {
+    const rounds = [{ ...last, matches: [final] }];
+    for (let i = br.length - 2; i >= 0; i--) {
+      const from = rounds[0].matches.flatMap(m => [m.a, m.b]).filter(u => u != null);
+      rounds.unshift({ ...br[i], matches: from.map(u => br[i].matches.find(m => m.a === u || m.b === u)).filter(Boolean) });
+    }
+    const [winner, loser] = final.res === "a" ? [final.a, final.b] : [final.b, final.a];
+    return { winner, loser, final, rounds, uids: new Set(rounds.flatMap(r => r.matches.flatMap(m => [m.a, m.b])).filter(u => u != null)) };
+  });
+}
+
 /** How far each player got in the top cut: wins, and whether (and in which listed round) they lost. */
 function cutRuns(model) {
   const runs = new Map();
@@ -591,6 +611,7 @@ function cutRuns(model) {
  *   finalist 21st; ~200 Set Championships list the final's loser 1st): the bracket decides.
  */
 function settlePlaces(model, final) {
+  if (isLcq(model.event)) return; // eight finals, eight winners: nobody is the champion and no place is missing
   if (model.event.lifecycle !== "EVENT_FINISHED" || !model.event.phases || !model.event.phases.some(p => p.type === "cut")) return;
   const runs = cutRuns(model), ps = [...model.players.values()];
   const open = runs.size > 0 && champion(model) == null;
