@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=624">
+<link rel="stylesheet" href="styles.css?v=625">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -9445,8 +9445,8 @@ const askFoilMotion = () => {
   }).catch(e => { _foilAsk = null; throw e; });
 };
 // Foil state for one place that shows a card (`top` = the enlarged view, which covers the
-// card page). On/off is one remembered setting shared by both. On the card page the card
-// sways by itself (styles.css); enlarged, it tilts to the mouse or finger on .foil-stage,
+// card page). On/off is one remembered setting shared by both. On the card page the
+// foil moves by itself on a still tile (styles.css); enlarged, the card tilts to the mouse or finger on .foil-stage,
 // or to the phone being turned.
 const useFoil = (group, top) => {
   const [on, setOn] = useState(() => { try { return localStorage.getItem("packsink:foilView") === "1"; } catch { return false; } });

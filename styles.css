@@ -5235,8 +5235,8 @@ a.home-news-event-link:hover{color:var(--accent);}
 .foil-switch[aria-checked="true"] svg{fill:#fff;stroke:#fff;}
 /* The card page: the art inside the price tile, or the bare art of a card with no price. */
 .card-detail-image .foil-stage{width:100%;max-width:300px;}
-/* Here the card sways by itself; opened large, it follows the hand. */
-.card-detail-image .foil-stage--on .foil-card{animation:foil-sway-x 3.2s -1.6s ease-in-out infinite alternate,foil-sway-y 4.3s -2.15s ease-in-out infinite alternate;}
+/* Here the tile holds still and only the foil moves, by itself; opened large, the card follows the hand. */
+.card-detail-image .foil-stage--on .foil-card{transform:none;animation:foil-sway-x 3.2s -1.6s ease-in-out infinite alternate,foil-sway-y 4.3s -2.15s ease-in-out infinite alternate;}
 body:has(.enlarged-card-overlay) .card-detail-image .foil-card{animation-play-state:paused;}
 @keyframes foil-sway-x{from{--foil-x:.15;}to{--foil-x:.85;}}
 @keyframes foil-sway-y{from{--foil-y:.3;}to{--foil-y:.7;}}

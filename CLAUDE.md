@@ -680,6 +680,13 @@ Covers: Shareable trade links (DB-backed); Promo sets are named by the PRINTED s
 - ⚠ Check Lorcast before hand-writing any promo's stats.
 - ⚠ Nothing official says they are foil
 
+## Card pictures come from the official app (2026-12-29)
+
+Full notes: `docs/claude/official-card-pictures.md`. **Read it before changing anything that writes `image_*`.**
+`scripts/official_art.py` copies them to `card-art/official/` (last step of the daily metadata job); Lorcast's picture is only the fallback.
+- ⚠ Any script that upserts whole `cards` rows on a schedule must pass them through `keep_official()`, or it puts the old picture back.
+Guard: `scripts/test_official_art.py`.
+
 ## duels.ink is the art source for stand-ins (2026-09-30)
 
 Full notes: `docs/claude/duels-ink-is-the-art-source.md` (2 KB). **Read it before changing this area.**
