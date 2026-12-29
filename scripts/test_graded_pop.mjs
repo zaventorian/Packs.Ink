@@ -431,6 +431,7 @@ section("9. Raw-mode pop columns");
   eq(ids("Fabled", "Elsa - Snow Queen", "11"), "", "a different number never joins");
   eq(ids("Winterspell", "Ursula - Mad Sea Witch", "57"), "", "a different set never joins");
   eq(ids("Illumineer's Quest – Deep Trouble", "Piglet - Pooh Pirate Captain", "223"), "7", "the quest card joins PSA's booster-set filing");
+  eq(ids("Extras & Oddities", "Piglet - Pooh Pirate Captain", "223"), "7", "which is the set the site shows it under");
   eq(ids("Ursula's Return", "Piglet - Pooh Pirate Captain", "223"), "", "but only for a quest set");
 }
 

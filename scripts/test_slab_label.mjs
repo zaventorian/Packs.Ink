@@ -29,6 +29,9 @@ const RAW = [
   row("s13", "234", "Winnie the Pooh & Piglet - Hunny Mages"), row("s13", "232", "Aladdin & Genie - Best Friends"),
   row("s13", "228", "Woody & Buzz Lightyear - Best Buddies"), row("dis", "7", "Elsa - The Fifth Spirit"),
   row("set_e0eb34fc0fbb446886f84c34381d4dce", "3", "Cinderella - Stouthearted", "Normal"), row("set_e0eb34fc0fbb446886f84c34381d4dce", "3", "Cinderella - Stouthearted", "Holofoil"),
+  {...row("s13", "224", "Elsa - Ice Maker", "Cold Foil"), Set: "Extras & Oddities", originSet: "Illumineer's Quest – Palace Heist"},
+  {...row("s13", "111", "Mulan - Considerate Diplomat", "Cold Foil"), Set: "Extras & Oddities", originSet: "Fabled"},
+  row("s13", "240", "I2I"), row("s13", "241", "RC - Remote-Controlled Car"), row("s13", "242", "B.E.N. - Eccentric Robot"), row("s13", "4a", "Dalmatian Puppy - Tail Wagger", "Normal"),
   row("s1", "209", "Genie - On the Job", "Holofoil", GENIE + "::variant::two"), row("s1", "209", "Genie - On the Job", "Holofoil", GENIE),
 ];
 // A label 1000 px wide: left column texts, then right column texts, top to bottom.
@@ -60,6 +63,12 @@ eq([r.assumed, r.options.map(o => o.label)], [true, ["Non-Foil", "Foil"]], "no v
 eq(run(["2O23DISNEYLORCANAEN1", "MUFASA", "FOIL"], ["#155", "GEMMT", "10", "99934207"]).h.assumed, false, "a FOIL line is not an assumption");
 r = run(["2023DISNEYLORCANAEN1", "GENIE", "ENCHANTED"], ["#209", "GEMMT", "10", "99934207"]).h;
 eq([r.card.card_id, r.printing, r.options.map(o => o.printing)], [GENIE, null, ["Normal", "Two Swords"]], "a named variant never guesses, and is stored on the base card");
+// filed oddly, or a name with almost no letters: all of these used to be refused
+eq(card(run(["2025 DISNEY LORCANA EN 13", "ELSA", "ILLUMINEER'S QUEST"], ["#224", "GEMMT", "10", "128677812"])), "s13224", "a Quest reward is filed under Extras & Oddities");
+eq(card(run(["2026DISNEYLORCANAEN13", "MULAN"], ["#111", "GEMMT", "10", "128677812"])), "card", "the other extras stay out");
+eq(["I2I", "RC", "B.E.N."].map((n, i) => card(run(["2026DISNEYLORCANAEN13", n, "ENCHANTED"], ["#" + (240 + i), "GEMMT", "10", "128677812"]))), ["s13240", "s13241", "s13242"], "very short names");
+eq(card(run(["2026DISNEYLORCANAEN13", "ED"], ["#241", "GEMMT", "10", "128677812"])), "name", "a two-letter name must match exactly");
+eq(card(run(["2026DISNEYLORCANAEN13", "DALMATIAN PUPPY"], ["#4A", "GEMMT", "10", "128677812"])), "s134a", "a number with a letter");
 // refusals
 eq(card(run(["2O26DISNEYLORCANAJA13", "WOODY&BUZZ", "ENCHANTED"], ["#228", "GEMMT", "10", "178716108"])), "lang", "a Japanese slab is not its English card");
 eq(card(run(["2O23DISNEYLORCANAEN2", "MINNIEMOUSEPUZZLE", "BOTTOMRIGHT"], ["NM-MT", "8", "87332389"])), "number", "puzzle insert has no number");

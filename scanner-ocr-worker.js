@@ -158,7 +158,7 @@ function preprocDet(srcCanvas, sx, sy, sw, sh, limitType, side) {
 // axis-aligned -> threshold + connected components + axis-aligned bbox is enough
 // (validated at name-parity with rapidocr in ppocr_web_sim.py). Returns boxes in
 // SOURCE-crop coords: [{x0,y0,x1,y1,h}].
-function ccBoxes(prob, W, H, ratioW, ratioH) {
+function ccBoxes(prob, W, H, ratioW, ratioH, level) {
   // Scratch buffers are REUSED across dets (grow-only). ccBoxes is fully
   // synchronous and never re-entered, so sharing is safe — and it was allocating
   // 10 bytes/px of fresh typed arrays on every read (20MB at the det ceiling),
@@ -178,18 +178,19 @@ function ccBoxes(prob, W, H, ratioW, ratioH) {
         (x + 1 < W && y + 1 < H && on[idx + W + 1])) dil[idx] = 1;
   }
   // 8-connected components via an explicit stack flood fill
-  var boxes = [];
+  var boxes = [], blobs = [];
   var minSide = 3;
   for (var start = 0; start < W * H; start++) {
     if (!dil[start] || lab[start]) continue;
     var sp = 0; stack[sp++] = start; lab[start] = 1;
-    var minx = W, miny = H, maxx = -1, maxy = -1, sum = 0, cnt = 0;
+    var minx = W, miny = H, maxx = -1, maxy = -1, sum = 0, cnt = 0, px = level ? [] : null;
     while (sp > 0) {
       var cur = stack[--sp];
       var cx = cur % W, cy = (cur / W) | 0;
       if (cx < minx) minx = cx; if (cx > maxx) maxx = cx;
       if (cy < miny) miny = cy; if (cy > maxy) maxy = cy;
       sum += prob[cur]; cnt++;
+      if (px) px.push(cx, cy);
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
         var nx = cx + dx, ny = cy + dy;
@@ -201,16 +202,63 @@ function ccBoxes(prob, W, H, ratioW, ratioH) {
     var bw = maxx - minx + 1, bh = maxy - miny + 1;
     if (bw <= minSide || bh <= minSide) continue;
     if (sum / cnt < DET_BOX_THRESH) continue; // box_score_fast (mean prob in box)
+    if (px) blobs.push(px);
     // unclip approx: small proportional pad (rapidocr unclip_ratio=1.6 ~ a few px)
     var pad = Math.max(1, (bh * 0.2) | 0);
     boxes.push([Math.max(0, minx - pad), Math.max(0, miny - pad),
                 Math.min(W, maxx + 1 + pad), Math.min(H, maxy + 1 + pad)]);
   }
+  if (level) {
+    var tilt = blobTilt(blobs, ratioW, ratioH);
+    if (Math.abs(tilt) > TILT_MIN && Math.abs(tilt) < TILT_MAX) return tiltedBoxes(blobs, tilt, W, H, ratioW, ratioH);
+  }
   boxes = mergeLines(boxes);
-  return boxes.map(function (b) {
+  boxes = boxes.map(function (b) {
     return { x0: b[0] / ratioW, y0: b[1] / ratioH, x1: b[2] / ratioW, y1: b[3] / ratioH,
              h: (b[3] - b[1]) / ratioH };
   });
+  boxes.tilt = tilt || 0;
+  return boxes;
+}
+
+// SLAB LABEL ONLY (level). A label held a few degrees off gives tall, overlapping
+// boxes and unreadable crops: 6 degrees read 0 of 8 slabs. The text blobs show the
+// tilt, so their boxes are measured along it and the caller turns the picture to
+// match. One det does both. Radians; past TILT_MAX the label is on its side.
+var TILT_MIN = 0.01, TILT_MAX = 0.5;
+function blobTilt(blobs, ratioW, ratioH) {
+  var list = [], all = 0;
+  blobs.forEach(function (p) {
+    var n = p.length / 2, mx = 0, my = 0, xx = 0, yy = 0, xy = 0, i, x, y;
+    for (i = 0; i < p.length; i += 2) {
+      x = p[i] / ratioW; y = p[i + 1] / ratioH;
+      mx += x; my += y; xx += x * x; yy += y * y; xy += x * y;
+    }
+    xx = xx / n - mx * mx / n / n; yy = yy / n - my * my / n / n; xy = xy / n - mx * my / n / n;
+    var d = Math.sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
+    // only lines of text (4+ times as long as tall) show an angle
+    if (xx + yy + d > 16 * Math.max(0.1, xx + yy - d)) { list.push([0.5 * Math.atan2(2 * xy, xx - yy), n]); all += n; }
+  });
+  list.sort(function (a, b) { return a[0] - b[0]; });
+  for (var i = 0, sum = 0; i < list.length; i++) { sum += list[i][1]; if (sum >= all / 2) return list[i][0]; }
+  return 0;
+}
+// Boxes on the picture turned level: `w` x `h` is the size that holds all of it.
+function tiltedBoxes(blobs, tilt, W, H, ratioW, ratioH) {
+  var cos = Math.cos(tilt), sin = Math.sin(tilt), sw = W / ratioW, sh = H / ratioH;
+  var w = Math.ceil(sw * cos + sh * Math.abs(sin)), h = Math.ceil(sh * cos + sw * Math.abs(sin));
+  var boxes = mergeLines(blobs.map(function (p) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i < p.length; i += 2) {
+      var x = (p[i] + 0.5) / ratioW - sw / 2, y = (p[i + 1] + 0.5) / ratioH - sh / 2;
+      var u = x * cos + y * sin + w / 2, v = y * cos - x * sin + h / 2;
+      if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v;
+    }
+    var pad = 0.2 * (y1 - y0);
+    return [Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(w, x1 + pad), Math.min(h, y1 + pad)];
+  })).map(function (b) { return { x0: b[0], y0: b[1], x1: b[2], y1: b[3], h: b[3] - b[1] }; });
+  boxes.tilt = tilt; boxes.w = w; boxes.h = h;
+  return boxes;
 }
 
 // merge boxes on the same text line (vertical overlap + small horizontal gap) so
@@ -274,7 +322,7 @@ function ctcDecode(data, T, C) {
 }
 
 // det a region of srcCanvas -> text boxes in the region's own coords.
-function detBoxes(srcCanvas, sx, sy, sw, sh, limitType, side) {
+function detBoxes(srcCanvas, sx, sy, sw, sh, limitType, side, level) {
   var pre = preprocDet(srcCanvas, sx, sy, sw, sh, limitType, side);
   var ort = self.ort;
   var t = new ort.Tensor("float32", pre.data, [1, 3, pre.rh, pre.rw]);
@@ -282,7 +330,7 @@ function detBoxes(srcCanvas, sx, sy, sw, sh, limitType, side) {
   return det.run(feed).then(function (o) {
     var out = o[det.outputNames[0]]; // [1,1,oh,ow]
     var oh = out.dims[2], ow = out.dims[3];
-    return ccBoxes(out.data, ow, oh, ow / sw, oh / sh);
+    return ccBoxes(out.data, ow, oh, ow / sw, oh / sh, level);
   });
 }
 
@@ -416,10 +464,12 @@ function handleRec(d) {
 // Reading a line costs its WIDTH, and PSA's type is wide, so lines are squeezed. 0.45 starts losing lines.
 // The text boxes end a touch early, which cost the last character ("EN 11" read as
 // "EN 1", a cert's final 2 as 7), so each is widened by a share of its height.
-// Most frames while someone is aiming hold no whole label: those stop after det.
+// Most frames while someone is aiming hold no whole label: those stop after det. A
+// frame that has one says so at once ("slab-seen"), before the slow part.
+// Positions are in the picture turned level, `w` wide.
 var SLAB_SQUEEZE = 0.55, SLAB_TAIL = 0.3, SLAB_HEAD_CUT = 0.4;
 function handleSlab(d) {
-  var t0 = Date.now(), s = null, tDet = 0, width = 0, W = d.w, lines = [];
+  var t0 = Date.now(), s = null, tDet = 0, width = 0, W = d.w, tilt = 0, lines = [];
   function read(b, x0) {
     width += Math.round(48 * (b.x1 - x0) / (b.y1 - b.y0) * SLAB_SQUEEZE);
     return recOne(s.c, x0, b.y0, b.x1, b.y1, SLAB_SQUEEZE);
@@ -428,8 +478,15 @@ function handleSlab(d) {
   Promise.resolve().then(function () {
     s = scratch(d.w, d.h);
     s.ctx.putImageData(new ImageData(new Uint8ClampedArray(d.buffer), d.w, d.h), 0, 0);
-    return detBoxes(s.c, 0, 0, d.w, d.h, "max", 640);
+    return detBoxes(s.c, 0, 0, d.w, d.h, "max", 640, true);
   }).then(function (boxes) {
+    tilt = boxes.tilt;
+    if (boxes.w) {
+      var r = scratch(boxes.w, boxes.h);
+      r.ctx.translate(boxes.w / 2, boxes.h / 2); r.ctx.rotate(-tilt);
+      r.ctx.drawImage(s.c, -d.w / 2, -d.h / 2); r.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      release(s); s = r; W = boxes.w;
+    }
     tDet = Date.now() - t0;
     boxes.forEach(function (b) { b.x1 = Math.min(W, b.x1 + SLAB_TAIL * (b.y1 - b.y0)); });
     var rest = boxes.filter(function (b) { return (b.x0 + b.x1) / 2 > W * 0.5; });
@@ -440,6 +497,7 @@ function handleSlab(d) {
       var head = boxes.filter(function (b) { return b.x0 < W * 0.5 && b.x1 - b.x0 > W * 0.2 && b.x1 - b.x0 > 7 * (b.y1 - b.y0); })
         .sort(function (a, b) { return a.y0 - b.y0; })[0];
       if (!head || rest.length < 2) return;
+      self.postMessage({ type: "slab-seen", id: d.id });
       var hh = head.y1 - head.y0;
       rest = boxes.filter(function (b) { return b !== head && b.y0 >= head.y0 - 2 * hh && b.y0 <= head.y0 + 7 * hh; });
       // A third of the cost is this one line, and only its end is needed: the year
@@ -459,10 +517,10 @@ function handleSlab(d) {
     });
   }).then(function () {
     release(s);
-    self.postMessage({ type: "slab", id: d.id, lines: lines, ms: Date.now() - t0, det: tDet, width: width });
+    self.postMessage({ type: "slab", id: d.id, lines: lines, w: W, tilt: tilt, ms: Date.now() - t0, det: tDet, width: width });
   }).catch(function (err) {
     release(s);
-    self.postMessage({ type: "slab", id: d.id, lines: [], ms: Date.now() - t0, det: tDet, width: width, error: String(err && err.message || err) });
+    self.postMessage({ type: "slab", id: d.id, lines: [], w: W, tilt: tilt, ms: Date.now() - t0, det: tDet, width: width, error: String(err && err.message || err) });
   });
 }
 
