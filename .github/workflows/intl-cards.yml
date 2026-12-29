@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # a foil that needs a person
 
 concurrency:
   group: intl-cards
@@ -82,8 +83,23 @@ jobs:
         run: |
           python scripts/test_foil_late.py
           flags="--late"
-          if [ "$COMMIT" = "true" ]; then flags="$flags --commit"; fi
+          if [ "$COMMIT" = "true" ]; then flags="$flags --commit --todo foil_todo.md"; fi
           python scripts/build_foil_index.py $flags
+      # A warning on a green run is never seen; an issue is mailed once, and again only when it changes.
+      - name: Foils that need a person
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s foil_todo.md || exit 0
+          title="Foil view: cards that need a look"
+          n=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -z "$n" ]; then
+            gh issue create --title "$title" --body-file foil_todo.md
+          elif [ "$(gh issue view "$n" --json body --jq .body)" != "$(cat foil_todo.md)" ]; then
+            gh issue edit "$n" --body-file foil_todo.md
+            gh issue comment "$n" --body-file foil_todo.md
+          fi
       - name: Summary
         if: always()
         run: |

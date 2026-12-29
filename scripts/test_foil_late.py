@@ -29,4 +29,11 @@ assert len(b.shipped()) > 3000
 # the ink label sits last, whatever is missing before it
 assert b.entry({"foil_type": "Magma", "foil_mask_url": U % 7, "foil_top_layer_mask_url": U % 8, "foil_top_layer": "SnowHotFoil"}) \
     == ["Magma", "lorcana_en_set15_7_abc", "lorcana_en_set15_8_abc", None, None, None, "SnowHotFoil"]
+# what it asks a person for: an unknown foil or ink, a missing ink picture, a relabelled or dead shipped card
+names = dict(a="A", b="B", c="C", d="D", e="E")
+new = {"a": ["Silver", "ma"], "b": ["Prism", "mb", "tb", None, None, None, "NewInk"]}
+have = {"c": ["Silver", "mc"], "d": ["Magma", "dead"], "e": ["Magma", "me", "te", None, None, None, "HighGloss"]}
+told = b.todo({"s": {**new, "c": ["Silver", "mc2"], "d": ["Magma", "md"], "e": have["e"][:6] + ["SnowHotFoil"]}},
+              have, new, {"Silver", "Magma", "HighGloss"}, names, lambda k, size="mask": k not in ("tb", "dead"))
+assert [t.split(":")[0].split(" has")[0] for t in told] == ["foil `Prism`", "ink `NewInk`", "B", "D", "E"], told
 print("foil late OK")
