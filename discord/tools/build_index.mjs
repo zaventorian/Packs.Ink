@@ -266,6 +266,9 @@ const artUrl = (r) => {
   else if (u.startsWith("/")) u = "https://packs.ink" + u;
   // "Logos/cards/…": a regional scan or a promo photo, served by the site.
   else if (!/^(?:https?:|data:)/.test(u)) u = "https://packs.ink/" + u;
+  // The official pictures (scripts/official_art.py) sit on nearly every card: storing them would
+  // put ~3,500 URLs back in the index. A card with Lorcast's id is derived as before.
+  if (u.includes("/card-art/official/") && /^crd_[0-9a-f]{32}$/.test(r.card_id)) return null;
   const m = u.match(LORCAST_ART);
   return m && m[1] === r.card_id ? null : u;
 };

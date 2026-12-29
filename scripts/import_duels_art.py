@@ -169,6 +169,8 @@ def main() -> int:
             have.add(key)
             if not r["id"].startswith("crd_prestage_"):
                 continue            # Lorcast owns it
+            if "/card-art/official/" in (r["image_normal"] or ""):
+                continue            # official_art.py owns it
             dc = duels.get(key)
             if not dc:
                 continue

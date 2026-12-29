@@ -29,6 +29,7 @@ import sys
 from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.dirname(__file__))
+from official_art import keep_official
 from supabase_client import Supabase
 
 # Keep in sync with TCG_PID_OVERRIDES in Index.html.
@@ -287,7 +288,7 @@ def main() -> None:
         },
     ]
     try:
-        sb.upsert("cards", synthetic_cards, on_conflict="id")
+        sb.upsert("cards", keep_official(sb, synthetic_cards), on_conflict="id")
         print(f"  upserted {len(synthetic_cards)} synthetic card(s).")
     except Exception as e:
         print(f"  upsert failed: {repr(e)[:300]}")
@@ -337,7 +338,7 @@ def main() -> None:
             row["collector_number"] = f"{b.get('collector_number') or ''}f"
             foil_rows.append(row)
         if foil_rows:
-            sb.upsert("cards", foil_rows, on_conflict="id")
+            sb.upsert("cards", keep_official(sb, foil_rows), on_conflict="id")
             print(f"  upserted {len(foil_rows)} connecting-foil row(s).")
     except Exception as e:
         print(f"  connecting-foil upsert failed: {repr(e)[:300]}")
@@ -365,7 +366,7 @@ def main() -> None:
             row["collector_number"] = f"{b.get('collector_number') or ''}O"
             over_rows.append(row)
         if over_rows:
-            sb.upsert("cards", over_rows, on_conflict="id")
+            sb.upsert("cards", keep_official(sb, over_rows), on_conflict="id")
             print(f"  upserted {len(over_rows)} oversized row(s).")
     except Exception as e:
         print(f"  oversized upsert failed: {repr(e)[:300]}")
@@ -548,7 +549,7 @@ def main() -> None:
                 print(f"  note {new_id}: no promo pid and no art -- keeping the base printing's image")
             rp_rows.append(row)
         if rp_rows:
-            sb.upsert("cards", rp_rows, on_conflict="id")
+            sb.upsert("cards", keep_official(sb, rp_rows), on_conflict="id")
             print(f"  upserted {len(rp_rows)} promo-reprint row(s).")
     except Exception as e:
         print(f"  promo-reprint upsert failed: {repr(e)[:300]}")

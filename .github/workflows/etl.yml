@@ -316,6 +316,14 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python scripts/retire_prestaged.py --commit
+      # The official app's pictures, copied to our storage. Last, so a card that has just
+      # arrived (or just taken over from its stand-in) gets its picture the same day.
+      - name: Official card pictures
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/official_art.py --commit
 
   selfheal:
     name: Matview self-heal

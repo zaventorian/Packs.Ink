@@ -24,6 +24,7 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
+from official_art import keep_official
 from supabase_client import Supabase
 
 LORCAST_BASE = "https://api.lorcast.com/v0"
@@ -251,7 +252,7 @@ def main() -> None:
     for line in stale:
         print(f"  CARD_CORRECTIONS entry no longer applies, remove it: {line}")
     print(f"\nTotal cards: {len(all_card_rows)} (missing tcgplayer_id: {missing_tcg})")
-    sb.upsert("cards", all_card_rows, on_conflict="id")
+    sb.upsert("cards", keep_official(sb, all_card_rows), on_conflict="id")
 
     print("\nDone.")
 
