@@ -5200,11 +5200,10 @@ a.home-news-event-link:hover{color:var(--accent);}
 .foil-ink .foil-mask{mix-blend-mode:normal;filter:url(#foil-unblue);opacity:.72;}
 .foil-hot .foil-mask{mix-blend-mode:normal;filter:url(#foil-near);}
 .foil-hot .foil-mask--far{filter:url(#foil-far);opacity:calc((var(--lx) + var(--ly)) / 2);}
-.foil-hot .foil-fill{z-index:1;mix-blend-mode:multiply;filter:brightness(2.4);
+.foil-hot .foil-fill{z-index:1;mix-blend-mode:multiply;filter:brightness(1.8);
   --ink-at:calc(var(--lx) * 100%) calc(var(--ly) * 100%) / 420% 340%;
   background:linear-gradient(118deg,#262626 10%,#fff 25%,#fff 31%,#5c5c5c 43%,#585858 54%,#262626 67%,#262626 73%,#fff 87%) var(--ink-at),var(--foil-hot);
   background-blend-mode:multiply;}
-.foil-shine--magma ~ .foil-hot--metal .foil-fill{filter:brightness(1.7);}  /* a pale bronze: more turns it white */
 /* Every other ink has no edge shading. Hairlines turn grey if they are darkened first, so
    only solid ink is taken out. */
 .foil-ink:not(.foil-ink--metal) .foil-mask{filter:url(#foil-unsolid);}
