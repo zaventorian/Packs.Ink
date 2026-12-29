@@ -5225,19 +5225,23 @@ a.home-news-event-link:hover{color:var(--accent);}
    switch. Outside .foil-stage, or reaching for it would tilt the card. */
 .foil-wrap{position:relative;}
 .foil-switch{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);
-  height:36px;padding:0 12px;display:flex;align-items:center;gap:9px;background:none;border:0;cursor:pointer;
-  font-family:'Cinzel',serif;font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;color:rgba(255,255,255,.75);}
-.foil-switch-track{position:relative;width:32px;height:18px;border-radius:9px;background:rgba(255,255,255,.22);transition:background .15s;}
-.foil-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s;}
-.foil-switch[aria-checked="true"]{color:#fff;}
-.foil-switch[aria-checked="true"] .foil-switch-track{background:#c9a24a;}
-.foil-switch[aria-checked="true"] .foil-switch-track::after{transform:translateX(14px);}
+  width:44px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer;color:rgba(255,255,255,.75);}
+/* A little card with a sparkle: an empty outline when off, filled with rainbow foil when on. */
+.foil-switch-card{width:23px;height:32px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  border:2px solid currentColor;border-radius:4px;transform:rotate(8deg);transition:box-shadow .15s;}
+.foil-switch-card svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;}
+.foil-switch[aria-checked="true"] .foil-switch-card{border-color:#fff;
+  background:linear-gradient(135deg,#ff7eb6,#ffb65c 25%,#5fd99a 50%,#4db8ff 74%,#a879ff);box-shadow:0 0 10px rgba(168,140,255,.75);}
+.foil-switch[aria-checked="true"] svg{fill:#fff;stroke:#fff;}
 /* The card page: the art inside the price tile, or the bare art of a card with no price. */
 .card-detail-image .foil-stage{width:100%;max-width:300px;}
+/* Here the card sways by itself; opened large, it follows the hand. */
+.card-detail-image .foil-stage--on .foil-card{animation:foil-sway-x 3.2s -1.6s ease-in-out infinite alternate,foil-sway-y 4.3s -2.15s ease-in-out infinite alternate;}
+body:has(.enlarged-card-overlay) .card-detail-image .foil-card{animation-play-state:paused;}
+@keyframes foil-sway-x{from{--foil-x:.15;}to{--foil-x:.85;}}
+@keyframes foil-sway-y{from{--foil-y:.3;}to{--foil-y:.7;}}
 .card-detail-image .foil-stage:has(.foil-plain.foil-art--sideways){max-width:420px;}
 .card-detail-image .foil-switch{position:static;transform:none;margin-top:8px;color:var(--text-muted);}
-.card-detail-image .foil-switch[aria-checked="true"]{color:var(--text);}
-.card-detail-image .foil-switch[aria-checked="false"] .foil-switch-track{background:var(--text-muted);}
 .foil-plain{position:relative;}
 .foil-art{position:absolute;top:0;left:4%;width:92%;margin-top:4%;aspect-ratio:276/386;pointer-events:none;}
 .foil-art.foil-art--sideways{aspect-ratio:276/197;}
@@ -5257,7 +5261,7 @@ a.home-news-event-link:hover{color:var(--accent);}
   .foil-layer,.foil-glare{border-radius:10px;}
   .foil-plain:not(.foil-art--sideways){width:fit-content;margin:0 auto;}
 }
-@media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}}
+@media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}.card-detail-image .foil-stage--on .foil-card{animation:none;}}
 /* ── end foil view ── */
 .card-detail{position:relative;background:var(--bg-solid);border:1px solid var(--border);border-radius:14px;max-width:980px;max-height:92vh;max-height:92svh;width:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.4);}
 .card-detail > div:not(.card-detail-close):not(.card-detail-history-section):not(.card-detail-top){flex-shrink:0;}

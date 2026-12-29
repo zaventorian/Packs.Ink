@@ -9426,7 +9426,8 @@ const FoilLayers = ({entry, sideways, onFail}) => {
 };
 
 const FoilSwitch = ({foil}) => foil.entry && html`<button class="foil-switch" role="switch" aria-checked=${foil.on}
-  onClick=${e=>{ e.stopPropagation(); foil.toggle(); }}>${_t("Foil")}<span class="foil-switch-track" aria-hidden="true"></span></button>`;
+  aria-label=${_t("Foil")} title=${_t("Foil")} onClick=${e=>{ e.stopPropagation(); foil.toggle(); }}>
+  <span class="foil-switch-card" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10z"/></svg></span></button>`;
 
 // iPhones hand out motion only after a yes to a prompt that a tap has to open; every other
 // phone just sends it. Asked when Foil is switched on, and again on a later visit only if
@@ -9443,8 +9444,9 @@ const askFoilMotion = () => {
   }).catch(e => { _foilAsk = null; throw e; });
 };
 // Foil state for one place that shows a card (`top` = the enlarged view, which covers the
-// card page). On/off is one remembered setting shared by both. The card tilts to the mouse
-// or finger on .foil-stage, or to the phone being turned.
+// card page). On/off is one remembered setting shared by both. On the card page the card
+// sways by itself (styles.css); enlarged, it tilts to the mouse or finger on .foil-stage,
+// or to the phone being turned.
 const useFoil = (group, top) => {
   const [on, setOn] = useState(() => { try { return localStorage.getItem("packsink:foilView") === "1"; } catch { return false; } });
   const [found, setFound] = useState(null);  // {key, entry}
@@ -9476,7 +9478,7 @@ const useFoil = (group, top) => {
   // Measured on the stage, which never moves; the card inside it is what tilts.
   const move = (e) => {
     if(still()) return;
-    const r = e.currentTarget.getBoundingClientRect(), side = top && isLandscapeCard(group);
+    const r = e.currentTarget.getBoundingClientRect(), side = isLandscapeCard(group);
     touching.current = true;
     tilt((e.clientX - r.left - r.width/2) / (side ? r.height : r.width) + 0.5,
          (e.clientY - r.top - r.height/2) / (side ? r.width : r.height) + 0.5);
@@ -9487,14 +9489,13 @@ const useFoil = (group, top) => {
     if(c){ c.style.removeProperty("--foil-x"); c.style.removeProperty("--foil-y"); }
   };
   useEffect(() => {
-    if(still()) return;
+    if(!top || still()) return;
     // Tilt is measured from how the phone is being held, and that rest position drifts
     // after the hand, so the card settles flat again wherever the phone ends up.
     let base = null;
     const turn = (a) => ((a + 540) % 360) - 180;
     const onTurn = (e) => {
       if(e.beta == null || e.gamma == null || touching.current) return;
-      if(!top && document.querySelector(".enlarged-card-overlay")) return;
       const a = (window.screen.orientation && window.screen.orientation.angle) || 0;
       const [x, y] = a === 90 ? [e.beta, -e.gamma] : a === 270 ? [-e.beta, e.gamma] : [e.gamma, e.beta];
       if(!base || base.a !== a) base = {x, y, a};
@@ -9517,8 +9518,8 @@ const useFoil = (group, top) => {
     };
   }, [shown, key]);
   return {on, entry, shown, toggle, cardRef,
-    stage: {class: "foil-stage" + (shown ? " foil-stage--on" : ""), onPointerMove: move, onPointerDown: move,
-      onPointerUp: (e) => { if(e.pointerType !== "mouse") rest(); }, onPointerLeave: rest, onPointerCancel: rest},
+    stage: {class: "foil-stage" + (shown ? " foil-stage--on" : ""), ...top && {onPointerMove: move, onPointerDown: move,
+      onPointerUp: (e) => { if(e.pointerType !== "mouse") rest(); }, onPointerLeave: rest, onPointerCancel: rest}},
     layers: (sideways) => shown && html`<${FoilLayers} key=${group.card_id} entry=${entry} sideways=${sideways} onFail=${()=>setFound(null)}/>`};
 };
 
