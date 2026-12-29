@@ -180,6 +180,15 @@ try {
   & $Py -u "scripts\rematch_graded_unmatched.py" --commit | Tee-Object -FilePath (Join-Path $LogDir "_run_rematch_$stamp.log")
   $rc = $LASTEXITCODE
   if ($rc -ne 0) { Die "rematch_graded_unmatched.py exited $rc - see the log in $LogDir" 1 }
+
+  # --- Stage 4c: Challenge promos whose title names no finish ----------------
+  # Season 2+ foil and non-foil are separate cards, and the matcher refuses a
+  # title that says neither rather than guess. This reads the slab label for
+  # them. Same safety as 4b: card_id IS NULL rows only.
+  Say "reading slab labels for Challenge promos the title could not place"
+  & $Py -u "scripts\resolve_challenge_finish.py" --unattributed --commit | Tee-Object -FilePath (Join-Path $LogDir "_run_challenge_$stamp.log")
+  $rc = $LASTEXITCODE
+  if ($rc -ne 0) { Die "resolve_challenge_finish.py exited $rc - see the log in $LogDir" 1 }
 }
 finally { Pop-Location }
 

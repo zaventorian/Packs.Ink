@@ -23,6 +23,7 @@ import requests
 from dotenv import load_dotenv
 
 from terapeak_clean import load_all_dedup, classify
+from challenge_finish import link_pairs, title_finish
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -322,6 +323,7 @@ def build_index():
         by_cn[c["_cn"]].append(c)
         for tk in c["_tok"]:
             inv[tk].append(c)
+    link_pairs(cat)
     return by_cn, inv, len(cat), len(sets)
 
 
@@ -516,11 +518,14 @@ def _earlier_first(c):
     return -(y * 372 + m * 31 + d)
 
 
-def match_one(title, by_cn, inv, sold_date=None):
+def match_one(title, by_cn, inv, sold_date=None, pick=None):
     """Resolve one title -> (card_or_None, confidence, cn_conflict). Returns no
     match for lots/sets/packs/demos, and for strong collector#-conflicts (a title
     whose explicit #NNN disagrees with the matched card's catalog number — e.g.
-    "Top Prize 4/C1" scoring onto mainline #18)."""
+    "Top Prize 4/C1" scoring onto mainline #18).
+
+    `pick(pair)` replaces the title-only finish choice on a foil/non-foil pair,
+    for a caller that has also read the slab label."""
     if is_nonsingle(title):
         return None, 0.0, False
     best, sc, ov, cn_hit, set_hit = best_match(title, by_cn, inv, sold_date)
@@ -532,6 +537,15 @@ def match_one(title, by_cn, inv, sold_date=None):
     )
     if not matched:
         return None, round(sc, 3), False
+    # A Challenge promo whose foil and non-foil are separate cards: the two tie on
+    # name, version and set, so only a number or a finish word can choose. With
+    # neither, refuse -- resolve_challenge_finish.py reads the slab label.
+    pair = best.get("_pair")
+    if pair:
+        finish = pick(pair) if pick else title_finish(title, pair)
+        if not finish:
+            return None, round(sc, 3), False
+        best = pair[finish]
     scn = strong_collectors(title)
     if scn and best["_cn"] not in scn:
         # The title's explicit collector# disagrees with the matched card's catalog #.

@@ -226,6 +226,39 @@ with nothing to read, and for the two genuinely two-sided ones that is still ope
   (dry run by default; only ever fills NULLs). Both directions are pinned in
   `python scripts/test_printing_of.py` (23 → 29 cases).
 
+### Challenge season 2+: the foil and the non-foil are separate CARDS (2026-12-28)
+
+Reported: "the Pegasus - Gift for Hercules promo graded sales are messed up". From season 2 on
+(`Lorcana Challenge Year 3`, `... (C3)`) each finish has its own collector number and its own
+`card_id` (Pegasus 1/C2 foil, 5/C2 non-foil), and the rollup ignores `printing` for them, so a
+finish mistake is a sale on the wrong CARD. A title with no number and no finish word tied
+between the two, and **the winner was whichever id sorted first** — the non-foil for Pegasus,
+Mulan and Simba, so foil slabs priced the non-foil card.
+
+- **`terapeak_match.match_one` now takes the finish from `challenge_finish.title_finish`** (number,
+  "non-foil" / "prize wall", "foil" / "top N") and **refuses** when the title says neither. Don't
+  put a fallback back: a refused row is visible, a guessed one is not.
+- **"Participation" in a TITLE says nothing** (sellers use it for both). On a PSA label it is the
+  C2 foil; "PRIZE WALL" is never foil; "TOP n" always is.
+- **C1 is the other way round, and only four of its cards can be read** (Kuzco, Baymax,
+  Cinderella, Rapunzel: participation / side event / prize wall = non-foil). Dragon Fire, Invited
+  to the Ball, Let It Go, Elsa's Ice Palace and Mickey are foil-only, so "PARTICIPATION" on them
+  says nothing about finish, and A Whole New World's "World Championship" labels do not either.
+  **`classify_c1_printing.py` still writes Non-Foil on those** — harmless on the site (a
+  one-printing card is one market), but don't read its labels as evidence.
+- **`scripts/resolve_challenge_finish.py`** reads the slab label for what titles cannot say.
+  Dry run by default; `--commit` saves the old values to `~/packsink-backups/` first (`--undo`).
+  The daily routine runs it with `--unattributed` (graded_run.ps1 Stage 4c).
+- **`scripts/challenge_finish_rulings.json`** holds what a person read off a listing photo. It beats
+  OCR. Add to it rather than editing rows by hand: the admin editor leaves no mark, so a hand
+  move is only recognised as "not what the matcher would have done".
+- Booster and D23 slabs filed on a Challenge card (the slab names the booster set and number) are
+  moved by ruling too. **The matcher still does this for some titles** ("2023 ... Frozen Elsa Let
+  it Go Rare" lands on the C1 Let It Go); Japanese slabs on English cards are likewise left as is.
+- The finish-by-number table mirrors Index.html (`YEAR3_PRINTING_BY_NUMBER`,
+  `CHALLENGE_FINISH_BY_NUMBER`); `test_challenge_finish.py` fails if they drift. **A new Challenge
+  season needs its numbers in all of them**, or its pairs fall back to the id-order tie.
+
 ### Price Graphing "By Graded" mode
 
 Ported off the frozen legacy feed onto `graded_sales` 2026-07-29 (it had been graphing lines that all flat-lined at 2026-06-30 for every user).

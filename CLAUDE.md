@@ -532,10 +532,11 @@ When iterating `cardsForGoal` in the graded view's `grouped` useMemo: if the goa
 
 Full notes: `docs/claude/graded-pricing.md` (25 KB). **Read it before changing this area.**
 Two graded price systems coexist.
-Guards: `scripts/test_graded_slot_series.mjs`, `scripts/test_rematch_unmatched.py`, `scripts/test_variant_printing.py`, `scripts/test_printing_of.py`.
+Guards: `scripts/test_graded_slot_series.mjs`, `scripts/test_rematch_unmatched.py`, `scripts/test_variant_printing.py`, `scripts/test_printing_of.py`, `scripts/test_challenge_finish.py`.
 Covers: Portfolio chart: printing is part of the key (do NOT regress); Bad-sale defences; An unattributed sale is invisible FOREVER unless something re-asks; A named VARIANT is a printing, not a card_id; The DISPLAYED price never crosses a split — `makeGradedPrintingLookup`; ⚠ C1 has TWO prize vocabularies, and only one was readable; Price Graphing "By Graded" mode; Legacy graded feed — DELETED 2026-07-29.
 
 - ⚠ C1 has TWO prize vocabularies, and only one was readable (2026-09-21)
+- ⚠ Challenge season 2+ foil and non-foil are separate `card_id`s: a title naming neither is REFUSED by the matcher, never guessed; a new season's finish numbers go in `challenge_finish.py` too (2026-12-28).
 - ⚠ It un-excludes only a row that can actually reach the rollup.
 - ⚠ `CHALLENGE_CTX_RE` now includes `dlc`
 - ⚠ Nothing in the ETL set that printing, so every such sale landed as `Normal` or NULL.
