@@ -1524,6 +1524,7 @@
  "Cost ↓": ["コスト ↓", "Kosten ↓", "Coût ↓", "Costo ↓"],
  "Price ↑": ["価格 ↑", "Preis ↑", "Prix ↑", "Prezzo ↑"],
  "Price ↓": ["価格 ↓", "Preis ↓", "Prix ↓", "Prezzo ↓"],
+ "Buying foils? Tick both Cold Foil and Holofoil, or some cards won't be found.": ["フォイルを購入する場合は、Cold FoilとHolofoilの両方にチェックを入れてください。入れないと、見つからないカードがあります。", "Foils kaufen? Setze bei Cold Foil und Holofoil ein Häkchen, sonst werden manche Karten nicht gefunden.", "Vous achetez des foils ? Cochez Cold Foil et Holofoil, sinon certaines cartes seront introuvables.", "Compri foil? Seleziona sia Cold Foil che Holofoil, altrimenti alcune carte non verranno trovate."],
  "Buy bulk on TCGplayer": ["TCGplayerでまとめ買い", "Gesammelt bei TCGplayer kaufen", "Acheter en lot sur TCGplayer", "Compra in blocco su TCGplayer"],
  "Too many for one TCGplayer cart link — add each part (they all go into the same cart):": ["TCGplayerのカートリンク1つには多すぎます — パートごとに追加してください（すべて同じカートに入ります）：", "Zu viele für einen TCGplayer-Warenkorblink – füge jeden Teil hinzu (alle landen im selben Warenkorb):", "Trop pour un seul lien de panier TCGplayer — ajoutez chaque partie (elles vont toutes dans le même panier) :", "Troppe per un solo link al carrello TCGplayer — aggiungi ogni parte (finiscono tutte nello stesso carrello):"],
  "No cards match these filters.": ["この条件に一致するカードはありません。", "Keine Karte passt zu diesen Filtern.", "Aucune carte ne correspond à ces filtres.", "Nessuna carta corrisponde a questi filtri."],
