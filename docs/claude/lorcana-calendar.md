@@ -22,6 +22,16 @@ the plain name says what the page is to somebody who has never seen it.
   keyword-shaped SEO title ("Lorcana Release & Event Calendar").
 
 
+## v624: the popup's sign-up list has labelled ink columns
+
+- Player | **Registered deck colors** | **Last seen on** (Zaven, 12/28: a hover title was not enough). A column
+  nobody has anything in is left out; with neither, the names go back to the compact list.
+- Registered = the `deck_id` on that event's Play Hub registration, read through `/live-api/decks` and
+  `classifyDeck`. Measured 12/28: 0 of about 5,900 sign-ups at 270 upcoming events had one, so expect it hidden.
+  Never fill it from decks the scouting team recorded.
+- Type in the popup: Cinzel for the title only, `.cal-desc-head` for every section heading,
+  `.cal-modal-table` for tables (without it they take the Screener's 13px th/td).
+
 ## v616 (2026-12-28): one event popup, and who is signed up
 
 - `CalendarDetailModal` is the only event popup: calendar, My events, Stores, a store's page, the
