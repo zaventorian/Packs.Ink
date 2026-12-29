@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="43", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="44", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=622">
+<link rel="stylesheet" href="styles.css?v=624">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -48569,9 +48569,9 @@ const HOME_PANELS = [
   // collection's "show on home" toggle flips; `fixed` drops the column picker
   // and the arrows, because its position comes from the banner order instead.
   {key:"gradedOwned", label:"Your Graded Movers",   col:"main", off:true, fixed:true},
-  // Lorcana on Amazon is a movers ROW too (bannerNodes.amazon), so like the row
-  // above it keeps an entry only for Show/Hide; the banner ▲▼ place it.
-  {key:"amazonShelf", label:"Lorcana on Amazon",    col:"main", fixed:true},
+  // The "Lorcana on Amazon" row is RETIRED for now (Zaven, 2026-12-28). To bring it back, restore
+  // {key:"amazonShelf", label:"Lorcana on Amazon", col:"main", fixed:true} here, "amazon" at
+  // the end of HOME_BANNER_KEYS and amazon: "Amazon" in HOME_BANNER_SHORT; the rest is still in place.
   // Not a panel — a shortcut. It pins a die under the Edit-layout chip on
   // PHONES only, because rolling for turn order is a thing you do at a table
   // with the phone already in your hand, and burying it three taps deep in
@@ -48683,7 +48683,7 @@ const HOME_LAYOUT_MYEV_KEY = "packsink:homeLayoutMyEvents";   // seats "My event
 // the newest-set banner floats top during release week and bottom after; a
 // stored order is explicit and retires that heuristic.
 const HOME_BANNER_ORDER_KEY = "packsink:homeBannerOrder";
-const HOME_BANNER_KEYS = ["valuable","chase","rareLeg","promo","sealed","graded","gowned","amazon"];
+const HOME_BANNER_KEYS = ["valuable","chase","rareLeg","promo","sealed","graded","gowned"];
 const HOME_BANNER_LABELS = {
   valuable: "Newest set — Most Valuable",
   chase:    "Chase Movers",
@@ -48724,7 +48724,6 @@ const HOME_BANNER_SHORT = {
   sealed:   "Sealed",
   graded:   "Graded",
   gowned:   "Your slabs",
-  amazon:   "Amazon",
 };
 // One-shot stamp for the Sealed Movers row (2026-09-11). A stored banner order
 // is explicit, and normalizeBannerOrder APPENDS a key it has never seen — so
@@ -52675,7 +52674,7 @@ const loadRoster = (id) => {
     const last = pairs ? m.lastPairs(pairs) : new Map();
     const on = m.signedUp(d);
     if(on) SC_LIVE_COUNTS.set(Number(id), {registered_user_count: on.length, capacity: d.event.capacity});
-    return {on: on && on.map(r => { m.NAMES.set(r[0], r[1]); return {uid: r[0], name: r[1], pair: last.get(r[0])}; }).sort((a, b) => a.name.localeCompare(b.name))};
+    return {on: on && on.map(r => { m.NAMES.set(r[0], r[1]); return {uid: r[0], name: r[1], deck: r[8], pair: last.get(r[0])}; }).sort((a, b) => a.name.localeCompare(b.name))};
   });
   p.catch(() => _rosters.delete(id));
   _rosters.set(id, {at: Date.now(), p});
@@ -52720,20 +52719,38 @@ const useEventDistance = (ev) => {
   return on && o && o.zip === zip ? {mi: haversineMi(o.lat, o.lng, ev.latitude, ev.longitude), from: zip} : null;
 };
 const ROSTER_SHOWN = 24;
-const inksOf = (pair) => pair.split("-").map(k => k[0].toUpperCase() + k.slice(1));
+const inksOf = (pair) => [...new Set(pair.split("-"))].map(k => k[0].toUpperCase() + k.slice(1));
+const inkCell = (pair) => html`<td>${pair && html`<span class="cal-signup-inks">${inksOf(pair).map(k => html`<img key=${k} src=${INK_ICONS[k]} alt=""/>`)}<span>${inksOf(pair).map(_t).join("/")}</span></span>`}</td>`;
+// deck id -> ink pair, for the lists handed in to the Play Hub for this event. ROSTER_SHOWN names
+// at most, which one /live-api/decks call holds (MAX_DECKS_PER_CALL).
+const useDeckPairs = (ids) => {
+  const key = ids.join(",");
+  const [got, setGot] = useState({});
+  useEffect(() => {
+    if(!key) return;
+    let off = false;
+    Promise.all([fetch("/live-api/decks/" + key).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }), import("/live/engine.mjs")])
+      .then(([d, E]) => { if(!off) setGot(Object.fromEntries(Object.entries(d.decks).map(([id, k]) => [id, E.classifyDeck(k).pair]))); }, () => {});
+    return () => { off = true; };
+  }, [key]);
+  return got;
+};
 const EventSignups = ({roster, me, more, onClose}) => {
+  const on = (roster && roster.on) || [], mine = (p) => !!me && p.uid === me.uid;
+  const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN);
+  const decks = useDeckPairs(shown.map(p => p.deck).filter(Boolean));
   if(roster && !roster.on) return null;
-  const on = roster ? roster.on : [], mine = (p) => !!me && p.uid === me.uid;
-  const shown = on.filter(mine).concat(on.filter(p => !mine(p))).slice(0, ROSTER_SHOWN), inked = shown.some(p => p.pair);
+  // Two different facts, so two labelled columns; one nobody has anything in is left out.
+  const reg = shown.some(p => decks[p.deck]), seen = shown.some(p => p.pair);
+  const name = (p) => p.uid ? html`<a href=${"/compete?player=" + p.uid} onClick=${navHandler(() => { onClose(); goPath("/compete?player=" + p.uid); })}>${p.name || _t("Player")}</a>` : p.name || _t("Player");
   return html`<div class="cal-signups">
     <div class="cal-desc-head">${uiIcon("people", 12)} ${_t("Who's signed up")}</div>
     ${roster === null ? html`<p class="muted">${_t("Loading…")}</p>`
       : roster === false ? html`<p class="muted">${_t("Couldn't load the sign-up list just now.")}</p>`
       : !on.length ? html`<p class="muted">${_t("Nobody yet.")}</p>`
-      : html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>
-          ${inked && html`<span class="cal-signup-inks" title=${p.pair ? _t("Last seen on {pair}", {pair: inksOf(p.pair).map(_t).join("/")}) : null}>${p.pair && inksOf(p.pair).map(k => html`<img key=${k} src=${INK_ICONS[k]} alt=""/>`)}</span>`}
-          ${p.uid ? html`<a href=${"/compete?player=" + p.uid} onClick=${navHandler(() => { onClose(); goPath("/compete?player=" + p.uid); })}>${p.name || _t("Player")}</a>` : p.name || _t("Player")}</li>`)}</ul>
-        ${inked && html`<p class="muted">${_t("Inks are the last pair we saw them on.")}</p>`}`}
+      : !reg && !seen ? html`<ul>${shown.map((p, i) => html`<li key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}>${name(p)}</li>`)}</ul>`
+      : html`<table class=${"cal-modal-table" + (reg && seen ? " both" : "")}><thead><tr><th>${_t("Player")}</th>${reg && html`<th>${_t("Registered deck colors")}</th>`}${seen && html`<th>${_t("Last seen on")}</th>`}</tr></thead>
+          <tbody>${shown.map((p, i) => html`<tr key=${p.uid || "g" + i} class=${mine(p) ? "me" : ""}><td>${name(p)}</td>${reg && inkCell(decks[p.deck])}${seen && inkCell(p.pair)}</tr>`)}</tbody></table>`}
     ${on.length > shown.length && more}
   </div>`;
 };
@@ -52846,8 +52863,8 @@ const CalendarDetailModal = ({ev: given, subs, onClose, onFindEvents, art, backL
       </dl>
       ${pageId && !over && html`<${EventSignups} roster=${roster} me=${me} onClose=${onClose} more=${live && pageLink("cal-desc-more", _t("See all {n}", {n: live.length}))}/>`}
       ${ev.rph_kind === "sc" && html`<div class="cal-sc-struct">
-        <div class="cal-sc-struct-head">${_t("Set Championship format")}</div>
-        <table><thead><tr><th>${_t("Players")}</th><th>${_t("Swiss rounds")}</th><th>${_t("Cut")}</th></tr></thead><tbody>
+        <div class="cal-desc-head">${uiIcon("trophy", 12)} ${_t("Set Championship format")}</div>
+        <table class="cal-modal-table"><thead><tr><th>${_t("Players")}</th><th>${_t("Swiss rounds")}</th><th>${_t("Cut")}</th></tr></thead><tbody>
           ${SC_SWISS_BANDS.map(b => html`<tr key=${b.min}><td>${b.max == null ? b.min + "+" : b.min === b.max ? b.min : b.min + "-" + b.max}</td><td>${b.rounds}</td><td>${b.cut}</td></tr>`)}
         </tbody></table>
         <p>${_t("Core Constructed, Swiss rounds of 60 minutes, best of 3. At least 8 players are needed or the event is cancelled.")}</p>
