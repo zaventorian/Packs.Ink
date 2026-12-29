@@ -35,7 +35,12 @@ ok(cards > 3000, `foil/ covers the catalog (${cards} cards)`);
 ok(!/crossOrigin|mask-?image|getImageData|toBlob/i.test(code), "foil masks are never loaded with CORS (403 from the host)");
 const foilCss = css.slice(css.indexOf("Foil view: the enlarged"), css.indexOf("end foil view")).replace(/\/\*[\s\S]*?\*\//g, "");
 ok(foilCss.length > 1000 && !/mask-image/.test(foilCss), "no CSS mask-image in the foil styles");
-ok(/\.foil-hot \.foil-mask[^{]*\{filter:url\(#foil-blue\)/.test(foilCss) && code.includes('id="foil-blue"'), "the second mask is read from its blue channel");
+// The second mask is only ever read through one of these (raw, it washes the card yellow), and
+// every filter the styles name is drawn: a missing one makes the browser drop the picture.
+const used = new Set([...foilCss.matchAll(/url\(#(foil-[a-z]+)\)/g)].map((m) => m[1]));
+ok([...used].sort().join() === "foil-blue,foil-far,foil-near,foil-unblue", `mask filters in use: ${[...used]}`);
+for (const f of used) ok(code.includes(`["${f}", `), `Index.html draws the ${f} filter`);
+ok(/\.foil-ink:not\(:has\(\+ \.foil-hot\.is-ready\)\)\{visibility:hidden;\}/.test(foilCss), "the ink is not blacked out before its metal is in");
 
 ok(/\.foil-shine,\.foil-hot\{background:#000;\}/.test(foilCss), "black behind the pattern (else a fainter pattern shows the white mask and gets brighter)");
 

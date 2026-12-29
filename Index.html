@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=621">
+<link rel="stylesheet" href="styles.css?v=622">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -9382,23 +9382,32 @@ const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v
 // host serves a plain <img> to any site, but refuses (403) every CORS request that is
 // not from the official gallery, and mask-image and canvas reads are CORS requests.
 // Hidden until the mask is in, or the pattern would shine over the whole card.
-const FoilLayer = ({cls, src, colour, sideways, onError}) => {
+const FoilLayer = ({cls, src, colour, relief, sideways, onError}) => {
   const [ready, setReady] = useState(false);
   return html`<span aria-hidden="true"
     class=${"foil-layer " + cls + (sideways ? " foil-layer--sideways" : "") + (ready ? " is-ready" : "")}
     style=${colour ? {"--foil-hot": colour} : null}>
     <span class="foil-fill"></span>
     <img class="foil-mask" src=${src} alt="" onLoad=${()=>setReady(true)} onError=${onError}/>
+    ${relief && html`<img class="foil-mask foil-mask--far" src=${src} alt=""/>`}
   </span>`;
 };
 const FoilLayers = ({entry, sideways, onFail}) => {
   const [type, mask, top, topColour, top2, top2Colour] = entry;
   const url = (key, size) => `https://ravensburger.cloud/ci/${key}/${size}`;
-  const upper = (key, colour) => key && html`<${FoilLayer} cls=${colour ? "foil-hot" : "foil-gloss"}
-    src=${url(key, "foil")} colour=${colour} sideways=${sideways}/>`;
+  // Metallic ink is two layers: one blacks out the printed ink, one paints metal there. The mask's red
+  // and green are how each edge slopes, so the light comes from one side (#foil-near) or
+  // the other (#foil-far) and styles.css fades between them as the card turns.
+  const upper = (key, colour) => key && (colour
+    ? html`<${FoilLayer} cls="foil-ink" src=${url(key, "foil")} sideways=${sideways}/>
+      <${FoilLayer} cls="foil-hot" src=${url(key, "foil")} colour=${colour} relief sideways=${sideways}/>`
+    : html`<${FoilLayer} cls="foil-gloss" src=${url(key, "foil")} sideways=${sideways}/>`);
   return html`<${React.Fragment}>
-    <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}><filter id="foil-blue" colorInterpolationFilters="sRGB">
-      <feColorMatrix values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
+    <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}>${[
+      ["foil-blue", "0 0 1 0 0"], ["foil-unblue", "0 0 -1 0 1"],
+      ["foil-near", "1.8 1.8 1.12 0 -1.81"], ["foil-far", "-1.8 -1.8 1.12 0 1.8"],
+    ].map(([id, row]) => html`<filter key=${id} id=${id} colorInterpolationFilters="sRGB">
+      <feColorMatrix values=${`${row} ${row} ${row} 0 0 0 1 0`}/></filter>`)}</svg>
     <${FoilLayer} cls=${"foil-shine foil-shine--" + (FOIL_LOOK[type] || "rainbow")} src=${url(mask, "mask")}
       sideways=${sideways} onError=${onFail}/>
     ${upper(top, topColour)}

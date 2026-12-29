@@ -5167,7 +5167,10 @@ a.home-news-event-link:hover{color:var(--accent);}
 .foil-shine--wave .foil-fill{background:url(foil/tex/vertical-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 200%;opacity:.72;}
 .foil-shine--sea .foil-fill{background:url(foil/tex/sea-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
 .foil-shine--calendar .foil-fill{background:url(foil/tex/calendar-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
-.foil-shine--tinsel .foil-fill{background:url(foil/tex/tinsel.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 220%;opacity:.72;}
+.foil-shine--tinsel .foil-fill{opacity:.8;filter:contrast(1.5) saturate(1.5);
+  background:url(foil/tex/tinsel.webp?v=1) 50% 50% / 100% 100%,
+    linear-gradient(104deg,#222 12%,#fff 30%,#fff 36%,#666 47%,#aaa 56%,#fff 66%,#222 84%) var(--foil-at) / 300% 200%,
+    repeating-linear-gradient(90deg,#ff6f84 0 1.6%,#ffd83d 0 3.1%,#4dff7c 0 5.2%,#ffc63d 0 6.3%,#3dd6ff 0 8.6%,#b4ff3d 0 10.4%,#ff74bd 0 11.7%,#45ffc0 0 14%,#ffe45c 0 15.8%,#8a80ff 0 17%) var(--foil-at) / 170% 100%;}
 .foil-shine--glitter .foil-fill{background:url(foil/tex/glitter.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 220% 220%;opacity:.72;}
 .foil-shine--form .foil-fill{background:url(foil/tex/free-form.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
 .foil-shine--tempest .foil-fill{background:url(foil/tex/tempest.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
@@ -5175,15 +5178,33 @@ a.home-news-event-link:hover{color:var(--accent);}
 /* The Iconics: a quiet foil with small coloured lore shapes in it. Blended by exclusion, not
    dodge: dodge turns a bright background white and the shapes vanish into it. */
 .foil-shine--lore{mix-blend-mode:exclusion;}
-.foil-shine--lore .foil-fill{background:url(foil/tex/lore.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-spectrum) / 300% 240%;}
+.foil-shine--lore .foil-fill{filter:brightness(1.6);
+  background:url(foil/tex/lore.webp?v=1) 50% 50% / 100% 100%,
+    linear-gradient(112deg,#333 14%,#fff 30%,#fff 35%,#555 45%,#666 55%,#fff 65%,#fff 70%,#333 86%) var(--foil-at) / 300% 200%,var(--foil-spectrum) / 300% 240%;}
 /* The second mask: clear gloss, or metallic ink in the card's own colour. Its shape is
    in the BLUE channel only (red and green describe the embossing), hence the filter. */
-.foil-gloss .foil-mask,.foil-hot .foil-mask{filter:url(#foil-blue);}
+.foil-gloss .foil-mask{filter:url(#foil-blue);}
 .foil-gloss,.foil-hot{mix-blend-mode:screen;}
 .foil-gloss .foil-fill{background:linear-gradient(118deg,#000 40%,#999 49%,#000 58%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 300% 220%;}
-.foil-hot .foil-fill{background:linear-gradient(118deg,#000 30%,var(--foil-hot) 42%,#fff 49%,var(--foil-hot) 56%,#000 68%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 260% 220%;}
-/* An Iconic's rules text is itself printed in the ink: a full glint would wipe it out. */
-.foil-shine--lore ~ .foil-hot .foil-fill{opacity:.3;}
+/* Metallic ink is repainted whole: .foil-ink blacks out the printed ink, .foil-hot lays the
+   metal in its place, from near-dark to blazing as the card turns. Held flat it is close to
+   the printed colour, so an Iconic's rules text (printed in the ink) reads. */
+.foil-ink{mix-blend-mode:multiply;}
+.foil-ink:not(:has(+ .foil-hot.is-ready)){visibility:hidden;}  /* never black ink with no metal on it */
+.foil-ink .foil-mask{mix-blend-mode:normal;filter:url(#foil-unblue);}
+.foil-hot .foil-mask{mix-blend-mode:normal;filter:url(#foil-near);}
+.foil-hot .foil-mask--far{filter:url(#foil-far);opacity:calc((var(--lx) + var(--ly)) / 2);}
+.foil-hot .foil-fill{z-index:1;mix-blend-mode:multiply;filter:brightness(2.4);
+  --ink-at:calc(var(--lx) * 100%) calc(var(--ly) * 100%) / 420% 340%;
+  background:linear-gradient(118deg,#262626 10%,#fff 25%,#fff 31%,#888 43%,#808080 54%,#262626 67%,#262626 73%,#fff 87%) var(--ink-at),var(--foil-hot);
+  background-blend-mode:multiply;}
+/* The gallery gives every Tinsel Enchanted the same stand-in orange; that ink is really a
+   rainbow, and never goes dark. Its lines are fine, so half the edge shading: all of it
+   turns them grey. */
+.foil-shine--tinsel ~ .foil-hot .foil-mask:not(.foil-mask--far){filter:url(#foil-blue);}
+.foil-shine--tinsel ~ .foil-hot .foil-fill{filter:brightness(1.6);
+  background:linear-gradient(118deg,#999 10%,#fff 28%,#ccc 43%,#ccc 54%,#999 70%,#fff 87%) var(--ink-at),
+    linear-gradient(100deg,#ff9d8c,#ffe27a 14%,#a4f07c 27%,#6cf0bc 36%,#fff07a 48%,#ffe27a 56%,#ffa99a 68%,#c9a8ff 78%,#7cf0c8 90%) calc(100% - var(--lx) * 100%) calc(100% - var(--ly) * 100%) / 340% 260%;}
 .foil-glare{mix-blend-mode:soft-light;
   background:radial-gradient(farthest-corner circle at calc(var(--lx) * 100%) calc(var(--ly) * 100%),#fffb 0,#fff3 34%,#0004 90%);}
 /* Hung off the card, not in the flow, so the card stays centred whether or not it has a
