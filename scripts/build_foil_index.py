@@ -126,8 +126,10 @@ def todo(sets, have, new, looks, names, ok):
             cards = [names[i] for i, e in new.items() if len(e) > slot and e[slot] == t]
             out.append(f"{what} `{t}` has no look yet, so it shows as {instead}: {', '.join(cards)}")
     for i, e in new.items():
-        if len(e) > 2 and not ok(e[2], "foil"):
-            out.append(f"{names[i]}: the picture of its {e[6]} ink is missing at the gallery")
+        if 2 < len(e) < 7:
+            out.append(f"{names[i]}: has ink but the gallery does not say which, so its look is a guess")
+        if any(not ok(k, "foil") for k in e[2:6:2] if k):
+            out.append(f"{names[i]}: the picture of its ink is missing at the gallery")
     for cards in sets.values():
         for i, e in sorted(cards.items()):
             old = have.get(i, e)
@@ -175,6 +177,8 @@ def main():
         new = late(sets, have, mask_ok)
         names = {r["id"]: f"{r['name']} #{r['collector_number']}" for r in ours}
         print(f"foils since the last deploy: {len(new)}")
+        wait = [names[i] for cards in sets.values() for i in cards if i not in have and i not in new]
+        print(f"no picture at the gallery yet, tried again every day: {len(wait)} {', '.join(sorted(wait))}")
         for i, e in new.items():
             print(f"  {names[i]} ({e[0]})")
         with open(os.path.join(HERE, "..", "Index.html"), encoding="utf-8") as f:
