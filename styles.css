@@ -5155,54 +5155,93 @@ a.home-news-event-link:hover{color:var(--accent);}
 /* Black behind each pattern: without it, a pattern under full opacity lets the bare white
    mask through and "fainter" comes out brighter. */
 .foil-shine,.foil-hot{background:#000;}
+/* Light added to a pale part of the card only turns it white. So the foil is taken down a
+   little first, and the shine has room to show its colours. */
+.foil-dim{mix-blend-mode:multiply;background:#fff;}
+.foil-dim .foil-mask{mix-blend-mode:normal;filter:invert(1);opacity:.42;}
+.foil-dim:has(+ .foil-shine--calendar,+ .foil-shine--pillars,+ .foil-shine--tempest) .foil-mask{opacity:.28;}
 .foil-shine{mix-blend-mode:color-dodge;}
 .foil-shine .foil-fill{background-blend-mode:multiply;}
 .foil-shine--silver .foil-fill{background:var(--foil-band),linear-gradient(112deg,#b9c4d6,#f4efe6 50%,#c3b8d0);opacity:.8;}
-.foil-shine--satin .foil-fill{background:var(--foil-band),var(--foil-spectrum) / 420% 300%;filter:saturate(.7);opacity:.8;}
+.foil-shine--satin .foil-fill{background:var(--foil-band),var(--foil-vivid) / 230% 190%;opacity:.8;}
 /* The patterned foils sit on darker masks than Silver's: lift them or they vanish. */
 .foil-shine:not(.foil-shine--silver,.foil-shine--satin) .foil-mask{filter:brightness(1.7);}
 .foil-shine--rainbow .foil-fill{background:var(--foil-soft),var(--foil-spectrum) / 260% 220%;opacity:.62;}
-.foil-shine--lava .foil-fill{background:url(foil/tex/lava.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 260%;opacity:.72;}
-.foil-shine--magma .foil-fill{background:url(foil/tex/magma.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 260%;opacity:.72;}
-.foil-shine--wave .foil-fill{background:url(foil/tex/vertical-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 200%;opacity:.72;}
-.foil-shine--sea .foil-fill{background:url(foil/tex/sea-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
-.foil-shine--calendar .foil-fill{background:url(foil/tex/calendar-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 300%;opacity:.72;}
-.foil-shine--tinsel .foil-fill{background:url(foil/tex/tinsel.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 220%;opacity:.72;}
-.foil-shine--glitter .foil-fill{background:url(foil/tex/glitter.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 220% 220%;opacity:.72;}
-.foil-shine--form .foil-fill{background:url(foil/tex/free-form.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
-.foil-shine--tempest .foil-fill{background:url(foil/tex/tempest.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 260% 240%;opacity:.72;}
-.foil-shine--pillars .foil-fill{background:url(foil/tex/pillars.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 300% 240%;opacity:.72;}
+.foil-shine--lava .foil-fill{background:url(foil/tex/lava.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--magma .foil-fill{background:url(foil/tex/magma.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--wave .foil-fill{background:url(foil/tex/vertical-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--sea .foil-fill{background:url(foil/tex/sea-wave.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--calendar .foil-fill{background:url(foil/tex/calendar-wave.webp?v=2) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--tinsel .foil-fill{opacity:.8;filter:contrast(1.5) saturate(1.5);
+  background:url(foil/tex/tinsel.webp?v=1) 50% 50% / 100% 100%,
+    linear-gradient(104deg,#222 12%,#fff 30%,#fff 36%,#666 47%,#aaa 56%,#fff 66%,#222 84%) var(--foil-at) / 300% 200%,
+    repeating-linear-gradient(90deg,#ff6f84 0 1.6%,#ffd83d 0 3.1%,#4dff7c 0 5.2%,#ffc63d 0 6.3%,#3dd6ff 0 8.6%,#b4ff3d 0 10.4%,#ff74bd 0 11.7%,#45ffc0 0 14%,#ffe45c 0 15.8%,#8a80ff 0 17%) var(--foil-at) / 170% 100%;}
+.foil-shine--glitter .foil-fill{background:url(foil/tex/glitter.webp?v=2) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--form .foil-fill{background:url(foil/tex/free-form.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--tempest .foil-fill{background:url(foil/tex/tempest.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
+.foil-shine--pillars .foil-fill{background:url(foil/tex/pillars.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-vivid) / 170% 150%;opacity:.72;}
 /* The Iconics: a quiet foil with small coloured lore shapes in it. Blended by exclusion, not
    dodge: dodge turns a bright background white and the shapes vanish into it. */
 .foil-shine--lore{mix-blend-mode:exclusion;}
-.foil-shine--lore .foil-fill{background:url(foil/tex/lore.webp?v=1) 50% 50% / 100% 100%,var(--foil-soft),var(--foil-spectrum) / 300% 240%;}
+.foil-shine--lore .foil-fill{filter:brightness(1.6);
+  background:url(foil/tex/lore.webp?v=1) 50% 50% / 100% 100%,
+    linear-gradient(112deg,#333 14%,#fff 30%,#fff 35%,#555 45%,#666 55%,#fff 65%,#fff 70%,#333 86%) var(--foil-at) / 300% 200%,var(--foil-spectrum) / 300% 240%;}
 /* The second mask: clear gloss, or metallic ink in the card's own colour. Its shape is
    in the BLUE channel only (red and green describe the embossing), hence the filter. */
-.foil-gloss .foil-mask,.foil-hot .foil-mask{filter:url(#foil-blue);}
+.foil-gloss .foil-mask{filter:url(#foil-blue);}
 .foil-gloss,.foil-hot{mix-blend-mode:screen;}
 .foil-gloss .foil-fill{background:linear-gradient(118deg,#000 40%,#999 49%,#000 58%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 300% 220%;}
-.foil-hot .foil-fill{background:linear-gradient(118deg,#000 30%,var(--foil-hot) 42%,#fff 49%,var(--foil-hot) 56%,#000 68%) calc(100% - var(--lx) * 100%) calc(var(--ly) * 100%) / 260% 220%;}
-/* An Iconic's rules text is itself printed in the ink: a full glint would wipe it out. */
-.foil-shine--lore ~ .foil-hot .foil-fill{opacity:.3;}
+/* Metallic ink is repainted: .foil-ink takes out most of the printed ink (the rest keeps the
+   lettering crisp: the mask is only 200px wide), .foil-hot lays the metal in its place, from
+   near-dark to blazing as the card turns. Held flat it is close to
+   the printed colour, so an Iconic's rules text (printed in the ink) reads. */
+.foil-ink{mix-blend-mode:multiply;background:#fff;}
+.foil-ink:not(:has(+ .foil-hot.is-ready)){visibility:hidden;}  /* never black ink with no metal on it */
+.foil-ink .foil-mask{mix-blend-mode:normal;filter:url(#foil-unblue);opacity:.72;}
+.foil-hot .foil-mask{mix-blend-mode:normal;filter:url(#foil-near);}
+.foil-hot .foil-mask--far{filter:url(#foil-far);opacity:calc((var(--lx) + var(--ly)) / 2);}
+.foil-hot .foil-fill{z-index:1;mix-blend-mode:multiply;filter:brightness(1.8);
+  --ink-at:calc(var(--lx) * 100%) calc(var(--ly) * 100%) / 420% 340%;
+  background:linear-gradient(118deg,#262626 10%,#fff 25%,#fff 31%,#5c5c5c 43%,#585858 54%,#262626 67%,#262626 73%,#fff 87%) var(--ink-at),var(--foil-hot);
+  background-blend-mode:multiply;}
+/* Every other ink has no edge shading. Hairlines turn grey if they are darkened first, so
+   only solid ink is taken out. */
+.foil-ink:not(.foil-ink--metal) .foil-mask{filter:url(#foil-unsolid);}
+.foil-hot:not(.foil-hot--metal) .foil-mask{filter:url(#foil-blue);}
+/* Rainbow ink never goes dark. */
+.foil-ink--rainbow .foil-mask{opacity:.85;}
+.foil-hot--rainbow .foil-fill{filter:brightness(1.6);
+  background:linear-gradient(118deg,#999 10%,#fff 28%,#ccc 43%,#ccc 54%,#999 70%,#fff 87%) var(--ink-at),
+    linear-gradient(100deg,#ff9d8c,#ffe27a 14%,#a4f07c 27%,#6cf0bc 36%,#fff07a 48%,#ffe27a 56%,#ffa99a 68%,#c9a8ff 78%,#7cf0c8 90%) calc(100% - var(--lx) * 100%) calc(100% - var(--ly) * 100%) / 340% 260%;}
+/* Snow swings between white and see-through; matte is a pale film of its colour with no blaze. */
+.foil-ink--snow .foil-mask{opacity:.4;}
+.foil-hot--snow .foil-fill{filter:none;background:linear-gradient(118deg,#334 10%,#fff 27%,#fff 33%,#99a 45%,#889 54%,#334 68%,#fff 87%) var(--ink-at);}
+.foil-ink--matte .foil-mask{opacity:.5;}
+.foil-hot--matte .foil-fill{filter:none;
+  background:linear-gradient(118deg,#777 10%,#ddd 30%,#999 50%,#777 68%,#ddd 87%) var(--ink-at),color-mix(in srgb,var(--foil-hot),#fff 45%);}
 .foil-glare{mix-blend-mode:soft-light;
   background:radial-gradient(farthest-corner circle at calc(var(--lx) * 100%) calc(var(--ly) * 100%),#fffb 0,#fff3 34%,#0004 90%);}
 /* Hung off the card, not in the flow, so the card stays centred whether or not it has a
    switch. Outside .foil-stage, or reaching for it would tilt the card. */
 .foil-wrap{position:relative;}
 .foil-switch{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);
-  height:36px;padding:0 12px;display:flex;align-items:center;gap:9px;background:none;border:0;cursor:pointer;
-  font-family:'Cinzel',serif;font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;color:rgba(255,255,255,.75);}
-.foil-switch-track{position:relative;width:32px;height:18px;border-radius:9px;background:rgba(255,255,255,.22);transition:background .15s;}
-.foil-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s;}
-.foil-switch[aria-checked="true"]{color:#fff;}
-.foil-switch[aria-checked="true"] .foil-switch-track{background:#c9a24a;}
-.foil-switch[aria-checked="true"] .foil-switch-track::after{transform:translateX(14px);}
+  width:44px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer;color:rgba(255,255,255,.75);}
+/* A little card with a sparkle: an empty outline when off, filled with rainbow foil when on. */
+.foil-switch-card{width:23px;height:32px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  border:2px solid currentColor;border-radius:4px;transform:rotate(8deg);transition:box-shadow .15s;}
+.foil-switch-card svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;}
+.foil-switch[aria-checked="true"] .foil-switch-card{border-color:#fff;
+  background:linear-gradient(135deg,#ff7eb6,#ffb65c 25%,#5fd99a 50%,#4db8ff 74%,#a879ff);box-shadow:0 0 10px rgba(168,140,255,.75);}
+.foil-switch[aria-checked="true"] svg{fill:#fff;stroke:#fff;}
 /* The card page: the art inside the price tile, or the bare art of a card with no price. */
 .card-detail-image .foil-stage{width:100%;max-width:300px;}
+/* Here the card sways by itself; opened large, it follows the hand. */
+.card-detail-image .foil-stage--on .foil-card{animation:foil-sway-x 3.2s -1.6s ease-in-out infinite alternate,foil-sway-y 4.3s -2.15s ease-in-out infinite alternate;}
+body:has(.enlarged-card-overlay) .card-detail-image .foil-card{animation-play-state:paused;}
+@keyframes foil-sway-x{from{--foil-x:.15;}to{--foil-x:.85;}}
+@keyframes foil-sway-y{from{--foil-y:.3;}to{--foil-y:.7;}}
 .card-detail-image .foil-stage:has(.foil-plain.foil-art--sideways){max-width:420px;}
 .card-detail-image .foil-switch{position:static;transform:none;margin-top:8px;color:var(--text-muted);}
-.card-detail-image .foil-switch[aria-checked="true"]{color:var(--text);}
-.card-detail-image .foil-switch[aria-checked="false"] .foil-switch-track{background:var(--text-muted);}
 .foil-plain{position:relative;}
 .foil-art{position:absolute;top:0;left:4%;width:92%;margin-top:4%;aspect-ratio:276/386;pointer-events:none;}
 .foil-art.foil-art--sideways{aspect-ratio:276/197;}
@@ -5222,7 +5261,7 @@ a.home-news-event-link:hover{color:var(--accent);}
   .foil-layer,.foil-glare{border-radius:10px;}
   .foil-plain:not(.foil-art--sideways){width:fit-content;margin:0 auto;}
 }
-@media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}}
+@media (prefers-reduced-motion: reduce){.foil-stage--on .foil-card{transition:none;transform:none;}.card-detail-image .foil-stage--on .foil-card{animation:none;}}
 /* ── end foil view ── */
 .card-detail{position:relative;background:var(--bg-solid);border:1px solid var(--border);border-radius:14px;max-width:980px;max-height:92vh;max-height:92svh;width:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.4);}
 .card-detail > div:not(.card-detail-close):not(.card-detail-history-section):not(.card-detail-top){flex-shrink:0;}

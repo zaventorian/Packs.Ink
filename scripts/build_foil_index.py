@@ -11,11 +11,13 @@ Only the KEYS are stored; the masks load from ravensburger.cloud when somebody t
 New cards take care of themselves: the daily Localized cards workflow runs --late --commit,
 which puts every card foil/ lacks into discord-reports/foil/late.json in storage, where the site
 looks next. --write folds them into foil/ (then bump FOIL_INDEX_VER in Index.html and
-deploy); worth doing now and then, never urgent.
+deploy); worth doing now and then, never urgent. What the job cannot do by itself (a foil or an
+ink we have no look for, a picture that went missing) it writes to --todo, and the workflow
+puts that in a GitHub issue.
 
   python scripts/build_foil_index.py                   # report only
   python scripts/build_foil_index.py --write
-  python scripts/build_foil_index.py --late [--commit]
+  python scripts/build_foil_index.py --late [--commit] [--todo todo.md]
 """
 import argparse, collections, json, os, re, sys
 import requests
@@ -66,10 +68,12 @@ def key(url):
 
 
 def entry(v):
-    """[type, mask, top, topColour, top2, top2Colour], trailing blanks dropped."""
+    """[type, mask, top, topColour, top2, top2Colour, ink], trailing blanks dropped. `ink` is the
+    gallery's name for what the top layer is (MetallicHotFoil, SnowHotFoil ...); colour does not tell."""
     e = [v["foil_type"], key(v["foil_mask_url"]),
          key(v.get("foil_top_layer_mask_url")), v.get("hot_foil_color"),
-         key(v.get("second_foil_top_layer_mask_url")), v.get("second_hot_foil_color")]
+         key(v.get("second_foil_top_layer_mask_url")), v.get("second_hot_foil_color"),
+         v.get("foil_top_layer")]
     while e[-1] is None:
         e.pop()
     return e
@@ -114,8 +118,30 @@ def late(sets, have, mask_ok):
     return {i: e for cards in sets.values() for i, e in sorted(cards.items()) if i not in have and mask_ok(e[1])}
 
 
-def mask_ok(k):
-    r = requests.get(f"{CDN}{k}/mask", headers={"Accept": "image/*"}, timeout=60)
+def todo(sets, have, new, looks, names, ok):
+    """What needs a person, one line each. `looks` = the gallery names Index.html has a look for."""
+    out = []
+    for what, slot, instead in (("foil", 0, "a plain rainbow"), ("ink", 6, "plain gloss, or metal if it has a colour")):
+        for t in sorted({e[slot] for e in new.values() if len(e) > slot} - looks):
+            cards = [names[i] for i, e in new.items() if len(e) > slot and e[slot] == t]
+            out.append(f"{what} `{t}` has no look yet, so it shows as {instead}: {', '.join(cards)}")
+    for i, e in new.items():
+        if 2 < len(e) < 7:
+            out.append(f"{names[i]}: has ink but the gallery does not say which, so its look is a guess")
+        if any(not ok(k, "foil") for k in e[2:6:2] if k):
+            out.append(f"{names[i]}: the picture of its ink is missing at the gallery")
+    for cards in sets.values():
+        for i, e in sorted(cards.items()):
+            old = have.get(i, e)
+            if (e[0], e[6:]) != (old[0], old[6:]):
+                out.append(f"{names[i]}: the gallery now calls it {e[0]} {''.join(e[6:])}; run --write")
+            elif e[1:3] != old[1:3] and not (ok(old[1]) and (len(old) < 3 or ok(old[2], "foil"))):
+                out.append(f"{names[i]}: its mask moved and the address we ship is dead; run --write")
+    return out
+
+
+def mask_ok(k, size="mask"):
+    r = requests.get(f"{CDN}{k}/{size}", headers={"Accept": "image/*"}, timeout=60)
     if r.status_code != 404:
         r.raise_for_status()  # the host being down is a failed run, not "no foil"
     return r.ok
@@ -137,6 +163,7 @@ def main():
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--late", action="store_true", help="only the cards foil/ lacks, for the daily job")
     ap.add_argument("--commit", action="store_true", help="with --late: upload them")
+    ap.add_argument("--todo", help="write what needs a person to this file")
     args = ap.parse_args()
     gallery, ours, codes = fetch()
     sets = build(gallery, ours, codes)
@@ -148,15 +175,22 @@ def main():
     have = shipped()
     if args.late or args.write:
         new = late(sets, have, mask_ok)
-        names = {r["id"]: r["name"] for r in ours}
+        names = {r["id"]: f"{r['name']} #{r['collector_number']}" for r in ours}
         print(f"foils since the last deploy: {len(new)}")
+        wait = [names[i] for cards in sets.values() for i in cards if i not in have and i not in new]
+        print(f"no picture at the gallery yet, tried again every day: {len(wait)} {', '.join(sorted(wait))}")
         for i, e in new.items():
             print(f"  {names[i]} ({e[0]})")
         with open(os.path.join(HERE, "..", "Index.html"), encoding="utf-8") as f:
-            looks = f.read().split("const FOIL_LOOK = {")[1].split("};")[0]
-        for t in sorted({e[0] for e in new.values()}):
-            if f"{t}:" not in looks:
-                print(f"::warning::new foil type {t}: shown as a plain rainbow until FOIL_LOOK has a look for it")
+            html = f.read()
+        looks = {k for m in ("FOIL_LOOK", "INK_LOOK")
+                 for k in re.findall(r"(\w+):\"", html.split(f"const {m} = {{")[1].split("};")[0])}
+        lines = todo(sets, have, new, looks, names, mask_ok)
+        for t in lines:
+            print("::warning::" + t)
+        if args.todo:
+            with open(args.todo, "w", encoding="utf-8") as f:
+                f.write("".join(f"- {t}\n" for t in lines))
         if args.late and args.commit:
             publish(new)
             print("uploaded discord-reports/foil/late.json")

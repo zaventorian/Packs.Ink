@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=621">
+<link rel="stylesheet" href="styles.css?v=622">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -9346,15 +9346,21 @@ const copyCurrentPageLink = async () => {
 
 // ── Foil view (the Foil switch on the card page and the enlarged card) ──────────────────────────────
 // foil/<set_id>.json (scripts/build_foil_index.py) names each card's official foil
-// mask: [type, mask, top, topColour, top2, top2Colour]. The masks are pictures on
+// mask: [type, mask, top, topColour, top2, top2Colour, ink]. The masks are pictures on
 // ravensburger.cloud, loaded only once somebody taps Foil; the shine itself is ours
 // (.foil-* in styles.css). Notes: docs/claude/cards-tile-magnify-button-enlarged-card.md
-const FOIL_INDEX_VER = "1";
+const FOIL_INDEX_VER = "2";
 // The gallery's foil names -> our looks. A name missing here gets "rainbow".
 const FOIL_LOOK = {
   Silver:"silver", Satin:"satin", Lava:"lava", Magma:"magma", VerticalWave:"wave", SeaWave:"sea",
   CalendarWave:"calendar", Tinsel:"tinsel", Glitter:"glitter", Lore:"lore", FreeForm1:"form",
   FreeForm2:"form", Tempest:"tempest", RainbowPillars:"pillars",
+};
+// The same for what is printed over the foil. A name missing here gets "metal" if it has a
+// colour, else "gloss". The colour alone does not tell: rainbow ink comes with a stand-in one.
+const INK_LOOK = {
+  HighGloss:"gloss", MetallicHotFoil:"metal", MatteHotFoil:"matte", SnowHotFoil:"snow",
+  ChromeRainbowHotFoil:"rainbow", RainbowHotFoil:"rainbow",
 };
 const _foilSets = new Map();  // set_id -> Promise<{card_id: entry}>
 const foilEntryFor = (group) => {
@@ -9382,24 +9388,36 @@ const foilLate = () => _foilLate = _foilLate || fetch(`${SUPABASE_URL}/storage/v
 // host serves a plain <img> to any site, but refuses (403) every CORS request that is
 // not from the official gallery, and mask-image and canvas reads are CORS requests.
 // Hidden until the mask is in, or the pattern would shine over the whole card.
-const FoilLayer = ({cls, src, colour, sideways, onError}) => {
+const FoilLayer = ({cls, src, colour, relief, sideways, onError}) => {
   const [ready, setReady] = useState(false);
   return html`<span aria-hidden="true"
     class=${"foil-layer " + cls + (sideways ? " foil-layer--sideways" : "") + (ready ? " is-ready" : "")}
     style=${colour ? {"--foil-hot": colour} : null}>
     <span class="foil-fill"></span>
     <img class="foil-mask" src=${src} alt="" onLoad=${()=>setReady(true)} onError=${onError}/>
+    ${relief && html`<img class="foil-mask foil-mask--far" src=${src} alt=""/>`}
   </span>`;
 };
 const FoilLayers = ({entry, sideways, onFail}) => {
-  const [type, mask, top, topColour, top2, top2Colour] = entry;
+  const [type, mask, top, topColour, top2, top2Colour, ink] = entry;
   const url = (key, size) => `https://ravensburger.cloud/ci/${key}/${size}`;
-  const upper = (key, colour) => key && html`<${FoilLayer} cls=${colour ? "foil-hot" : "foil-gloss"}
-    src=${url(key, "foil")} colour=${colour} sideways=${sideways}/>`;
+  // Ink other than gloss is two layers: one takes out the printed ink, one paints ours there. The mask's red
+  // and green are how each edge slopes, so the light comes from one side (#foil-near) or
+  // the other (#foil-far) and styles.css fades between them as metal turns.
+  const shine = FOIL_LOOK[type] || "rainbow";
+  const look = INK_LOOK[ink] || (topColour ? "metal" : "gloss");
+  const upper = (key, colour) => key && (look !== "gloss"
+    ? html`<${FoilLayer} cls=${"foil-ink foil-ink--" + look} src=${url(key, "foil")} sideways=${sideways}/>
+      <${FoilLayer} cls=${"foil-hot foil-hot--" + look} src=${url(key, "foil")} colour=${colour} relief=${look === "metal"} sideways=${sideways}/>`
+    : html`<${FoilLayer} cls="foil-gloss" src=${url(key, "foil")} sideways=${sideways}/>`);
   return html`<${React.Fragment}>
-    <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}><filter id="foil-blue" colorInterpolationFilters="sRGB">
-      <feColorMatrix values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
-    <${FoilLayer} cls=${"foil-shine foil-shine--" + (FOIL_LOOK[type] || "rainbow")} src=${url(mask, "mask")}
+    <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}>${[
+      ["foil-blue", "0 0 1 0 0"], ["foil-unblue", "0 0 -1 0 1"], ["foil-unsolid", "0 0 -2.4 0 2.4"],
+      ["foil-near", "1.8 1.8 1.12 0 -1.81"], ["foil-far", "-1.8 -1.8 1.12 0 1.8"],
+    ].map(([id, row]) => html`<filter key=${id} id=${id} colorInterpolationFilters="sRGB">
+      <feColorMatrix values=${`${row} ${row} ${row} 0 0 0 1 0`}/></filter>`)}</svg>
+    ${shine !== "silver" && shine !== "lore" && html`<${FoilLayer} cls="foil-dim" src=${url(mask, "mask")} sideways=${sideways}/>`}
+    <${FoilLayer} cls=${"foil-shine foil-shine--" + shine} src=${url(mask, "mask")}
       sideways=${sideways} onError=${onFail}/>
     ${upper(top, topColour)}
     ${upper(top2, top2Colour)}
@@ -9408,7 +9426,8 @@ const FoilLayers = ({entry, sideways, onFail}) => {
 };
 
 const FoilSwitch = ({foil}) => foil.entry && html`<button class="foil-switch" role="switch" aria-checked=${foil.on}
-  onClick=${e=>{ e.stopPropagation(); foil.toggle(); }}>${_t("Foil")}<span class="foil-switch-track" aria-hidden="true"></span></button>`;
+  aria-label=${_t("Foil")} title=${_t("Foil")} onClick=${e=>{ e.stopPropagation(); foil.toggle(); }}>
+  <span class="foil-switch-card" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c1 6.5 3.5 9 10 10-6.5 1-9 3.5-10 10-1-6.5-3.5-9-10-10 6.5-1 9-3.5 10-10z"/></svg></span></button>`;
 
 // iPhones hand out motion only after a yes to a prompt that a tap has to open; every other
 // phone just sends it. Asked when Foil is switched on, and again on a later visit only if
@@ -9425,8 +9444,9 @@ const askFoilMotion = () => {
   }).catch(e => { _foilAsk = null; throw e; });
 };
 // Foil state for one place that shows a card (`top` = the enlarged view, which covers the
-// card page). On/off is one remembered setting shared by both. The card tilts to the mouse
-// or finger on .foil-stage, or to the phone being turned.
+// card page). On/off is one remembered setting shared by both. On the card page the card
+// sways by itself (styles.css); enlarged, it tilts to the mouse or finger on .foil-stage,
+// or to the phone being turned.
 const useFoil = (group, top) => {
   const [on, setOn] = useState(() => { try { return localStorage.getItem("packsink:foilView") === "1"; } catch { return false; } });
   const [found, setFound] = useState(null);  // {key, entry}
@@ -9458,7 +9478,7 @@ const useFoil = (group, top) => {
   // Measured on the stage, which never moves; the card inside it is what tilts.
   const move = (e) => {
     if(still()) return;
-    const r = e.currentTarget.getBoundingClientRect(), side = top && isLandscapeCard(group);
+    const r = e.currentTarget.getBoundingClientRect(), side = isLandscapeCard(group);
     touching.current = true;
     tilt((e.clientX - r.left - r.width/2) / (side ? r.height : r.width) + 0.5,
          (e.clientY - r.top - r.height/2) / (side ? r.width : r.height) + 0.5);
@@ -9469,14 +9489,13 @@ const useFoil = (group, top) => {
     if(c){ c.style.removeProperty("--foil-x"); c.style.removeProperty("--foil-y"); }
   };
   useEffect(() => {
-    if(still()) return;
+    if(!top || still()) return;
     // Tilt is measured from how the phone is being held, and that rest position drifts
     // after the hand, so the card settles flat again wherever the phone ends up.
     let base = null;
     const turn = (a) => ((a + 540) % 360) - 180;
     const onTurn = (e) => {
       if(e.beta == null || e.gamma == null || touching.current) return;
-      if(!top && document.querySelector(".enlarged-card-overlay")) return;
       const a = (window.screen.orientation && window.screen.orientation.angle) || 0;
       const [x, y] = a === 90 ? [e.beta, -e.gamma] : a === 270 ? [-e.beta, e.gamma] : [e.gamma, e.beta];
       if(!base || base.a !== a) base = {x, y, a};
@@ -9499,8 +9518,8 @@ const useFoil = (group, top) => {
     };
   }, [shown, key]);
   return {on, entry, shown, toggle, cardRef,
-    stage: {class: "foil-stage" + (shown ? " foil-stage--on" : ""), onPointerMove: move, onPointerDown: move,
-      onPointerUp: (e) => { if(e.pointerType !== "mouse") rest(); }, onPointerLeave: rest, onPointerCancel: rest},
+    stage: {class: "foil-stage" + (shown ? " foil-stage--on" : ""), ...top && {onPointerMove: move, onPointerDown: move,
+      onPointerUp: (e) => { if(e.pointerType !== "mouse") rest(); }, onPointerLeave: rest, onPointerCancel: rest}},
     layers: (sideways) => shown && html`<${FoilLayers} key=${group.card_id} entry=${entry} sideways=${sideways} onFail=${()=>setFound(null)}/>`};
 };
 
