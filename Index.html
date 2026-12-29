@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="42", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="43", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=620">
+<link rel="stylesheet" href="styles.css?v=621">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -1360,8 +1360,73 @@ const canonicalGradedSlot = (cardId, printing) => {
       return {card_id: base, printing: variant || printing || "Normal"};
     }
   }
+  // Genie #209 / Peter Pan #215 are filed as Normal or their named variant. The
+  // catalog calls the regular one "Holofoil", which is neither: that slab got its
+  // own tile and (Peter Pan) no price.
+  const opts = SPLIT_CARD_PRINTING_OPTIONS[cardId];
+  if(opts && !opts.includes(printing)) return {card_id: cardId, printing: "Normal"};
   return {card_id: cardId, printing: printing || "Normal"};
 };
+// Every +/- on an owned slab goes through here. The count is read back from the
+// server inside a queue, never taken from the screen: quick taps used to send the
+// same number twice, and a second device or a scan could be overwritten.
+// restore = {amount_paid, acquired_date}, for Undo. Resolves {error, quantity, prev}.
+let _gradedWriteChain = Promise.resolve();
+const gradedSlotAt = (q, userId, s) => q.eq("user_id", userId).eq("card_id", s.card_id)
+  .eq("printing", s.printing || "Normal").eq("grader", s.grader).eq("grade", s.grade);
+const bumpGradedSlot = (userId, s, delta, restore) => {
+  const run = async () => {
+    const table = () => sbClient.from("graded_collection_items");
+    const {data: prev, error: readErr} = await gradedSlotAt(table().select("quantity,amount_paid,acquired_date"), userId, s).maybeSingle();
+    if(readErr) return {error: readErr};
+    const quantity = Math.max(0, Math.min(99, ((prev && prev.quantity) || 0) + delta));
+    if(!prev && quantity === 0) return {quantity, prev};
+    const {error} = quantity === 0
+      ? await gradedSlotAt(table().delete(), userId, s)
+      : await table().upsert({user_id: userId, card_id: s.card_id, printing: s.printing || "Normal", grader: s.grader, grade: s.grade,
+          quantity, updated_at: new Date().toISOString(), ...(restore || {})}, {onConflict: "user_id,card_id,printing,grader,grade"});
+    return {error, quantity, prev};
+  };
+  const p = _gradedWriteChain.then(run).catch(error => ({error}));
+  _gradedWriteChain = p;
+  return p;
+};
+// The same change on the rows already on screen.
+const sameGradedSlot = (a, b) => a.card_id === b.card_id && (a.printing || "Normal") === (b.printing || "Normal") && a.grader === b.grader && a.grade === b.grade;
+const bumpSlabRows = (rows, s, delta, restore) => {
+  const cur = (rows || []).find(r => sameGradedSlot(r, s));
+  const quantity = Math.max(0, Math.min(99, ((cur && cur.quantity) || 0) + delta));
+  if(!cur) return quantity > 0 ? [...(rows || []), {card_id: s.card_id, printing: s.printing || "Normal", grader: s.grader, grade: s.grade,
+    quantity, amount_paid: null, acquired_date: null, ...(restore || {})}] : (rows || []);
+  return quantity > 0 ? rows.map(r => r === cur ? {...r, quantity, ...(restore || {})} : r) : rows.filter(r => r !== cur);
+};
+// Owned slabs + the writes a screen needs. setRows gets updater functions.
+// Undo after a removal puts back the copy, with what was paid and when.
+const makeSlabBumper = (userId, setRows, pending, onSettled) => async function bump(s, delta, restore){
+  let before;
+  pending.current++;
+  setRows(rows => { before = (rows || []).find(r => sameGradedSlot(r, s)); return bumpSlabRows(rows, s, delta, restore); });
+  const r = await bumpGradedSlot(userId, s, delta, restore);
+  pending.current--;
+  if(r.error){
+    setRows(rows => bumpSlabRows(rows, s, -delta, before && {amount_paid: before.amount_paid ?? null, acquired_date: before.acquired_date || null}));
+    flashToast(_t("Save failed: {err}", {err: r.error.message || String(r.error)}));
+  } else {
+    // Last write out: show what the server holds.
+    if(pending.current === 0) setRows(rows => {
+      const cur = (rows || []).find(x => sameGradedSlot(x, s));
+      return bumpSlabRows(rows, s, r.quantity - ((cur && cur.quantity) || 0));
+    });
+    if(delta < 0 && r.prev){
+      const kept = r.quantity === 0 ? {amount_paid: r.prev.amount_paid ?? null, acquired_date: r.prev.acquired_date || null} : undefined;
+      flashToast(_t("Removed {name}", {name: (s.grader || "").toUpperCase() + " " + s.grade}), 7000,
+        {label: _t("Undo"), run: () => bump(s, -delta, kept)});
+    }
+  }
+  if(pending.current === 0 && onSettled) onSettled(r);
+  return r;
+};
+const signalGradedChanged = () => { try { window.dispatchEvent(new Event("packsink:graded-changed")); } catch {} };
 const SECTION_SPLIT_SETS_GLOBAL = new Set([
   "Lorcana Challenge Promo (C1)",
   "Lorcana Challenge Promo (C2)",
@@ -2058,7 +2123,8 @@ function Tip(props){
 
 // Graded surfaces announce themselves so the App-level graded-ToS prompt can
 // fire on first *graded* contact instead of greeting every visitor on load.
-const signalGradedSurface = () => { try { window.dispatchEvent(new Event("packsink:graded-surface")); } catch {} };
+// asked: the visitor pressed "Review terms", so "Maybe later" doesn't silence it.
+const signalGradedSurface = (asked) => { try { window.dispatchEvent(new CustomEvent("packsink:graded-surface", {detail: {asked: asked === true}})); } catch {} };
 
 // "Extras & Oddities" — bucket for one-off TCGPlayer variants that aren't
 // part of any mainline set (Starter Deck Foils, set-bonus prints,
@@ -6660,6 +6726,37 @@ const portfolioFallbackDates = (since) => [
   since,
   localYmd(),
 ];
+// A series built from sales older than the range, cut to it. Fetching only the
+// range's own sales started every slab at its first sale INSIDE the range, so a
+// price that had already fallen before that sale read as no change at all.
+function clipSeriesSince(series, since){
+  const i = (series || []).findIndex(p => p.date >= since);
+  if(i <= 0) return series;
+  return series[i].date === since ? series.slice(i) : [{date: since, value: series[i-1].value}, ...series.slice(i)];
+}
+// How far back the home chart reads past its range to know the opening prices.
+const GRADED_LEAD_DAYS = 180;
+// The change over a range, on the slabs that had a sale by the time it opened (or
+// by the day they were acquired, if later). A slab first sold later has no price
+// to compare with, so it is left out and counted, not guessed.
+function gradedRangeChange(sales, ownedSlots, knownBuckets, since, basis){
+  const seriesFor = makeGradedSlotSeries(sales, knownBuckets);
+  const px = (rows) => basis === "avg5"
+    ? rows.slice(-5).reduce((n, r) => n + r.price, 0) / Math.min(5, rows.length)
+    : rows[rows.length - 1].price;
+  let start = 0, now = 0, n = 0, total = 0;
+  for(const s of (ownedSlots || [])){
+    if(!s.qty) continue;
+    total += s.qty;
+    const ser = seriesFor(s);
+    if(!ser) continue;
+    const from = s.acquired_date && s.acquired_date > since ? s.acquired_date : since;
+    const opening = ser.filter(r => r.date <= from);
+    if(!opening.length) continue;
+    start += px(opening) * s.qty; now += px(ser) * s.qty; n += s.qty;
+  }
+  return {start, change: now - start, n, total};
+}
 
 // Per-sealed-pid Δ% rollup. Mirrors computeGradedDeltas + the raw
 // price_movers matview shape so the Screener's sealed mode + the sealed-
@@ -9948,7 +10045,7 @@ const GradedTosGate = ({compact}) => html`
   <div class=${"graded-tos-gate" + (compact ? " compact" : "")}>
     <div class="gtg-title">${_t("Graded sales data")}</div>
     <div class="gtg-body">${_t("Per-sale eBay prices are available once you accept the graded-data terms.")}</div>
-    <button class="gtg-btn" onClick=${() => signalGradedSurface()}>${_t("Review terms")}</button>
+    <button class="gtg-btn" onClick=${() => signalGradedSurface(true)}>${_t("Review terms")}</button>
   </div>`;
 
 // Premium graded view: every individual eBay sale we've recorded for a card
@@ -10967,7 +11064,9 @@ const CardPlayRate = ({group}) => {
   </div>`;
 };
 
-const GradedPopPanel = ({group}) => {
+// salesFor(row, rows): the graded sales that price a population row, or null when
+// sales aren't available to this visitor.
+const GradedPopPanel = ({group, salesFor}) => {
   const [pop, setPop] = useState(null);
   const setName = group && group.Set, name = group && group["Product Name"], num = group && group.Number;
   useEffect(() => {
@@ -11001,6 +11100,8 @@ const GradedPopPanel = ({group}) => {
       // See gradedPopBucket -- Variety carries finish, rarity AND provenance.
       const label = gradedPopBucket(r.variety) || r.variety || "Base";
       const share = (n) => Math.round(1000 * n / st.total) / 10;
+      const px = salesFor ? new Map(buildGradedCombos(salesFor(r, rows)).filter(c => c.grader === "psa").map(c => [c.grade, c])) : null;
+      const priced = px && px.size > 0;
       return html`<div key=${r.spec_id} class="cd-pop-block">
         ${/* The printing only needs naming when there is more than one to tell
              apart -- on a single-printing Iconic it is a label with no job. */""}
@@ -11016,16 +11117,19 @@ const GradedPopPanel = ({group}) => {
           </div>
         </div>
         <table class="cd-pop-table">
-          <thead><tr><th scope="col">${_t("Grade")}</th><th scope="col">${_t("Copies")}</th><th scope="col">${_t("Share")}</th></tr></thead>
+          <thead><tr><th scope="col">${_t("Grade")}</th><th scope="col">${_t("Copies")}</th><th scope="col">${_t("Share")}</th>${priced && html`<${React.Fragment}><th scope="col">${_t("Last sold")}</th><th scope="col">${_t("Avg 5")}</th><//>`}</tr></thead>
           <tbody>
-            ${st.breakdown.map(b => html`<tr key=${b.key}
+            ${st.breakdown.map(b => { const c = priced && !b.qual ? px.get(b.key) : null; return html`<tr key=${b.key}
               class=${(b.grade === 10 && !b.qual ? "is-ten" : "") + (b.qual ? " is-qual" : "")}>
               <th scope="row" title=${b.qual
                 ? _t("A qualifier (OC, ST, MK, PD) names a specific flaw; it trades at a discount to a clean copy of the same grade")
                 : (b.grade === -1 ? _t("Authentic — genuine, but not assigned a numeric grade") : "")}>${_t(b.label)}</th>
               <td>${fmtInt(b.n)}</td>
               <td>${share(b.n)}%</td>
-            </tr>`)}
+              ${priced && html`<${React.Fragment}>
+                <td title=${c ? c.lastSold.sold_date : ""}>${c ? fmtUSD(Number(c.lastSold.sale_price), 0) : "—"}</td>
+                <td title=${c ? (c.count === 1 ? _t("1 eBay sale recorded") : _t("{n} eBay sales recorded", {n: c.count})) : ""}>${c ? fmtUSD(c.avg5, 0) : "—"}</td><//>`}
+            </tr>`; })}
           </tbody>
         </table>
       </div>`;
@@ -11214,6 +11318,39 @@ const useModalFocus = (overlayRef) => {
 // openPrinting): {card_id, tab}, read once by that card's modal on mount.
 let _cardDetailCarry = null;
 
+// The graded copies the signed-in user owns of one card, with the same +/- and
+// paid/date writes the Graded tab uses. A ::variant:: tile reads its base card's
+// slabs of that version only.
+const useOwnGradedSlabs = (userId, cardId) => {
+  const [rows, setRows] = useState([]);
+  const slot = canonicalGradedSlot(cardId, null);
+  const only = slot.card_id === cardId ? null : slot.printing;
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    if(!userId || !slot.card_id){ setRows([]); return; }
+    let live = true;
+    sbClient.from("graded_collection_items").select("card_id,printing,grader,grade,quantity,amount_paid,acquired_date")
+      .eq("user_id", userId).eq("card_id", slot.card_id)
+      .then(({data}) => { if(live && data) setRows(only ? data.filter(r => r.printing === only) : data); }, () => {});
+    return () => { live = false; };
+  }, [userId, slot.card_id, only, nonce]);
+  useEffect(() => {
+    const on = () => setNonce(n => n + 1);
+    window.addEventListener("packsink:graded-changed", on);
+    return () => window.removeEventListener("packsink:graded-changed", on);
+  }, []);
+  const pending = useRef(0);
+  const bump = useMemo(() => userId ? makeSlabBumper(userId, setRows, pending, signalGradedChanged) : null, [userId]);
+  const at = (grader, grade, printing) => ({card_id: slot.card_id, printing: printing || "Normal", grader, grade});
+  return {rows,
+    adjust: (grader, grade, delta, printing) => bump(at(grader, grade, printing), delta),
+    setMeta: async (grader, grade, printing, patch) => {
+      const {error} = await gradedSlotAt(sbClient.from("graded_collection_items").update(patch), userId, at(grader, grade, printing));
+      if(error) flashToast(_t("Save failed: {err}", {err: error.message}));
+      signalGradedChanged();
+    }};
+};
+
 const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, updateQty, onSignIn, initialTab, initialPrinting, gradedOwned, onGradedAdjust, onGradedMetaUpdate, onAddGraded, priceFirst, onGradeThis, gradedSummary, gradedCopies}) => {
   // When the modal is launched from the Graded collection view, the raw
   // +/- block is hidden (the user came here to manage graded slots, not
@@ -11343,6 +11480,22 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
     return gradedSales.rows.filter(r => (r.printing || "Unknown") === gradedPrintingFilter);
   }, [isSplitCard, isFoilSplit, isNamedSplit, gradedPrintingFilter, gradedSales.rows]);
   const gradedCombos = useMemo(()=> buildGradedCombos(gradedRowsView), [gradedRowsView]);
+  // Which sales price one PSA population row (rows: biggest first). Finishes and
+  // versions are separate markets, so a row that can't be matched gets no price,
+  // and two rows of one finish don't both claim it.
+  const popSalesFor = (row, rows) => {
+    const sales = gradedSales.rows || [], low = (x) => String(x || "").toLowerCase();
+    if(isNamedSplit){
+      const named = sales.filter(s => s.printing && !isFinishOnlyPrinting(s.printing) && low(row.variety).includes(low(s.printing)));
+      if(named.length) return named;
+    }
+    const dual = isC1Split || (MAINLINE_SETS.includes(group.Set) && !GRADED_CHASE_RARITIES.has(group.Rarity))
+      || new Set(rows.map(r => gradedPopBucket(r.variety)).filter(Boolean)).size > 1;
+    const kind = (r) => dual ? gradedPopBucket(r.variety) : "any";
+    if(!kind(row) || rows.find(r => kind(r) === kind(row)) !== row) return [];
+    if(isNamedSplit) return sales.filter(s => isFinishOnlyPrinting(s.printing));
+    return dual ? sales.filter(s => (isC1Split ? gradedSlotBucket : gradedFoilBucket)(s.printing) === kind(row)) : sales;
+  };
   const gradedDefaultKey = useMemo(()=> {
     const has = (k)=> gradedCombos.some(c=>c.key===k);
     return has("psa|10") ? "psa|10" : (gradedCombos[0] && gradedCombos[0].key) || null;
@@ -11364,6 +11517,17 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   });
   useEffect(() => { if(detailTab === "graded") signalGradedSurface(); }, [detailTab]);
   const isGradedMode = gradedPremium && detailTab === "graded";
+  // Opened anywhere but the Graded tab, the popup loads and edits your slabs of
+  // this card itself. updateQty is null in a shared collection, where `user` is
+  // the owner, not you.
+  const canEditOwn = !!(user && updateQty && !group.isCoconut);
+  const ownSlabs = useOwnGradedSlabs(canEditOwn && !isGradedFocus ? user.id : null, group.card_id);
+  if(!isGradedFocus && canEditOwn){
+    gradedOwned = ownSlabs.rows; onGradedAdjust = ownSlabs.adjust; onGradedMetaUpdate = ownSlabs.setMeta;
+  }
+  const [gradeThisOpen, setGradeThisOpen] = useState(false);
+  if(!onGradeThis && canEditOwn && gradedPremium && !isGradedFocus) onGradeThis = () => setGradeThisOpen(true);
+  const showOwnSlabs = typeof onGradedAdjust === "function" && (isGradedFocus || isGradedMode || (gradedOwned || []).length > 0);
   const effPriceFirst = priceFirst && !gradedPremium;
   // text + flavor_text aren't cached in `raw` (too big for localStorage),
   // so fetch them on demand when the modal opens.
@@ -11940,7 +12104,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
           <button class="active" onClick=${onSignIn}>${_t("Sign in with Google")}</button>
         </div>`}
 
-        ${gradedSummary && gradedSummary.count > 0 && html`<div class=${"card-detail-graded-note "+gradedSummary.type}>
+        ${gradedSummary && gradedSummary.count > 0 && !(showOwnSlabs && gradedSummary.type === "graded") && html`<div class=${"card-detail-graded-note "+gradedSummary.type}>
           <div>✦ ${_tRich(gradedSummary.type === "graded"
             ? (gradedSummary.count === 1 ? "You own **{n}** graded copy of this card." : "You own **{n}** graded copies of this card.")
             : (gradedSummary.count === 1 ? "You own **{n}** copy of this card sent for grading." : "You own **{n}** copies of this card sent for grading."), {n: gradedSummary.count})}</div>
@@ -11954,10 +12118,10 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
           <span class="muted">${_t("Counts toward set completion — not raw value or deck copies.")}</span>
         </div>`}
 
-        ${typeof onGradeThis === "function" && user && html`<button class="card-detail-grade-this" onClick=${onGradeThis}
+        ${typeof onGradeThis === "function" && user && !showOwnSlabs && html`<button class="card-detail-grade-this" onClick=${onGradeThis}
           title=${_t("Log a graded copy you own, or send this card for grading")}>${_t("◆ Grade this card")}</button>`}
 
-        ${isGradedFocus && typeof onGradedAdjust === "function" && html`<div class="card-detail-graded-owned">
+        ${showOwnSlabs && html`<div class="card-detail-graded-owned">
           <div class="card-detail-graded-owned-head">
             <span>${(gradedOwned||[]).length > 0
               ? html`${_t("Your graded copies")} <span class="muted">(${_t("{n} total", {n: (gradedOwned||[]).reduce((s,it)=>s+(it.quantity||0),0)})})</span>`
@@ -11965,12 +12129,15 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
             ${typeof onAddGraded === "function" && html`<button class="active card-detail-graded-add-btn"
               onClick=${onAddGraded}
               title=${_t("Open the Add Graded Card dialog preselected for this card")}>${_t("+ Add graded copy")}</button>`}
+            ${typeof onAddGraded !== "function" && typeof onGradeThis === "function" && html`<button class="active card-detail-graded-add-btn"
+              onClick=${onGradeThis}
+              title=${_t("Log a graded copy you own, or send this card for grading")}>${_t("+ Add graded copy")}</button>`}
           </div>
           ${hasNoGradedSales && gradedRawRef != null && html`<div class="card-detail-graded-rawref muted"
             title=${_t("No graded sales recorded for this card yet — we value your graded copies at the raw market price as a placeholder until real graded sales come in.")}>
             ${_tRich("No graded sales yet — using **~Raw ${price}** as a placeholder value.", {price: Number(gradedRawRef).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})})}
           </div>`}
-          ${(gradedOwned||[]).length > 0 && typeof onGradedMetaUpdate === "function" && html`<div class="card-detail-graded-owned-help muted">
+          ${isGradedFocus && (gradedOwned||[]).length > 0 && typeof onGradedMetaUpdate === "function" && html`<div class="card-detail-graded-owned-help muted">
             ${_tRich("For each copy you own: **Paid** = what it cost you (used by the value chart's acquired-date gating), **Acquired** = date you got it (chart credits value only from that date forward).")}
           </div>`}
           ${(gradedOwned||[]).length > 0
@@ -11978,7 +12145,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                 ${(gradedOwned||[]).slice().sort((a,b) => (parseFloat(b.grade)||0)-(parseFloat(a.grade)||0)).map(it => html`
                   <div key=${(it.printing||"Normal")+"|"+it.grader+"|"+it.grade} class="card-detail-graded-owned-row">
                     <div class="card-detail-graded-owned-line">
-                      <span class="card-detail-graded-owned-tag">${(it.grader||"").toUpperCase()} ${it.grade}</span>
+                      <span class="card-detail-graded-owned-tag">${(it.grader||"").toUpperCase()} ${it.grade}${isSplitCard && html` <span class="muted">${splitLabel(isFoilSplit || isC1Split ? gradedFoilBucket(it.printing) : it.printing)}</span>`}</span>
                       <span class="card-detail-graded-owned-ctl">
                         <button class="graded-qty-btn" title=${_t("Decrement")}
                           aria-label=${_t("Decrement owned {grade}", {grade: (it.grader||"").toUpperCase() + " " + it.grade})}
@@ -11991,23 +12158,23 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                       </span>
                     </div>
                     ${typeof onGradedMetaUpdate === "function" && html`<${CostDateInputs}
-                      currentPaid=${it.amount_paid != null ? Number(it.amount_paid) : null}
+                      qty=${it.quantity} currentPaid=${it.amount_paid != null ? Number(it.amount_paid) : null}
                       currentDate=${it.acquired_date || null}
                       onCommit=${patch => onGradedMetaUpdate(it.grader, it.grade, it.printing||"Normal", patch)}/>`}
                   </div>`)}
               </div>`
-            : html`<div class="muted" style=${{fontSize:11,marginTop:4}}>${_t("Use the table below to log a copy by grader/grade.")}</div>`}
+            : null}
         </div>`}
 
         ${(gradedPremium || !isGradedFocus) && html`<div class="card-detail-prices">
           ${isGradedMode && html`<div class="card-detail-prices-tag">${_t("Raw prices")}</div>`}
           ${group.normal && html`<${PrintingBlock} row=${group.normal} title=${_t("Normal")}
             qty=${collection[group.card_id+":"+group.normal.tcg_printing]||0}
-            onQtyChange=${user && updateQty && !group.isCoconut ? (q)=>updateQty(group.card_id, group.normal.tcg_printing, q) : null}/>`}
+            onQtyChange=${canEditOwn && !(isGradedMode && showOwnSlabs) ? (q)=>updateQty(group.card_id, group.normal.tcg_printing, q) : null}/>`}
           ${group.foil && html`<${PrintingBlock} row=${group.foil}
             title=${group.isChase ? group.Rarity : (group.normal ? _t("Foil") : (group.Rarity || ""))}
             qty=${collection[group.card_id+":"+group.foil.tcg_printing]||0}
-            onQtyChange=${user && updateQty && !group.isCoconut ? (q)=>updateQty(group.card_id, group.foil.tcg_printing, q) : null}/>`}
+            onQtyChange=${canEditOwn && !(isGradedMode && showOwnSlabs) ? (q)=>updateQty(group.card_id, group.foil.tcg_printing, q) : null}/>`}
         </div>`}
 
         ${/* ⚠ INSIDE the details column, directly under the price box — not a
@@ -12017,7 +12184,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
              a tall card image on a single-printing card.
              It sits OUTSIDE the prices conditional on purpose: a card can have
              population without this modal showing it a price block. */""}
-        <${GradedPopPanel} group=${group}/>
+        <${GradedPopPanel} group=${group} salesFor=${gradedPremium && !gradedSales.loading && (gradedSales.rows||[]).length ? popSalesFor : null}/>
         <${CardPlayRate} group=${group}/>
       </div>
     </div>
@@ -12155,6 +12322,8 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   </div>
   </div>
   ${reportSale && html`<${GradedReportModal} sale=${reportSale} onClose=${()=>setReportSale(null)}/>`}
+  ${gradeThisOpen && html`<${GradeFromRawModal} group=${group} user=${user} collection=${collection || {}} updateQty=${updateQty}
+    onClose=${()=>setGradeThisOpen(false)} onDone=${()=>setGradeThisOpen(false)}/>`}
   ${editSale && html`<${GradedSaleEditModal} sale=${editSale} onClose=${()=>setEditSale(null)}
     onChanged=${()=>setGradedRefreshKey(k=>k+1)}/>`}
   ${privateSaleOpen && html`<${GradedPrivateSaleModal} cardId=${group.card_id} cardName=${group["Product Name"]}
@@ -24490,7 +24659,7 @@ const SetDetailCardTile = ({group, normalQty, foilQty, onNormal, onFoil, onOpen,
 };
 
 // Build a small "from this view" suffix describing which filters are active.
-const searchOrFilterLabel = (inkF, rarF, search, foilMode, statusFilter, priceBand) => {
+const searchOrFilterLabel = (inkF, rarF, search, foilMode, statusFilter, band) => {
   const parts = [];
   if(foilMode === "normal") parts.push("non-foil");
   if(foilMode === "foil")   parts.push("foil");
@@ -24499,7 +24668,6 @@ const searchOrFilterLabel = (inkF, rarF, search, foilMode, statusFilter, priceBa
   else if(inkF.size > 1) parts.push(inkF.size+" inks");
   if(rarF.size === 1) parts.push([...rarF][0]);
   else if(rarF.size > 1) parts.push(rarF.size+" rarities");
-  const band = priceBand ? PRICE_BANDS.find(b => b.key === priceBand) : null;
   if(band) parts.push(band.label);
   if(search) parts.push(`"${search.trim().slice(0,20)}"`);
   if(parts.length === 0) return " from this set";
@@ -24682,6 +24850,12 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
   // It feeds visibleGroups, so the completion stats and the "Shop N missing
   // cards" bulk-buy link narrow with it: "what's still missing under $1".
   const [priceBand, setPriceBand] = useState("");
+  // "custom" band: your own $ range, either end may be left open.
+  const [valueBasis] = useValueBasis();
+  const [customPrice, setCustomPrice] = useState({min: null, max: null});
+  const band = priceBand === "custom"
+    ? (customPrice.min != null || customPrice.max != null ? {...customPrice, label: priceRangeLabel(customPrice.min, customPrice.max)} : null)
+    : PRICE_BANDS.find(b => b.key === priceBand);
   // Extras & Oddities cards are all foil-only by design (Holofoil starter-
   // deck variants, etc.), so the foil-mode toggle is hidden in that view
   // and the state is locked to "foil".
@@ -24747,8 +24921,19 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
   // cards. Without the `!g.foil` / `!g.normal` escape hatch, a foil-only card
   // under the "Non-foil" lens had NEITHER side apply and rendered as two empty
   // counters with no +/- and no price (the reported bug).
-  const nInScope = (g) => !!g.normal && (foilMode !== "foil"   || !g.foil);
-  const fInScope = (g) => !!g.foil   && (foilMode !== "normal" || !g.normal);
+  // A price filter picks PRINTINGS, by the price the page shows for each: "$5-$20"
+  // on Non-foil listed ten cards at $1-$4 because their foils were in range. The
+  // counters, totals and buy link follow, since they all read these two.
+  const priceRange = allMode ? (drawerFilter.unpricedOnly ? null : {min: drawerFilter.priceMin, max: drawerFilter.priceMax, basis: drawerFilter.priceBasis}) : band;
+  const byPrice = !!priceRange && (priceRange.min != null || priceRange.max != null);
+  const inPrice = (row) => {
+    if(!byPrice) return true;
+    const own = priceRange.basis === "low" || priceRange.basis === "market" ? priceRange.basis : valueBasis;
+    const v = tileValuePx(row, own) ?? (allMode ? row["TCGPlayer Market"] : null);
+    return v != null && (priceRange.min == null || +v >= priceRange.min) && (priceRange.max == null || +v <= priceRange.max);
+  };
+  const nInScope = (g) => !!g.normal && (foilMode !== "foil"   || !g.foil)   && inPrice(g.normal);
+  const fInScope = (g) => !!g.foil   && (foilMode !== "normal" || !g.normal) && inPrice(g.foil);
 
   // Graded + pending coverage for raw set completion, computed in CollectionView
   // (card-level for single-printing cards, foil-exact for dual-printing ones).
@@ -24801,11 +24986,8 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
     // run the canonical matchesCardFilter so every dimension behaves identically.
     const parsed = parseSearchQuery((allMode ? (drawerFilter.search||"") : search) || "");
     if(allMode) parsed.matchMode = drawerFilter.matchMode || "any";
-    const band = PRICE_BANDS.find(b => b.key === priceBand);
-    const chipFilter = allMode ? drawerFilter : {
-      inks: inkFilter, rarities: rarityFilter,
-      priceMin: band ? band.min : null, priceMax: band ? band.max : null,
-    };
+    // Price is left out here: inPrice above applies it, per printing.
+    const chipFilter = allMode ? {...drawerFilter, priceMin: null, priceMax: null} : {inks: inkFilter, rarities: rarityFilter};
     const predicate = (g, p) => {
       if(!matchesCompare(g)) return false;
       if(!matchesCardFilter(g, chipFilter, p)) return false;
@@ -24836,12 +25018,12 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       const totalShort = shortN + shortF;
       const totalOver  = overN  + overF;
 
+      if(statusFilter === "owned" && !((ownN || 0) + (ownF || 0) + covN + covF)) return false;
       if(statusFilter === "complete"   && totalShort > 0) return false;
       if(statusFilter === "incomplete" && totalShort === 0) return false;
       if(statusFilter === "extras"     && totalOver === 0) return false;
-      // With single-version cards always in scope, this only trips for a group
-      // with no printings at all — a safety net, not the chase-card path.
-      if(!nApplies && !fApplies && statusFilter !== "all") return false;
+      // No printing left: none of them is in the price range.
+      if(!nApplies && !fApplies && (byPrice || statusFilter !== "all")) return false;
       return true;
     };
     // In All Cards mode (matchMode "any"), run the same AND-name-first / OR-fallback
@@ -24853,13 +25035,12 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       return groups.filter(g => predicate(g, {...parsed, nameMatchMode:"any"}));
     }
     return groups.filter(g => predicate(g, parsed));
-  }, [groups, inkFilter, rarityFilter, priceBand, search, statusFilter, foilMode, goal, goalN, goalF, collection, readOnly, compareMode, viewerOwnCollection, allMode, drawerFilter, slotCover, slotMark]);
+  }, [groups, inkFilter, rarityFilter, priceBand, customPrice, valueBasis, search, statusFilter, foilMode, goal, goalN, goalF, collection, readOnly, compareMode, viewerOwnCollection, allMode, drawerFilter, slotCover, slotMark]);
 
   // Filter-aware "missing" summary — for each visible printing, counts the
   // copies the user is SHORT of the goal (goalN non-foil, goalF foil). Value
   // = short copies × current Low. Respects rarity / ink / foilMode filters
   // so toggling Enchanted off, etc., drops it from the totals.
-  const [valueBasis] = useValueBasis();
   const visibleMissing = useMemo(() => {
     let count = 0, value = 0;
     const byBucket = {nonfoil:{count:0,value:0}, foil:{count:0,value:0}, chase:{count:0,value:0}};
@@ -24981,7 +25162,7 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
   // rebuilt on every +/- (it reads the collection), and resetting then threw
   // someone 800 rows down back to 200, past the end of what is drawn.
   useEffect(() => { setAllShown(ALL_CARDS_WINDOW); },
-    [drawerFilter, inkFilter, rarityFilter, statusFilter, foilMode, sortKey, priceBand, separateBySet]);
+    [drawerFilter, inkFilter, rarityFilter, statusFilter, foilMode, sortKey, priceBand, customPrice, separateBySet]);
   useEffect(() => {
     const el = allSentinelRef.current;
     if(!el || typeof IntersectionObserver === "undefined") return;
@@ -25030,10 +25211,15 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
           </div>
           <select class=${"setdet-price-band"+(priceBand?" active":"")} value=${priceBand}
             onChange=${e=>setPriceBand(e.target.value)}
-            title=${_t("Only show cards in this price band. A card qualifies if any of its printings lands in the band — the owned/missing totals and the bulk-buy link follow the filter.")}>
+            title=${_t("Only show cards in this price band. Only the printings priced in the band are shown and counted: the owned/missing totals and the bulk-buy link follow the filter.")}>
             <option value="">${_t("$ Any price")}</option>
             ${PRICE_BANDS.map(b => html`<option key=${b.key} value=${b.key}>${_t(b.label)}</option>`)}
+            <option value="custom">${_t("Custom…")}</option>
           </select>
+          ${priceBand === "custom" && html`<span class="setdet-price-custom">
+            ${[["min", _t("Min $")], ["max", _t("Max $")]].map(([k, l]) => html`<input key=${k} type="number" min="0" step="any" inputmode="decimal" placeholder=${l} aria-label=${l}
+              value=${customPrice[k] ?? ""} onInput=${e => { const v = parseFloat(e.target.value); setCustomPrice(p => ({...p, [k]: v >= 0 ? v : null})); }}/>`)}
+          </span>`}
         </span>`}
       <div class="setdet-toolbar-goalgroup" style=${{display:"flex", alignItems:"center", gap:8, flexWrap:"wrap"}}>
         ${setGoal && !readOnly && html`<${GoalControl} goal=${goal} setGoal=${setGoal} setFoilMode=${isExtrasView ? null : setFoilMode}/>`}
@@ -25042,8 +25228,9 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
             html`<button key=${k} class=${foilMode===k?"active":""} onClick=${()=>setFoilMode(k)}>${l}</button>`)}
         </div>`}
         <div class="seg-toggle">
-          ${[["all","All"],["complete","Complete"],["incomplete","Incomplete"],["extras","Extras"]].map(([k,l]) =>
-            html`<button key=${k} class=${statusFilter===k?"active":""} onClick=${()=>setStatusFilter(k)}>${l}</button>`)}
+          ${[["all","All"],["owned","Owned"],["complete","Complete"],["incomplete","Incomplete"],["extras","Extras"]].map(([k,l]) =>
+            html`<button key=${k} class=${statusFilter===k?"active":""} onClick=${()=>setStatusFilter(k)}
+              title=${k === "complete" ? _t("Cards that meet your goal") : k === "incomplete" ? _t("Cards still short of your goal") : undefined}>${_t(l)}</button>`)}
         </div>
       </div>
       <select value=${sortKey} onChange=${e=>setSortKeyState(e.target.value)} class="setdet-sort" title=${_t("Sort")}>
@@ -25093,16 +25280,16 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       </div>`;
     })()}
 
-    ${!allMode && visibleMissing.count > 0 && html`<a class="setdet-buy-missing"
+    ${!allMode && !readOnly && visibleMissing.count > 0 && html`<a class="setdet-buy-missing"
       href=${(missingMassEntryUrl && missingMassEntryUrl[0]?.url) || tcgSetSearchUrl(setName)} target="_blank" rel="noopener nofollow sponsored">
-      <span class="setdet-buy-missing-text">${visibleMissing.count === 1 ? _t("Shop 1 missing card") : _t("Shop {n} missing cards", {n: visibleMissing.count})}${searchOrFilterLabel(inkFilter,rarityFilter,search,foilMode,statusFilter,priceBand)}</span>
+      <span class="setdet-buy-missing-text">${visibleMissing.count === 1 ? _t("Shop 1 missing card") : _t("Shop {n} missing cards", {n: visibleMissing.count})}${searchOrFilterLabel(inkFilter,rarityFilter,search,foilMode,statusFilter,band)}</span>
       <span class="setdet-buy-missing-price">${fmt(visibleMissing.value)}<span class="setdet-buy-missing-cta">${missingMassEntryUrl && missingMassEntryUrl.length > 1 ? _t("Buy bulk — part 1 of {n}", {n: missingMassEntryUrl.length}) : _t("Buy bulk on TCGplayer")}</span><span class="setdet-buy-missing-arrow">${extIcon()}</span></span>
     </a>`}
-    ${!allMode && missingMassEntryUrl && missingMassEntryUrl.length > 1 && html`<div class="setdet-buy-parts">
+    ${!allMode && !readOnly && missingMassEntryUrl && missingMassEntryUrl.length > 1 && html`<div class="setdet-buy-parts">
       <span class="muted">${_t("Too many for one TCGplayer cart link — add each part (they all go into the same cart):")}</span>
       ${missingMassEntryUrl.map((p, i) => html`<a key=${i} class="setdet-buy-part" href=${p.url} target="_blank" rel="noopener nofollow sponsored">${_t("Part {i} · {n} copies", {i: i + 1, n: p.copies})} ${extIcon()}</a>`)}
     </div>`}
-    ${!allMode && missingMassEntryUrl && html`<div class="setdet-buy-parts"><span class="muted">${_t("Buying foils? Tick both Cold Foil and Holofoil, or some cards won't be found.")}</span></div>`}
+    ${!allMode && !readOnly && missingMassEntryUrl && html`<div class="setdet-buy-parts"><span class="muted">${_t("Buying foils? Tick both Cold Foil and Holofoil, or some cards won't be found.")}</span></div>`}
 
     ${(() => {
       // For Extras & Oddities, sub-group by the card's origin set so the
@@ -25113,8 +25300,8 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
           // Two stacked sections, one printing each. Cards lacking a Normal
           // row drop out of the Non-Foil section automatically.
           return [
-            {key: "non-foil", label: "Non-Foil", items: visibleGroups.filter(g => g.normal), printingMode: "normal"},
-            {key: "foil",     label: "Foil",                  items: visibleGroups.filter(g => g.foil),   printingMode: "foil"},
+            {key: "non-foil", label: "Non-Foil", items: visibleGroups.filter(g => g.normal && inPrice(g.normal)), printingMode: "normal"},
+            {key: "foil",     label: "Foil",                  items: visibleGroups.filter(g => g.foil && inPrice(g.foil)),   printingMode: "foil"},
           ];
         }
         if(allMode){
@@ -25292,16 +25479,10 @@ const GradeFromRawModal = ({group, user, collection, updateQty, onClose, onDone,
           // BEFORE the raw copy is taken away, or the card vanishes from both.
           if(await onGradeOwned({card_id: slot.card_id, printing: slot.printing, grader, grade, quantity: 1}) === false){ setBusy(false); return; }
         } else {
-          // No graded list in hand here (the set page), so read the slot first:
-          // a plain upsert of 1 overwrote a slot you already had copies in.
-          const {data: have} = await sbClient.from("graded_collection_items").select("quantity")
-            .eq("user_id", user.id).eq("card_id", slot.card_id).eq("printing", slot.printing)
-            .eq("grader", grader).eq("grade", grade).maybeSingle();
-          const {error} = await sbClient.from("graded_collection_items").upsert({
-            user_id: user.id, card_id: slot.card_id, printing: slot.printing,
-            grader, grade, quantity: Math.min(99, ((have && have.quantity) || 0) + 1), updated_at: new Date().toISOString(),
-          }, {onConflict: "user_id,card_id,printing,grader,grade"});
+          // No graded list in hand here (a set page or the card popup).
+          const {error} = await bumpGradedSlot(user.id, {card_id: slot.card_id, printing: slot.printing, grader, grade}, 1);
           if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); setBusy(false); return; }
+          signalGradedChanged();
         }
       } else {
         const payload = {card_id: slot.card_id, printing: slot.printing,
@@ -25416,6 +25597,10 @@ const BulkAddByRarityModal = ({groups, setRarities, collection, bulkUpdateCollec
   const plan = useMemo(() => {
     const updates = [];
     let cardsTouched = 0, totalCopies = 0;
+    // By card, not by tile: Challenge Promo (C1) draws a card's non-foil and foil
+    // as two tiles, and each alone looks like a one-printing card.
+    const finishes = new Map();
+    for(const g of groups){ const s = finishes.get(g.card_id) || {}; finishes.set(g.card_id, {n: s.n || !!g.normal, f: s.f || !!g.foil}); }
     for(const g of groups){
       if(!picked.has(g.Rarity)) continue;
       const isChase = ["Enchanted","Iconic","Epic"].includes(g.Rarity);
@@ -25423,7 +25608,7 @@ const BulkAddByRarityModal = ({groups, setRarities, collection, bulkUpdateCollec
       // does ANY card with a single printing (promos, C2, a foil-only reprint):
       // the Non-foil / Foil toggle is a choice between two printings, and with
       // only one it used to skip the card and report a false "No changes".
-      const single = !(g.normal && g.foil);
+      const both = finishes.get(g.card_id), single = !(both.n && both.f);
       const printingsToTouch = [];
       if(isChase || single){
         const only = g.foil || g.normal;
@@ -28200,7 +28385,7 @@ function parseDreambornCsv(text, rowsByName, raw){
       const n = parseInt((cols[idx.normal]||"").trim(), 10) || 0;
       const f = parseInt((cols[idx.foil]||"").trim(), 10) || 0;
       const name = (cols[idx.name]||"").trim();
-      if((n<=0 && f<=0) || !name) continue;
+      if(!name) continue;   // 0 / 0 is kept: Replace takes it as "I have none"
       wants.push({name, cn: idx.number>=0 ? (cols[idx.number]||"").trim() : "", setNum:0,
         setName: idx.set>=0 ? (cols[idx.set]||"").trim() : "", n, f});
     }
@@ -28282,8 +28467,9 @@ function parseDreambornCsv(text, rowsByName, raw){
         if(pool.length) candidates = pool;
       }
     }
+    const none = w.n <= 0 && w.f <= 0;
     if(!candidates || !candidates.length){
-      unmatched.push({name, normal:w.n, foil:w.f});
+      if(!none) unmatched.push({name, normal:w.n, foil:w.f});
       continue;
     }
     // A known set narrows the name pool before the number does — the set is
@@ -28301,7 +28487,7 @@ function parseDreambornCsv(text, rowsByName, raw){
       // them: taking the first row is how an Into the Inklands playset ended
       // up on the Fabled reprint. Say so instead of guessing.
       if(byNum.length && new Set(byNum.map(r => r.Set)).size > 1){
-        unmatched.push({name, normal:w.n, foil:w.f,
+        if(!none) unmatched.push({name, normal:w.n, foil:w.f,
           reason:"#"+cn+" exists in "+[...new Set(byNum.map(r => r.Set))].join(" and ")+" — add a Set column to choose"});
         continue;
       }
@@ -28320,16 +28506,21 @@ function parseDreambornCsv(text, rowsByName, raw){
     // are one physical form regardless of which variant label Dreamborn
     // stamped on the row. Totals count by the printing actually written.
     let pushed = false;
+    // A finish the file has none of is an entry of 0, so Replace clears it. Not
+    // for a promo we could only match to its base card: that row says nothing
+    // about your base copies.
+    const sure = !pm || candidates[0].Set === DREAMBORN_CN_SUFFIX_SETS[pm[2].toLowerCase()];
     const place = (row, qty) => {
-      if(!row || qty<=0) return;
-      pushEntry(row.card_id, row.tcg_printing, qty, name);
+      if(!row || (qty<=0 && !sure)) return;
+      pushEntry(row.card_id, row.tcg_printing, Math.max(0, qty), name);
+      if(qty<=0) return;
       if(row.tcg_printing === "Normal") totalNormal += qty; else totalFoil += qty;
       pushed = true;
     };
     place(normalRow || foilRow, w.n);
     place(foilRow || normalRow, w.f);
     if(pushed) matchedCards++;
-    else unmatched.push({name, normal:w.n, foil:w.f, reason:"no matching printing"});
+    else if(!none) unmatched.push({name, normal:w.n, foil:w.f, reason:"no matching printing"});
   }
   return {entries, matchedCards, unmatched, totalNormal, totalFoil};
 }
@@ -28497,7 +28688,8 @@ const SealedValueChart = ({sealedCollection, sealedMeta, sealedPrices, rangeKey,
 //   currentPaid : number | null
 //   currentDate : "YYYY-MM-DD" | null
 //   onCommit({amount_paid?, acquired_date?})  // only sends keys that changed
-const CostDateInputs = ({currentPaid, currentDate, onCommit}) => {
+// Paid is the total for every copy in the row: gain compares it with price × qty.
+const CostDateInputs = ({currentPaid, currentDate, onCommit, qty}) => {
   const [paid, setPaid] = useState(currentPaid != null ? String(currentPaid) : "");
   const [date, setDate] = useState(currentDate || "");
   // Re-sync when the parent's view of the row changes (e.g. cancellation,
@@ -28520,7 +28712,7 @@ const CostDateInputs = ({currentPaid, currentDate, onCommit}) => {
   };
   return html`<div class="cost-date-row" onClick=${e=>e.stopPropagation()}>
     <label class="cost-date-field">
-      <span class="cost-date-lbl">${_t("Paid")}</span>
+      <span class="cost-date-lbl">${qty > 1 ? _t("Paid, all {n}", {n: qty}) : _t("Paid")}</span>
       <span class="cost-date-input-wrap">
         <span class="cost-date-prefix">$</span>
         <input type="number" inputmode="decimal" step="0.01" min="0"
@@ -29097,7 +29289,7 @@ const SealedDetailModal = ({product, sealedCollection, sealedMeta, updateSealedQ
               <button onClick=${()=>bumpC(+1)} disabled=${qc>=99} aria-label=${_t("Increase quantity")}>+</button>
             </div>`}
             ${!readOnly && qc > 0 && html`<${CostDateInputs}
-              currentPaid=${sealedMeta?.[pc]?.amount_paid ?? null}
+              qty=${qc} currentPaid=${sealedMeta?.[pc]?.amount_paid ?? null}
               currentDate=${sealedMeta?.[pc]?.acquired_date || null}
               onCommit=${patch => updateSealedMeta(pc, patch)}/>`}
           </div>
@@ -29140,7 +29332,7 @@ const SealedDetailModal = ({product, sealedCollection, sealedMeta, updateSealedQ
               <button onClick=${()=>bumpX(+1)} disabled=${qx>=99} aria-label=${_t("Increase quantity")}>+</button>
             </div>`}
             ${!readOnly && qx > 0 && html`<${CostDateInputs}
-              currentPaid=${sealedMeta?.[px]?.amount_paid ?? null}
+              qty=${qx} currentPaid=${sealedMeta?.[px]?.amount_paid ?? null}
               currentDate=${sealedMeta?.[px]?.acquired_date || null}
               onCommit=${patch => updateSealedMeta(px, patch)}/>`}
           </div>
@@ -29181,7 +29373,7 @@ const SealedDetailModal = ({product, sealedCollection, sealedMeta, updateSealedQ
               <button onClick=${()=>bumpZ(+1)} disabled=${qz>=99} aria-label=${_t("Increase quantity")}>+</button>
             </div>`}
             ${!readOnly && qz > 0 && html`<${CostDateInputs}
-              currentPaid=${sealedMeta?.[pz]?.amount_paid ?? null}
+              qty=${qz} currentPaid=${sealedMeta?.[pz]?.amount_paid ?? null}
               currentDate=${sealedMeta?.[pz]?.acquired_date || null}
               onCommit=${patch => updateSealedMeta(pz, patch)}/>`}
           </div>
@@ -29284,7 +29476,7 @@ const SealedDetailModal = ({product, sealedCollection, sealedMeta, updateSealedQ
             })()}
           </div>`}
           ${!readOnly && qty > 0 && html`<${CostDateInputs}
-            currentPaid=${sealedMeta?.[own]?.amount_paid ?? null}
+            qty=${qty} currentPaid=${sealedMeta?.[own]?.amount_paid ?? null}
             currentDate=${sealedMeta?.[own]?.acquired_date || null}
             onCommit=${patch => updateSealedMeta(own, patch)}/>`}
         </div>
@@ -29412,7 +29604,9 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
   });
   useEffect(()=>{ try { localStorage.setItem("packsink:sealedColl:showDeltas", showDeltas?"1":"0"); } catch {} }, [showDeltas]);
   const useMarket = priceMode === "market";
-  const priceField = useMarket ? "market_price" : "low_price";
+  // The chosen price, or the other one when TCGplayer lists only that.
+  const priceOf = (p) => { const n = (v) => { const x = parseFloat(v); return x > 0 ? x : null; };
+    return useMarket ? (n(p.market_price) ?? n(p.low_price)) : (n(p.low_price) ?? n(p.market_price)); };
 
   const setNameById = useMemo(()=>{
     const m = {};
@@ -29550,18 +29744,18 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
   // tab doesn't show them, and "incl. $X in playmats" under the total says so.
   const matPrices = useOwnedPlaymatPrices(sealedCollection);
   const totals = useMemo(()=>{
-    let units = 0, distinct = 0, value = 0, matValue = 0;
+    let units = 0, distinct = 0, value = 0, matValue = 0, paid = 0, paidNow = 0;
     const priceByPid = {};
     for(const p of sealedPrices || []){
       if(p.printing !== "Normal") continue;
-      priceByPid[p.tcgplayer_product_id] = parseFloat(p[priceField]);
+      priceByPid[p.tcgplayer_product_id] = priceOf(p);
     }
     for(const [pid, qty] of Object.entries(sealedCollection)){
       if(qty <= 0) continue;
       if(isPlaymatPid(pid)){
         const r = matPrices.get(sealedPricePid(pid));
-        const p = r ? parseFloat(r[priceField]) : NaN;
-        if(p && !isNaN(p)) matValue += p * qty;
+        const p = r ? priceOf(r) : null;
+        if(p) matValue += p * qty;
         continue;
       }
       // Pins, lore counters and playmats live on their own tabs; counting them
@@ -29570,10 +29764,12 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
       distinct++;
       units += qty;
       const p = priceByPid[pid];
-      if(p && !isNaN(p)) value += p * qty;
+      if(p) value += p * qty;
+      const cost = Number(sealedMeta[pid]?.amount_paid);
+      if(p && cost > 0){ paid += cost; paidNow += p * qty; }
     }
-    return {units, distinct, value: value + matValue, matValue};
-  }, [sealedCollection, sealedPrices, priceField, matPrices]);
+    return {units, distinct, value: value + matValue, matValue, paid, paidNow};
+  }, [sealedCollection, sealedMeta, sealedPrices, useMarket, matPrices]);
 
   if(!user){
     return html`<div class="sealed-coll-empty">
@@ -29593,6 +29789,7 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
                 title=${_t("Your playmats count toward sealed value")}>${_t("{value} in playmats", {value: fmt(totals.matValue)})}</a>`
             : html`${_t("{value} in playmats", {value: fmt(totals.matValue)})}`}</div>`}
         </div>
+        ${!readOnly && totals.paid > 0 && html`<${GainStat} paid=${totals.paid} now=${totals.paidNow}/>`}
       </div>
       <div class="graded-collection-header-actions">
         <div class="seg-toggle" title=${_t("Group sections by set or by product type")}>
@@ -29665,7 +29862,7 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
                 ${!collapsed && html`<div class=${"gc-set-grid"+(displayMode==="compact"?" gc-compact":"")}>
                   ${section.items.map(item => {
                     const qty = sealedCollection[item.tcgplayer_product_id] || 0;
-                    const price = item[priceField];
+                    const price = priceOf(item);
                     // A synthetic pid would build a dead TCGplayer link, so
                     // anything static uses its own buy_url (null = no link).
                     // A puzzle's own buy_url is Ravensburger's whole-category
@@ -29800,7 +29997,7 @@ function SealedCollectionView({raw, user, sealedPrices, sealedFailed, onRetrySea
                               </div>`}
                         </div>
                         ${!readOnly && trackCosts && qty>0 && html`<div onClick=${e=>e.stopPropagation()}><${CostDateInputs}
-                          currentPaid=${sealedMeta[item.tcgplayer_product_id]?.amount_paid ?? null}
+                          qty=${qty} currentPaid=${sealedMeta[item.tcgplayer_product_id]?.amount_paid ?? null}
                           currentDate=${sealedMeta[item.tcgplayer_product_id]?.acquired_date || null}
                           onCommit=${patch => updateSealedMeta(item.tcgplayer_product_id, patch)}/></div>`}
                       </div>
@@ -30081,22 +30278,39 @@ const CollectiblesView = ({user, sealedCollection, sealedMeta, updateSealedQty, 
   const syncRef = useRef(sync); syncRef.current = sync;
   const saveTimers = useRef({});
   const pendingSave = useRef({});
+  // {board: ms} arranged here but not yet confirmed saved to the account. Only
+  // set once the account's boards were read, so a board drawn over one we
+  // couldn't load never replaces it.
+  const unsavedKey = localKey + ":unsaved";
+  const readUnsaved = () => { try { return JSON.parse(localStorage.getItem(unsavedKey) || "{}") || {}; } catch { return {}; } };
+  const markUnsaved = (b, at) => { try {
+    const u = readUnsaved(); if(at) u[b] = at; else delete u[b];
+    localStorage.setItem(unsavedKey, JSON.stringify(u));
+  } catch {} };
   const flushSave = useCallback(async (b) => {
     const layout = pendingSave.current[b];
     if(!layout || !userId) return;
     delete pendingSave.current[b];
+    const saveFailed = (e) => {
+      console.warn("collectible board save:", e?.message || e);
+      flashToast(_t("Your board didn't save to your account. It's kept on this device and will save next time."));
+    };
     try {
       const {error} = await sbClient.from("collectible_boards")
         .upsert({user_id: userId, board: b, layout}, {onConflict: "user_id,board"});
       if(error){
         if(collectibleBoardsUnavailable(error)) setSync("local");
-        else console.warn("collectible board save:", error.message || error);
-      } else if(syncRef.current !== "cloud") setSync("cloud");
-    } catch(e){ console.warn("collectible board save:", e?.message || e); }
+        else saveFailed(error);
+      } else {
+        if(!pendingSave.current[b]) markUnsaved(b, null);
+        if(syncRef.current !== "cloud") setSync("cloud");
+      }
+    } catch(e){ saveFailed(e); }
   }, [userId]);
   const queueSave = (b, layout) => {
     if(readOnly || !userId || syncRef.current === "offline") return;
     pendingSave.current[b] = layout;
+    if(syncRef.current === "cloud") markUnsaved(b, Date.now());
     clearTimeout(saveTimers.current[b]);
     saveTimers.current[b] = setTimeout(() => flushSave(b), 700);
   };
@@ -30130,7 +30344,7 @@ const CollectiblesView = ({user, sealedCollection, sealedMeta, updateSealedQty, 
       if(!userId){ if(!cancelled){ setBoards({}); setSync("local"); } return; }
       const local = readLocal();
       try {
-        const {data, error} = await sbClient.from("collectible_boards").select("board,layout").eq("user_id", userId);
+        const {data, error} = await sbClient.from("collectible_boards").select("board,layout,updated_at").eq("user_id", userId);
         if(cancelled) return;
         if(error){
           const missing = collectibleBoardsUnavailable(error);
@@ -30143,8 +30357,13 @@ const CollectiblesView = ({user, sealedCollection, sealedMeta, updateSealedQty, 
         setSync("cloud");
         // A board arranged before the table existed lives only on this device.
         // Carry it up once rather than lose it to an empty account.
+        // So does one whose last save failed, unless the account has a newer one.
+        const unsaved = readUnsaved();
         for(const b of ["pins", "counters"]){
-          if(remote[b] === undefined && local[b] !== undefined){ pendingSave.current[b] = local[b]; flushSave(b); }
+          const at = Date.parse((data || []).find(r => r.board === b)?.updated_at || 0) || 0;
+          if(local[b] !== undefined && (remote[b] === undefined || unsaved[b] > at)){
+            remote[b] = local[b]; pendingSave.current[b] = local[b]; flushSave(b);
+          } else if(unsaved[b]) markUnsaved(b, null);
         }
         setBoards({...local, ...remote});
       } catch {
@@ -30383,9 +30602,8 @@ const CollectiblesView = ({user, sealedCollection, sealedMeta, updateSealedQty, 
     const key = removeKey(kind, r.collectible_n);
     if(armedRemove !== key){ setArmedRemove(key); return; }
     setArmedRemove(null);
-    updateSealedQty(r.tcgplayer_product_id, 0);
     setSelected(null);
-    flashToast(r.name + " — removed from your collection");
+    updateSealedQty(r.tcgplayer_product_id, 0).then(ok => { if(ok) flashToast(_t("{name} — removed from your collection", {name: r.name})); });
   };
 
   // Pointer drag, one code path for mouse and touch. Items carry
@@ -31031,7 +31249,7 @@ const PlaymatsView = ({user, sealedCollection, sealedMeta, updateSealedQty, upda
               </div>`}
         </div>
         ${canEdit && trackCosts && qty > 0 && html`<div onClick=${e => e.stopPropagation()}><${CostDateInputs}
-          currentPaid=${sealedMeta[own]?.amount_paid ?? null}
+          qty=${qty} currentPaid=${sealedMeta[own]?.amount_paid ?? null}
           currentDate=${sealedMeta[own]?.acquired_date || null}
           onCommit=${patch => updateSealedMeta(own, patch)}/></div>`}
       </div>
@@ -31183,19 +31401,18 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
     return out;
   }, [items, cardById, priceByKey, splitTiers]);
 
-  const slotsKey = useMemo(() => slots.map(s => `${s.pid}|${s.printing}|${s.grader}|${s.grade}|${s.qty}`).sort().join(","), [slots]);
-
   const rangeSince = collectionRangeSince(rangeKey, GRADED_SALES_EARLIEST_DATE);
+  // Every sale of these cards, once: each range is cut from it below.
+  const cardsKey = useMemo(() => Array.from(new Set(slots.map(s => s.card_id))).sort().join(","), [slots]);
   useEffect(() => {
     if(!slots.length){ setHistoryRows([]); return; }
-    const since = rangeSince;
     let cancelled = false;
     setState({loading: true, error: null});
-    fetchGradedSalesFor(slots, since)
+    fetchGradedSalesFor(slots, GRADED_SALES_EARLIEST_DATE)
       .then(rows => { if(!cancelled){ setHistoryRows(rows); setState({loading:false, error:null}); } })
       .catch(e => { if(!cancelled) setState({loading:false, error: String(e?.message || e)}); });
     return () => { cancelled = true; };
-  }, [slotsKey, rangeKey]);
+  }, [cardsKey]);
 
   // Price a slab the window missed off priceByKey (rollup-backed, so it doesn't
   // move with the range). resolvePrinting already picked a printing that exists
@@ -31208,13 +31425,13 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
   const fallbackDates = useMemo(() => portfolioFallbackDates(rangeSince), [rangeSince]);
 
   const lastSeries = useMemo(() => historyRows
-    ? addUnsoldSlabsToSeries(computeSalesValueHistory(historyRows, slots, knownBuckets),
-        historyRows, slots, slotRollupValue && slotRollupValue("last"), fallbackDates, knownBuckets)
-    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets]);
+    ? clipSeriesSince(addUnsoldSlabsToSeries(computeSalesValueHistory(historyRows, slots, knownBuckets),
+        historyRows, slots, slotRollupValue && slotRollupValue("last"), fallbackDates, knownBuckets), rangeSince)
+    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets, rangeSince]);
   const avgSeries = useMemo(() => historyRows
-    ? addUnsoldSlabsToSeries(computeSalesValueHistoryAvg5(historyRows, slots, knownBuckets),
-        historyRows, slots, slotRollupValue && slotRollupValue("avg5"), fallbackDates, knownBuckets)
-    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets]);
+    ? clipSeriesSince(addUnsoldSlabsToSeries(computeSalesValueHistoryAvg5(historyRows, slots, knownBuckets),
+        historyRows, slots, slotRollupValue && slotRollupValue("avg5"), fallbackDates, knownBuckets), rangeSince)
+    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets, rangeSince]);
   const toXY = (s) => s.map(p => ({x: new Date(p.date+"T00:00:00Z").getTime(), y: p.value}));
   const chartSeries = useMemo(() => {
     const out = [];
@@ -31226,9 +31443,14 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
   // The headline number + range delta track the chosen basis (last vs avg5).
   const headSeries = (premium && basis === "avg5" && avgSeries) ? avgSeries : lastSeries;
   const currentValue = headSeries && headSeries.length ? headSeries[headSeries.length-1].value : 0;
-  const startValue   = headSeries && headSeries.length ? headSeries[0].value : null;
-  const rangeDelta   = (startValue != null && startValue > 0) ? (currentValue - startValue) : null;
-  const rangeDeltaPct= (startValue != null && startValue > 0) ? ((currentValue - startValue) / startValue * 100) : null;
+  // Not the line's own end minus start: the line carries a slab back at its first
+  // sale before that sale happened. Over all time no slab has an opening price, so
+  // there is no change to show unless a date acquired gives one.
+  const change = useMemo(() => historyRows
+    ? gradedRangeChange(historyRows, slots, knownBuckets, rangeSince, premium && basis === "avg5" ? "avg5" : "last") : null,
+    [historyRows, slots, knownBuckets, rangeSince, premium, basis]);
+  const rangeDelta    = change && change.start > 0 ? change.change : null;
+  const rangeDeltaPct = rangeDelta != null ? rangeDelta / change.start * 100 : null;
   const deltaColor   = rangeDelta == null ? "var(--text-muted)" : rangeDelta >= 0 ? "var(--green)" : "var(--red)";
 
   if(!slots.length) return null;
@@ -31240,8 +31462,11 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
         ${rangeDelta != null && html`<span class="gvc-delta" style=${{color:deltaColor}}>
           ${rangeDelta >= 0 ? "+" : "−"}$${Math.abs(rangeDelta).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}
           <span style=${{opacity:0.8}}>(${rangeDeltaPct >= 0 ? "+" : ""}${rangeDeltaPct.toFixed(1)}%)</span>
-          <span class="muted" style=${{fontWeight:400,fontSize:10,marginLeft:4}}>${collectionRangePhrase(rangeKey)}</span>
+          <span class="muted" style=${{fontWeight:400,fontSize:10,marginLeft:4}}>${rangeKey === "all" ? _t("since you got them") : collectionRangePhrase(rangeKey)}</span>
         </span>`}
+        ${rangeDelta != null && change.n < change.total && html`<span class="muted gvc-basis"
+          title=${_t("A slab with no recorded sale by then has no starting price, so it isn't counted in the change. It still counts in the total.")}>
+          ${_t("on {n} of {total} slabs with a price by then", {n: change.n, total: change.total})}</span>`}
       </div>
       <div class="panel-range-buttons">
         ${COLLECTION_RANGES.map(r => html`<button key=${r.key}
@@ -31392,7 +31617,7 @@ function buildGradedExportCsv(buckets){
   return lines.join("\n");
 }
 
-const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, onOpen, basis}) => {
+const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, onOpen, basis, pricesReady, readOnly}) => {
   const gradedPremium = useContext(GradedPremiumContext);
   // All sort + filter selections persist to localStorage so the view is the
   // same next time you open it.
@@ -31434,7 +31659,7 @@ const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, o
       const dash = nm.indexOf(" - ");
       const inkList = (meta?.inks && meta.inks.length) ? meta.inks : (meta?.ink ? [meta.ink] : []);
       const gradedVal = valueOf(it, meta);
-      const rawPh = gradedVal == null ? rawPlaceholderPx(meta) : null;
+      const rawPh = gradedVal == null && pricesReady ? rawPlaceholderPx(meta) : null;
       out.push({
         it, meta,
         printing: it.printing || meta?.tcg_printing || "Normal",
@@ -31450,11 +31675,13 @@ const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, o
         avg5: gradedRowValue(pxRowOf(it, meta), "avg5"),
         // No graded sales → we're showing the raw market price as a placeholder.
         rawPlaceholder: gradedVal == null && rawPh != null,
+        // The tile shows last sold and avg 5 side by side, so only age needs saying.
+        caution: gradedPriceCaution(pxRowOf(it, meta), "avg5"),
         inkList,
       });
     }
     return out;
-  }, [items, cardById, priceByKey, basis]);
+  }, [items, cardById, priceByKey, basis, pricesReady]);
 
   const graders  = useMemo(()=> Array.from(new Set(entries.map(e=>e.grader).filter(Boolean))).sort(), [entries]);
   const setsByGroup = useMemo(()=> groupSetsForFilter(raw), [raw]);
@@ -31577,7 +31804,7 @@ const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, o
 
   if(!entries.length) return html`<div class="gc-empty">
     <div class="gc-empty-title">${_t("No graded cards owned yet")}</div>
-    <div class="gc-empty-sub">${_t("Log a graded copy and it'll show up here in a sortable grid.")}</div>
+    ${!readOnly && html`<div class="gc-empty-sub">${_t("Log a graded copy and it'll show up here in a sortable grid.")}</div>`}
   </div>`;
 
   return html`<div class="gco-wrap">
@@ -31617,7 +31844,7 @@ const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, o
         ${_t("Download CSV")}
       </button>
     </div>
-    <div class="gco-summary">${visible.length === 1 ? _t("1 card") : _t("{n} cards", {n: visible.length})} · <span class="green">${fmt(totalValue)}</span></div>
+    <div class="gco-summary">${visible.length === 1 ? _t("1 card") : _t("{n} cards", {n: visible.length})} · <span class="green">${pricesReady ? fmt(totalValue) : "—"}</span></div>
     ${buckets.map(b => html`<div class="gco-bucket" key=${b.key}>
       ${b.label && html`<div class="gco-bucket-head">${_t(b.label)}</div>`}
       ${viewMode === "grid"
@@ -31632,6 +31859,7 @@ const GradedOwnedGrid = ({items, cardById, priceByKey, splitTiers, raw, theme, o
             <div class="gco-name">${e.name}${variantBadge(e.it && e.it.printing) ? html`<span class="variant-badge">${variantBadge(e.it.printing)}</span>` : ""}</div>
             ${e.sub && html`<div class="gco-sub">${_t(e.sub)}</div>`}
             ${valBlock(e)}
+            ${e.caution && html`<div class="gco-caution">${e.caution}</div>`}
           </button>`)}</div>`
         : html`<div class="gco-list">${b.items.map((e,i) => html`<button key=${i} class="gco-row" onClick=${()=>onOpen(e.it.card_id, e.it.printing)}>
             <span class="gco-row-name">${e.name}${e.sub ? html`<span class="gco-row-sub"> - ${_t(e.sub)}</span>` : ""}${showFoilBadge(e) ? html`<span class="gco-row-foil">${_t("Foil")}</span>` : ""}</span>
@@ -32013,6 +32241,22 @@ const buildGradedOwnedMovers = (items, deltaIndex, cardById, pctKey, limit = 20)
   return rows.slice(0, limit);
 };
 
+// What the copies with a recorded price paid are worth now, against that price.
+const GainStat = ({paid, now}) => html`<div class="gc-stat"><div class="gc-stat-val" style=${{color: now >= paid ? "var(--green)" : "var(--red)"}}>${now >= paid ? "+" : ""}${fmtUSD(now - paid)}</div>
+  <div class="gc-stat-lbl">${_t("Gain on what you paid")}</div>
+  <div class="gc-stat-sub">${_t("{paid} paid, {now} now", {paid: fmtUSD(paid), now: fmtUSD(now)})}</div></div>`;
+
+// Why a graded price deserves a second look, or null: its last sale is old, or
+// that one sale sits far from the average of the last five.
+const gradedPriceCaution = (row, basis) => {
+  if(!row || !row.last_sold_date) return null;
+  if(Date.now() - Date.parse(row.last_sold_date) > 180 * 864e5) return _t("Last sale was {date}", {date: row.last_sold_date});
+  const last = Number(row.last_sold_price), avg = Number(row.avg_last_5);
+  if(basis !== "avg5" && row.sale_count >= 3 && last > 0 && avg > 0 && (last > avg * 1.5 || last < avg / 1.5))
+    return _t("Last sale is far from the average of {avg}", {avg: fmtUSD(avg, 0)});
+  return null;
+};
+
 const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGradedRows, onJumpToScreenerGraded, onOwnershipChanged, collection, updateQty}) => {
   const gradedScanOn = useGradedScan() && !readOnly && !!user;
   const gradedPremium = useContext(GradedPremiumContext);
@@ -32291,15 +32535,23 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
   // Premium accounts value owned slabs from the per-sale rollup (Avg of Last 5,
   // falling back to Last Sold) instead of TCGPriceLookup averages. Anon-readable
   // matview, so it loads in read-only viewer mode too.
+  const [pxFailed, setPxFailed] = useState(false);
+  const [pxNonce, setPxNonce] = useState(0);
   useEffect(() => {
+    setPxFailed(false);
     if(!gradedPremium){ setRollup(null); return; }
     let cancelled = false;
     sbFetchAll("graded_sales_rollup", {
       select: "card_id,grader,grade,printing,sale_count,last_sold_date,last_sold_price,avg_last_5,pct_1d,pct_7d,pct_30d",
       order: "card_id.asc,grader.asc,grade.asc,printing.asc",
-    }).then(rows => { if(!cancelled) setRollup(freshGradedRollup(rows)); }).catch(()=>{ if(!cancelled) setRollup([]); });
+    }).then(rows => { if(!cancelled){ setRollup(freshGradedRollup(rows)); if(!(rows||[]).length) setPxFailed(true); } })
+      .catch(()=>{ if(!cancelled){ setRollup([]); setPxFailed(true); } });
     return () => { cancelled = true; };
-  }, [gradedPremium]);
+  }, [gradedPremium, pxNonce]);
+  // A raw price stands in for a slab only once we KNOW it has no graded sales.
+  // While prices are loading, failed or behind the terms, the slab has no value.
+  const pricesReady = gradedPremium && !!rollup && !pxFailed;
+  const rawStandIn = (meta) => pricesReady ? rawPlaceholderPx(meta) : null;
 
   // All-time printing buckets for the value chart's split decisions — see
   // gradedKnownBuckets. Built from the same rollup rows priceByKey uses.
@@ -32421,6 +32673,13 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
   // printing-aware so foil and non-foil copies of the same card live as
   // separate rows. For C1 (in SPLIT_BY_PRINTING_SETS) both raw rows share
   // a card_id but differ on tcg_printing — each produces its own tile.
+  // The one finish a goal asks for ("Foil" / "Non-Foil"), or null for either.
+  const finishOfGoals = useMemo(() => {
+    const dual = (cid) => { const b = gradedCatalogBucketsMap.get(cid); return !!b && b.has("Foil") && b.has("Non-Foil"); };
+    const foilName = new Map();
+    for(const r of (raw||[])) if(r.card_id && gradedFoilBucket(r.tcg_printing) === "Foil" && !foilName.has(r.card_id)) foilName.set(r.card_id, r.tcg_printing);
+    return {foilName, of: (g, cid) => (g.printings || []).length === 1 && dual(cid) ? g.printings[0] : null};
+  }, [raw, gradedCatalogBucketsMap]);
   const grouped = useMemo(() => {
     if(!items || !goals) return [];
     const slotsByKey = new Map();   // "card_id|printing" -> Map<grader|grade, {owned, qty, printing}>
@@ -32498,9 +32757,19 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
           const key = r.card_id + "|" + printing;
           trackedKeys.add(key);
           if(extrasBucket) extrasBucketByCardId.set(r.card_id, extrasBucket);
-          if(!slotsByKey.has(key)){
+          const finish = isSplitSet || SPLIT_PRINTING_CARD_IDS.has(r.card_id) ? null : finishOfGoals.of(g, r.card_id);
+          const want = finish === "Foil" ? finishOfGoals.foilName.get(r.card_id) : printing;
+          const entry = slotsByKey.get(key);
+          if(!entry){
             slotsByKey.set(key, {card_id: r.card_id, printing,
-              slots: new Map([["__placeholder", {owned: false, qty: 0, printing}]])});
+              slots: new Map([["__placeholder", {owned: false, qty: 0, printing: want, finish}]])});
+          } else {
+            const ph = entry.slots.get("__placeholder");
+            const met = finish && [...entry.slots.values()].some(s => s.owned && gradedFoilBucket(s.printing) === finish);
+            // Two goals wanting different finishes: go back to the plain tile.
+            if(ph && !finish) entry.slots.set("__placeholder", {...ph, printing, finish: null});
+            // Owned in the other finish only: the goal still needs this one.
+            else if(!ph && finish && !met) entry.slots.set("__placeholder", {owned: false, qty: 0, printing: want, finish});
           }
         }
       }
@@ -32528,8 +32797,8 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       // by either acquiring it (becomes owned → bypasses) or re-adding
       // the whole set goal (addGoal clears matching entries).
       if(!anyOwned && removedCardIds.has(removedKey(entry.card_id, entry.printing))) continue;
-      if(visFilter === "owned"   && !anyOwned) continue;
-      if(visFilter === "tracked" &&  anyOwned) continue;
+      if(!readOnly && visFilter === "owned"   && !anyOwned) continue;
+      if(!readOnly && visFilter === "tracked" &&  anyOwned) continue;
       const extrasBucket = extrasBucketByCardId.get(entry.card_id);
       const sid = extrasBucket ? ("__extras:" + extrasBucket) : meta.set_id;
       if(!bySet.has(sid)) bySet.set(sid, []);
@@ -32553,7 +32822,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
         if(ownedSlots.length) ownedTiles++;
         for(const s of ownedSlots){
           // Graded price → raw-price placeholder (cards with no graded sales yet).
-          const px = bestPx(c.card.tcgplayer_product_id, c.card.card_id, c.printing || s.printing, s.grader, s.grade) || rawPlaceholderPx(c.card) || 0;
+          const px = bestPx(c.card.tcgplayer_product_id, c.card.card_id, c.printing || s.printing, s.grader, s.grade) || rawStandIn(c.card) || 0;
           ownedValue += px * (s.qty || 0);
         }
       }
@@ -32597,7 +32866,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
     return setEntries;
   // valueBasis + gradedHit: the "Owned $" section sort prices through both, so
   // toggling Value: Last / Avg 5 left the sections in the old basis's order.
-  }, [items, goals, cardById, cardsBySetId, extrasCardsByBucket, setNameById, visFilter, sectionSort, priceByKey, removedCardIds, valueBasis, gradedHit]);
+  }, [items, goals, cardById, cardsBySetId, extrasCardsByBucket, setNameById, visFilter, sectionSort, priceByKey, removedCardIds, valueBasis, gradedHit, pricesReady, finishOfGoals]);
 
   // Quick total/value math for the header.
   //   totalCopies  = sum of quantities (every physical card, including dupes)
@@ -32618,6 +32887,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       const hit = hitFor(pid, cardId, grader, grade, preferredPrinting);
       return hit.row ? gradedRowValue(hit.row, valueBasis) : null;
     };
+    let paid = 0, paidNow = 0;
     for(const it of items){
       slots++;
       totalCopies += it.quantity;
@@ -32630,50 +32900,30 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       if(meta){
         // Graded average → raw-price placeholder for cards with no graded sales
         // yet, so they still count toward collection value (not $0).
-        const px = lookupGradedPx(meta.tcgplayer_product_id, it.card_id, it.grader, it.grade, it.printing || meta.tcg_printing) ?? rawPlaceholderPx(meta);
+        const graded = lookupGradedPx(meta.tcgplayer_product_id, it.card_id, it.grader, it.grade, it.printing || meta.tcg_printing);
+        const px = graded ?? rawStandIn(meta);
         if(px) value += px * it.quantity;
+        // Gain only counts slabs with a price paid AND a real graded value.
+        if(graded && Number(it.amount_paid) > 0){ paid += Number(it.amount_paid); paidNow += graded * it.quantity; }
       }
     }
-    return {totalCopies, uniqueCards: uniqueCardIds.size, slots, value};
-  }, [items, cardById, priceByKey, gradedSplitTiersSet, valueBasis]);
+    return {totalCopies, uniqueCards: uniqueCardIds.size, slots, value, paid, paidNow};
+  }, [items, cardById, priceByKey, gradedSplitTiersSet, valueBasis, pricesReady]);
 
   // Mutations — write through Supabase, then reload locally on success.
   // Migration 50 added printing to the PK; callers that don't supply it
   // default to "Normal" (matches the migration backfill).
-  // SETS a slot's count (adjustGradedQty's +/- relies on that). Every "I have
-  // another one" path goes through addGradedCopies below instead. Returns
-  // whether the write landed, so callers can stop before moving a raw copy.
-  const addItem = useCallback(async ({card_id, printing, grader, grade, quantity}) => {
-    if(!user) return false;
-    const slot = canonicalGradedSlot(card_id, printing);
-    card_id = slot.card_id;
-    const pr = slot.printing || "Normal";
-    const row = {user_id: user.id, card_id, printing: pr, grader, grade,
-      quantity: Math.max(1, Math.min(99, quantity || 1)),
-      updated_at: new Date().toISOString()};
-    const {error} = await sbClient.from("graded_collection_items").upsert(row, {onConflict: "user_id,card_id,printing,grader,grade"});
-    if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); return false; }
-    const merge = (prev) => {
-      const ix = (prev||[]).findIndex(p => p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-      if(ix >= 0){ const out = (prev||[]).slice(); out[ix] = {...out[ix], quantity: row.quantity, updated_at: row.updated_at}; return out; }
-      return [...(prev||[]), {card_id, printing: pr, grader, grade, quantity: row.quantity, updated_at: row.updated_at}];
-    };
-    itemsRef.current = merge(itemsRef.current);
-    setItems(merge);
-    return true;
-  }, [user]);
-  // ADDS copies to a slot. The tile's "+", the Add modal, Grade-from-raw and
-  // Grade-from-collection all mean "I have another one" -- routing them
-  // through addItem's SET turned 2x PSA 10 into 1x the moment a third was
-  // logged, and "I own it graded" also dropped the raw copy, so the card
-  // vanished from both lists.
+  // Every change to a slot's count is a +/- on what the server holds.
+  const pendingBumps = useRef(0);
+  const bumpItem = useMemo(() => user ? makeSlabBumper(user.id, setItems, pendingBumps) : (async () => ({error: true})), [user]);
+  // ADDS copies to a slot: the tile's "+", the Add modal, Grade-from-raw and
+  // Grade-from-collection all mean "I have another one". Returns whether the
+  // write landed, so callers can stop before moving a raw copy.
   const addGradedCopies = useCallback(async ({card_id, printing, grader, grade, quantity}) => {
     const slot = canonicalGradedSlot(card_id, printing);
-    const pr = slot.printing || "Normal";
-    const cur = (itemsRef.current||[]).find(p => p.card_id===slot.card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-    const next = Math.min(99, (cur?.quantity || 0) + Math.max(1, quantity || 1));
-    return addItem({card_id: slot.card_id, printing: pr, grader, grade, quantity: next});
-  }, [addItem]);
+    const r = await bumpItem({card_id: slot.card_id, printing: slot.printing || "Normal", grader, grade}, Math.max(1, quantity || 1));
+    return !r.error;
+  }, [bumpItem]);
   // Bulk-add path used by the Bulk Add modal. Single PostgREST upsert
   // call so adding 20-100 cards in one go is one network round trip
   // instead of N. A slot you already own is ADDED to, never reset: this used
@@ -32721,34 +32971,9 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
     setItems(mergeAll);
     return rows.length;
   }, [user]);
-  const removeItem = useCallback(async ({card_id, printing, grader, grade}) => {
-    if(!user) return;
-    const pr = printing || "Normal";
-    const {error} = await sbClient.from("graded_collection_items").delete()
-      .eq("user_id", user.id).eq("card_id", card_id).eq("printing", pr).eq("grader", grader).eq("grade", grade);
-    if(error){ flashToast(_t("Delete failed: {err}", {err: error.message})); return; }
-    setItems(prev => (prev||[]).filter(p => !(p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade)));
-  }, [user]);
-  // Delta-bump owned quantity for a (card_id, grader, grade) slot. Positive
-  // delta adds (upsert), negative subtracts (or removes when it drops to 0).
-  // Used by the modal's per-row +/- when launched from the graded view.
-  // Note: graded_collection_items is currently keyed on (card_id, grader,
-  // grade) only — printing was added to graded_prices_daily in migration
-  // 49 for price lookup, but the user's owned-copies table doesn't yet
-  // distinguish printing. A future migration would extend
-  // graded_collection_items if users start tracking foil vs non-foil of
-  // the same card separately.
-  const adjustGradedQty = useCallback(async ({card_id, printing, grader, grade, delta}) => {
-    if(!user) return;
-    const pr = printing || "Normal";
-    const cur = (items||[]).find(p => p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-    const next = Math.max(0, Math.min(99, (cur?.quantity || 0) + delta));
-    if(next === 0){
-      if(cur) await removeItem({card_id, printing: pr, grader, grade});
-      return;
-    }
-    await addItem({card_id, printing: pr, grader, grade, quantity: next});
-  }, [items, user, addItem, removeItem]);
+  // The card popup's per-row +/- when it is opened from this view.
+  const adjustGradedQty = useCallback(({card_id, printing, grader, grade, delta}) =>
+    bumpItem({card_id, printing: printing || "Normal", grader, grade}, delta), [bumpItem]);
   // Patch optional purchase metadata on an existing owned slot. `patch` may
   // contain amount_paid (number|null) and/or acquired_date ("YYYY-MM-DD"|null).
   const updateItemMeta = useCallback(async ({card_id, printing, grader, grade}, patch) => {
@@ -32782,6 +33007,12 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       printings: printings && printings.length ? printings : null,
       display_name: display_name||null,
     };
+    // The same goal again brings back the tiles you removed (below) but isn't
+    // stored twice.
+    const goalKey = (g) => JSON.stringify([g.set_id || null, g.extras_bucket || null, [...(g.rarities||[])].sort(), [...(g.printings||[])].sort()]);
+    const dupe = (goals||[]).some(g => goalKey(g) === goalKey(row));
+    if(dupe) flashToast(_t("You already track that"));
+    else {
     // Try with printings; if the column doesn't exist yet (migration 53
     // not applied), retry without — keeps the UI working pre-deploy and
     // logs a console hint.
@@ -32791,8 +33022,9 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       const {printings: _drop, ...legacy} = row;
       ({data, error} = await sbClient.from("graded_collection_goals").insert(legacy).select().single());
     }
-    if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); return; }
+    if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); return false; }
     setGoals(prev => [...(prev||[]), data]);
+    }
     // Re-adding a set goal is the user's "refresh the placeholder list"
     // path — clear removedCardIds entries that fall within this goal's
     // scope so previously-removed (card_id, printing) tiles reappear.
@@ -32838,7 +33070,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
         return next;
       });
     }
-  }, [user, cardsBySetId, extrasCardsByBucket]);
+  }, [user, goals, cardsBySetId, extrasCardsByBucket]);
   const removeGoal = useCallback(async (goal_id) => {
     if(!user) return;
     const {error} = await sbClient.from("graded_collection_goals").delete()
@@ -32858,7 +33090,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       .eq("user_id", user.id)
       .order("created_at", {ascending:false})
       .then(x=>x).catch(()=>({data:[], error:true}));
-    setSubmissions(r.error ? [] : (r.data || []));
+    if(!r.error) setSubmissions(r.data || []);   // a failed reload keeps the list on screen
   }, [user, readOnly]);
   useEffect(() => { reloadSubmissions(); }, [reloadSubmissions]);
 
@@ -32984,11 +33216,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                 keyFor=${(c)=>`${c.card_id}|${c.printing}|${c.grader}|${c.grade}`}
                 renderItem=${(c, key) => {
                   const img = c.img_normal || c.img_small;
-                  const onClick = () => {
-                    const matching = (raw||[]).filter(r => r.card_id === c.card_id);
-                    const groups = matching.length ? groupCards(matching) : [];
-                    if(groups[0]) setSelectedGroup(groups[0]);
-                  };
+                  const onClick = () => openCardAt(c.card_id, c.printing);
                   // 3-window Δ% grid; sanePct nulls out poisoned windows so a
                   // contaminated 1D shows "—" while the sane 1M still renders.
                   return html`<button key=${key} class="gmover-tile" onClick=${onClick}
@@ -33015,6 +33243,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       <div class="graded-collection-totals">
         <div class="gc-stat"><div class="gc-stat-val">${totals.uniqueCards}</div><div class="gc-stat-lbl">${_t("Unique cards owned")}</div></div>
         ${totals.totalCopies !== totals.uniqueCards && html`<div class="gc-stat"><div class="gc-stat-val">${totals.totalCopies}</div><div class="gc-stat-lbl">${_t("Total copies owned")}</div></div>`}
+        ${!readOnly && totals.paid > 0 && html`<${GainStat} paid=${totals.paid} now=${totals.paidNow}/>`}
       </div>
       <div class="graded-collection-header-actions gc-caps-row">
         <div class="seg-toggle gc-caps-seg" title=${_t("Browse the slabs you own, or track set / rarity goals")}>
@@ -33032,11 +33261,11 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
           ${grouped.some(s => collapsedSets.has(s.set_id)) ? _t("Expand all") : _t("Collapse all")}
         </button>`}
         ${gradedView==="tracking" && html`<span style=${{display:"contents"}}>
-        <div class="seg-toggle gc-caps-seg" title=${_t("Filter to owned, tracked-only (not-yet-owned placeholders), or all")}>
+        ${!readOnly && html`<div class="seg-toggle gc-caps-seg" title=${_t("Filter to owned, tracked-only (not-yet-owned placeholders), or all")}>
           <button class=${visFilter==="all"?"active":""} onClick=${()=>setVisFilter("all")}>${_t("All")}</button>
           <button class=${visFilter==="owned"?"active":""} onClick=${()=>setVisFilter("owned")}>${_t("Owned")}</button>
           <button class=${visFilter==="tracked"?"active":""} onClick=${()=>setVisFilter("tracked")}>${_t("Tracked")}</button>
-        </div>
+        </div>`}
         <select class="gc-caps-select" value=${sectionSort} onChange=${e=>setSectionSort(e.target.value)}
           title=${_t("How to order set sections")}>
           <option value="release">${_t("Sort: Release")}</option>
@@ -33054,12 +33283,12 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
           <button class=${valueBasis==="last"?"active":""} onClick=${()=>setValueBasis("last")}>${_t("Value: Last")}</button>
           <button class=${valueBasis==="avg5"?"active":""} onClick=${()=>setValueBasis("avg5")}>${_t("Avg 5")}</button>
         </div>`}
-        ${!readOnly && html`<label class="sealed-coll-flag gc-caps-flag"
+        ${!readOnly && gradedView==="tracking" && displayMode!=="poster" && html`<label class="sealed-coll-flag gc-caps-flag"
           title=${_t("Show 1D / 1W / 1M price change on each owned slot")}>
           <input type="checkbox" checked=${showDeltas} onChange=${e=>setShowDeltas(e.target.checked)}/>
           <span>${_t("Show Δ%")}</span>
         </label>`}
-        ${!readOnly && html`<label class="sealed-coll-flag gc-caps-flag">
+        ${!readOnly && gradedView==="tracking" && displayMode!=="poster" && html`<label class="sealed-coll-flag gc-caps-flag">
           <input type="checkbox" checked=${trackCosts} onChange=${e=>setTrackCosts(e.target.checked)}/>
           <span>${_t("Track cost & date")}</span>
           <span class="gc-caps-info" aria-hidden="true" tabindex="0">ⓘ
@@ -33091,16 +33320,24 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
         ${!readOnly && html`<button class="active gc-caps-cta gc-add-cta-desktop" onClick=${()=>setAddOpen(true)}>${_t("+ Add graded card")}</button>`}
       </div>
     </div>
-    ${!readOnly && html`<${GradedValueChart} items=${items} cardById=${cardById}
+    ${!readOnly && gradedPremium && html`<${GradedValueChart} items=${items} cardById=${cardById}
       priceByKey=${priceByKey} knownBuckets=${gradedKnownBucketsMap} splitTiers=${gradedSplitTiersSet}
       premium=${gradedPremium} basis=${valueBasis}
       rangeKey=${chartRange} setRangeKey=${setChartRange}/>`}
+    ${!gradedPremium && (items||[]).length > 0 && html`<${GradedTosGate} compact=${true}/>`}
+    ${pxFailed && html`<div class="load-note" role="status">${_t("Graded prices didn't load, so values are missing.")}
+      <button type="button" class="load-fail-retry" onClick=${()=>setPxNonce(n => n + 1)}>${_t("Try again")}</button></div>`}
     <div class="graded-collection-body">
       <div class="graded-collection-main">
         ${gradedView === "owned"
           ? html`<${GradedOwnedGrid} items=${items} cardById=${cardById} priceByKey=${priceByKey}
               splitTiers=${gradedSplitTiersSet}
-              raw=${raw} theme=${theme} onOpen=${openCardAt} basis=${valueBasis}/>`
+              raw=${raw} theme=${theme} onOpen=${openCardAt} basis=${valueBasis} pricesReady=${pricesReady} readOnly=${readOnly}/>`
+          : grouped.length === 0 && (readOnly || (items||[]).length || (goals||[]).length)
+          ? html`<div class="gc-empty">
+              <div class="gc-empty-title">${readOnly ? _t("No graded cards here yet") : _t("Nothing matches this filter")}</div>
+              ${!readOnly && html`<div class="gc-empty-actions"><button class="gc-caps-cta" onClick=${()=>setVisFilter("all")}>${_t("Show all")}</button></div>`}
+            </div>`
           : grouped.length === 0
           ? html`<div class="gc-empty">
               <div class="gc-empty-title">${_t("Start tracking your graded Lorcana")}</div>
@@ -33197,7 +33434,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                           </div>
                           ${totalQty > 1 && html`<span class="gco-qty">×${totalQty}</span>`}
                           ${!readOnly && html`<button class="gc-card-add-btn" title=${hasOwned?_t("Add another graded copy"):_t("Add to graded collection")}
-                            onClick=${e=>{ e.stopPropagation(); setAddPreselectCardId(card.card_id); setAddPreselectPrinting(tilePrinting); setAddOpen(true); }}>+</button>`}
+                            onClick=${e=>{ e.stopPropagation(); setAddPreselectCardId(card.card_id); setAddPreselectPrinting((slots.find(s => s.finish) || {}).printing || tilePrinting); setAddOpen(true); }}>+</button>`}
                         </div>
                         <div class="gco-name">${card["Product Name"]||_t("Unknown")}${printBadge && html`<span class="variant-badge">${printBadge}</span>`}</div>
                         <div class=${"gco-val"+(hasOwned?"":" gc-poster-refval")}>${posterVal!=null ? (hasOwned?"":"~")+fmt(posterVal) : (hasOwned?"—":"")}</div>
@@ -33213,7 +33450,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                       ${!readOnly && html`<button class="gc-card-add-btn"
                         aria-label=${_t(hasOwned ? "Add another graded copy of {name}" : "Add to graded collection: {name}", {name: card["Product Name"]||_t("this card")})}
                         title=${hasOwned ? _t("Add another graded copy") : _t("Add this card to your graded collection")}
-                        onClick=${e=>{ e.stopPropagation(); setAddPreselectCardId(card.card_id); setAddPreselectPrinting(tilePrinting); setAddOpen(true); }}>+</button>`}
+                        onClick=${e=>{ e.stopPropagation(); setAddPreselectCardId(card.card_id); setAddPreselectPrinting((slots.find(s => s.finish) || {}).printing || tilePrinting); setAddOpen(true); }}>+</button>`}
                       ${!readOnly && !hasOwned && html`<button class="gc-card-remove-btn"
                         aria-label=${_t("Remove {name} from tracking", {name: card["Product Name"]||_t("this card")})}
                         title=${_t("Remove this card from your tracking list. To bring it back: add it to your collection, or re-add the set goal.")}
@@ -33247,7 +33484,8 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                               // up Holofoil PSA 10; for a Normal tile, Normal.
                               // Via the shared ladder, so a Prize Wall tile is
                               // never quoted the Top Prize's number.
-                              const refP = gradedHit(card.tcgplayer_product_id, card.card_id, "psa", "10", tilePrinting).row;
+                              const addPrinting = s.printing || tilePrinting;
+                              const refP = gradedHit(card.tcgplayer_product_id, card.card_id, "psa", "10", addPrinting).row;
                               const refPx = gradedRowValue(refP, valueBasis);
                               return html`<button key=${si} class="gc-slot gc-slot-tracked gc-slot-quickadd"
                                 type="button"
@@ -33257,13 +33495,13 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                                   e.stopPropagation();
                                   if(e.shiftKey){
                                     setAddPreselectCardId(card.card_id);
-                                    setAddPreselectPrinting(tilePrinting);
+                                    setAddPreselectPrinting(addPrinting);
                                     setAddOpen(true);
                                   } else {
-                                    addGradedCopies({card_id: card.card_id, printing: tilePrinting, grader: "psa", grade: "10", quantity: 1});
+                                    addGradedCopies({card_id: card.card_id, printing: addPrinting, grader: "psa", grade: "10", quantity: 1});
                                   }
                                 })}>
-                                ${readOnly ? _t("Tracking") : _t("+ PSA 10")}
+                                ${readOnly ? _t("Tracking") : _t("+ PSA 10")}${s.finish ? " " + _t(s.finish === "Foil" ? "Foil" : "Non-foil") : ""}
                                 ${refPx != null && html`<span class="gc-slot-px gc-slot-px-ref">$${Number(refPx).toLocaleString(undefined,{maximumFractionDigits:0})}</span>`}
                               </button>`;
                             }
@@ -33277,28 +33515,33 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                             // Say so when the number isn't this printing's own.
                             const pNote = gradedPriceNote(pHit);
                             if(pNote) slotTipParts.push(pNote);
-                            else if(pHit && pHit.split && !p) slotTipParts.push("No sales recorded for this printing yet.");
-                            if(s.acquired_date) slotTipParts.push("Acquired " + s.acquired_date);
-                            if(s.amount_paid != null) slotTipParts.push("Paid $" + Number(s.amount_paid).toLocaleString(undefined,{maximumFractionDigits:2}));
+                            else if(pHit && pHit.split && !p) slotTipParts.push(_t("No sales recorded for this printing yet."));
+                            const pCaution = gradedPriceCaution(p, valueBasis);
+                            if(pCaution) slotTipParts.push(pCaution);
+                            if(s.acquired_date) slotTipParts.push(_t("Acquired {date}", {date: s.acquired_date}));
+                            if(s.amount_paid != null) slotTipParts.push(_t("Paid {price}", {price: fmt(Number(s.amount_paid))}));
                             const slotArmKey = card.card_id + "|" + slotPrinting + "|" + s.grader + "|" + s.grade;
                             const isArmed = armedRemove === slotArmKey;
                             const slotTip = readOnly
                               ? slotTipParts.join(" · ")
-                              : (isArmed ? "Click again to confirm removal" : slotTipParts.concat(["", "Click to remove"]).join("\n"));
+                              : (isArmed ? _t("Click again to confirm removal") : slotTipParts.concat(["", _t("Click to remove one copy")]).join("\n"));
+                            const pressSlot = (e) => {
+                              e.stopPropagation();
+                              if(isArmed){
+                                setArmedRemove(null);
+                                adjustGradedQty({card_id: card.card_id, printing: slotPrinting, grader: s.grader, grade: s.grade, delta: -1});
+                              } else {
+                                setArmedRemove(slotArmKey);
+                              }
+                            };
                             return html`<span key=${si}
                               class=${"gc-slot gc-slot-owned" + (readOnly ? " gc-slot-readonly" : "") + (isArmed ? " gc-slot-armed" : "") + (showDeltas && !isArmed ? " gc-slot-with-deltas" : "")}
                               title=${slotTip}
-                              onClick=${readOnly ? (e=>e.stopPropagation()) : (e=>{
-                                e.stopPropagation();
-                                if(isArmed){
-                                  setArmedRemove(null);
-                                  removeItem({card_id: card.card_id, printing: slotPrinting, grader: s.grader, grade: s.grade});
-                                } else {
-                                  setArmedRemove(slotArmKey);
-                                }
-                              })}>
+                              role=${readOnly ? undefined : "button"} tabIndex=${readOnly ? undefined : 0}
+                              onKeyDown=${readOnly ? undefined : keyActivate(pressSlot)}
+                              onClick=${readOnly ? (e=>e.stopPropagation()) : pressSlot}>
                               ${isArmed
-                                ? html`<span class="gc-slot-tag">${_t("Remove?")}</span>`
+                                ? html`<span class="gc-slot-tag">${s.qty > 1 ? _t("Remove 1?") : _t("Remove?")}</span>`
                                 : (() => {
                                     // Δ% row beneath the price line — gated
                                     // on "Show Δ%" toolbar toggle. Pull all
@@ -33312,12 +33555,12 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                                     const dRow = (showDeltas && tileDeltasByKey) ? tileDeltasByKey.get(deltaKey) : null;
                                     // Same grade owned in both finishes on one tile: say which is which.
                                     const finTag = slots.filter(o => o.owned && o.grader === s.grader && o.grade === s.grade).length > 1
-                                      ? ((s.printing || "Normal") === "Normal" ? "Non-foil" : "Foil") : null;
+                                      ? _t((s.printing || "Normal") === "Normal" ? "Non-foil" : "Foil") : null;
                                     return html`<span class="gc-slot-main">
                                       <span class="gc-slot-tag">${(s.grader||"").toUpperCase()} ${s.grade}</span>
                                       ${finTag && html`<span class="gc-slot-fin">${finTag}</span>`}
                                       <span class="gc-slot-qty">×${s.qty}</span>
-                                      ${px != null && html`<span class="gc-slot-px">$${Number(px).toLocaleString(undefined,{maximumFractionDigits:0})}</span>`}
+                                      ${px != null && html`<span class="gc-slot-px">$${Number(px).toLocaleString(undefined,{maximumFractionDigits:0})}${pCaution ? "*" : ""}</span>`}
                                     </span>
                                     ${showDeltas && html`<span class="gc-slot-deltas">
                                       <span class="gc-slot-delta-cell"><span class="gc-slot-delta-lbl">1D</span>
@@ -33346,7 +33589,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                                 style=${{color: retG>=0?"var(--green)":"var(--red)"}}>${retG>=0?"+":""}${fmt(retG)} (${fmtPct(retPctG)})</span>`}
                             </div>
                             <${CostDateInputs}
-                              currentPaid=${s.amount_paid ?? null}
+                              qty=${s.qty} currentPaid=${s.amount_paid ?? null}
                               currentDate=${s.acquired_date || null}
                               onCommit=${patch => updateItemMeta({card_id: card.card_id, printing: s.printing || tilePrinting, grader: s.grader, grade: s.grade}, patch)}/>
                           </div>`;
@@ -33465,7 +33708,10 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                   ? inGoal.filter(r => !dropRemovedTile(r.card_id, r.tcg_printing)).map(r => r.card_id + "|" + (r.tcg_printing || "Normal"))
                   : [...new Set(inGoal.map(r => r.card_id).filter(cid => !dropRemovedCard(cid)))];
                 const inGoalIds = new Set(slotsInGoal);
-                const ownedSet = new Set((items||[]).map(it =>
+                const ownedSet = new Set((items||[]).filter(it => {
+                  const fin = isSplitGoal ? null : finishOfGoals.of(g, it.card_id);
+                  return !fin || gradedFoilBucket(it.printing) === fin;
+                }).map(it =>
                   isSplitGoal ? (it.card_id + "|" + (it.printing || "Normal")) : it.card_id));
                 const ownedCount = [...inGoalIds].filter(k => ownedSet.has(k)).length;
                 const total = inGoalIds.size;
@@ -33493,7 +33739,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                     <span class="gc-goal-progress-text">${ownedCount} / ${total} ${total ? `· ${pct}%` : ""}</span>
                   </div>
                   <button class="gc-goal-remove"
-                    onClick=${(e)=>{ e.stopPropagation(); if(confirm("Remove this tracking goal?")) removeGoal(g.goal_id); }}
+                    onClick=${(e)=>{ e.stopPropagation(); if(confirm(_t("Remove this tracking goal?"))) removeGoal(g.goal_id); }}
                     aria-label=${_t("Remove goal: {name}", {name: g.display_name || targetName || _t("Untitled")})}
                     title=${_t("Remove goal")}>×</button>
                 </div>`;
@@ -33551,7 +33797,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
       setNameById=${setNameById} setIdsByName=${setIdsByName}
       extrasBucketOptions=${extrasBucketOptions}
       onClose=${()=>setGoalOpen(false)}
-      onAdd=${async (p) => { await addGoal(p); setGoalOpen(false); }}/>`}
+      onAdd=${async (p) => { if(await addGoal(p) !== false) setGoalOpen(false); }}/>`}
     ${selectedGroup && html`<${CardDetailModal} group=${selectedGroup} theme=${theme}
       user=${readOnly ? null : user} collection=${(!readOnly && collection) || {}}
       updateQty=${(!readOnly && updateQty) || null}
@@ -33594,15 +33840,13 @@ const GradedCollectionAddModal = ({raw, cardById, priceByKey, splitTiers, presel
     return (raw||[]).filter(r => r.card_id === pickedId);
   }, [raw, pickedId]);
   const availablePrintings = useMemo(() => {
+    // Split-printing variant cards (Genie Two Swords / Peter Pan Text Error) are
+    // filed under these names only, never the catalog's "Holofoil".
+    if(SPLIT_CARD_PRINTING_OPTIONS[pickedId]) return SPLIT_CARD_PRINTING_OPTIONS[pickedId];
     const seen = new Set();
     const out = [];
     for(const r of pickedRows){
       const p = r.tcg_printing || "Normal";
-      if(!seen.has(p)){ seen.add(p); out.push(p); }
-    }
-    // Split-printing variant cards (Genie Two Swords / Peter Pan Text Error): the
-    // variant isn't a separate raw row, so offer it explicitly so the user can log it.
-    for(const p of (SPLIT_CARD_PRINTING_OPTIONS[pickedId] || [])){
       if(!seen.has(p)){ seen.add(p); out.push(p); }
     }
     // ⚠ Do NOT offer both sides just because the card is in a split set. Only 4
@@ -33618,7 +33862,7 @@ const GradedCollectionAddModal = ({raw, cardById, priceByKey, splitTiers, presel
     if(!pickedId) return;
     if(printing && availablePrintings.includes(printing)) return;
     if(availablePrintings.length === 1) setPrinting(availablePrintings[0]);
-    else if(availablePrintings.length > 1) setPrinting(preselectPrinting || availablePrintings[0]);
+    else if(availablePrintings.length > 1) setPrinting(availablePrintings.includes(preselectPrinting) ? preselectPrinting : availablePrintings[0]);
   }, [pickedId, availablePrintings, preselectPrinting]);
 
   const hits = useMemo(() => {
@@ -33800,13 +34044,13 @@ const GradedCollectionAddModal = ({raw, cardById, priceByKey, splitTiers, presel
             fontSize:12,marginBottom:14,lineHeight:1.5}}>
             ${hasPriceData
               ? html`<span style=${{color:"var(--accent)",fontWeight:700}}>${_t("✓ Price data available")}</span>
-                  · ${_tRich("{grade} latest avg: **${price}**", {grade: grader.toUpperCase() + " " + grade, price: Number(priceVal||0).toLocaleString(undefined,{maximumFractionDigits:2})})}
+                  · ${_tRich("{grade} price: **${price}**", {grade: grader.toUpperCase() + " " + grade, price: Number(priceVal||0).toLocaleString(undefined,{maximumFractionDigits:2})})}
                   ${priceNote && html`<div class="muted" style=${{fontSize:11,marginTop:4}}>${uiIcon("warn", 11)} ${priceNote}</div>`}`
               : priceBlocked
               ? html`<span style=${{color:"var(--red)",fontWeight:700}}>${uiIcon("warn", 12)} ${_t("No {printing} sales recorded at {grade}", {printing: printingLabel(printing || "Normal"), grade: grader.toUpperCase() + " " + grade})}</span>
-                  · ${_t("This card's printings are separate markets, so we won't price it off the other one. You can still save it; portfolio value will exclude this slot until a {printing} sale is recorded.", {printing: printingLabel(printing || "Normal")})}`
+                  · ${_t("This card's printings are separate markets, so we won't price it off the other one. You can still save it; until a {printing} sale is recorded we use the raw card's price.", {printing: printingLabel(printing || "Normal")})}`
               : html`<span style=${{color:"var(--red)",fontWeight:700}}>${uiIcon("warn", 12)} ${_t("No price data for this grader/grade")}</span>
-                  ${_t("· You can still save it; portfolio value will exclude this slot until a sale is recorded.")}`}
+                  ${_t("· You can still save it. Until it sells, we use the raw card's price.")}`}
           </div>
           <div style=${{display:"flex",gap:8,justifyContent:"flex-end"}}>
             <button onClick=${onClose}>${_t("Cancel")}</button>
@@ -33977,7 +34221,7 @@ const GradedBulkAddModal = ({raw, setIdsByName, setNameById, cardsBySetId, onClo
                 : (addedCount === 1 ? _t("Added 1 card to your graded collection.") : _t("Added {n} cards to your graded collection.", {n: addedCount}))}</div>
               <div class="muted" style=${{fontSize:12,marginBottom:14}}>${sendMode
                 ? _t("Graduate them from the grading queue when the slabs come back.")
-                : _t("Existing slots with the same (card, printing, grader, grade) had their quantity refreshed.")}</div>
+                : _t("Copies of a slab you already had were added to it.")}</div>
               <button class="active" onClick=${onClose} style=${{padding:"7px 16px",fontSize:13}}>${_t("Done")}</button>
             </div>`
           : html`<${React.Fragment}>
@@ -34217,7 +34461,7 @@ const GradedCollectionGoalModal = ({setNameById, setIdsByName, extrasBucketOptio
   </div>`;
 };
 
-const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bulkUpdateCollection, sealedPrices, sealedFailed, onRetrySealed, sealedCollection, sealedMeta, updateSealedQty, updateSealedMeta, packArts, updatePackArt, tabClickNonce, onSignIn, theme, goal, setGoal, viewerContext, currentUser, viewerOwnCollection, viewerOwnSealedCollection, ownerProfile, saveCollectionVisibility, regenerateCollectionShareToken, onJumpToScreenerGraded, openView, demoMode}) => {
+const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collectionLoading, updateQty, bulkUpdateCollection, sealedPrices, sealedFailed, onRetrySealed, sealedCollection, sealedMeta, updateSealedQty, updateSealedMeta, packArts, updatePackArt, tabClickNonce, onSignIn, theme, goal, setGoal, viewerContext, currentUser, viewerOwnCollection, viewerOwnSealedCollection, ownerProfile, saveCollectionVisibility, regenerateCollectionShareToken, onJumpToScreenerGraded, openView, demoMode}) => {
   const isViewerMode = !!viewerContext;
   // The whole graded↔raw sync (graded copies checking off raw completion + the
   // ◆ grade affordance) is premium-gated, same as the graded price data.
@@ -34475,68 +34719,33 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
   // punctuation drift between Dreamborn and Lorcast doesn't drop matches.
   const rowsByName = useMemo(()=> buildImportNameIndex(raw), [raw]);
 
-  // Per-set card lists by rarity bucket — used both for catalog totals and
-  // missing/extras value calculation. Each bucket is a Set<card_id>.
-  const setCardLists = useMemo(()=>{
-    const m = {};
-    const ensure = (s) => {
-      if(!m[s]) m[s] = {normal:new Set(), foil:new Set(), enchanted:new Set(), iconic:new Set(), epic:new Set()};
-      return m[s];
-    };
-    for(const r of raw){
-      if(!SET_ORDER.includes(r.Set)) continue;
-      const s = ensure(r.Set);
-      if(r.Rarity === "Enchanted")    s.enchanted.add(r.card_id);
-      else if(r.Rarity === "Iconic")  s.iconic.add(r.card_id);
-      else if(r.Rarity === "Epic")    s.epic.add(r.card_id);
-      else if(r.tcg_printing === "Normal") s.normal.add(r.card_id);
-      else s.foil.add(r.card_id);
-    }
-    return m;
+  // How many cards in each set meet the goal, by the buckets a tile draws. The
+  // same count the set's own page shows (ownedBreakdown there): same tiles, same
+  // targets, graded and at-the-grader copies included. A target of 0 isn't in
+  // the goal, so it isn't in the total.
+  const groupsBySet = useMemo(()=>{
+    const rows = {};
+    for(const r of raw) if(SET_ORDER.includes(r.Set)) (rows[r.Set] || (rows[r.Set] = [])).push(r);
+    return Object.fromEntries(Object.entries(rows).map(([s, list]) => [s, groupCards(list)]));
   }, [raw]);
-
-  const setTotals = useMemo(()=>{
+  const setProgress = useMemo(()=>{
     const out = {};
-    for(const [k,v] of Object.entries(setCardLists)){
-      out[k] = {normal:v.normal.size, foil:v.foil.size, enchanted:v.enchanted.size, iconic:v.iconic.size, epic:v.epic.size};
+    for(const [name, groups] of Object.entries(groupsBySet)){
+      const s = out[name] = {all:{have:0,total:0}};
+      for(const k of ["normal","foil",...CHASE_KEYS]) s[k] = {have:0,total:0};
+      for(const g of groups) for(const side of ["normal","foil"]){
+        const row = g[side];
+        if(!row) continue;
+        const need = needForRow({Rarity: g.Rarity, tcg_printing: side === "normal" ? "Normal" : "Foil"});
+        if(need <= 0) continue;
+        const k = specialKey(g.Rarity), b = s[CHASE_KEYS.includes(k) ? k : side];
+        const met = (collection[g.card_id+":"+row.tcg_printing] || 0) + gradedCompletion.cover(g.card_id, row.tcg_printing) >= need;
+        b.total++; s.all.total++;
+        if(met){ b.have++; s.all.have++; }
+      }
     }
     return out;
-  }, [setCardLists]);
-
-  // What the user owns, grouped by set + rarity bucket (unique card_ids)
-  const owned = useMemo(()=>{
-    const m = {};
-    const ensure = (s) => {
-      if(!m[s]) m[s] = {normal:new Set(), foil:new Set(), enchanted:new Set(), iconic:new Set(), epic:new Set()};
-      return m[s];
-    };
-    for(const [key, qty] of Object.entries(collection)){
-      if(qty<=0) continue;
-      const card = cardByKey[key];
-      if(!card || !SET_ORDER.includes(card.Set)) continue;
-      const s = ensure(card.Set);
-      if(card.Rarity === "Enchanted")     s.enchanted.add(card.card_id);
-      else if(card.Rarity === "Iconic")   s.iconic.add(card.card_id);
-      else if(card.Rarity === "Epic")     s.epic.add(card.card_id);
-      else if(card.tcg_printing === "Normal") s.normal.add(card.card_id);
-      else s.foil.add(card.card_id);
-    }
-    // Graded + pending-grading copies also check off the slot (completion
-    // only — no value, no deck copies). Bucket by the card's rarity (chase
-    // cards) or by the graded item's own printing (non-foil vs foil).
-    for(const r of [...gradedOwnRows, ...pendingRows]){
-      const eff = remapGradedId(r.card_id, r.printing);
-      const card = cardById.get(eff);
-      if(!card || !SET_ORDER.includes(card.Set)) continue;
-      const s = ensure(card.Set);
-      if(card.Rarity === "Enchanted")     s.enchanted.add(eff);
-      else if(card.Rarity === "Iconic")   s.iconic.add(eff);
-      else if(card.Rarity === "Epic")     s.epic.add(eff);
-      else if((r.printing||"Normal") === "Normal") s.normal.add(eff);
-      else s.foil.add(eff);
-    }
-    return m;
-  }, [collection, cardByKey, cardById, gradedOwnRows, pendingRows, remapGradedId]);
+  }, [groupsBySet, collection, needForRow, gradedCompletion]);
 
   // Compute missing $ and extras $ relative to the chosen goal. Iterate every
   // main-set (card, printing) pair: needed=needForRow(r) (goalN non-foil, goalF
@@ -34659,14 +34868,17 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
   const commitImport = useCallback(async () => {
     if(!importState || !bulkUpdateCollection) return;
     const {report, mode} = importState;
-    setImportState(s => ({...s, busy:true}));
+    // Counts are worked out from the collection as it was on the FIRST try: after
+    // a part-way failure, Add again would otherwise add the saved rows twice.
+    const base = importState.base || collection;
+    setImportState(s => ({...s, busy:true, base}));
     const updates = [];
     for(const e of report.entries){
-      const cur = collection[e.cardId+":"+e.printing] || 0;
+      const cur = base[e.cardId+":"+e.printing] || 0;
       const qty = mode==="add" ? cur + e.qty : e.qty;
-      updates.push({cardId:e.cardId, printing:e.printing, qty});
+      if(qty !== cur) updates.push({cardId:e.cardId, printing:e.printing, qty});
     }
-    const result = await bulkUpdateCollection(updates);
+    const result = updates.length ? await bulkUpdateCollection(updates) : {ok: true};
     if(!result || !result.ok){
       const msg = (result && result.error) || "unknown error";
       const w = result?.written ?? 0;
@@ -34713,7 +34925,7 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
     viewerOwnCollection=${viewerOwnCollection || null}/>`;
 
   const {totalValue, totalCards, totalUnique, missing, extras} = valueStats;
-  const setsToShow = [...SET_ORDER].reverse().filter(s => setTotals[s]);
+  const setsToShow = [...SET_ORDER].reverse().filter(s => setProgress[s]);
   const totalMissingCount = Object.values(setMissing).reduce((s,v)=>s+v.count, 0);
 
   // Overall master/play set % + its non-foil / foil / chase split. All computed
@@ -34742,6 +34954,9 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
     if(viewerVis.graded) return "graded";
     return null;
   })();
+
+  const loadAxis = effectiveSection === "cards" ? "raw" : effectiveSection === "graded" ? "graded" : "sealed";
+  const failedHere = !!effectiveSection && !demoMode && !!loadFailed?.[loadAxis];
 
   return html`<div>
     ${demoMode && html`<div class="collection-demo-banner">
@@ -34773,7 +34988,7 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
           title=${_t("View {name}'s profile", {name: p.display_name || _t("user")})}>
           ${p.display_name || _t("Anonymous user")}
         </button>
-        ${canCompare && html`<label class="collection-viewer-compare" title=${_t("Filter by what you own vs what they own")}>
+        ${canCompare && (effectiveSection === "cards" || effectiveSection === "sealed") && html`<label class="collection-viewer-compare" title=${_t("Filter by what you own vs what they own")}>
           <span>${_t("Compare:")}</span>
           <select value=${compareMode} onChange=${e=>setCompareMode(e.target.value)}>
             <option value="all">${_t("All cards")}</option>
@@ -34805,13 +35020,15 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
       const missingRaw    = theirRaw    - sharedRaw;
       const missingSealed = theirSealed - sharedSealed;
       const showSealedRow = viewerVis.sealed && theirSealed > 0;
+      const showRawRow = viewerVis.raw && !loadFailed?.raw;
+      if(!showRawRow && !showSealedRow) return null;
       return html`<div class="collection-compare-stats">
-        <div class="ccs-row">
+        ${showRawRow && html`<div class="ccs-row">
           <span class="ccs-label">${_t("Cards")}</span>
           <span class="ccs-stat"><b>${theirRaw}</b> ${_t("they own")}</span>
           <span class="ccs-stat ccs-shared"><b>${sharedRaw}</b> ${_t("we both have")}</span>
           <span class="ccs-stat ccs-missing"><b>${missingRaw}</b> ${_t("missing for you")}</span>
-        </div>
+        </div>`}
         ${showSealedRow && html`<div class="ccs-row">
           <span class="ccs-label">${_t("Sealed")}</span>
           <span class="ccs-stat"><b>${theirSealed}</b> ${_t("they own")}</span>
@@ -34863,7 +35080,12 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
         </div>`}
       </div>`}
     </div>
-    ${effectiveSection === "sealed"
+    ${failedHere && !isViewerMode && html`<div class="load-note" role="status">${_t("Your collection didn't load. What's shown may be old or missing, and changes are off until it loads.")}
+      <button type="button" class="load-fail-retry" onClick=${()=>onRetryLoad(loadAxis)}>${_t("Try again")}</button></div>`}
+    ${failedHere && isViewerMode
+      ? html`<div class="load-fail"><div>${_t("This part of the collection didn't load.")}</div>
+          <button type="button" class="load-fail-retry" style=${{marginTop:10}} onClick=${()=>onRetryLoad(loadAxis)}>${_t("Try again")}</button></div>`
+      : effectiveSection === "sealed"
       ? html`<${SealedCollectionView} raw=${raw} user=${user}
           sealedPrices=${sealedPrices} sealedFailed=${sealedFailed} onRetrySealed=${onRetrySealed} sealedCollection=${sealedCollection}
           sealedMeta=${sealedMeta || {}}
@@ -34935,6 +35157,10 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
             ${_t("Add — add CSV quantities on top of what you already own")}
           </label>
         </div>
+        ${importState.mode === "replace" && (() => {
+          const gone = importState.report.entries.reduce((n, e) => n + Math.max(0, (collection[e.cardId+":"+e.printing] || 0) - e.qty), 0);
+          return gone > 0 && html`<div class="import-removes">${_tRich("Replace will take **{n}** copies out of your collection, where this file has fewer than you have now. Cards not in the file stay as they are.", {n: gone.toLocaleString()})}</div>`;
+        })()}
         <div class="import-actions">
           <button onClick=${()=>setImportState(null)} disabled=${importState.busy}>${_t("Cancel")}</button>
           <button class="active" onClick=${commitImport} disabled=${importState.busy}>
@@ -34944,7 +35170,7 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
       </div>
     </div>`}
 
-    ${user && !viewerContext && !collectionLoading && totalCards === 0 && html`<div class="collection-empty-cta">
+    ${user && !viewerContext && !collectionLoading && !failedHere && totalCards === 0 && html`<div class="collection-empty-cta">
       <h3 class="title-font">${_t("Start your collection")}</h3>
       <p>${_t("You're signed in but haven't added any cards yet. Three ways to start:")}</p>
       <div class="collection-empty-cta-actions">
@@ -34984,22 +35210,20 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
       // Booster sets first, then a ruled-off second section for promo sets and
       // Extras — two different kinds of thing to complete.
       const renderSetCard = (setName) => {
-        const tot = setTotals[setName];
-        const own = owned[setName] || {normal:new Set(),foil:new Set(),enchanted:new Set(),iconic:new Set(),epic:new Set()};
+        const prog = setProgress[setName];
+        const counts = (d) => d.total ? html`${d.have} / ${d.total} <span class="set-progress-pct">${completionPct(d.have, d.total)}%</span>` : html`<span class="muted">${_t("Not in your goal")}</span>`;
         // Extras & Oddities is a flat catch-all bucket — split foil/normal
         // counts here would be misleading (every card is foil-class) and
         // the per-rarity chase pills are irrelevant. Render a single
         // count + progress bar instead.
         if(setName === EXTRAS_SET_NAME){
-          const total = own.normal.size + own.foil.size + own.enchanted.size + own.iconic.size + own.epic.size;
-          const denom = tot.normal + tot.foil + tot.enchanted + tot.iconic + tot.epic;
-          const pct = denom ? (total/denom*100) : 0;
+          const pct = prog.all.total ? (prog.all.have/prog.all.total*100) : 0;
           return html`<div key=${setName} class="set-progress-card set-progress-card--flat" onClick=${()=>setSelectedSet(setName)}
             role="button" tabIndex="0" onKeyDown=${keyActivate(()=>setSelectedSet(setName))}>
             <${SetHeading} set=${setName} klass="set-progress-name"/>
             <div class="set-progress-row">
               <div class="set-progress-row-counts" style=${{gridColumn:"1 / -1",textAlign:"right"}}>
-                ${total} / ${denom} <span class="set-progress-pct">${completionPct(total, denom)}%</span>
+                ${counts(prog.all)}
               </div>
               <div class="progress-bar" style=${{gridColumn:"1 / -1"}}>
                 <div class="progress-fill" style=${{width:pct+"%"}}/>
@@ -35013,39 +35237,36 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
         // labeled "Promos" so the tile reads at a glance.
         if(UNIFIED_TILE_SETS.has(setName) || QUEST_SET_SET.has(setName)){
           const isQuest = QUEST_SET_SET.has(setName);
-          const total = own.normal.size + own.foil.size + own.enchanted.size + own.iconic.size + own.epic.size;
-          const denom = tot.normal + tot.foil + tot.enchanted + tot.iconic + tot.epic;
-          const pct = denom ? (total/denom*100) : 0;
+          const pct = prog.all.total ? (prog.all.have/prog.all.total*100) : 0;
           return html`<div key=${setName} class="set-progress-card set-progress-card--flat" onClick=${()=>setSelectedSet(setName)}
             role="button" tabIndex="0" onKeyDown=${keyActivate(()=>setSelectedSet(setName))}>
             <${SetHeading} set=${setName} klass="set-progress-name"/>
             <div class="set-progress-row">
               <div class="set-progress-row-label">${isQuest ? _t("Quest cards") : _t("Promos")}</div>
-              <div class="set-progress-row-counts">${total} / ${denom} <span class="set-progress-pct">${completionPct(total, denom)}%</span></div>
+              <div class="set-progress-row-counts">${counts(prog.all)}</div>
               <div class="progress-bar"><div class=${"progress-fill"+(isQuest ? "" : " foil")} style=${{width:pct+"%"}}/></div>
             </div>
           </div>`;
         }
-        const nOwn = own.normal.size, fOwn = own.foil.size;
-        const nPct = tot.normal ? (nOwn/tot.normal*100) : 0;
-        const fPct = tot.foil   ? (fOwn/tot.foil*100)   : 0;
-        const mis = setMissing[setName];
+        const nPct = prog.normal.total ? (prog.normal.have/prog.normal.total*100) : 0;
+        const fPct = prog.foil.total   ? (prog.foil.have/prog.foil.total*100)   : 0;
         // A promo set that splits Non-Foil / Foil (the two Lorcana Challenge sets)
         // is drawn as ONE row, Non-Foil left and Foil right, so it takes exactly the
         // room a promos-only tile does and the two kinds of tile line up in the grid
         // (2026-09-30, Zaven). A booster set keeps its stacked rows and chase pills.
-        if(!MAINLINE_SETS.includes(setName) && tot.foil > 0 && !CHASE_KEYS.some(k => tot[k] > 0)){
-          const half = (label, n, d, pc, foil) => html`<div class="set-progress-half">
+        if(!MAINLINE_SETS.includes(setName) && groupsBySet[setName].some(g => g.foil)
+            && !groupsBySet[setName].some(g => CHASE_KEYS.includes(specialKey(g.Rarity)))){
+          const half = (label, d, pc, foil) => html`<div class="set-progress-half">
             <span class="set-progress-row-label">${label}</span>
-            <span class="set-progress-row-counts">${n}/${d}<span class="set-progress-pct">${completionPct(n, d)}%</span></span>
+            <span class="set-progress-row-counts">${counts(d)}</span>
             <div class="progress-bar"><div class=${"progress-fill"+(foil?" foil":"")} style=${{width:pc+"%"}}/></div>
           </div>`;
           return html`<div key=${setName} class="set-progress-card set-progress-card--flat" onClick=${()=>setSelectedSet(setName)}
             role="button" tabIndex="0" onKeyDown=${keyActivate(()=>setSelectedSet(setName))}>
             <${SetHeading} set=${setName} klass="set-progress-name"/>
             <div class="set-progress-split">
-              ${half("Non-Foil", nOwn, tot.normal, nPct, false)}
-              ${half("Foil", fOwn, tot.foil, fPct, true)}
+              ${half(_t("Non-Foil"), prog.normal, nPct, false)}
+              ${half(_t("Foil"), prog.foil, fPct, true)}
             </div>
           </div>`;
         }
@@ -35058,20 +35279,21 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
             <${SetHeading} set=${setName} klass="set-progress-name"/>
             ${setNo >= 0 && html`<span class="set-progress-num">${_t("Set {n}", {n: setNo + 1})}</span>`}
           </div>
-          <div class="set-progress-row">
+          ${prog.normal.total>0 && html`<div class="set-progress-row">
             <div class="set-progress-row-label">${_t("Non-Foil")}</div>
-            <div class="set-progress-row-counts">${nOwn} / ${tot.normal} <span class="set-progress-pct">${completionPct(nOwn, tot.normal)}%</span></div>
+            <div class="set-progress-row-counts">${counts(prog.normal)}</div>
             <div class="progress-bar"><div class="progress-fill" style=${{width:nPct+"%"}}/></div>
-          </div>
-          ${tot.foil>0 && html`<div class="set-progress-row">
+          </div>`}
+          ${prog.foil.total>0 && html`<div class="set-progress-row">
             <div class="set-progress-row-label">${_t("Foil")}</div>
-            <div class="set-progress-row-counts">${fOwn} / ${tot.foil} <span class="set-progress-pct">${completionPct(fOwn, tot.foil)}%</span></div>
+            <div class="set-progress-row-counts">${counts(prog.foil)}</div>
             <div class="progress-bar"><div class="progress-fill foil" style=${{width:fPct+"%"}}/></div>
           </div>`}
-          ${CHASE_KEYS.some(k => tot[k] > 0) && html`<div class="set-chase-row">
-            ${CHASE_KEYS.filter(k => tot[k] > 0).map(k => html`<div key=${k} class="chase-pill">
+          ${prog.all.total === 0 && html`<div class="set-progress-row"><div class="set-progress-row-counts">${counts(prog.all)}</div></div>`}
+          ${CHASE_KEYS.some(k => prog[k].total > 0) && html`<div class="set-chase-row">
+            ${CHASE_KEYS.filter(k => prog[k].total > 0).map(k => html`<div key=${k} class="chase-pill">
               <span class="chase-pill-lbl" title=${k[0].toUpperCase()+k.slice(1)}><span class="chase-pill-full">${k[0].toUpperCase()+k.slice(1)}</span><span class="chase-pill-short">${k === "enchanted" ? _t("Ench") : k[0].toUpperCase()+k.slice(1)}</span></span>
-              <span class="chase-pill-val">${own[k].size} / ${tot[k]}</span>
+              <span class="chase-pill-val">${prog[k].have} / ${prog[k].total}</span>
             </div>`)}
           </div>`}
         </div>`;
@@ -35079,7 +35301,9 @@ const CollectionView = ({raw, user, collection, collectionLoading, updateQty, bu
       const mainSets  = setsToShow.filter(s => MAINLINE_SETS.includes(s));
       const otherSets = setsToShow.filter(s => !MAINLINE_SETS.includes(s) && !QUEST_SET_SET.has(s));
       const questSets = setsToShow.filter(s => QUEST_SET_SET.has(s));
-      return html`<div class="collection-sets">
+      return html`<div class="collection-goal-note muted">${goalN === 1 && goalF === 1 ? _t("Sets count the cards you have for your goal.")
+          : _t("Sets count a card once you have every copy your goal asks for: {n} non-foil, {f} foil.", {n: goalN, f: goalF})}</div>
+      <div class="collection-sets">
         ${mainSets.map(renderSetCard)}
         ${mainSets.length > 0 && otherSets.length > 0 && html`<div class="collection-sets-divider" role="separator">
           <span>${_t("Promos & other sets")}</span>
@@ -48861,7 +49085,9 @@ const CollectionPanel = ({raw, user, collection, sealedCollection, sealedMeta, s
   const gradedRangeSince = collectionRangeSince(rangeKey, GRADED_SALES_EARLIEST_DATE);
   useEffect(() => {
     if(!(gradedPremium && showGraded && gradedSlots.length)){ setGradedSalesRows(null); return; }
-    const since = gradedRangeSince;
+    // Reads past the range so slabs open at the price they had then.
+    const days = collectionRange(rangeKey).days;
+    const since = days ? localYmdDaysAgo(days + GRADED_LEAD_DAYS) : gradedRangeSince;
     let cancelled = false;
     fetchGradedSalesFor(gradedSlots, since)
       .then(rows => { if(!cancelled) setGradedSalesRows(rows); })
@@ -48888,10 +49114,10 @@ const CollectionPanel = ({raw, user, collection, sealedCollection, sealedMeta, s
     gradedRollupRows ? gradedKnownBuckets(gradedRollupRows) : null, [gradedRollupRows]);
   const gradedValueSeries = useMemo(() => {
     if(!gradedSalesRows) return null;
-    return addUnsoldSlabsToSeries(
+    return clipSeriesSince(addUnsoldSlabsToSeries(
       computeSalesValueHistory(gradedSalesRows, gradedSlots, gradedKnownBucketsMap),
       gradedSalesRows, gradedSlots, gradedRollupValue,
-      portfolioFallbackDates(gradedRangeSince), gradedKnownBucketsMap);
+      portfolioFallbackDates(gradedRangeSince), gradedKnownBucketsMap), gradedRangeSince);
   }, [gradedSalesRows, gradedSlots, gradedRollupValue, gradedRangeSince, gradedKnownBucketsMap]);
   const gradedLatestValue = useMemo(() => (gradedValueSeries && gradedValueSeries.length) ? gradedValueSeries[gradedValueSeries.length-1].value : 0, [gradedValueSeries]);
 
@@ -67892,6 +68118,7 @@ function App(){
       window.history.pushState({}, "", u.toString());
     } catch {}
   }, []);
+  const [viewedCollectionRetry, setViewedCollectionRetry] = useState(0);
   // Fetch the four bits of data for the viewer: visibility/profile summary
   // first, then in parallel the three section payloads (gated by what
   // visibility flags say is visible to this viewer).
@@ -67963,10 +68190,11 @@ function App(){
         sealedMap,
         sealedMeta,
         gradedRows: gradedRes.data || [],
+        failed: {raw: !!rawRes.error, sealed: !!sealedRes.error, graded: !!gradedRes.error},
       });
     })();
     return () => { cancelled = true; };
-  }, [viewedCollectionId, viewedCollectionToken]);
+  }, [viewedCollectionId, viewedCollectionToken, viewedCollectionRetry]);
   const [incomingShareToken, setIncomingShareToken] = useState(initialUrlParams.token);
   const [incomingUserId, setIncomingUserId] = useState(initialUrlParams.deck ? null : initialUrlParams.user);
   const [nc,setNc]=useState(false);
@@ -69091,6 +69319,9 @@ function App(){
   // when it fails). A tap then saved 1 over a card owned 4 times. Until the map
   // is known to be the server's, they refuse with a toast instead of guessing.
   const collectionFailedRef = useRef(false);
+  // The same two failures as state, so the Collection tab can say so and retry.
+  const [ownLoadFailed, setOwnLoadFailed] = useState({raw: false, sealed: false});
+  const markOwnLoad = (k, failed) => setOwnLoadFailed(p => p[k] === failed ? p : {...p, [k]: failed});
   const sealedStateRef = useRef("loading");     // loading | ok | failed
   const collectionNotReady = () => collectionFailedRef.current
     ? _t("Your collection didn't load. Reload the page before changing it.")
@@ -69194,9 +69425,9 @@ function App(){
   // graphing graded mode) — first graded contact only, respecting the
   // 7-day "Maybe later" stamp.
   useEffect(() => {
-    const onSurface = () => {
+    const onSurface = (e) => {
       if(!canViewGradedPremium || gradedTosOk) return;
-      try {
+      if(!e.detail?.asked) try {
         const at = parseInt(localStorage.getItem("packsink:gradedTosDismissedAt") || "0", 10) || 0;
         if(Date.now() - at < 7 * 24 * 3600 * 1000) return;
       } catch {}
@@ -69649,6 +69880,7 @@ function App(){
   // through with .range() until we've seen everything — without this the
   // App silently truncates and rows beyond row 1000 "disappear on refresh".
   const [collectionReload, setCollectionReload] = useState(0);
+  const [sealedReload, setSealedReload] = useState(0);
   useEffect(()=>{
     if(!user){ setCollection({}); setCollectionLoading(false); return; }
     let cancelled = false;
@@ -69668,7 +69900,7 @@ function App(){
           .range(from, from + PAGE - 1);
         if(error){
           console.error("collection fetch failed:", error);
-          if(!cancelled) collectionFailedRef.current = true;
+          if(!cancelled){ collectionFailedRef.current = true; markOwnLoad("raw", true); }
           // Offline / outage: serve the last good mirror so the collection
           // still renders (read-only snapshot of the last sync).
           const mirror = await offlineMirrorRead("collection:"+user.id);
@@ -69687,7 +69919,7 @@ function App(){
       for(const row of all){
         map[row.card_id+":"+row.printing] = (map[row.card_id+":"+row.printing]||0) + row.quantity;
       }
-      collectionFailedRef.current = false;
+      collectionFailedRef.current = false; markOwnLoad("raw", false);
       setCollection(map);
       setCollectionLoading(false);
       offlineMirrorWrite("collection:"+user.id, map);
@@ -69733,7 +69965,7 @@ function App(){
           // Table not deployed yet, or transient error — leave the map
           // empty rather than crashing. Console logs the reason for ops.
           console.warn("sealed collection fetch failed (run supabase/17_*.sql?):", error.message || error);
-          if(!cancelled) sealedStateRef.current = "failed";
+          if(!cancelled){ sealedStateRef.current = "failed"; markOwnLoad("sealed", true); }
           // Offline / outage: hydrate from the last good mirror.
           const mirror = await offlineMirrorRead("sealed:"+user.id);
           if(cancelled || !mirror) return;
@@ -69759,13 +69991,13 @@ function App(){
         }
       }
       if(cancelled) return;
-      sealedStateRef.current = "ok";
+      sealedStateRef.current = "ok"; markOwnLoad("sealed", false);
       setSealedCollection(map);
       setSealedMeta(meta);
       offlineMirrorWrite("sealed:"+user.id, {qty: map, meta});
     })();
     return ()=>{ cancelled = true; };
-  }, [user]);
+  }, [user, sealedReload]);
 
   // ── Watchlists ─────────────────────────────────────────────────────────
   // Lives in App rather than in the Screener because three surfaces read it:
@@ -70078,6 +70310,7 @@ function App(){
 
   // Toggle ownership of one of a pack's 3 art variants. Presence-based:
   // owned → insert a row, un-owned → delete it. Optimistic with rollback.
+  const packArtsRef = useRef(packArts); packArtsRef.current = packArts;
   const updatePackArt = useCallback(async (productId, artIndex, owned)=>{
     if(!user || productId == null) return;
     const pid = parseInt(productId, 10);
@@ -70142,7 +70375,7 @@ function App(){
       setSealedMeta(m => { prevMeta = m[pid]; if(!m[pid]) return m; const n = {...m}; delete n[pid]; return n; });
     }
     const running = sealedWriteRef.current.get(pid);
-    if(running){ running.want = newQty; return; }
+    if(running){ running.want = newQty; return true; }
     const st = {want: newQty};
     sealedWriteRef.current.set(pid, st);
     // supabase-js returns {error} rather than throwing — check it and roll the
@@ -70184,8 +70417,12 @@ function App(){
       flashToast(navigator.onLine === false
         ? "You're offline — changes can't be saved"
         : "Couldn't save — change reverted");
+      return false;
     }
-  }, [user]);
+    // No packs left means no pack arts either.
+    if(written <= 0) for(const i of [1, 2, 3]) if(packArtsRef.current[pid]?.[i]) updatePackArt(pid, i, false);
+    return true;
+  }, [user, updatePackArt]);
 
   // Update optional purchase metadata for a sealed row. Requires the row to
   // already exist (qty > 0) — callers shouldn't surface the inputs otherwise.
@@ -70414,6 +70651,7 @@ function App(){
       if(!toDelete.has(u.printing)) toDelete.set(u.printing, new Set());
       toDelete.get(u.printing).add(u.cardId);
     }
+    let deleted = false;
     for(const [printing, idSet] of toDelete){
       const ids = Array.from(idSet);
       for(let i=0; i<ids.length; i+=BULK_UPSERT_CHUNK){
@@ -70427,10 +70665,11 @@ function App(){
           .in("card_id", chunk);
         if(error){
           console.error("bulk collection delete failed:", error);
-          // The upserts above already landed, so re-read the server's state.
-          if(written > 0) setCollectionReload(n => n + 1); else setCollection(prevCollection);
+          // The upserts and deletes before this one landed, so re-read the server's state.
+          if(written > 0 || deleted) setCollectionReload(n => n + 1); else setCollection(prevCollection);
           return {ok:false, written, error:error.message || String(error)};
         }
+        deleted = true;
       }
     }
     return {ok:true, written};
@@ -71311,6 +71550,9 @@ function App(){
       updatePackArt=${viewedCollectionId ? (()=>{}) : updatePackArt}
       tabClickNonce=${tabClickNonce}
       onSignIn=${signIn} theme=${theme}
+      loadFailed=${viewedCollectionId ? viewedCollectionData?.failed : ownLoadFailed}
+      onRetryLoad=${viewedCollectionId ? (() => setViewedCollectionRetry(n => n + 1))
+        : ((k) => k === "raw" ? setCollectionReload(n => n + 1) : setSealedReload(n => n + 1))}
       goal=${collectionGoal} setGoal=${setCollectionGoal}
       currentUser=${user}
       ownerProfile=${viewedCollectionId ? null : profile}
