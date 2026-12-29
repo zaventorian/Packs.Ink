@@ -32,6 +32,7 @@ const code = [
   grab("function computeSalesValueHistory(sales", "\n// Avg-of-last-5 variant"),
   grab("function makeGradedRollupValue", "\n// Fold slabs the per-sale window MISSED"),
   grab("function addUnsoldSlabsToSeries", "\n// Range start / today"),
+  grab("function clipSeriesSince", "\n// Per-sealed-pid"),
 ].join("\n");
 
 // A slab acquired "today" in Tokyo was worth $0 until UTC caught up, and a US
@@ -42,8 +43,8 @@ if (/new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)/.test(code)) {
   process.exit(1);
 }
 
-const mod = new Function(code + "\nreturn {localYmd, gradedSlotBucket, makeGradedSlotSeries, gradedKnownBuckets, computeSalesValueHistory, makeGradedRollupValue, addUnsoldSlabsToSeries, gradedSplitTiers, gradedCatalogBuckets, makeGradedPrintingLookup, gradedPriceNote};")();
-const { gradedSlotBucket, makeGradedSlotSeries, gradedKnownBuckets, computeSalesValueHistory, makeGradedRollupValue, addUnsoldSlabsToSeries, gradedSplitTiers, gradedCatalogBuckets, makeGradedPrintingLookup, gradedPriceNote } = mod;
+const mod = new Function(code + "\nreturn {localYmd, gradedSlotBucket, makeGradedSlotSeries, gradedKnownBuckets, computeSalesValueHistory, makeGradedRollupValue, addUnsoldSlabsToSeries, gradedSplitTiers, gradedCatalogBuckets, makeGradedPrintingLookup, gradedPriceNote, clipSeriesSince, gradedRangeChange};")();
+const { gradedSlotBucket, makeGradedSlotSeries, gradedKnownBuckets, computeSalesValueHistory, makeGradedRollupValue, addUnsoldSlabsToSeries, gradedSplitTiers, gradedCatalogBuckets, makeGradedPrintingLookup, gradedPriceNote, clipSeriesSince, gradedRangeChange } = mod;
 
 let fails = 0;
 const eq = (name, got, want) => {
@@ -302,6 +303,20 @@ eq("single-market card: counts as exact (no note)", gradedPriceNote(chaseHit), n
 eq("single-market card: a Holofoil slot values too",
    lookup(3, "chase", "psa", "10", "Holofoil").row.last_sold_price, 2858);
 eq("unknown pid returns a clean miss", lookup(null, "chase", "psa", "10", "Normal").row, null);
+
+// The change over a range compares the same slabs at both ends: a slab whose first
+// recorded sale came later is left out and counted, never treated as a gain.
+{
+  const sale = (card_id, sold_date, sale_price) => ({card_id, grader: "PSA", grade: "10", printing: "Normal", sold_date, sale_price});
+  const slab = (card_id, qty = 1, acquired_date = null) => ({pid: 1, printing: "Normal", card_id, grader: "psa", grade: "10", qty, acquired_date});
+  const sales = [sale("a", "2026-01-01", 100), sale("a", "2026-06-01", 60), sale("b", "2026-05-01", 500)];
+  const c = gradedRangeChange(sales, [slab("a", 2), slab("b")], gradedKnownBuckets([]), "2026-03-01", "last");
+  eq("range change: only the slab priced at the start counts", [c.start, c.change, c.n, c.total], [200, -80, 2, 3]);
+  const later = gradedRangeChange(sales, [slab("a", 1, "2026-07-01")], gradedKnownBuckets([]), "2026-03-01", "last");
+  eq("range change: a slab bought later starts from the day you got it", [later.start, later.change], [60, 0]);
+  const line = [{date: "2026-01-01", value: 1}, {date: "2026-04-01", value: 2}];
+  eq("a clipped line opens at the range start with the value held then", clipSeriesSince(line, "2026-03-01"), [{date: "2026-03-01", value: 1}, {date: "2026-04-01", value: 2}]);
+}
 
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nall assertions pass");
 process.exit(fails ? 1 : 0);

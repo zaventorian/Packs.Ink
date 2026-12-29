@@ -110,6 +110,11 @@ const canonicalGradedSlot = (cardId, printing) => {
       return {card_id: base, printing: variant || printing || "Normal"};
     }
   }
+  // Genie #209 / Peter Pan #215 are filed as Normal or their named variant. The
+  // catalog calls the regular one "Holofoil", which is neither: that slab got its
+  // own tile and (Peter Pan) no price.
+  const opts = SPLIT_CARD_PRINTING_OPTIONS[cardId];
+  if(opts && !opts.includes(printing)) return {card_id: cardId, printing: "Normal"};
   return {card_id: cardId, printing: printing || "Normal"};
 };
 // ---- site ----

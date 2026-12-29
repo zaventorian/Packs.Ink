@@ -87,7 +87,7 @@ const check = (label, got, want) => {
 };
 const entryMap = (report) => {
   const m = {};
-  for (const e of report.entries) m[e.cardId + ":" + e.printing] = e.qty;
+  for (const e of report.entries) if (e.qty > 0) m[e.cardId + ":" + e.printing] = e.qty;
   return m;
 };
 
@@ -134,7 +134,7 @@ const entryMap = (report) => {
   const rep = parseDreambornCsv(csv, index, CATALOG);
   check("wide: entries", entryMap(rep), {
     "queen-cp:Normal": 3, "queen-cp:Cold Foil": 2,
-    "teka:Cold Foil": 1, "teka:Normal": 1,
+    "teka:Normal": 1, "teka:Cold Foil": 1,
   });
   check("wide: unmatched carries quantities", rep.unmatched, [{ name: "Unknown Card Nobody Has", normal: 4, foil: 0 }]);
 }
@@ -147,7 +147,7 @@ const entryMap = (report) => {
     '013,40,foil,2,"Morph - Little Imitator",Amethyst,Common',
   ].join("\n");
   const rep = parseDreambornCsv(csv, index, CATALOG);
-  check("merge: one summed entry", rep.entries, [{ cardId: "morph-base", printing: "Cold Foil", qty: 3, name: "Morph - Little Imitator" }]);
+  check("merge: one summed entry", rep.entries.filter((e) => e.qty > 0), [{ cardId: "morph-base", printing: "Cold Foil", qty: 3, name: "Morph - Little Imitator" }]);
   check("merge: both wants matched", rep.matchedCards, 2);
 }
 
@@ -184,6 +184,16 @@ const entryMap = (report) => {
     "4,1,139,Dewey - Showy Nephew",
   ].join("\n"), idx2, cat2);
   check("reprint: no set → not guessed", [noSet.entries.length, noSet.unmatched.length, /Fabled/.test(noSet.unmatched[0]?.reason || "")], [0, 1, true]);
+}
+// --- Replace needs to know what a listed card has NONE of (an entry of 0) ----
+{
+  const catZ = [...CATALOG, R("dewey-fab", "Normal", "Dewey - Showy Nephew", "Fabled", "139", "Common"), R("dewey-fab", "Cold Foil", "Dewey - Showy Nephew", "Fabled", "139", "Common")];
+  const idxZ = buildImportNameIndex(catZ);
+  const zeros = (rep) => rep.entries.filter((e) => e.qty === 0).map((e) => e.cardId + ":" + e.printing).sort();
+  const one = parseDreambornCsv("Normal,Foil,Name,Set,Card Number,Rarity\n2,0,Dewey - Showy Nephew,Fabled,139,Common\n", idxZ, catZ);
+  check("zero: the finish a listed card has none of", zeros(one), ["dewey-fab:Cold Foil"]);
+  const none = parseDreambornCsv("Normal,Foil,Name,Set,Card Number,Rarity\n0,0,Dewey - Showy Nephew,Fabled,139,Common\n", idxZ, catZ);
+  check("zero: a 0 / 0 row clears both, and isn't counted as a match", [zeros(none), none.matchedCards, none.unmatched.length], [["dewey-fab:Cold Foil", "dewey-fab:Normal"], 0, 0]);
 }
 
 // --- 4. unrecognizable header errors out, naming both shapes ----------------
