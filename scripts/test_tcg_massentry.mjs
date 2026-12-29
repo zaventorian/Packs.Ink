@@ -39,5 +39,16 @@ check("the deck builder keeps every cart part",
 check("no call site builds a mass-entry URL of its own",
   (src.match(/tcgplayer\.com\/massentry/g) || []).length === 1);
 
+// Reprints share a name, so a name line lets TCGplayer pick the printing. The
+// Collection and Screener carts must send the product id; decks send names.
+const lineSrc = src.match(/const tcgMassLine = [^\n]*/)[0];
+const tcgMassLine = new Function(lineSrc + " return tcgMassLine;")();
+check("an exact printing is sent as qty-productId", tcgMassLine(2, 649952, "Stitch - Rock Star") === "2-649952");
+check("a card with no product id falls back to its name", tcgMassLine(1, null, "Stitch - Rock Star") === "1 Stitch - Rock Star");
+const mixed = tcgMassEntryParts(["2-649952", "3-492708", "1 Alice - Growing Girl"]);
+check("copies are counted from id lines, not the id", mixed.length === 1 && mixed[0].copies === 6);
+check("Collection and Screener both send exact printings", (src.match(/tcgMassLine\(/g) || []).length === 2);
+check("only the deck cart goes by name", (src.match(/= useTcgNames\(\)/g) || []).length === 1);
+
 console.log(failed ? "\n" + failed + " FAILED" : "\nall passed");
 process.exit(failed ? 1 : 0);

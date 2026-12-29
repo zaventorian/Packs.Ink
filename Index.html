@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="41", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="42", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=619">
+<link rel="stylesheet" href="styles.css?v=620">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -5736,6 +5736,12 @@ const useTcgNames = () => {
 // ours otherwise.
 const tcgMassName = (names, pid, fallback) =>
   (pid != null && names && names.get(Number(pid))) || fallback;
+// One mass-entry line for an EXACT printing: "2-649952" is two copies of that
+// product. A name can't say which reprint (345 names cover 719 printings,
+// 2026-12-28), and TCGplayer then picks one itself. Collection and Screener use
+// this; decks send names on purpose, since any printing is playable. A card with
+// no product id goes by name; one list may mix both.
+const tcgMassLine = (qty, pid, name) => pid != null ? `${qty}-${pid}` : `${qty} ${name}`;
 const tcgUrl = (productId, printing) => {
   if(!productId) return null;
   let dest = `https://www.tcgplayer.com/product/${productId}/?Language=English`;
@@ -24913,29 +24919,32 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
 
   // "Buy bulk on TCGplayer" link: a TCGplayer mass-entry cart pre-filled with
   // every missing copy in the current (filtered) view, so one click loads them
-  // all. Mirrors the deck-editor massEntryUrl builder. Shorts are aggregated by
-  // card name (a card short in both printings becomes one line) since mass-entry
-  // matches on name + set and the buyer picks foil/non-foil in the cart.
-  const tcgNames = useTcgNames();
+  // all. Shorts are aggregated by TCGplayer product, so a reprint or promo is
+  // bought from its own set. A card short in both finishes is one product, so
+  // one line; the buyer picks foil/non-foil on TCGplayer.
   const missingMassEntryUrl = useMemo(() => {
-    const byName = new Map();
-    const add = (name, n) => { if(name && n > 0) byName.set(name, (byName.get(name) || 0) + n); };
+    const byProduct = new Map();
+    const add = (pid, name, n) => {
+      if(n <= 0) return;
+      const k = pid ?? name, cur = byProduct.get(k);
+      byProduct.set(k, {pid, name, n: (cur ? cur.n : 0) + n});
+    };
     for(const g of visibleGroups){
       const nm = g["Product Name"] || g.name || g.normal?.["Product Name"] || g.foil?.["Product Name"] || "";
       if(!nm) continue;
-      // Each side is named by ITS product: a regular card's two finishes share
-      // one TCGplayer product (same name, one line), while a connecting foil is
-      // a separate "(Foil)" product and must be its own line.
+      // Each side goes by ITS product: a regular card's two finishes share one
+      // TCGplayer product (one line), while a connecting foil is a separate
+      // "(Foil)" product and must be its own line.
       if(nInScope(g))
-        add(tcgMassName(tcgNames, g.normal.tcgplayer_product_id, nm),
+        add(g.normal.tcgplayer_product_id, nm,
           Math.max(0, targetForSide(g, "normal") - ((collection[g.card_id+":"+g.normal.tcg_printing] || 0) + slotCover(g.card_id, g.normal.tcg_printing))));
       if(fInScope(g))
-        add(tcgMassName(tcgNames, g.foil.tcgplayer_product_id, nm),
+        add(g.foil.tcgplayer_product_id, nm,
           Math.max(0, targetForSide(g, "foil") - ((collection[g.card_id+":"+g.foil.tcg_printing] || 0) + slotCover(g.card_id, g.foil.tcg_printing))));
     }
-    if(!byName.size) return null;
-    return tcgMassEntryParts([...byName].map(([nm, n]) => `${n} ${nm}`));
-  }, [visibleGroups, collection, foilMode, goal, goalN, goalF, slotCover, tcgNames]);
+    if(!byProduct.size) return null;
+    return tcgMassEntryParts([...byProduct.values()].map(x => tcgMassLine(x.n, x.pid, x.name)));
+  }, [visibleGroups, collection, foilMode, goal, goalN, goalF, slotCover]);
 
   // Filter-aware "owned value" summary — total $ for cards in the visible
   // view that the user actually owns. Sums every owned copy at current Low
@@ -25093,6 +25102,7 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       <span class="muted">${_t("Too many for one TCGplayer cart link — add each part (they all go into the same cart):")}</span>
       ${missingMassEntryUrl.map((p, i) => html`<a key=${i} class="setdet-buy-part" href=${p.url} target="_blank" rel="noopener nofollow sponsored">${_t("Part {i} · {n} copies", {i: i + 1, n: p.copies})} ${extIcon()}</a>`)}
     </div>`}
+    ${!allMode && missingMassEntryUrl && html`<div class="setdet-buy-parts"><span class="muted">${_t("Buying foils? Tick both Cold Foil and Holofoil, or some cards won't be found.")}</span></div>`}
 
     ${(() => {
       // For Extras & Oddities, sub-group by the card's origin set so the
@@ -40114,7 +40124,6 @@ function PriceDatabase({raw, sets, theme, priceEpoch = 0, user, collection, upda
   const [selected, setSelected] = useState(() => new Set());
   const [batchToast, setBatchToast] = useState(null);
   const [batchOpen, setBatchOpen] = useState(false);
-  const tcgNames = useTcgNames(); // TCGplayer spellings for "Buy on TCGplayer"
   const batchRef = useRef(null);
   useEffect(() => {
     if(!batchOpen) return;
@@ -41617,12 +41626,11 @@ function PriceDatabase({raw, sets, theme, priceEpoch = 0, user, collection, upda
   if(state.error)   return html`<div class="muted" style=${{padding: "30px 0", textAlign: "center", color: "var(--red)"}}>${state.error}</div>`;
 
 
-  // Mass-entry URL for the selected cards. TCGPlayer accepts qty + card
-  // name pairs separated by double-pipe; we route through Impact's affiliate
-  // wrapper so the click gets attributed.
+  // Mass-entry URL for the selected cards, each as its exact printing. We route
+  // through Impact's affiliate wrapper so the click gets attributed.
   const buildBatchBuyUrl = (rows) => {
     if(!rows.length) return null;
-    const lines = rows.map(r => `1 ${tcgMassName(tcgNames, r.tcgplayer_product_id, (r.name || "") + (r.version ? " - " + r.version : ""))}`.trim()).filter(Boolean);
+    const lines = rows.map(r => tcgMassLine(1, r.tcgplayer_product_id, (r.name || "") + (r.version ? " - " + r.version : "")));
     return tcgMassEntryParts(lines);
   };
 
@@ -66482,6 +66490,7 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
         <span class="muted">${_t("Too many for one TCGplayer cart link — add each part (they all go into the same cart):")}</span>
         ${massEntry.map((p, i) => html`<a key=${i} class="setdet-buy-part" href=${p.url} target="_blank" rel="noopener nofollow sponsored">${_t("Part {i} · {n} copies", {i: i + 1, n: p.copies})} ${extIcon()}</a>`)}
       </div>`}
+      ${massEntryUrl && html`<div class="setdet-buy-parts"><span class="muted">${_t("Buying foils? Tick both Cold Foil and Holofoil, or some cards won't be found.")}</span></div>`}
       ${totalCount > 0 && html`<div class="deck-charts">
         <${DeckCostChart} costByInk=${aggregates.costByInk} cardCountLabel=${cardCountLabel} uniqueCount=${uniqueCount}/>
         <div class="deck-pie-row">
