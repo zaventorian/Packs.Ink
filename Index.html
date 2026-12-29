@@ -9346,15 +9346,21 @@ const copyCurrentPageLink = async () => {
 
 // ── Foil view (the Foil switch on the card page and the enlarged card) ──────────────────────────────
 // foil/<set_id>.json (scripts/build_foil_index.py) names each card's official foil
-// mask: [type, mask, top, topColour, top2, top2Colour]. The masks are pictures on
+// mask: [type, mask, top, topColour, top2, top2Colour, ink]. The masks are pictures on
 // ravensburger.cloud, loaded only once somebody taps Foil; the shine itself is ours
 // (.foil-* in styles.css). Notes: docs/claude/cards-tile-magnify-button-enlarged-card.md
-const FOIL_INDEX_VER = "1";
+const FOIL_INDEX_VER = "2";
 // The gallery's foil names -> our looks. A name missing here gets "rainbow".
 const FOIL_LOOK = {
   Silver:"silver", Satin:"satin", Lava:"lava", Magma:"magma", VerticalWave:"wave", SeaWave:"sea",
   CalendarWave:"calendar", Tinsel:"tinsel", Glitter:"glitter", Lore:"lore", FreeForm1:"form",
   FreeForm2:"form", Tempest:"tempest", RainbowPillars:"pillars",
+};
+// The same for what is printed over the foil. A name missing here gets "metal" if it has a
+// colour, else "gloss". The colour alone does not tell: rainbow ink comes with a stand-in one.
+const INK_LOOK = {
+  HighGloss:"gloss", MetallicHotFoil:"metal", MatteHotFoil:"matte", SnowHotFoil:"snow",
+  ChromeRainbowHotFoil:"rainbow", RainbowHotFoil:"rainbow",
 };
 const _foilSets = new Map();  // set_id -> Promise<{card_id: entry}>
 const foilEntryFor = (group) => {
@@ -9393,22 +9399,25 @@ const FoilLayer = ({cls, src, colour, relief, sideways, onError}) => {
   </span>`;
 };
 const FoilLayers = ({entry, sideways, onFail}) => {
-  const [type, mask, top, topColour, top2, top2Colour] = entry;
+  const [type, mask, top, topColour, top2, top2Colour, ink] = entry;
   const url = (key, size) => `https://ravensburger.cloud/ci/${key}/${size}`;
-  // Metallic ink is two layers: one blacks out the printed ink, one paints metal there. The mask's red
+  // Ink other than gloss is two layers: one takes out the printed ink, one paints ours there. The mask's red
   // and green are how each edge slopes, so the light comes from one side (#foil-near) or
-  // the other (#foil-far) and styles.css fades between them as the card turns.
-  const upper = (key, colour) => key && (colour
-    ? html`<${FoilLayer} cls="foil-ink" src=${url(key, "foil")} sideways=${sideways}/>
-      <${FoilLayer} cls="foil-hot" src=${url(key, "foil")} colour=${colour} relief sideways=${sideways}/>`
+  // the other (#foil-far) and styles.css fades between them as metal turns.
+  const shine = FOIL_LOOK[type] || "rainbow";
+  const look = INK_LOOK[ink] || (topColour ? "metal" : "gloss");
+  const upper = (key, colour) => key && (look !== "gloss"
+    ? html`<${FoilLayer} cls=${"foil-ink foil-ink--" + look} src=${url(key, "foil")} sideways=${sideways}/>
+      <${FoilLayer} cls=${"foil-hot foil-hot--" + look} src=${url(key, "foil")} colour=${colour} relief=${look === "metal"} sideways=${sideways}/>`
     : html`<${FoilLayer} cls="foil-gloss" src=${url(key, "foil")} sideways=${sideways}/>`);
   return html`<${React.Fragment}>
     <svg width="0" height="0" aria-hidden="true" style=${{position:"absolute"}}>${[
-      ["foil-blue", "0 0 1 0 0"], ["foil-unblue", "0 0 -1 0 1"],
+      ["foil-blue", "0 0 1 0 0"], ["foil-unblue", "0 0 -1 0 1"], ["foil-unsolid", "0 0 -2.4 0 2.4"],
       ["foil-near", "1.8 1.8 1.12 0 -1.81"], ["foil-far", "-1.8 -1.8 1.12 0 1.8"],
     ].map(([id, row]) => html`<filter key=${id} id=${id} colorInterpolationFilters="sRGB">
       <feColorMatrix values=${`${row} ${row} ${row} 0 0 0 1 0`}/></filter>`)}</svg>
-    <${FoilLayer} cls=${"foil-shine foil-shine--" + (FOIL_LOOK[type] || "rainbow")} src=${url(mask, "mask")}
+    ${shine !== "silver" && shine !== "lore" && html`<${FoilLayer} cls="foil-dim" src=${url(mask, "mask")} sideways=${sideways}/>`}
+    <${FoilLayer} cls=${"foil-shine foil-shine--" + shine} src=${url(mask, "mask")}
       sideways=${sideways} onError=${onFail}/>
     ${upper(top, topColour)}
     ${upper(top2, top2Colour)}

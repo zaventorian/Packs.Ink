@@ -52,7 +52,7 @@ def sea_wave():
 
 
 def calendar_wave():
-    return step(.6 * noise(7, 90, 3) + .4 * noise(8, 150, 1.6), .28, .74)
+    return .35 + .65 * step(.6 * noise(7, 90, 3) + .4 * noise(8, 150, 1.6), .28, .74)
 
 
 def tinsel():
@@ -111,11 +111,9 @@ def glitter():
     rng = np.random.default_rng(23)
 
     def paint(d, s):
-        p = 10
-        for r in range(H // p):
-            for c in range(W // p):
-                cx, cy = (c * p + p / 2) * s, (r * p + p / 2) * s
-                d.ellipse([cx - 4.9 * s, cy - 4.9 * s, cx + 4.9 * s, cy + 4.9 * s], fill=int(255 * rng.random() ** 1.3))
+        d.rectangle([0, 0, W * s, H * s], fill=70)
+        for x, y, v in rng.random((26000, 3)):  # scattered, not a grid: a grid shows
+            d.ellipse([x * W * s - 1.9 * s, y * H * s - 1.9 * s, x * W * s + 1.9 * s, y * H * s + 1.9 * s], fill=int(40 + 215 * v ** 2.2))
     return draw((W, H), 10, paint)
 
 

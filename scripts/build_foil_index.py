@@ -66,10 +66,12 @@ def key(url):
 
 
 def entry(v):
-    """[type, mask, top, topColour, top2, top2Colour], trailing blanks dropped."""
+    """[type, mask, top, topColour, top2, top2Colour, ink], trailing blanks dropped. `ink` is the
+    gallery's name for what the top layer is (MetallicHotFoil, SnowHotFoil ...); colour does not tell."""
     e = [v["foil_type"], key(v["foil_mask_url"]),
          key(v.get("foil_top_layer_mask_url")), v.get("hot_foil_color"),
-         key(v.get("second_foil_top_layer_mask_url")), v.get("second_hot_foil_color")]
+         key(v.get("second_foil_top_layer_mask_url")), v.get("second_hot_foil_color"),
+         v.get("foil_top_layer")]
     while e[-1] is None:
         e.pop()
     return e

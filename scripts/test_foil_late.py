@@ -26,4 +26,7 @@ got = b.late(sets, {"crd_1": []}, lambda k: asked.append(k) or "_3_" not in k)
 assert got == {"crd_2": ["Lore", "lorcana_en_set15_2_abc"], "crd_5": ["Silver", "lorcana_en_set15_5_abc"]}, got
 assert len(asked) == 3, asked                                      # a shipped card's mask is not fetched again
 assert len(b.shipped()) > 3000
+# the ink label sits last, whatever is missing before it
+assert b.entry({"foil_type": "Magma", "foil_mask_url": U % 7, "foil_top_layer_mask_url": U % 8, "foil_top_layer": "SnowHotFoil"}) \
+    == ["Magma", "lorcana_en_set15_7_abc", "lorcana_en_set15_8_abc", None, None, None, "SnowHotFoil"]
 print("foil late OK")
