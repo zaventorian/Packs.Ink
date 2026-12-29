@@ -29,6 +29,9 @@ from dotenv import load_dotenv
 
 from terapeak_clean import load_all_dedup, classify
 from terapeak_match import build_index, match_one, is_nonsingle
+# The three finish regexes are shared with the season 2+ card pairs, so they are
+# defined there (one copy); the notes on each one are further down.
+from challenge_finish import NON_FOIL_RE, PRIZE_WALL_RE, TOP_PRIZE_RE
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -75,8 +78,6 @@ def parse_date(s):
 # wording are untouched, and none of the 225 is a "downloadable content" false
 # positive.
 CHALLENGE_CTX_RE = re.compile(r"\bc[12]\b|/\s*c[12]\b|challenge|continentals|\bdlc\b", re.I)
-TOP_PRIZE_RE = re.compile(r"\btop\s*(?:prize|4|8|16|32|64)\b|\bcontinentals\b", re.I)
-PRIZE_WALL_RE = re.compile(r"\bprize\s*wall\b|\bside\s*event\b", re.I)
 
 # ⚠ C1 has a SECOND prize vocabulary that the Top Prize / Prize Wall pair above
 # cannot read, and A Whole New World (#10) is the only card that uses it. PSA
@@ -113,7 +114,6 @@ INFINITY_WEEKEND_RE = re.compile(r"\binfinity\s*weekend\b", re.I)
 # NUMBER followed by a genuine foil and must stay Foil — that is the one false
 # positive this pattern has to avoid, and it is why the class is [\s\-./] and not
 # a bare \W*.
-NON_FOIL_RE = re.compile(r"\b(?:non?|not|n/)[\s\-./]*foil")
 
 
 # A few cards' graded sales split on a NAMED VARIANT rather than a finish: the

@@ -16,7 +16,7 @@ the browser, the residential IP and the database); "CI" means GitHub Actions.
 | Spoilers: official gallery, duels.ink renders | CI source watch | Intake routine runs the importers | check the art once |
 | Pins and lore counters | CI source watch (lorcanaplayer) | Intake routine prepares the entry and the photo cut | approve the photo, say "push" |
 | Calendar: Challenges, qualifiers | CI calendar watch + CCQ scan | Intake routine fills in venue, map point and link, and confirms every row that checks out | nothing (it reports what it confirmed and what it left) |
-| Graded eBay sales | Routine, daily | Routine | rule on held outliers |
+| Graded eBay sales | Routine, daily (also reads slab labels for Challenge promos whose title names no finish) | Routine | rule on held outliers |
 | Raw eBay sales (the promos TCGplayer can't price) | Routine, daily | Routine | rule on held outliers |
 | PSA population | Routine, weekly (new 2026-09-30) | Routine | sign in to collectors.com when the session lapses |
 | Elo ratings, store status | CI, weekly and hourly | CI | merges and one-off events |
