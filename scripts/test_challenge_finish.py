@@ -108,11 +108,11 @@ def check_plan(by_cn, inv, cards):
             row("manual", "peg5", exclude_reason="manual"), row("gone", "peg5", excluded=True),
             row("lot", "peg5"), row("fill", "cin", title="x"), row("foilonly", "fire", title="x"),
             row("ja", "cin", title="x"),
-            row("new", None, excluded=True, grade="10", sale_price=1), row("detached", None, excluded=True)]
+            row("unsure", "peg5"), row("new", None, excluded=True, grade="10", sale_price=1), row("detached", None, excluded=True)]
     labels = {r["item_id"]: foil for r in rows}
     labels.update({"fill": "EN C1 PRIZE WALL", "foilonly": "EN C1 PARTICIPATION",
                    "ja": "LORCANA JA C1 SIDE EVENT"})
-    changes, _ = rc.plan(rows, cat, {"lot": {"exclude": "lot"}}, labels, {"reported", "detached"})
+    changes, _ = rc.plan(rows, cat, {"lot": {"exclude": "lot"}, "unsure": {"leave": "no"}}, labels, {"reported", "detached"})
     got = {r["item_id"]: new for r, new, _why in changes}
     want = {"wrong": {"card_id": "peg1", "printing": "Foil"},
             "lot": {"excluded": True, "exclude_reason": "lot"},
@@ -124,7 +124,7 @@ def check_plan(by_cn, inv, cards):
 def check_rulings():
     rulings = json.loads((HERE / "challenge_finish_rulings.json").read_text(encoding="utf-8"))["rulings"]
     bad = [i for i, v in rulings.items()
-           if not (v.get("finish") in ("foil", "normal") or v.get("exclude") or v.get("card")
+           if not (v.get("finish") in ("foil", "normal") or v.get("exclude") or v.get("card") or v.get("leave")
                    or v.get("printing") in ("Foil", "Non-Foil"))]
     return [f"  unreadable ruling(s): {bad}"] if bad else []
 

@@ -6,7 +6,8 @@ Season 2+ Challenge promos print the foil and the non-foil as separate cards
 (challenge_finish.py), and a season 1 card holds both in `printing`. Titles
 often say neither, so the evidence is, in order:
 
-  1. challenge_finish_rulings.json -- a person looked at the listing photo;
+  1. challenge_finish_rulings.json -- the listing photo was looked at
+     ("leave": it settles nothing, so the row stays as it is);
   2. the slab label (saved slab_ocr, else OCR of the photo);
   3. the title.
 
@@ -73,7 +74,7 @@ C1_TWO_SIDED = {"Kuzco", "Baymax", "Cinderella", "Rapunzel"}
 # A Japanese slab is a different market: don't put it in an English finish's tier.
 JA_RE = re.compile(r"japan|tsutaya|\b(jpn?|ja)\b", re.I)
 SELECT = ("item_id,card_id,printing,title,excluded,exclude_reason,sale_price,sold_date,"
-          "grader,grade,image_url,slab_ocr,source_query,match_confidence")
+          "grader,grade,image_url,slab_ocr,source_query,match_confidence,cn_conflict")
 
 
 def get_all(table, **params):
@@ -144,6 +145,10 @@ def plan(rows, cat, rulings, labels, reported):
                    or row.get("source_query") == "private_sale"
                    or row.get("exclude_reason") == "manual")
         ruled = rulings.get(iid, {})
+        if ruled.get("leave"):
+            if cid and not row.get("excluded"):
+                notes["cannot-tell"].append(row)
+            continue
 
         if not cid:
             if by_hand or row.get("exclude_reason") or exclude_reason_for(title) or tm.is_nonsingle(title):
