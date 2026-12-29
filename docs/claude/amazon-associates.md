@@ -281,6 +281,10 @@ and the biggest white slab of the three at 180px).
 
 ### The home shelf — "Lorcana on Amazon" (2026-09-10)
 
+**RETIRED for now, 2026-12-28 (Zaven).** The row is off the home page and out of Edit layout; the note in
+`HOME_PANELS` says what to restore. `/gear` still works but nothing on the site links to it. What follows
+describes the row as it was.
+
 A movers row (`MoversBanner` + `renderTile` → `AmazonShelfTile`), keyed `amazon` in
 `HOME_BANNER_KEYS`, default slot right after Promo Movers. Show/Hide is the fixed
 `amazonShelf` entry in `HOME_PANELS`, same pattern as Your Graded Movers; ▲▼ place it.
