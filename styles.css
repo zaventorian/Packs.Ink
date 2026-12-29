@@ -10053,8 +10053,31 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 @keyframes scannerFlash{from{opacity:1}to{opacity:0}}
 /* Graded (PSA) scan. The camera is dark like the card scanner; the panel under it
    holds the card page's own report, so it wears the site's theme. */
-.slab-frame{height:auto;max-width:600px;border:3px solid #67e08a;border-radius:8px;}
-.slab-status{width:max-content;max-width:90%;text-align:center;}
+/* White = nothing in the box, amber = reading, green = got it, red = can't use it. */
+.slab-frame{height:auto;max-width:600px;border:3px solid rgba(255,255,255,0.75);border-radius:8px;transition:border-color .12s;}
+.slab-frame.read{border-color:#ffc53d;}
+.slab-frame.got{border-color:#67e08a;border-width:5px;}
+.slab-frame.bad{border-color:#ff6b5e;}
+.slab-status{top:10px;bottom:auto;width:max-content;max-width:94%;text-align:center;z-index:1;}
+.slab-status.got{background:#1d6b35;}
+.slab-status.bad{background:#a3271c;}
+.slab-flash-snap{background:rgba(255,255,255,0.55);}
+.slab-flash-got{background:rgba(90,240,130,0.35);}
+.slab-controls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:1;}
+.slab-shutter{width:62px;height:62px;padding:0;display:flex;align-items:center;justify-content:center;color:#1a1205;}
+.slab-torch{position:absolute;left:calc(100% + 18px);top:11px;padding:0;}
+.slab-shot{border-bottom:1px solid var(--border);}
+.slab-shot .slab-row{border-bottom:none;}
+.slab-panel img.slab-photo{width:96px;height:auto;border-radius:4px;flex:0 0 auto;}
+.slab-photo-big{display:block;width:100%;max-width:480px;border-radius:6px;margin:0 0 8px;}
+.slab-fix{align-self:flex-start;min-height:36px;}
+.slab-pick{padding:0 0 10px;}
+.slab-pick-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:700;}
+.slab-pick-row select,.slab-pick-row input{min-height:44px;font-size:16px;}
+.slab-pick-row input{flex:1 1 auto;min-width:0;font-family:inherit;}
+.slab-pick-card{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:6px;padding:4px 8px;text-align:left;}
+.slab-pick-card img{width:32px;border-radius:3px;}
+.slab-pick-card small{display:block;color:var(--text-muted);}
 .slab-stage-small{flex:0 0 26%;}
 .slab-next{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:1;}
 .slab-panel{flex:0 0 auto;background:var(--bg-solid);color:var(--text);overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -10074,7 +10097,8 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .slab-finish button{min-height:32px;}
 .slab-warn{font-size:12px;font-weight:700;color:var(--accent);}
 .slab-add{width:100%;min-height:44px;margin:10px 0;font-size:15px;font-weight:700;}
-.slab-add-all{position:sticky;bottom:0;margin-bottom:0;}
+/* solid under the tint: it floats over the rows and the card picker */
+.slab-panel .slab-add-all{position:sticky;bottom:0;margin-bottom:0;background-color:var(--bg-solid);background-image:linear-gradient(var(--btn-active-bg),var(--btn-active-bg));}
 .slab-pop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px;text-align:center;}
 .slab-pop b{display:block;font-size:20px;}
 .slab-pop span{font-size:11px;color:var(--text-muted);}
