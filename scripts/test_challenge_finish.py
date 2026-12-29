@@ -121,6 +121,24 @@ def check_plan(by_cn, inv, cards):
     return [] if got == want else [f"  plan(): want={want}\n          got={got}"]
 
 
+C1_LABELS = [
+    ("2024 DISNEY LORCANA EN C1 CINDERELLA TOP PRIZE", "Foil"),
+    ("Tournament Promos - 3/C1 Lorcana Challenge - Top Placement", "Foil"),
+    ("CHALLENGE EVENT CINDERELLA TOP 32 PRIZE", "Foil"),
+    ("CHALLENGE EVENT CINDERELLA - STOUTHEARTED P PRIZE WALL", "Non-Foil"),
+    ("#9/C1 BAYMAX CHAMP. TURBO ZONE PRIZE", "Non-Foil"),
+    ("2024 DISNEY LORCANA EN C1 BAYMAX SIDE EVENT", "Non-Foil"),
+    ("Tournament Promos - 3/C1 Lorcana Challenge", None),
+]
+
+
+def check_c1_labels():
+    import resolve_challenge_finish as rc
+
+    return [f"  c1_label({t!r}) want={w} got={rc.c1_label(t)}"
+            for t, w in C1_LABELS if rc.c1_label(t) != w]
+
+
 def check_rulings():
     rulings = json.loads((HERE / "challenge_finish_rulings.json").read_text(encoding="utf-8"))["rulings"]
     bad = [i for i, v in rulings.items()
@@ -164,7 +182,7 @@ def main():
         if have != want:
             fails.append(f"  FINISH_BY_NUMBER[{setname!r}] drifted from Index.html: {have} != {want}")
 
-    fails += check_plan(by_cn, inv, cards) + check_rulings()
+    fails += check_plan(by_cn, inv, cards) + check_c1_labels() + check_rulings()
 
     if fails:
         print("FAIL")

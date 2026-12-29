@@ -24,19 +24,21 @@ from ocr_slab_audit import (SB_URL, HEAD, UA, DELAY, WORKERS, crop_label,
                             ocr_tesseract, refresh_rollup)
 
 C1_SET = "set_e0eb34fc0fbb446886f84c34381d4dce"
-FOIL_RE = re.compile(r"top\s*\d*\s*prize|top\s*(?:4|8|16|32|64)\b|challenge\s*event|champ|seriali[sz]ed|world\s*champ", re.I)
+FOIL_RE = re.compile(r"top\s*\d*\s*prize|top\s*(?:4|8|16|32|64)\b|top\s*placement|challenge\s*event|champ|seriali[sz]ed|world\s*champ", re.I)
 # "prize wall" is the key non-foil marker printed on the slab ("PRIZE WALL EXCLUSIVE")
 # — omitting it dumped ~100 Prize Wall sales into Unknown.
-NONFOIL_RE = re.compile(r"prize\s*wall|participation|side\s*event", re.I)
+NONFOIL_RE = re.compile(r"prize\s*wall|participation|side\s*event|turbo\s*zone", re.I)
 
 
 def classify_text(t):
     if not t:
         return None
-    if FOIL_RE.search(t):
-        return "Foil"
+    # Non-foil first: Beckett prints "CHALLENGE EVENT ... PRIZE WALL" and
+    # "CHAMP. TURBO ZONE PRIZE" on the non-foil, and both hold a foil word too.
     if NONFOIL_RE.search(t):
         return "Non-Foil"
+    if FOIL_RE.search(t):
+        return "Foil"
     return None
 
 
