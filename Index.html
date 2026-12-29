@@ -1360,8 +1360,73 @@ const canonicalGradedSlot = (cardId, printing) => {
       return {card_id: base, printing: variant || printing || "Normal"};
     }
   }
+  // Genie #209 / Peter Pan #215 are filed as Normal or their named variant. The
+  // catalog calls the regular one "Holofoil", which is neither: that slab got its
+  // own tile and (Peter Pan) no price.
+  const opts = SPLIT_CARD_PRINTING_OPTIONS[cardId];
+  if(opts && !opts.includes(printing)) return {card_id: cardId, printing: "Normal"};
   return {card_id: cardId, printing: printing || "Normal"};
 };
+// Every +/- on an owned slab goes through here. The count is read back from the
+// server inside a queue, never taken from the screen: quick taps used to send the
+// same number twice, and a second device or a scan could be overwritten.
+// restore = {amount_paid, acquired_date}, for Undo. Resolves {error, quantity, prev}.
+let _gradedWriteChain = Promise.resolve();
+const gradedSlotAt = (q, userId, s) => q.eq("user_id", userId).eq("card_id", s.card_id)
+  .eq("printing", s.printing || "Normal").eq("grader", s.grader).eq("grade", s.grade);
+const bumpGradedSlot = (userId, s, delta, restore) => {
+  const run = async () => {
+    const table = () => sbClient.from("graded_collection_items");
+    const {data: prev, error: readErr} = await gradedSlotAt(table().select("quantity,amount_paid,acquired_date"), userId, s).maybeSingle();
+    if(readErr) return {error: readErr};
+    const quantity = Math.max(0, Math.min(99, ((prev && prev.quantity) || 0) + delta));
+    if(!prev && quantity === 0) return {quantity, prev};
+    const {error} = quantity === 0
+      ? await gradedSlotAt(table().delete(), userId, s)
+      : await table().upsert({user_id: userId, card_id: s.card_id, printing: s.printing || "Normal", grader: s.grader, grade: s.grade,
+          quantity, updated_at: new Date().toISOString(), ...(restore || {})}, {onConflict: "user_id,card_id,printing,grader,grade"});
+    return {error, quantity, prev};
+  };
+  const p = _gradedWriteChain.then(run).catch(error => ({error}));
+  _gradedWriteChain = p;
+  return p;
+};
+// The same change on the rows already on screen.
+const sameGradedSlot = (a, b) => a.card_id === b.card_id && (a.printing || "Normal") === (b.printing || "Normal") && a.grader === b.grader && a.grade === b.grade;
+const bumpSlabRows = (rows, s, delta, restore) => {
+  const cur = (rows || []).find(r => sameGradedSlot(r, s));
+  const quantity = Math.max(0, Math.min(99, ((cur && cur.quantity) || 0) + delta));
+  if(!cur) return quantity > 0 ? [...(rows || []), {card_id: s.card_id, printing: s.printing || "Normal", grader: s.grader, grade: s.grade,
+    quantity, amount_paid: null, acquired_date: null, ...(restore || {})}] : (rows || []);
+  return quantity > 0 ? rows.map(r => r === cur ? {...r, quantity, ...(restore || {})} : r) : rows.filter(r => r !== cur);
+};
+// Owned slabs + the writes a screen needs. setRows gets updater functions.
+// Undo after a removal puts back the copy, with what was paid and when.
+const makeSlabBumper = (userId, setRows, pending, onSettled) => async function bump(s, delta, restore){
+  let before;
+  pending.current++;
+  setRows(rows => { before = (rows || []).find(r => sameGradedSlot(r, s)); return bumpSlabRows(rows, s, delta, restore); });
+  const r = await bumpGradedSlot(userId, s, delta, restore);
+  pending.current--;
+  if(r.error){
+    setRows(rows => bumpSlabRows(rows, s, -delta, before && {amount_paid: before.amount_paid ?? null, acquired_date: before.acquired_date || null}));
+    flashToast(_t("Save failed: {err}", {err: r.error.message || String(r.error)}));
+  } else {
+    // Last write out: show what the server holds.
+    if(pending.current === 0) setRows(rows => {
+      const cur = (rows || []).find(x => sameGradedSlot(x, s));
+      return bumpSlabRows(rows, s, r.quantity - ((cur && cur.quantity) || 0));
+    });
+    if(delta < 0 && r.prev){
+      const kept = r.quantity === 0 ? {amount_paid: r.prev.amount_paid ?? null, acquired_date: r.prev.acquired_date || null} : undefined;
+      flashToast(_t("Removed {name}", {name: (s.grader || "").toUpperCase() + " " + s.grade}), 7000,
+        {label: _t("Undo"), run: () => bump(s, -delta, kept)});
+    }
+  }
+  if(pending.current === 0 && onSettled) onSettled(r);
+  return r;
+};
+const signalGradedChanged = () => { try { window.dispatchEvent(new Event("packsink:graded-changed")); } catch {} };
 const SECTION_SPLIT_SETS_GLOBAL = new Set([
   "Lorcana Challenge Promo (C1)",
   "Lorcana Challenge Promo (C2)",
@@ -6654,6 +6719,37 @@ const portfolioFallbackDates = (since) => [
   since,
   localYmd(),
 ];
+// A series built from sales older than the range, cut to it. Fetching only the
+// range's own sales started every slab at its first sale INSIDE the range, so a
+// price that had already fallen before that sale read as no change at all.
+function clipSeriesSince(series, since){
+  const i = (series || []).findIndex(p => p.date >= since);
+  if(i <= 0) return series;
+  return series[i].date === since ? series.slice(i) : [{date: since, value: series[i-1].value}, ...series.slice(i)];
+}
+// How far back the home chart reads past its range to know the opening prices.
+const GRADED_LEAD_DAYS = 180;
+// The change over a range, on the slabs that had a sale by the time it opened (or
+// by the day they were acquired, if later). A slab first sold later has no price
+// to compare with, so it is left out and counted, not guessed.
+function gradedRangeChange(sales, ownedSlots, knownBuckets, since, basis){
+  const seriesFor = makeGradedSlotSeries(sales, knownBuckets);
+  const px = (rows) => basis === "avg5"
+    ? rows.slice(-5).reduce((n, r) => n + r.price, 0) / Math.min(5, rows.length)
+    : rows[rows.length - 1].price;
+  let start = 0, now = 0, n = 0, total = 0;
+  for(const s of (ownedSlots || [])){
+    if(!s.qty) continue;
+    total += s.qty;
+    const ser = seriesFor(s);
+    if(!ser) continue;
+    const from = s.acquired_date && s.acquired_date > since ? s.acquired_date : since;
+    const opening = ser.filter(r => r.date <= from);
+    if(!opening.length) continue;
+    start += px(opening) * s.qty; now += px(ser) * s.qty; n += s.qty;
+  }
+  return {start, change: now - start, n, total};
+}
 
 // Per-sealed-pid Δ% rollup. Mirrors computeGradedDeltas + the raw
 // price_movers matview shape so the Screener's sealed mode + the sealed-
@@ -10961,7 +11057,9 @@ const CardPlayRate = ({group}) => {
   </div>`;
 };
 
-const GradedPopPanel = ({group}) => {
+// salesFor(row, rows): the graded sales that price a population row, or null when
+// sales aren't available to this visitor.
+const GradedPopPanel = ({group, salesFor}) => {
   const [pop, setPop] = useState(null);
   const setName = group && group.Set, name = group && group["Product Name"], num = group && group.Number;
   useEffect(() => {
@@ -10995,6 +11093,8 @@ const GradedPopPanel = ({group}) => {
       // See gradedPopBucket -- Variety carries finish, rarity AND provenance.
       const label = gradedPopBucket(r.variety) || r.variety || "Base";
       const share = (n) => Math.round(1000 * n / st.total) / 10;
+      const px = salesFor ? new Map(buildGradedCombos(salesFor(r, rows)).filter(c => c.grader === "psa").map(c => [c.grade, c])) : null;
+      const priced = px && px.size > 0;
       return html`<div key=${r.spec_id} class="cd-pop-block">
         ${/* The printing only needs naming when there is more than one to tell
              apart -- on a single-printing Iconic it is a label with no job. */""}
@@ -11010,16 +11110,19 @@ const GradedPopPanel = ({group}) => {
           </div>
         </div>
         <table class="cd-pop-table">
-          <thead><tr><th scope="col">${_t("Grade")}</th><th scope="col">${_t("Copies")}</th><th scope="col">${_t("Share")}</th></tr></thead>
+          <thead><tr><th scope="col">${_t("Grade")}</th><th scope="col">${_t("Copies")}</th><th scope="col">${_t("Share")}</th>${priced && html`<${React.Fragment}><th scope="col">${_t("Last sold")}</th><th scope="col">${_t("Avg 5")}</th><//>`}</tr></thead>
           <tbody>
-            ${st.breakdown.map(b => html`<tr key=${b.key}
+            ${st.breakdown.map(b => { const c = priced && !b.qual ? px.get(b.key) : null; return html`<tr key=${b.key}
               class=${(b.grade === 10 && !b.qual ? "is-ten" : "") + (b.qual ? " is-qual" : "")}>
               <th scope="row" title=${b.qual
                 ? _t("A qualifier (OC, ST, MK, PD) names a specific flaw; it trades at a discount to a clean copy of the same grade")
                 : (b.grade === -1 ? _t("Authentic — genuine, but not assigned a numeric grade") : "")}>${_t(b.label)}</th>
               <td>${fmtInt(b.n)}</td>
               <td>${share(b.n)}%</td>
-            </tr>`)}
+              ${priced && html`<${React.Fragment}>
+                <td title=${c ? c.lastSold.sold_date : ""}>${c ? fmtUSD(Number(c.lastSold.sale_price), 0) : "—"}</td>
+                <td title=${c ? (c.count === 1 ? _t("1 eBay sale recorded") : _t("{n} eBay sales recorded", {n: c.count})) : ""}>${c ? fmtUSD(c.avg5, 0) : "—"}</td><//>`}
+            </tr>`; })}
           </tbody>
         </table>
       </div>`;
@@ -11208,6 +11311,39 @@ const useModalFocus = (overlayRef) => {
 // openPrinting): {card_id, tab}, read once by that card's modal on mount.
 let _cardDetailCarry = null;
 
+// The graded copies the signed-in user owns of one card, with the same +/- and
+// paid/date writes the Graded tab uses. A ::variant:: tile reads its base card's
+// slabs of that version only.
+const useOwnGradedSlabs = (userId, cardId) => {
+  const [rows, setRows] = useState([]);
+  const slot = canonicalGradedSlot(cardId, null);
+  const only = slot.card_id === cardId ? null : slot.printing;
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    if(!userId || !slot.card_id){ setRows([]); return; }
+    let live = true;
+    sbClient.from("graded_collection_items").select("card_id,printing,grader,grade,quantity,amount_paid,acquired_date")
+      .eq("user_id", userId).eq("card_id", slot.card_id)
+      .then(({data}) => { if(live && data) setRows(only ? data.filter(r => r.printing === only) : data); }, () => {});
+    return () => { live = false; };
+  }, [userId, slot.card_id, only, nonce]);
+  useEffect(() => {
+    const on = () => setNonce(n => n + 1);
+    window.addEventListener("packsink:graded-changed", on);
+    return () => window.removeEventListener("packsink:graded-changed", on);
+  }, []);
+  const pending = useRef(0);
+  const bump = useMemo(() => userId ? makeSlabBumper(userId, setRows, pending, signalGradedChanged) : null, [userId]);
+  const at = (grader, grade, printing) => ({card_id: slot.card_id, printing: printing || "Normal", grader, grade});
+  return {rows,
+    adjust: (grader, grade, delta, printing) => bump(at(grader, grade, printing), delta),
+    setMeta: async (grader, grade, printing, patch) => {
+      const {error} = await gradedSlotAt(sbClient.from("graded_collection_items").update(patch), userId, at(grader, grade, printing));
+      if(error) flashToast(_t("Save failed: {err}", {err: error.message}));
+      signalGradedChanged();
+    }};
+};
+
 const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, updateQty, onSignIn, initialTab, initialPrinting, gradedOwned, onGradedAdjust, onGradedMetaUpdate, onAddGraded, priceFirst, onGradeThis, gradedSummary, gradedCopies}) => {
   // When the modal is launched from the Graded collection view, the raw
   // +/- block is hidden (the user came here to manage graded slots, not
@@ -11337,6 +11473,22 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
     return gradedSales.rows.filter(r => (r.printing || "Unknown") === gradedPrintingFilter);
   }, [isSplitCard, isFoilSplit, isNamedSplit, gradedPrintingFilter, gradedSales.rows]);
   const gradedCombos = useMemo(()=> buildGradedCombos(gradedRowsView), [gradedRowsView]);
+  // Which sales price one PSA population row (rows: biggest first). Finishes and
+  // versions are separate markets, so a row that can't be matched gets no price,
+  // and two rows of one finish don't both claim it.
+  const popSalesFor = (row, rows) => {
+    const sales = gradedSales.rows || [], low = (x) => String(x || "").toLowerCase();
+    if(isNamedSplit){
+      const named = sales.filter(s => s.printing && !isFinishOnlyPrinting(s.printing) && low(row.variety).includes(low(s.printing)));
+      if(named.length) return named;
+    }
+    const dual = isC1Split || (MAINLINE_SETS.includes(group.Set) && !GRADED_CHASE_RARITIES.has(group.Rarity))
+      || new Set(rows.map(r => gradedPopBucket(r.variety)).filter(Boolean)).size > 1;
+    const kind = (r) => dual ? gradedPopBucket(r.variety) : "any";
+    if(!kind(row) || rows.find(r => kind(r) === kind(row)) !== row) return [];
+    if(isNamedSplit) return sales.filter(s => isFinishOnlyPrinting(s.printing));
+    return dual ? sales.filter(s => (isC1Split ? gradedSlotBucket : gradedFoilBucket)(s.printing) === kind(row)) : sales;
+  };
   const gradedDefaultKey = useMemo(()=> {
     const has = (k)=> gradedCombos.some(c=>c.key===k);
     return has("psa|10") ? "psa|10" : (gradedCombos[0] && gradedCombos[0].key) || null;
@@ -11358,6 +11510,17 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   });
   useEffect(() => { if(detailTab === "graded") signalGradedSurface(); }, [detailTab]);
   const isGradedMode = gradedPremium && detailTab === "graded";
+  // Opened anywhere but the Graded tab, the popup loads and edits your slabs of
+  // this card itself. updateQty is null in a shared collection, where `user` is
+  // the owner, not you.
+  const canEditOwn = !!(user && updateQty && !group.isCoconut);
+  const ownSlabs = useOwnGradedSlabs(canEditOwn && !isGradedFocus ? user.id : null, group.card_id);
+  if(!isGradedFocus && canEditOwn){
+    gradedOwned = ownSlabs.rows; onGradedAdjust = ownSlabs.adjust; onGradedMetaUpdate = ownSlabs.setMeta;
+  }
+  const [gradeThisOpen, setGradeThisOpen] = useState(false);
+  if(!onGradeThis && canEditOwn && gradedPremium && !isGradedFocus) onGradeThis = () => setGradeThisOpen(true);
+  const showOwnSlabs = typeof onGradedAdjust === "function" && (isGradedFocus || isGradedMode || (gradedOwned || []).length > 0);
   const effPriceFirst = priceFirst && !gradedPremium;
   // text + flavor_text aren't cached in `raw` (too big for localStorage),
   // so fetch them on demand when the modal opens.
@@ -11934,7 +12097,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
           <button class="active" onClick=${onSignIn}>${_t("Sign in with Google")}</button>
         </div>`}
 
-        ${gradedSummary && gradedSummary.count > 0 && html`<div class=${"card-detail-graded-note "+gradedSummary.type}>
+        ${gradedSummary && gradedSummary.count > 0 && !(showOwnSlabs && gradedSummary.type === "graded") && html`<div class=${"card-detail-graded-note "+gradedSummary.type}>
           <div>✦ ${_tRich(gradedSummary.type === "graded"
             ? (gradedSummary.count === 1 ? "You own **{n}** graded copy of this card." : "You own **{n}** graded copies of this card.")
             : (gradedSummary.count === 1 ? "You own **{n}** copy of this card sent for grading." : "You own **{n}** copies of this card sent for grading."), {n: gradedSummary.count})}</div>
@@ -11948,10 +12111,10 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
           <span class="muted">${_t("Counts toward set completion — not raw value or deck copies.")}</span>
         </div>`}
 
-        ${typeof onGradeThis === "function" && user && html`<button class="card-detail-grade-this" onClick=${onGradeThis}
+        ${typeof onGradeThis === "function" && user && !showOwnSlabs && html`<button class="card-detail-grade-this" onClick=${onGradeThis}
           title=${_t("Log a graded copy you own, or send this card for grading")}>${_t("◆ Grade this card")}</button>`}
 
-        ${isGradedFocus && typeof onGradedAdjust === "function" && html`<div class="card-detail-graded-owned">
+        ${showOwnSlabs && html`<div class="card-detail-graded-owned">
           <div class="card-detail-graded-owned-head">
             <span>${(gradedOwned||[]).length > 0
               ? html`${_t("Your graded copies")} <span class="muted">(${_t("{n} total", {n: (gradedOwned||[]).reduce((s,it)=>s+(it.quantity||0),0)})})</span>`
@@ -11959,12 +12122,15 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
             ${typeof onAddGraded === "function" && html`<button class="active card-detail-graded-add-btn"
               onClick=${onAddGraded}
               title=${_t("Open the Add Graded Card dialog preselected for this card")}>${_t("+ Add graded copy")}</button>`}
+            ${typeof onAddGraded !== "function" && typeof onGradeThis === "function" && html`<button class="active card-detail-graded-add-btn"
+              onClick=${onGradeThis}
+              title=${_t("Log a graded copy you own, or send this card for grading")}>${_t("+ Add graded copy")}</button>`}
           </div>
           ${hasNoGradedSales && gradedRawRef != null && html`<div class="card-detail-graded-rawref muted"
             title=${_t("No graded sales recorded for this card yet — we value your graded copies at the raw market price as a placeholder until real graded sales come in.")}>
             ${_tRich("No graded sales yet — using **~Raw ${price}** as a placeholder value.", {price: Number(gradedRawRef).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})})}
           </div>`}
-          ${(gradedOwned||[]).length > 0 && typeof onGradedMetaUpdate === "function" && html`<div class="card-detail-graded-owned-help muted">
+          ${isGradedFocus && (gradedOwned||[]).length > 0 && typeof onGradedMetaUpdate === "function" && html`<div class="card-detail-graded-owned-help muted">
             ${_tRich("For each copy you own: **Paid** = what it cost you (used by the value chart's acquired-date gating), **Acquired** = date you got it (chart credits value only from that date forward).")}
           </div>`}
           ${(gradedOwned||[]).length > 0
@@ -11972,7 +12138,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                 ${(gradedOwned||[]).slice().sort((a,b) => (parseFloat(b.grade)||0)-(parseFloat(a.grade)||0)).map(it => html`
                   <div key=${(it.printing||"Normal")+"|"+it.grader+"|"+it.grade} class="card-detail-graded-owned-row">
                     <div class="card-detail-graded-owned-line">
-                      <span class="card-detail-graded-owned-tag">${(it.grader||"").toUpperCase()} ${it.grade}</span>
+                      <span class="card-detail-graded-owned-tag">${(it.grader||"").toUpperCase()} ${it.grade}${isSplitCard && html` <span class="muted">${splitLabel(isFoilSplit || isC1Split ? gradedFoilBucket(it.printing) : it.printing)}</span>`}</span>
                       <span class="card-detail-graded-owned-ctl">
                         <button class="graded-qty-btn" title=${_t("Decrement")}
                           aria-label=${_t("Decrement owned {grade}", {grade: (it.grader||"").toUpperCase() + " " + it.grade})}
@@ -11990,18 +12156,18 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
                       onCommit=${patch => onGradedMetaUpdate(it.grader, it.grade, it.printing||"Normal", patch)}/>`}
                   </div>`)}
               </div>`
-            : html`<div class="muted" style=${{fontSize:11,marginTop:4}}>${_t("Use the table below to log a copy by grader/grade.")}</div>`}
+            : null}
         </div>`}
 
         ${(gradedPremium || !isGradedFocus) && html`<div class="card-detail-prices">
           ${isGradedMode && html`<div class="card-detail-prices-tag">${_t("Raw prices")}</div>`}
           ${group.normal && html`<${PrintingBlock} row=${group.normal} title=${_t("Normal")}
             qty=${collection[group.card_id+":"+group.normal.tcg_printing]||0}
-            onQtyChange=${user && updateQty && !group.isCoconut ? (q)=>updateQty(group.card_id, group.normal.tcg_printing, q) : null}/>`}
+            onQtyChange=${canEditOwn && !(isGradedMode && showOwnSlabs) ? (q)=>updateQty(group.card_id, group.normal.tcg_printing, q) : null}/>`}
           ${group.foil && html`<${PrintingBlock} row=${group.foil}
             title=${group.isChase ? group.Rarity : (group.normal ? _t("Foil") : (group.Rarity || ""))}
             qty=${collection[group.card_id+":"+group.foil.tcg_printing]||0}
-            onQtyChange=${user && updateQty && !group.isCoconut ? (q)=>updateQty(group.card_id, group.foil.tcg_printing, q) : null}/>`}
+            onQtyChange=${canEditOwn && !(isGradedMode && showOwnSlabs) ? (q)=>updateQty(group.card_id, group.foil.tcg_printing, q) : null}/>`}
         </div>`}
 
         ${/* ⚠ INSIDE the details column, directly under the price box — not a
@@ -12011,7 +12177,7 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
              a tall card image on a single-printing card.
              It sits OUTSIDE the prices conditional on purpose: a card can have
              population without this modal showing it a price block. */""}
-        <${GradedPopPanel} group=${group}/>
+        <${GradedPopPanel} group=${group} salesFor=${gradedPremium && !gradedSales.loading && (gradedSales.rows||[]).length ? popSalesFor : null}/>
         <${CardPlayRate} group=${group}/>
       </div>
     </div>
@@ -12149,6 +12315,8 @@ const CardDetailModal = ({group, onClose, onNavigate, theme, user, collection, u
   </div>
   </div>
   ${reportSale && html`<${GradedReportModal} sale=${reportSale} onClose=${()=>setReportSale(null)}/>`}
+  ${gradeThisOpen && html`<${GradeFromRawModal} group=${group} user=${user} collection=${collection || {}} updateQty=${updateQty}
+    onClose=${()=>setGradeThisOpen(false)} onDone=${()=>setGradeThisOpen(false)}/>`}
   ${editSale && html`<${GradedSaleEditModal} sale=${editSale} onClose=${()=>setEditSale(null)}
     onChanged=${()=>setGradedRefreshKey(k=>k+1)}/>`}
   ${privateSaleOpen && html`<${GradedPrivateSaleModal} cardId=${group.card_id} cardName=${group["Product Name"]}
@@ -25282,16 +25450,10 @@ const GradeFromRawModal = ({group, user, collection, updateQty, onClose, onDone,
           // BEFORE the raw copy is taken away, or the card vanishes from both.
           if(await onGradeOwned({card_id: slot.card_id, printing: slot.printing, grader, grade, quantity: 1}) === false){ setBusy(false); return; }
         } else {
-          // No graded list in hand here (the set page), so read the slot first:
-          // a plain upsert of 1 overwrote a slot you already had copies in.
-          const {data: have} = await sbClient.from("graded_collection_items").select("quantity")
-            .eq("user_id", user.id).eq("card_id", slot.card_id).eq("printing", slot.printing)
-            .eq("grader", grader).eq("grade", grade).maybeSingle();
-          const {error} = await sbClient.from("graded_collection_items").upsert({
-            user_id: user.id, card_id: slot.card_id, printing: slot.printing,
-            grader, grade, quantity: Math.min(99, ((have && have.quantity) || 0) + 1), updated_at: new Date().toISOString(),
-          }, {onConflict: "user_id,card_id,printing,grader,grade"});
+          // No graded list in hand here (a set page or the card popup).
+          const {error} = await bumpGradedSlot(user.id, {card_id: slot.card_id, printing: slot.printing, grader, grade}, 1);
           if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); setBusy(false); return; }
+          signalGradedChanged();
         }
       } else {
         const payload = {card_id: slot.card_id, printing: slot.printing,
@@ -31173,19 +31335,18 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
     return out;
   }, [items, cardById, priceByKey, splitTiers]);
 
-  const slotsKey = useMemo(() => slots.map(s => `${s.pid}|${s.printing}|${s.grader}|${s.grade}|${s.qty}`).sort().join(","), [slots]);
-
   const rangeSince = collectionRangeSince(rangeKey, GRADED_SALES_EARLIEST_DATE);
+  // Every sale of these cards, once: each range is cut from it below.
+  const cardsKey = useMemo(() => Array.from(new Set(slots.map(s => s.card_id))).sort().join(","), [slots]);
   useEffect(() => {
     if(!slots.length){ setHistoryRows([]); return; }
-    const since = rangeSince;
     let cancelled = false;
     setState({loading: true, error: null});
-    fetchGradedSalesFor(slots, since)
+    fetchGradedSalesFor(slots, GRADED_SALES_EARLIEST_DATE)
       .then(rows => { if(!cancelled){ setHistoryRows(rows); setState({loading:false, error:null}); } })
       .catch(e => { if(!cancelled) setState({loading:false, error: String(e?.message || e)}); });
     return () => { cancelled = true; };
-  }, [slotsKey, rangeKey]);
+  }, [cardsKey]);
 
   // Price a slab the window missed off priceByKey (rollup-backed, so it doesn't
   // move with the range). resolvePrinting already picked a printing that exists
@@ -31198,13 +31359,13 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
   const fallbackDates = useMemo(() => portfolioFallbackDates(rangeSince), [rangeSince]);
 
   const lastSeries = useMemo(() => historyRows
-    ? addUnsoldSlabsToSeries(computeSalesValueHistory(historyRows, slots, knownBuckets),
-        historyRows, slots, slotRollupValue && slotRollupValue("last"), fallbackDates, knownBuckets)
-    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets]);
+    ? clipSeriesSince(addUnsoldSlabsToSeries(computeSalesValueHistory(historyRows, slots, knownBuckets),
+        historyRows, slots, slotRollupValue && slotRollupValue("last"), fallbackDates, knownBuckets), rangeSince)
+    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets, rangeSince]);
   const avgSeries = useMemo(() => historyRows
-    ? addUnsoldSlabsToSeries(computeSalesValueHistoryAvg5(historyRows, slots, knownBuckets),
-        historyRows, slots, slotRollupValue && slotRollupValue("avg5"), fallbackDates, knownBuckets)
-    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets]);
+    ? clipSeriesSince(addUnsoldSlabsToSeries(computeSalesValueHistoryAvg5(historyRows, slots, knownBuckets),
+        historyRows, slots, slotRollupValue && slotRollupValue("avg5"), fallbackDates, knownBuckets), rangeSince)
+    : null, [historyRows, slots, slotRollupValue, fallbackDates, knownBuckets, rangeSince]);
   const toXY = (s) => s.map(p => ({x: new Date(p.date+"T00:00:00Z").getTime(), y: p.value}));
   const chartSeries = useMemo(() => {
     const out = [];
@@ -31216,9 +31377,14 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
   // The headline number + range delta track the chosen basis (last vs avg5).
   const headSeries = (premium && basis === "avg5" && avgSeries) ? avgSeries : lastSeries;
   const currentValue = headSeries && headSeries.length ? headSeries[headSeries.length-1].value : 0;
-  const startValue   = headSeries && headSeries.length ? headSeries[0].value : null;
-  const rangeDelta   = (startValue != null && startValue > 0) ? (currentValue - startValue) : null;
-  const rangeDeltaPct= (startValue != null && startValue > 0) ? ((currentValue - startValue) / startValue * 100) : null;
+  // Not the line's own end minus start: the line carries a slab back at its first
+  // sale before that sale happened. Over all time no slab has an opening price, so
+  // there is no change to show unless a date acquired gives one.
+  const change = useMemo(() => historyRows
+    ? gradedRangeChange(historyRows, slots, knownBuckets, rangeSince, premium && basis === "avg5" ? "avg5" : "last") : null,
+    [historyRows, slots, knownBuckets, rangeSince, premium, basis]);
+  const rangeDelta    = change && change.start > 0 ? change.change : null;
+  const rangeDeltaPct = rangeDelta != null ? rangeDelta / change.start * 100 : null;
   const deltaColor   = rangeDelta == null ? "var(--text-muted)" : rangeDelta >= 0 ? "var(--green)" : "var(--red)";
 
   if(!slots.length) return null;
@@ -31230,8 +31396,11 @@ const GradedValueChart = ({items, cardById, priceByKey, knownBuckets, splitTiers
         ${rangeDelta != null && html`<span class="gvc-delta" style=${{color:deltaColor}}>
           ${rangeDelta >= 0 ? "+" : "−"}$${Math.abs(rangeDelta).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}
           <span style=${{opacity:0.8}}>(${rangeDeltaPct >= 0 ? "+" : ""}${rangeDeltaPct.toFixed(1)}%)</span>
-          <span class="muted" style=${{fontWeight:400,fontSize:10,marginLeft:4}}>${collectionRangePhrase(rangeKey)}</span>
+          <span class="muted" style=${{fontWeight:400,fontSize:10,marginLeft:4}}>${rangeKey === "all" ? _t("since you got them") : collectionRangePhrase(rangeKey)}</span>
         </span>`}
+        ${rangeDelta != null && change.n < change.total && html`<span class="muted gvc-basis"
+          title=${_t("A slab with no recorded sale by then has no starting price, so it isn't counted in the change. It still counts in the total.")}>
+          ${_t("on {n} of {total} slabs with a price by then", {n: change.n, total: change.total})}</span>`}
       </div>
       <div class="panel-range-buttons">
         ${COLLECTION_RANGES.map(r => html`<button key=${r.key}
@@ -32630,40 +32799,17 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
   // Mutations — write through Supabase, then reload locally on success.
   // Migration 50 added printing to the PK; callers that don't supply it
   // default to "Normal" (matches the migration backfill).
-  // SETS a slot's count (adjustGradedQty's +/- relies on that). Every "I have
-  // another one" path goes through addGradedCopies below instead. Returns
-  // whether the write landed, so callers can stop before moving a raw copy.
-  const addItem = useCallback(async ({card_id, printing, grader, grade, quantity}) => {
-    if(!user) return false;
-    const slot = canonicalGradedSlot(card_id, printing);
-    card_id = slot.card_id;
-    const pr = slot.printing || "Normal";
-    const row = {user_id: user.id, card_id, printing: pr, grader, grade,
-      quantity: Math.max(1, Math.min(99, quantity || 1)),
-      updated_at: new Date().toISOString()};
-    const {error} = await sbClient.from("graded_collection_items").upsert(row, {onConflict: "user_id,card_id,printing,grader,grade"});
-    if(error){ flashToast(_t("Save failed: {err}", {err: error.message})); return false; }
-    const merge = (prev) => {
-      const ix = (prev||[]).findIndex(p => p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-      if(ix >= 0){ const out = (prev||[]).slice(); out[ix] = {...out[ix], quantity: row.quantity, updated_at: row.updated_at}; return out; }
-      return [...(prev||[]), {card_id, printing: pr, grader, grade, quantity: row.quantity, updated_at: row.updated_at}];
-    };
-    itemsRef.current = merge(itemsRef.current);
-    setItems(merge);
-    return true;
-  }, [user]);
-  // ADDS copies to a slot. The tile's "+", the Add modal, Grade-from-raw and
-  // Grade-from-collection all mean "I have another one" -- routing them
-  // through addItem's SET turned 2x PSA 10 into 1x the moment a third was
-  // logged, and "I own it graded" also dropped the raw copy, so the card
-  // vanished from both lists.
+  // Every change to a slot's count is a +/- on what the server holds.
+  const pendingBumps = useRef(0);
+  const bumpItem = useMemo(() => user ? makeSlabBumper(user.id, setItems, pendingBumps) : (async () => ({error: true})), [user]);
+  // ADDS copies to a slot: the tile's "+", the Add modal, Grade-from-raw and
+  // Grade-from-collection all mean "I have another one". Returns whether the
+  // write landed, so callers can stop before moving a raw copy.
   const addGradedCopies = useCallback(async ({card_id, printing, grader, grade, quantity}) => {
     const slot = canonicalGradedSlot(card_id, printing);
-    const pr = slot.printing || "Normal";
-    const cur = (itemsRef.current||[]).find(p => p.card_id===slot.card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-    const next = Math.min(99, (cur?.quantity || 0) + Math.max(1, quantity || 1));
-    return addItem({card_id: slot.card_id, printing: pr, grader, grade, quantity: next});
-  }, [addItem]);
+    const r = await bumpItem({card_id: slot.card_id, printing: slot.printing || "Normal", grader, grade}, Math.max(1, quantity || 1));
+    return !r.error;
+  }, [bumpItem]);
   // Bulk-add path used by the Bulk Add modal. Single PostgREST upsert
   // call so adding 20-100 cards in one go is one network round trip
   // instead of N. A slot you already own is ADDED to, never reset: this used
@@ -32711,34 +32857,9 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
     setItems(mergeAll);
     return rows.length;
   }, [user]);
-  const removeItem = useCallback(async ({card_id, printing, grader, grade}) => {
-    if(!user) return;
-    const pr = printing || "Normal";
-    const {error} = await sbClient.from("graded_collection_items").delete()
-      .eq("user_id", user.id).eq("card_id", card_id).eq("printing", pr).eq("grader", grader).eq("grade", grade);
-    if(error){ flashToast(_t("Delete failed: {err}", {err: error.message})); return; }
-    setItems(prev => (prev||[]).filter(p => !(p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade)));
-  }, [user]);
-  // Delta-bump owned quantity for a (card_id, grader, grade) slot. Positive
-  // delta adds (upsert), negative subtracts (or removes when it drops to 0).
-  // Used by the modal's per-row +/- when launched from the graded view.
-  // Note: graded_collection_items is currently keyed on (card_id, grader,
-  // grade) only — printing was added to graded_prices_daily in migration
-  // 49 for price lookup, but the user's owned-copies table doesn't yet
-  // distinguish printing. A future migration would extend
-  // graded_collection_items if users start tracking foil vs non-foil of
-  // the same card separately.
-  const adjustGradedQty = useCallback(async ({card_id, printing, grader, grade, delta}) => {
-    if(!user) return;
-    const pr = printing || "Normal";
-    const cur = (items||[]).find(p => p.card_id===card_id && (p.printing||"Normal")===pr && p.grader===grader && p.grade===grade);
-    const next = Math.max(0, Math.min(99, (cur?.quantity || 0) + delta));
-    if(next === 0){
-      if(cur) await removeItem({card_id, printing: pr, grader, grade});
-      return;
-    }
-    await addItem({card_id, printing: pr, grader, grade, quantity: next});
-  }, [items, user, addItem, removeItem]);
+  // The card popup's per-row +/- when it is opened from this view.
+  const adjustGradedQty = useCallback(({card_id, printing, grader, grade, delta}) =>
+    bumpItem({card_id, printing: printing || "Normal", grader, grade}, delta), [bumpItem]);
   // Patch optional purchase metadata on an existing owned slot. `patch` may
   // contain amount_paid (number|null) and/or acquired_date ("YYYY-MM-DD"|null).
   const updateItemMeta = useCallback(async ({card_id, printing, grader, grade}, patch) => {
@@ -33267,28 +33388,31 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                             // Say so when the number isn't this printing's own.
                             const pNote = gradedPriceNote(pHit);
                             if(pNote) slotTipParts.push(pNote);
-                            else if(pHit && pHit.split && !p) slotTipParts.push("No sales recorded for this printing yet.");
-                            if(s.acquired_date) slotTipParts.push("Acquired " + s.acquired_date);
-                            if(s.amount_paid != null) slotTipParts.push("Paid $" + Number(s.amount_paid).toLocaleString(undefined,{maximumFractionDigits:2}));
+                            else if(pHit && pHit.split && !p) slotTipParts.push(_t("No sales recorded for this printing yet."));
+                            if(s.acquired_date) slotTipParts.push(_t("Acquired {date}", {date: s.acquired_date}));
+                            if(s.amount_paid != null) slotTipParts.push(_t("Paid {price}", {price: fmt(Number(s.amount_paid))}));
                             const slotArmKey = card.card_id + "|" + slotPrinting + "|" + s.grader + "|" + s.grade;
                             const isArmed = armedRemove === slotArmKey;
                             const slotTip = readOnly
                               ? slotTipParts.join(" · ")
-                              : (isArmed ? "Click again to confirm removal" : slotTipParts.concat(["", "Click to remove"]).join("\n"));
+                              : (isArmed ? _t("Click again to confirm removal") : slotTipParts.concat(["", _t("Click to remove one copy")]).join("\n"));
+                            const pressSlot = (e) => {
+                              e.stopPropagation();
+                              if(isArmed){
+                                setArmedRemove(null);
+                                adjustGradedQty({card_id: card.card_id, printing: slotPrinting, grader: s.grader, grade: s.grade, delta: -1});
+                              } else {
+                                setArmedRemove(slotArmKey);
+                              }
+                            };
                             return html`<span key=${si}
                               class=${"gc-slot gc-slot-owned" + (readOnly ? " gc-slot-readonly" : "") + (isArmed ? " gc-slot-armed" : "") + (showDeltas && !isArmed ? " gc-slot-with-deltas" : "")}
                               title=${slotTip}
-                              onClick=${readOnly ? (e=>e.stopPropagation()) : (e=>{
-                                e.stopPropagation();
-                                if(isArmed){
-                                  setArmedRemove(null);
-                                  removeItem({card_id: card.card_id, printing: slotPrinting, grader: s.grader, grade: s.grade});
-                                } else {
-                                  setArmedRemove(slotArmKey);
-                                }
-                              })}>
+                              role=${readOnly ? undefined : "button"} tabIndex=${readOnly ? undefined : 0}
+                              onKeyDown=${readOnly ? undefined : keyActivate(pressSlot)}
+                              onClick=${readOnly ? (e=>e.stopPropagation()) : pressSlot}>
                               ${isArmed
-                                ? html`<span class="gc-slot-tag">${_t("Remove?")}</span>`
+                                ? html`<span class="gc-slot-tag">${s.qty > 1 ? _t("Remove 1?") : _t("Remove?")}</span>`
                                 : (() => {
                                     // Δ% row beneath the price line — gated
                                     // on "Show Δ%" toolbar toggle. Pull all
@@ -33302,7 +33426,7 @@ const GradedCollectionView = ({raw, user, onSignIn, theme, readOnly, viewedGrade
                                     const dRow = (showDeltas && tileDeltasByKey) ? tileDeltasByKey.get(deltaKey) : null;
                                     // Same grade owned in both finishes on one tile: say which is which.
                                     const finTag = slots.filter(o => o.owned && o.grader === s.grader && o.grade === s.grade).length > 1
-                                      ? ((s.printing || "Normal") === "Normal" ? "Non-foil" : "Foil") : null;
+                                      ? _t((s.printing || "Normal") === "Normal" ? "Non-foil" : "Foil") : null;
                                     return html`<span class="gc-slot-main">
                                       <span class="gc-slot-tag">${(s.grader||"").toUpperCase()} ${s.grade}</span>
                                       ${finTag && html`<span class="gc-slot-fin">${finTag}</span>`}
@@ -33584,15 +33708,13 @@ const GradedCollectionAddModal = ({raw, cardById, priceByKey, splitTiers, presel
     return (raw||[]).filter(r => r.card_id === pickedId);
   }, [raw, pickedId]);
   const availablePrintings = useMemo(() => {
+    // Split-printing variant cards (Genie Two Swords / Peter Pan Text Error) are
+    // filed under these names only, never the catalog's "Holofoil".
+    if(SPLIT_CARD_PRINTING_OPTIONS[pickedId]) return SPLIT_CARD_PRINTING_OPTIONS[pickedId];
     const seen = new Set();
     const out = [];
     for(const r of pickedRows){
       const p = r.tcg_printing || "Normal";
-      if(!seen.has(p)){ seen.add(p); out.push(p); }
-    }
-    // Split-printing variant cards (Genie Two Swords / Peter Pan Text Error): the
-    // variant isn't a separate raw row, so offer it explicitly so the user can log it.
-    for(const p of (SPLIT_CARD_PRINTING_OPTIONS[pickedId] || [])){
       if(!seen.has(p)){ seen.add(p); out.push(p); }
     }
     // ⚠ Do NOT offer both sides just because the card is in a split set. Only 4
@@ -33608,7 +33730,7 @@ const GradedCollectionAddModal = ({raw, cardById, priceByKey, splitTiers, presel
     if(!pickedId) return;
     if(printing && availablePrintings.includes(printing)) return;
     if(availablePrintings.length === 1) setPrinting(availablePrintings[0]);
-    else if(availablePrintings.length > 1) setPrinting(preselectPrinting || availablePrintings[0]);
+    else if(availablePrintings.length > 1) setPrinting(availablePrintings.includes(preselectPrinting) ? preselectPrinting : availablePrintings[0]);
   }, [pickedId, availablePrintings, preselectPrinting]);
 
   const hits = useMemo(() => {
@@ -48853,7 +48975,9 @@ const CollectionPanel = ({raw, user, collection, sealedCollection, sealedMeta, s
   const gradedRangeSince = collectionRangeSince(rangeKey, GRADED_SALES_EARLIEST_DATE);
   useEffect(() => {
     if(!(gradedPremium && showGraded && gradedSlots.length)){ setGradedSalesRows(null); return; }
-    const since = gradedRangeSince;
+    // Reads past the range so slabs open at the price they had then.
+    const days = collectionRange(rangeKey).days;
+    const since = days ? localYmdDaysAgo(days + GRADED_LEAD_DAYS) : gradedRangeSince;
     let cancelled = false;
     fetchGradedSalesFor(gradedSlots, since)
       .then(rows => { if(!cancelled) setGradedSalesRows(rows); })
@@ -48880,10 +49004,10 @@ const CollectionPanel = ({raw, user, collection, sealedCollection, sealedMeta, s
     gradedRollupRows ? gradedKnownBuckets(gradedRollupRows) : null, [gradedRollupRows]);
   const gradedValueSeries = useMemo(() => {
     if(!gradedSalesRows) return null;
-    return addUnsoldSlabsToSeries(
+    return clipSeriesSince(addUnsoldSlabsToSeries(
       computeSalesValueHistory(gradedSalesRows, gradedSlots, gradedKnownBucketsMap),
       gradedSalesRows, gradedSlots, gradedRollupValue,
-      portfolioFallbackDates(gradedRangeSince), gradedKnownBucketsMap);
+      portfolioFallbackDates(gradedRangeSince), gradedKnownBucketsMap), gradedRangeSince);
   }, [gradedSalesRows, gradedSlots, gradedRollupValue, gradedRangeSince, gradedKnownBucketsMap]);
   const gradedLatestValue = useMemo(() => (gradedValueSeries && gradedValueSeries.length) ? gradedValueSeries[gradedValueSeries.length-1].value : 0, [gradedValueSeries]);
 
