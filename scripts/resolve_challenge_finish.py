@@ -227,7 +227,8 @@ def plan(rows, cat, rulings, labels, reported):
                 notes["C1 label unread"].append(row)
             elif want == have:
                 notes["right"].append(row)
-            elif by_hand or (have is not None and have != printing_for(cid, title)
+            elif by_hand or (src != "ruling" and have is not None
+                             and have != printing_for(cid, title)
                              and have != c1_label(row.get("slab_ocr"))):
                 notes["hand-set, evidence disagrees"].append(row)
             else:
