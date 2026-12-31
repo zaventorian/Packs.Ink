@@ -2060,7 +2060,7 @@ function weekendLinks(m, tab) {
 }
 
 const STATE = { ovQ: "", aliveShow: 8, fwQ: "", fwG: "all", stQ: "", stShow: 100, prQ: "", prShow: 120, by: store.get("by", "arch"), mxMin: 12, cdQ: "", cdSort: "decks", cdShow: 60,
-  seasonQ: "", seasonShow: 25, seasonSort: "rank", seasonDir: 1, seasonKind: "all", seasonEv: 12, plSeason: 0, plAw: innerWidth <= 640 ? 9 : 16, plLi: 5, plCir: 15, plSc: 5, plOther: false,
+  seasonQ: "", seasonShow: 25, seasonSort: "rank", seasonDir: 1, seasonKind: "all", seasonEv: 12, plSeason: 0, plAw: innerWidth <= 640 ? 9 : 16, plLi: 5, plCir: 15, plSc: 5, plUp: 6, plOther: false,
   mCut: "bo3-all", mSort: "ev", mSrc: "", mDeck: "", mAll: 0, dkFin: 10, dkAll: 0, evAhead: 8, near: null, nearBusy: false, qlQ: "", qlShow: 50, qlEv: 10, dkSort: "best", hubEv: 0, boAll: 0,
   liQ: "", liRec: "", liShow: 50, dkQ: "", cmpDiff: 0, suQ: "", suShow: 40 };
 function downloadCsv(m) {
@@ -3414,7 +3414,10 @@ async function playerPicture(uid, draw) {
     name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : "", since, url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE,
     arts: arts.length ? arts : alt ? [bigArt(alt)] : [], // no list on record: the promo of the last set they played
   };
-  if (draw === playerCard) return draw({ ...base, ...cardArt(decks[0], base.arts), inks: decks[0] ? decks[0].pair.split("-") : [], deck: base.sub ? { l: "Latest deck", v: base.sub } : null, ...cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best }) }, PIC);
+  if (draw === playerCard) {
+    const words = cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best });
+    return draw({ ...base, ...cardArt(decks[0], base.arts), inks: decks[0] ? decks[0].pair.split("-") : [], deck: base.sub ? { l: "Latest deck", v: base.sub } : null, ...words, rows: [...words.rows, ...comingUp(got).slice(0, 1).map(nextUp)] }, PIC);
+  }
   // Someone known for Set Championships gets a report about those: no list of circuit events. Their Elo stays
   // when they play the circuit too: three rated events and a rating worth showing (Zaven, 2026-12-27).
   const local = best.lead !== "circuit" && sc.length > 0, soft = best.lead === "new" || (!local && !cir.length), // soft: where they played, not how it went
@@ -3477,6 +3480,19 @@ const homeLine = h => {
   const at = [h.city, h.state].filter(x => /\p{L}/u.test(x || "")).join(", "); // some stores have "0" as their state
   return `<p class="lv-lede">Home store: <a href="/stores?sid=${Number(h.id)}">${esc(h.name)}</a>${at ? ` · ${esc(at)}` : ""}</p>`;
 };
+/** The day an event is on where it is played. */
+const dayAt = (iso, tz) => { const on = z => new Date(iso).toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: z || undefined }); try { return on(tz); } catch { return on(); } };
+const isCcq = e => /\bCCQ\b|challenge championship qualifier/i.test(e.name) && !C.otherLeague({ title: e.name });
+// "Saturday Morning Hyperia City Set Championship": the Play Hub's own lead-in, and the date is beside it.
+const noDayPart = s => s.replace(/^(mon|tues|wednes|thurs|fri|satur|sun)day (early )?(morning|afternoon|evening|night) (?=\S)/i, "");
+/** The events they are signed up for (supabase/235), soonest first. */
+const comingUp = got => (got.upcoming || []).map(e => ({ ...e, date: dayAt(e.start, e.tz) })).filter(e => e.date >= today())
+  .map(e => ({ ...e, title: isCcq(e) ? C.ccqTitle(e).name : noDayPart(C.titleOf(e).full) }));
+const upLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="lv-day"><b>${esc(fmtDay(e.date)[1])}</b>${esc(fmtDay(e.date)[0])}</span><span class="grow"><b>${esc(e.title)}</b><span class="lv-sub">${esc([e.store, C.placeOf(e).text].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${e.date === today() ? "today" : esc(inDays(e.date))}</span></a></li>`;
+const upCard = l => (l.length ? `<section class="lv-card"><h2>Coming up<span class="lv-hs">${plural(l.length, "event")}</span></h2><ul class="lv-list lv-cols">${l.slice(0, STATE.plUp).map(upLi).join("")}</ul>${moreButton("plUp", l.length)}</section>` : "");
+/** Their next event as the last line of the player card. The date leads: a long store name is cut at the end. */
+const nextUp = e => { const what = e.kind === "sc" ? [setOf(e), "Set Champ"].filter(Boolean).join(" ") : e.kind === "prerelease" ? "Prerelease" : e.title;
+  return { label: "Next up", tone: "plain", where: `${fmtDate(e.date)} · ${what}${e.store && !isCcq(e) && !C.stopOf(e) ? ` at ${e.store}` : ""}` }; };
 function renderProfile(app, uid) {
   if (CMP.uid !== uid) Object.assign(CMP, { q: "", res: null, uid }); // the name typed on someone else's page
   const got = profileOf(uid), f = follows.find(x => x.uid === uid);
@@ -3509,6 +3525,7 @@ function renderProfile(app, uid) {
   const right = cells.filter(c => /<h2>(Ink pairs|Decklists)/.test(c)), left = cells.filter(c => !right.includes(c));
   const facts = left.length && right.length ? `<div class="lv-grid"><div>${left.join("")}</div><div>${right.join("")}</div></div>` : cells.join("");
   const setBlock = sc.length ? `<section class="lv-card"><h2>Set Championships<span class="lv-hs">${[recW(SC), SC.winPct != null ? `${pct(SC.winPct)} win rate` : "", SC.wins ? plural(SC.wins, "win") : "", plural(SC.top8, "Top 8")].filter(Boolean).join(" · ")}</span></h2>${bySet.length > 1 ? seasonsTable(bySet) : ""}${eventsTable(sc.slice(0, STATE.plSc), uid, { circuit: false })}${moreButton("plSc", sc.length)}</section>` : "";
+  const ahead = comingUp(got);
   const aka = (player.handles || []).slice(1, 6).map(h => esc(h.handle)).join(", ");
   app.innerHTML = `<header class="lv-head lv-pf">${decks.length ? portrait(decks[0]) : ""}<div class="lv-pf-b"><h1>${esc(name)}${isMe(uid) ? ` <span class="lv-pill gold">you</span>` : ""}</h1>
       <p class="lv-lede">${esc([cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : "", evs.length ? `playing since ${monthOf(evs[evs.length - 1].date)}` : ""].filter(Boolean).join(" · "))}${aka ? ` · also played as ${aka}` : ""}</p>${homeLine(got.home)}${invitePills(uid)}
@@ -3517,13 +3534,14 @@ function renderProfile(app, uid) {
         ${ME && !isMe(uid) && !vsUid ? `<a class="lv-b" href="${href({ player: uid, vs: ME.uid })}">Compare with me</a>` : ""}<button class="lv-b" data-act="copy">Copy link</button></div></div>
       ${decks.length ? `<div class="lv-pds">${decks.map(playerDeck(uid)).join("")}</div>` : ""}</header>
   ${sum.length ? sumBar(sum) : ""}
+  ${upCard(ahead)}
   ${vs === "loading" ? `<section class="lv-card"><div class="lv-load">Loading the other player…</div></section>` : ready(vs) ? compareCard(got, vs) : ""}
   ${wall.length || sets.length ? `<section class="lv-card lv-won"><h2>Awards</h2>${won.join("")}${trophyShelf(trophyCards(evs))}</section>` : ""}
   ${facts}
   ${opponentsCard(uid, got)}
   ${lead === "circuit" || !sc.length ? cirBlock + setBlock : setBlock + cirBlock}
   ${other.length ? `<details class="lv-card" ${STATE.plOther ? "open" : ""} id="plOther"><summary>Everything else (${other.length}): last chance qualifiers and other events of 64 or more players</summary>${eventsTable(other, uid, { circuit: false })}</details>` : ""}
-  <p class="lv-note">From the Play Hub's public results. Circuit events are the ones eLorcana rates: Worlds, championships, DLCs and CCQs. Weeklies and other store events aren't listed here.${got.home ? " Home store: where they played the most events in the last 12 months, weeklies included." : ""}</p>`;
+  <p class="lv-note">From the Play Hub's public results. Circuit events are the ones eLorcana rates: Worlds, championships, DLCs and CCQs. Results from weeklies and other store events aren't listed here.${ahead.length ? " Coming up: every event they are signed up for on the Play Hub, updated once a day." : ""}${got.home ? " Home store: where they played the most events in the last 12 months, weeklies included." : ""}</p>`;
   const cq = $("#cmpQ"); if (cq) cq.addEventListener("input", nameBox(CMP));
   const od = $("#plOther"); if (od) od.addEventListener("toggle", () => { STATE.plOther = od.open; });
 }
