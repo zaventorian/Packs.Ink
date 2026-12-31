@@ -12,12 +12,13 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## Coming up on player pages and the player card (v629, 2026-12-31)
+## Coming up on player pages (v629, 2026-12-31)
 
 - Zaven's ask and his pick, "Everything, public": every sign-up, weeklies and prereleases included, for anyone who opens the page. It reverses 232's rule that only the linked account sees its own.
 - `player_upcoming(uid)` (migration 235) reads `rph_signups`, one player at a time; the table itself still has no grant. The Worker adds it to `/live-api/player/<uid>` as `upcoming`; no answer means no card, so 235 and the deploy can go in either order. The local dev server doesn't send it.
 - Page: "Coming up" under the headline numbers, six rows, then "Show all". The day is the event's own (`dayAt`), never a slice of the UTC start: a Friday night in Boise is Saturday in UTC.
-- Picture: "Next up", the soonest event of any kind, as the last line of the player card. The date comes first because a long store name is cut at the end. The player report has no such line.
+- Page only: never on the player card or report pictures. v629 put a "Next up" line on the card and Zaven had it out the same day (v630).
+- Card wording (v630): results in three or more sets read "Set Championships", not "Set Championships across 3 sets"; he found "across" and "sets" awkward, and the label beside it has the count.
 - A player with sign-ups but no results still has no page.
 - `KITS` (live/awards.mjs) knows Into the Inkdark's Set Championships from March 19, 2027 (to April 11), so results from then on count for that set. Its promo is still to add.
 
