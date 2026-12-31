@@ -12,8 +12,10 @@ const isEmail = s => noEmail(s) !== String(s ?? "");
 export async function profile(uid, sbRpc) {
   uid = Number(uid);
   if (!Number.isSafeInteger(uid) || uid <= 0) return null;
-  const p = await sbRpc("player_profile", { p_uid: uid });
+  // The home store (supabase/234) is an extra: without it the page still answers.
+  const [p, home] = await Promise.all([sbRpc("player_profile", { p_uid: uid }), sbRpc("player_home", { p_uid: uid }).catch(() => null)]);
   if (!p || !p.player) return null;
+  p.home = home && home.id && home.name ? home : null;
   const who = p.player; // an email address is never one of their names
   if (who.handles) who.handles = who.handles.filter(h => !isEmail(h.handle));
   if (isEmail(who.handle)) who.handle = who.handles && who.handles[0] ? who.handles[0].handle : `Player ${uid}`;

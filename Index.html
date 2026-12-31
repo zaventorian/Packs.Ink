@@ -60428,8 +60428,11 @@ let _avgListsP = null;
 const fetchArchetypeCounts = () => {
   if(!_avgListsP){
     const {from, to} = avgListsWindow();
-    _avgListsP = sbClient.rpc("archetype_card_counts", {p_rules: TOURNEY_ARCHETYPES.rules, p_from: from, p_to: to})
+    const ask = () => sbClient.rpc("archetype_card_counts", {p_rules: TOURNEY_ARCHETYPES.rules, p_from: from, p_to: to})
       .then(({data, error}) => { if(error || !data) throw error || new Error("no data"); return data; });
+    // The first ask after a quiet spell reads the lists off disk and can pass the 3 s limit. It
+    // leaves them in memory, so a second ask answers in well under a second.
+    _avgListsP = ask().catch(ask);
     _avgListsP.catch(() => { _avgListsP = null; });
   }
   return _avgListsP;
