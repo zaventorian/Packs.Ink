@@ -3490,8 +3490,9 @@ const comingUp = got => (got.upcoming || []).map(e => ({ ...e, date: dayAt(e.sta
   .map(e => ({ ...e, title: isCcq(e) ? C.ccqTitle(e).name : noDayPart(C.titleOf(e).full) }));
 const upLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="lv-day"><b>${esc(fmtDay(e.date)[1])}</b>${esc(fmtDay(e.date)[0])}</span><span class="grow"><b>${esc(e.title)}</b><span class="lv-sub">${esc([e.store, C.placeOf(e).text].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${e.date === today() ? "today" : esc(inDays(e.date))}</span></a></li>`;
 const upCard = l => (l.length ? `<section class="lv-card"><h2>Coming up<span class="lv-hs">${plural(l.length, "event")}</span></h2><ul class="lv-list lv-cols">${l.slice(0, STATE.plUp).map(upLi).join("")}</ul>${moreButton("plUp", l.length)}</section>` : "");
-/** Their next event as the last line of the player card. The date leads: a long store name is cut at the end. */
-const nextUp = e => { const what = e.kind === "sc" ? [setOf(e), "Set Champ"].filter(Boolean).join(" ") : e.kind === "prerelease" ? "Prerelease" : e.title;
+/** Their next event as the last line of the player card. The date leads: a long store name is cut at the end.
+    The set only when the event says it: setOf goes by date otherwise, and has no row yet for a set to come. */
+const nextUp = e => { const set = setOf(e), named = set && e.name.toLowerCase().includes(set.toLowerCase().replace("!", "")), what = e.kind === "sc" ? [named && set, "Set Champ"].filter(Boolean).join(" ") : e.kind === "prerelease" ? "Prerelease" : e.title;
   return { label: "Next up", tone: "plain", where: `${fmtDate(e.date)} · ${what}${e.store && !isCcq(e) && !C.stopOf(e) ? ` at ${e.store}` : ""}` }; };
 function renderProfile(app, uid) {
   if (CMP.uid !== uid) Object.assign(CMP, { q: "", res: null, uid }); // the name typed on someone else's page
