@@ -64,6 +64,10 @@ ok("…which only shows when is_inkbox_user() says yes",
   /sbClient\.rpc\("is_inkbox_user"\)[\s\S]{0,120}setIsInkboxUser\(!!data\)/.test(index)
   && /if\(!user\)\{ setIsInkboxUser\(false\); return; \}/.test(index));
 ok("nothing else in the app links to it", !LINKS_TO_BOX.test(gated.reduce((s, g) => s.replace(g, ""), index)));
+const live = readFileSync(new URL("../live/app.mjs", import.meta.url), "utf8");
+ok("the player page's print button is only drawn for an allow-listed account",
+  live.split('data-act="boxprint"').length === 2 && live.includes('SITE.inkbox() ? `<button class="lv-b" data-act="boxprint"')
+  && index.includes("inkbox: () => !!now.current.isInkboxUser,") && index.includes("isInkboxUser=${isInkboxUser}"));
 ok("build_dist publishes it", /^\s*"box\.html",$/m.test(build));
 
 console.log(failed ? `\n${failed} FAILED` : "\nall box-page guards passed");

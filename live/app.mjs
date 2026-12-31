@@ -381,6 +381,7 @@ function act(name, el) {
   if (name === "report") return showPicture("event-report", "Event report", "Event report copied. Paste it anywhere.", () => eventPicture(uid));
   if (name === "preport") return showPicture("player-report", "Player report", "Player report copied. Paste it anywhere.", () => playerPicture(uid, playerReport));
   if (name === "pcard") return showPicture("player-card", "Player card", "Player card copied. Paste it anywhere.", () => playerPicture(uid, playerCard));
+  if (name === "boxprint") return printOnBox(el, uid);
   if (name === "opp") { if (!OPP.open.delete(uid)) OPP.open.add(uid); return rerender(); }
   if (name === "oppmore") { OPP.show += 50; return rerender(); }
   if (name === "piccopy") return copyPicture();
@@ -3450,7 +3451,17 @@ const nameBox = S => async e => {
   if (S.q !== s) return;
   S.res = r.players; rerender();
 };
-const picButtons = uid => `<button class="lv-b on" data-act="pcard" data-uid="${uid}" title="A card of this player, to post">${glyph("cards")} Player card</button><button class="lv-b" data-act="preport" data-uid="${uid}" title="The whole record in one picture">${glyph("image")} Player report</button>`;
+/** An Ink.Box owner's button: the player's card on their own printer. */
+async function printOnBox(el, uid) {
+  el.disabled = true;                       // a second tap would use more paper
+  try {
+    const sent = await SITE.inkboxPrint(uid);
+    toast(!sent ? "No Ink.Box is paired with this account yet. Pair it on the Ink.Box page first."
+      : sent.online ? "Printing the player card on your Ink.Box." : "Sent. It prints when your Ink.Box is back online.", { ms: 6000 });
+  } catch (e) { toast(esc(e.message || "That didn't reach your Ink.Box. Try again."), { ms: 6000 }); }
+  setTimeout(() => { el.disabled = false; }, 3000);
+}
+const picButtons = uid => `<button class="lv-b on" data-act="pcard" data-uid="${uid}" title="A card of this player, to post">${glyph("cards")} Player card</button><button class="lv-b" data-act="preport" data-uid="${uid}" title="The whole record in one picture">${glyph("image")} Player report</button>${SITE && SITE.inkbox() ? `<button class="lv-b" data-act="boxprint" data-uid="${uid}">Print on Ink.Box</button>` : ""}`;
 /** /player: where every shared picture sends people to make their own. */
 function renderMaker(app) {
   const row = (uid, name, sub) => `<li class="lv-mk"><span class="grow"><b>${playerLink({ uid, handle: name })}</b><span class="lv-sub">${sub}</span></span><span class="lv-acts">${picButtons(uid)}</span></li>`;

@@ -246,6 +246,11 @@ details.fold > .body > label.lbl:first-child{margin-top:12px}
 .mk-chips .chip{padding:6px 12px;font-size:.82rem}
 .check{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:600;font-size:.92rem;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--gold);margin:0}
+.album{display:grid;gap:8px;margin-top:14px}
+.album:empty{display:none}
+.album-row{display:flex;gap:12px;align-items:center;width:100%;padding:8px;border:1px solid var(--line2);border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.album-row img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:6px;flex:none}
+.album-row span{display:grid;gap:2px;min-width:0}
 .drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:1.5px dashed var(--line2);border-radius:14px;padding:18px 12px;text-align:center;color:var(--dim);font-size:.88rem;transition:border-color .15s,background .15s}
 .drop.over{border-color:var(--gold);background:rgba(232,200,80,.06)}
 .drop b{color:var(--text);font-size:1rem}
@@ -427,6 +432,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         <button class="go" type="submit" aria-label="Send"><svg class="i" style="stroke-width:2.4"><use href="#i-send"/></svg></button>
       </form>
       <div class="chips" id="chips">
+        <button class="chip" type="button" id="claudeChip" hidden>Claude mode</button>
         <button class="chip" data-cmd="random card">Random card</button>
         <button class="chip" data-fill="print 4 ">Print 4 of&hellip;</button>
         <button class="chip" data-fill="price ">Price of&hellip;</button>
@@ -522,6 +528,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         <symbol id="i-check" viewBox="0 0 24 24"><rect x="3.5" y="4" width="6" height="6" rx="1.2"/><path d="m5 7 1.3 1.3L8.6 5.8M13 7h7.5M3.5 14h6v6h-6zM13 17h7.5"/></symbol>
         <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m3.5 17.5 5-4.5 4 3.5 3-2.5 5 4"/></symbol>
         <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18.5 14h2"/></symbol>
+        <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/><path d="m14 6.5 3.5 3.5"/></symbol>
         <symbol id="i-banner" viewBox="0 0 24 24"><path d="M4 4v16M4 5h14l-3 4 3 4H4"/></symbol>
         <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></symbol>
         <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
@@ -531,6 +538,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         <button class="tool" type="button" data-tool="note"><svg class="i"><use href="#i-note"/></svg>Note</button>
         <button class="tool" type="button" data-tool="list"><svg class="i"><use href="#i-check"/></svg>List</button>
         <button class="tool" type="button" data-tool="photo"><svg class="i"><use href="#i-photo"/></svg>Photo</button>
+        <button class="tool" type="button" data-tool="draw" id="drawTool" hidden><svg class="i"><use href="#i-pencil"/></svg>Draw</button>
         <button class="tool" type="button" data-tool="qr"><svg class="i"><use href="#i-qr"/></svg>QR code</button>
         <button class="tool" type="button" data-tool="banner"><svg class="i"><use href="#i-banner"/></svg>Banner</button>
         <button class="tool" type="button" data-tool="file"><svg class="i"><use href="#i-file"/></svg>File</button>
@@ -651,7 +659,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
             <input class="field" id="savePsk" aria-label="Hotspot password" placeholder="Hotspot password" type="password" autocomplete="off" style="margin-top:8px">
             <button class="btn block" type="submit" style="margin-top:10px">Save network</button>
           </form>
-          <p class="muted" style="margin:10px 2px 0">Save your phone's hotspot and the box joins it whenever your home Wi-Fi isn't around, so printing from packs.ink works anywhere. The box stays where it is now. Turn the hotspot on before you plug the box in: it looks for it when it starts, then only every few minutes. On Android it's under Settings &rsaquo; Hotspot; if the box can't join, set the hotspot's security to WPA2.</p>
+          <p class="muted" style="margin:10px 2px 0">Save your phone's hotspot and the box joins it whenever your home Wi-Fi isn't around, so printing from packs.ink works anywhere. The box stays where it is now. Away from home, hold the button and say &ldquo;join my hotspot&rdquo;, then turn the hotspot on: the box looks for two minutes. On Android it's under Settings &rsaquo; Hotspot; if the box can't join, set the hotspot's security to WPA2.</p>
         </div>
         <div class="grid2" style="margin-top:12px">
           <button class="btn" id="bleBtn" hidden>Connect by Bluetooth</button>
@@ -760,6 +768,17 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
       </details>
 
       <div id="settingsWrap">
+        <details class="card fold" id="foldClaude" style="margin-top:12px" hidden>
+          <summary><span class="ib"><svg class="i"><use href="#i-spark"/></svg></span><span class="grow">Claude<small id="claudeSummary"></small></span></summary>
+          <div class="body">
+            <form id="aboutForm">
+              <label class="lbl" for="aboutText">What Claude should know about you</label>
+              <textarea class="field" id="aboutText" rows="4" maxlength="1000" placeholder="Two adults and a dog. One of us is vegetarian. We shop on Sundays."></textarea>
+              <button class="btn" type="submit" style="margin-top:8px">Save</button>
+            </form>
+            <p class="muted" id="claudeInfo" style="margin:10px 2px 0"></p>
+          </div>
+        </details>
         <details class="card fold" id="foldHome" style="margin-top:12px" hidden>
           <summary><span class="ib"><svg class="i"><use href="#i-home"/></svg></span><span class="grow">Home and updates<small id="homeSummary"></small></span></summary>
           <div class="body">
@@ -1048,8 +1067,8 @@ async function catalogByIds(ids) {
 let tokenAsk = null, needToken = false;
 function askToken() {
   if (!tokenAsk) {
-    tokenAsk = askFor("This box has a password", "Its owner set an access token. Type it once and this phone remembers it.",
-      "Access token", "", { type: "password", maxlength: 200, ok: "Unlock" })
+    tokenAsk = askFor("This box has a password", "Type it once and this phone remembers it.",
+      "Password", "", { type: "password", maxlength: 200, ok: "Unlock" })
       .then((t) => { if (t) { store.set("token", t); needToken = false; } return t; })
       .finally(() => { tokenAsk = null; });
   }
@@ -1427,6 +1446,8 @@ async function refreshStatus() {
       statusError = "";
       if (expectGone && Date.now() - expectGone.since > 20000) expectGone = null;       // it's back
     } catch (e) { status = null; statusError = e.message || String(e); }
+    if ($("drawTool")) mkCanDraw();
+    $("claudeChip").hidden = !(status && status.claude && status.claude.ready);
   }
   paintLink();
   fillSets();
@@ -1438,7 +1459,7 @@ function linkProblem() {
     if (!session) return ["Not signed in", "Sign in with your packs.ink account to reach your box from anywhere."];
     return ["Couldn't reach packs.ink", statusError || "Check this phone's internet connection."];
   }
-  if (statusError === TOKEN_ERROR) return ["Locked", "This box has an access token. Enter it once and this phone remembers it."];
+  if (statusError === TOKEN_ERROR) return ["Locked", "This box has a password. Type it once and this phone remembers it."];
   if (link === ble) return ["Bluetooth isn't answering", statusError || "Move closer to the box and try again."];
   if (/Can't reach/.test(statusError)) return ["Can't reach the box", "It may be off or restarting, or this phone is on a different Wi-Fi from it."];
   return ["The box had a problem", statusError];
@@ -1558,6 +1579,9 @@ function blockView(b) {
   if (b.t === "rule") return el("div", { class: "p-rule" + (b.dashed ? " dashed" : "") });
   if (b.t === "gap") return el("div", { class: "p-gap" });
   if (b.t === "chart") return chartView(b);
+  if (b.t === "day") return el("div", {}, el("div", { class: "p-row bold" }, el("span", { class: "p-l" }, b.l || ""), el("span", { class: "p-r" }, b.r || "")),
+    el("div", { class: "p-text small p-sub" }, b.sub || ""));
+  if (b.t === "text" && b.lead) return el("div", { class: cls("p-row") }, el("span", { class: "p-lead" }, b.lead), el("span", { class: "p-l" }, b.s || ""));
   if (b.t === "text") return el("div", { class: cls("p-text") + (b.align === "center" ? " center" : "") + (b.style === "italic" ? " italic" : "") }, b.s || "");
   if (b.t === "row") {
     const row = el("div", { class: cls("p-row") }, b.lead ? el("span", { class: "p-lead" }, b.lead) : null,
@@ -1586,7 +1610,7 @@ function paperView(r) {
   } else {
     paper.append(el("div", { class: "p-text pre" }, r.say || "Done."));
   }
-  paper.append(el("div", { class: "p-foot" }, "ink.box · packs.ink"));
+  if (!(slip && slip.plain)) paper.append(el("div", { class: "p-foot" }, "ink.box · packs.ink"));
   return paper;
 }
 /* Answers stack up, newest first: the newest shows in full (as the paper it would print),
@@ -1669,11 +1693,22 @@ async function runCommand(text, label, again) {
   try { a.reply = await link.command(text); a.state = "done"; }
   catch (e) { a.state = "error"; a.err = e.message || String(e); }
   if (!a.gone) placeAnswer(a, answers[0] === a ? answerFull(a) : answerHead(a, true));
+  if (a.reply && a.reply.mode != null) paintMode(a.reply.mode);
   if (a.reply && (a.reply.jobs || []).length) setTimeout(refreshJobs, 300);
   // a timer, or a print setting said in words ("flip", "the long way"): show the new state
   if (/timer|round|flip|rotate|orientation|long ways?|sideways|size|fill the|art mode|proxy mode|prices?/i.test(text)) refreshStatus();
   return a;
 }
+
+/* Claude mode belongs to this phone's own conversation; the button has its own */
+let boxMode = "";
+function paintMode(mode) {
+  boxMode = mode;
+  $("cmdInput").placeholder = mode === "claude" ? "Ask Claude anything" : mode === "picture" ? "Describe a picture" : "A card name, or ask something";
+  $("claudeChip").textContent = mode === "claude" ? "Leave Claude mode" : "Claude mode";
+  $("claudeChip").classList.toggle("on", mode === "claude");
+}
+$("claudeChip").addEventListener("click", () => busy($("claudeChip"), () => runCommand(boxMode === "claude" ? "leave claude mode" : "enter claude mode")));
 
 /* ── print tab ──────────────────────────────────────────────────────────── */
 seg("modeSeg", mode, (v) => { mode = v; store.set("mode", v); paintSettings(); });
@@ -2053,7 +2088,7 @@ function paintBoxStatus() {
   const retry = el("button", { class: "btn gold small", onclick: (e) => busy(e.currentTarget, async () => {
     if (statusError === TOKEN_ERROR && !await askToken()) return;
     await refreshBox();
-  }) }, statusError === TOKEN_ERROR ? "Enter the token" : "Try again");
+  }) }, statusError === TOKEN_ERROR ? "Enter the password" : "Try again");
   const head = (dot, title, sub, ...actions) => el("div", { class: "state" },
     el("span", { class: "dot big " + dot }), el("div", { class: "grow" }, el("b", {}, title), sub ? el("div", { class: "muted" }, sub) : null),
     actions.length ? el("div", { class: "state-acts" }, ...actions) : null);
@@ -2220,6 +2255,14 @@ function paintSettings() {
   if (s.tone) { $("setGamma").value = s.tone.gamma; $("gammaVal").textContent = "(" + Number(s.tone.gamma).toFixed(2) + ")"; paintDither(s.tone.dither); }
   paintScale(s.print.scale);
   if (s.voice && s.links) paintVoiceSettings(s);
+  $("foldClaude").hidden = !s.claude;
+  if (s.claude) {
+    if (document.activeElement !== $("aboutText")) $("aboutText").value = s.claude.about || "";
+    $("claudeSummary").textContent = s.claude.ready ? "ready" + (s.claude.reshipi ? " · Reshipi connected" : "") : "not set up";
+    $("claudeInfo").textContent = s.claude.problem || (s.claude.reshipi
+      ? "Say “enter Claude mode”, then hold the button and ask. It can use your Reshipi recipes and shopping list."
+      : "Say “enter Claude mode”, then hold the button and ask. Reshipi isn't connected yet.");
+  }
   if (s.home && s.auto) {
     if (document.activeElement !== $("homePlace")) $("homePlace").value = s.home.place || "";
     paintRadius(s.home.radius); paintSync(s.auto.sync_hours); paintNew(s.auto.new_cards);
@@ -2262,6 +2305,7 @@ paintRadius = seg("radiusSeg", "50", (v) => saveSettings({ home: { radius: Numbe
 paintSync = seg("syncSeg", "6", (v) => saveSettings({ auto: { sync_hours: Number(v) } }));
 paintNew = seg("newSeg", "off", (v) => saveSettings({ auto: { new_cards: v } }));
 $("tapForm").addEventListener("submit", (e) => { e.preventDefault(); $("tapCmd").blur(); saveSettings({ button: { press: $("tapCmd").value } }).then((ok) => ok && toast("Saved.")); });
+$("aboutForm").addEventListener("submit", (e) => { e.preventDefault(); $("aboutText").blur(); saveSettings({ claude: { about: $("aboutText").value } }).then((ok) => ok && toast("Saved.")); });
 $("homeForm").addEventListener("submit", (e) => { e.preventDefault(); $("homePlace").blur(); saveSettings({ home: { place: $("homePlace").value } }).then((ok) => ok && toast("Saved.")); });
 $("togReport").addEventListener("click", () => saveSettings({ auto: { morning_report: !status.auto.morning_report } }));
 $("reportHour").addEventListener("change", () => saveSettings({ auto: { report_hour: Number($("reportHour").value) } }));
@@ -2504,7 +2548,9 @@ const VOICE_STATE = {
   speaking: ["Answering…", "Press the button to cut it short."],
   listening: ["Your turn: listening…", "Answer out loud. No button needed."],
 };
+const isGoogle = (v) => /^en-US-Chirp3-HD-/.test(v || "");
 const voiceName = (v) => {
+  if (isGoogle(v)) return v.slice(16) + ({ Puck: 1, Charon: 1, Orus: 1 }[v.slice(16)] ? " (Google, male)" : " (Google)");
   const m = /^[a-z]{2}_[A-Z]{2}-(.+?)-(low|medium|high|x_low)$/.exec(v || "");
   const n = (m ? m[1] : v || "").replace(/_/g, " ");
   return ({ lessac: "Lessac", amy: "Amy", "hfc male": "Hal (male)", "hfc female": "Hope" })[n] || n.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -2571,7 +2617,7 @@ function paintVoiceSettings(s) {
   $("tapForm").hidden = preset !== "other";
   if (document.activeElement !== $("tapCmd")) $("tapCmd").value = preset === "other" ? press : "";
   const voices = (b.speaker && b.speaker.voices) || [];
-  const chosen = s.voice.tts || (voices.includes("en_US-lessac-medium") ? "en_US-lessac-medium" : voices[0] || "");
+  const chosen = s.voice.tts || (isGoogle(voices[0]) ? voices[0] : "") || (voices.includes("en_US-lessac-medium") ? "en_US-lessac-medium" : voices[0] || "");
   $("ttsSel").replaceChildren(...(voices.length ? voices.map((v) => el("option", { value: v, selected: v === chosen }, voiceName(v)))
     : [el("option", { value: "" }, "Robot (espeak)")]));
   $("ttsSel").disabled = voices.length < 2;
@@ -2580,7 +2626,8 @@ function paintVoiceSettings(s) {
   $("voiceInfo").textContent = !b.enabled ? "The button isn't active on this box (it needs the Raspberry Pi's GPIO pins)."
     : !b.voice ? (b.error || "Voice is off. The button still does its tap and hold commands.")
     : b.speaker && !b.speaker.ready ? "No speaker found, so answers print as slips. Plug in a USB speaker to talk back and forth."
-    : "Hold the button and talk. Let go and it answers out loud.";
+    : (b.speaker && b.speaker.problem && isGoogle(chosen) ? b.speaker.problem + " Using the box's own voice for now. " : "")
+      + "Hold the button and talk. Let go and it answers out loud.";
   $("voiceSummary").textContent = !b.voice ? "off" : [{ speak: "speaks", print: "prints slips", both: "speaks and prints", silent: "quiet" }[s.voice.reply],
     voices.length ? voiceName(chosen) : "", "tap: " + (press || "nothing")].filter(Boolean).join(" · ");
   paintHeardList();
@@ -2835,6 +2882,7 @@ const MK_DEFAULTS = {
   qr: { kind: "link", url: "", ssid: "", pass: "", sec: "WPA", text: "", label: "", showPass: true, size: "m" },
   banner: { text: "", font: "bold", outline: false },
   file: { style: "ink", trim: true, from: 1, to: 1 },
+  draw: { text: "" },
 };
 const MK_TEMPLATES = {
   Groceries: "Milk\nEggs\nBread\nCoffee\nApples",
@@ -2847,6 +2895,8 @@ const mk = {
   tool: "note",
   s: {},
   photos: [],          // {canvas, url, rot}
+  drawing: null,       // {title, canvas}: the last picture Claude drew
+  drawBusy: false,
   file: null,          // {name, kind: pdf|text, doc, pages, cache}
   pages: [],           // the last render: black-and-white canvases, one per cut
   title: "",
@@ -3175,6 +3225,12 @@ const MK_RENDER = {
     mk.title = "Banner: " + text.slice(0, 40);
   },
 
+  draw(s, sh) {
+    if (mk.drawBusy) return "Drawing… this takes about a minute.";
+    if (!mk.drawing) return "Describe a picture and tap Draw it.";
+    sh.done = [mk.drawing.canvas]; sh.skip = true;
+    mk.title = mk.drawing.title;
+  },
   async file(s, sh) {
     const f = mk.file;
     if (!f) return "Choose a PDF, a photo or a text file.";
@@ -3346,6 +3402,15 @@ const lbl = (t) => el("label", { class: "lbl" }, t);
 const mkPicked = (fn) => (e) => { const files = Array.from(e.target.files || []); e.target.value = ""; fn(files).catch(fail); };
 
 const MK_EDIT = {
+  draw() {
+    const b = mkBind("draw"), problem = status && status.creative && status.creative.problem;
+    return [lbl("What should it draw?"), b.area("text", { maxlength: 600, placeholder: "A dragon drinking coffee" }),
+      el("div", { class: mk.drawing ? "grid2" : "" },
+        el("button", { class: "btn gold", type: "button", disabled: mk.drawBusy || !!problem, onclick: () => mkDraw(false).catch(fail) }, mk.drawing ? "Draw a new one" : "Draw it"),
+        mk.drawing ? el("button", { class: "btn", type: "button", disabled: mk.drawBusy || !!problem, onclick: () => mkDraw(mk.drawing.id || true).catch(fail) }, "Change this one") : null),
+      el("p", { class: "muted", style: "margin:8px 2px 0" }, problem || "Claude draws it in black ink. To change the picture, type what's different and tap Change this one."),
+      mkAlbum()];
+  },
   note() {
     const b = mkBind("note");
     return [lbl("Title (optional)"), b.input("title", { maxlength: 80, placeholder: "Reminder" }),
@@ -3448,6 +3513,60 @@ function mkShowTool(tool, fresh = true) {
   document.querySelectorAll("#makeTools .tool").forEach((b) => { b.classList.toggle("on", b.dataset.tool === tool); b.setAttribute("aria-pressed", b.dataset.tool === tool); });
   $("makeEditor").replaceChildren(...MK_EDIT[tool]().flat(2).filter(Boolean));
   mkRender(fresh).catch(fail);
+}
+
+/* ── drawings: made by Claude, on the box ── */
+function mkCanDraw() {           // only on the box's own page: the picture comes back over Wi-Fi
+  if (!status) return;           // a missed check: leave things as they are
+  const can = link.kind === "lan" && !!status.creative, was = !$("drawTool").hidden;
+  $("drawTool").hidden = !can;
+  if (mk.tool === "draw" && can !== was && !mk.drawBusy) mkShowTool(can ? "draw" : "note", false);
+}
+async function mkDraw(change) {
+  const text = mk.s.draw.text.trim();
+  if (!text) throw new Error("Say what to draw first.");
+  const { id } = await lan.api("draw", { text, change });
+  mk.drawBusy = true;
+  if (mk.tool === "draw") mkShowTool("draw", false);
+  try {
+    for (const end = Date.now() + 6 * 60000; ;) {
+      if (Date.now() > end) throw new Error("The box stopped answering. Try again.");
+      await new Promise((r) => setTimeout(r, 1500));
+      const d = await lan.api("draw").catch(() => null);      // a dropped request: ask again
+      if (!d || (d.id === id && d.state === "drawing")) continue;
+      if (d.id !== id) throw new Error("That drawing was stopped.");
+      if (d.state === "failed") throw new Error(d.error);
+      mk.album = null;                                        // it has a new one
+      mk.drawing = { title: d.title, canvas: await mkLoadImage(await (await fetch(d.png)).blob()) };
+      break;
+    }
+  } finally {
+    mk.drawBusy = false;
+    if (mk.tool === "draw") mkShowTool("draw");
+  }
+}
+
+/* Every drawing the box has made, newest first. Tap one to print it again or change it. */
+function mkAlbum() {
+  const box = el("div", { class: "album" }), show = async (all) => {
+    mk.album = mk.album || (await lan.api("drawings")).drawings;
+    if (!mk.album.length) return;
+    const rows = all ? mk.album : mk.album.slice(0, 6);
+    box.replaceChildren(lbl("Past drawings"), ...rows.map((d) => {
+      const pic = el("img", { alt: "" });
+      lan.api("drawings?id=" + d.id).then((one) => { pic.src = one.png; }).catch(() => {});
+      return el("button", { class: "album-row", type: "button", onclick: async () => {
+        try {
+          const one = await lan.api("drawings?id=" + d.id);
+          mk.drawing = { id: d.id, title: d.title, canvas: await mkLoadImage(await (await fetch(one.png)).blob()) };
+          mkShowTool("draw");
+        } catch (e) { fail(e); }
+      } }, pic, el("span", {}, el("b", {}, d.title), el("span", { class: "muted" }, "“" + d.words + "”"),
+        el("span", { class: "muted" }, new Date(d.when * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))));
+    }), rows.length < mk.album.length ? el("button", { class: "btn", type: "button", onclick: () => show(true).catch(fail) }, "Show all " + mk.album.length) : "");
+  };
+  show(false).catch(() => {});
+  return box;
 }
 
 /* ── photos and files coming in ── */

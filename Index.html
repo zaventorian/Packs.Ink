@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=631">
+<link rel="stylesheet" href="styles.css?v=632">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -67304,7 +67304,7 @@ const CompetePlayer = ({focus}) => {
         <${RphPlayerSearch}/>`}
   </div>`;
 };
-function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById, onSettings}){
+function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, openDeckById, onSettings, isInkboxUser}){
   const ref = useRef(null);
   const [card, setCard] = useState(null);
   const [poster, setPoster] = useState(null);         // the deck image in the player window: {host, deck, compact}
@@ -67315,7 +67315,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
   const now = useRef({});
   // Highlight missing: the deck editor's own switch, so it is on in both places or neither.
   const [missing, setMissing] = useState(() => { try { return localStorage.getItem("packsink:deckview:highlight") === "true"; } catch { return false; } });
-  Object.assign(now.current, {user, raw, missing, onSignIn, openDeckById, onSettings, open: card || fullPoster});
+  Object.assign(now.current, {user, raw, missing, onSignIn, openDeckById, onSettings, isInkboxUser, open: card || fullPoster});
   const site = useMemo(() => {
     let of = null, rows = null, ids = new Map(), byId = null, prints = null, full = null;
     const index = () => {
@@ -67327,6 +67327,20 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     return {
       ready,
       signedIn: () => !!now.current.user,
+      // Ink.Box owners print a player's card on their box (migration 177; inkbox_send_job checks the
+      // account again). -> null when no box is paired, else whether it is online to print it now.
+      inkbox: () => !!now.current.isInkboxUser,
+      inkboxPrint: async (uid) => {
+        const {data, error} = await sbClient.from("inkbox_devices").select("id,last_seen_at").order("created_at");
+        if(error) throw error;
+        let want = null;
+        try { want = JSON.parse(localStorage.getItem("inkbox:device")); } catch {} // the box picked on its own page
+        const box = data.find(d => d.id === want) || data[0];
+        if(!box) return null;
+        const sent = await sbClient.rpc("inkbox_send_job", {p_device_id: box.id, p_payload: {type: "player", uid: Number(uid)}});
+        if(sent.error) throw sent.error;
+        return {online: Date.now() - Date.parse(box.last_seen_at || 0) < 60000};
+      },
       missing: () => !!now.current.missing,
       setMissing: (on) => { now.current.missing = on; setMissing(on); try { localStorage.setItem("packsink:deckview:highlight", String(on)); } catch {} },
       locate: SC_CAN_LOCATE ? scLocate : null, // {q: "Chicago, IL", lat, lng}, after the browser asks
@@ -67421,7 +67435,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
   useEffect(() => { if(app.current) app.current.setUser(user || null); }, [user]);
-  useEffect(() => { if(app.current && raw && raw.length) app.current.catalogReady(); }, [raw]);
+  useEffect(() => { if(app.current && raw && raw.length) app.current.catalogReady(); }, [raw, isInkboxUser]);
   // A click on the nav button while already here goes to the front page.
   const seen = useRef(nonce);
   useEffect(() => {
@@ -71629,7 +71643,7 @@ function App(){
     ${view==="stores"&&html`<${StoresView} user=${user} nonce=${tabClickNonce}/>`}
     ${view==="live"&&html`<${LiveView} user=${user} nonce=${tabClickNonce} raw=${raw} theme=${theme}
       collection=${collection} updateQty=${updateQty} onSignIn=${signIn} openDeckById=${openDeckById}
-      onSettings=${()=>setSettingsOpen("compete")}/>`}
+      onSettings=${()=>setSettingsOpen("compete")} isInkboxUser=${isInkboxUser}/>`}
     ${viewsReady&&(view==="screener"||view==="history")&&html`<${ScreenerTabs} view=${view} go=${onTabClick}/>`}
     ${viewsReady&&view==="history"&&html`<${HistoryView} raw=${raw} sets=${sets} theme=${theme}
       sealedPrices=${sealedPrices} setsMeta=${setsMeta}
