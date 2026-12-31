@@ -132,6 +132,7 @@ const KITS = [
   { name: "Wilds Unknown", from: "2026-05-29", set: "Promo Set 3", num: "54" },
   { name: "Attack of the Vine!", from: "2026-08-28", set: "Promo Set 4", num: "16" },
   { name: "Hyperia City", from: "2026-12-26" }, // add its promo once it is in the catalog
+  { name: "Into the Inkdark", from: "2027-03-19" }, // to April 11, from the official season schedule
 ];
 function kitOf(e) {
   const n = String(e.name || "").toLowerCase();

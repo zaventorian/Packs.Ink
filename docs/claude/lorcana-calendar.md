@@ -69,9 +69,10 @@ people who picked their Play Hub player.
   ignored, every per-user path is a 404), so `scripts/elo/sync_signups.py` reads each upcoming
   event's public list daily (discover_scs.yml) into `rph_signups` (migration 232). A sign-up can
   take a day to show.
-- **⚠ `rph_signups` is private and must stay so.** "Where will this person be on Saturday" is only
-  answered for the signed-in account's own pick: `my_signups()` takes no player id. The pick is
-  unverified, so somebody could pick another player; do not make that easier with a public route.
+- **⚠ `rph_signups` has no table grant, and must not get one**: a readable table is a bulk list of who
+  will be where. Two ways in: `my_signups()` (the signed-in account's own pick, for this calendar) and,
+  since 2026-12-31 on Zaven's call, `player_upcoming(uid)` (migration 235): one player at a time,
+  public, for the player pages on Compete. See live-events.md "v629".
 - **The pick is Compete's** (`setMe`, live/app.mjs). `useRphMe` reads it, `pickRphMe` sets it and
   fires `packsink:me`. `setMe` returns the save, because `my_signups()` reads the account.
 - **Home**: `MyEventsPanel` (panel `myEvents`, top of the right rail) asks "Which player are you?"
