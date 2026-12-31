@@ -3386,7 +3386,7 @@ function cardWords({ evs, S, SC, el, rank, cir, sc, awards, sets, best }) {
   const elo = el && el.current >= 1500 && { v: el.current.toFixed(0), l: "Career|Elo" }, ranked = rank && rank.rank * 10 <= standingsOf(n).players && { v: ord(rank.rank), l: `${C.seasonByN(n).label} standing` };
   const champs = l => { const w = l.filter(s => s.tops[0].cut === "win"), t = l.flatMap(s => s.tops); return w.length ? { label: `Champion${wins > 1 ? ` ×${wins}` : ""}`, tone: "gold", of: w } : { label: `Top ${Math.max(...t.map(x => x.cut))}${tops > 1 ? ` ×${tops}` : ""}`, tone: "bronze", of: l }; };
   const setRow = s => ({ label: timesOf(s.tops[0]), tone: s.tone, where: `${s.set} Set Championship${s.tops[0].n > 1 ? "s" : ""}` });
-  const rows = best.rows.map(r => (r.a ? { label: r.a.label, tone: r.a.tone, where: `${atOf(r.a.e)}, ${monthOf(r.a.e.date)}` } : r.s ? setRow(r.s) : (c => ({ label: c.label, tone: c.tone, where: c.of.length > 2 ? `Set Championships across ${c.of.length} sets` : `Set Championships: ${c.of.map(s => s.set).join(", ")}` }))(champs(r.all))));
+  const rows = best.rows.map(r => (r.a ? { label: r.a.label, tone: r.a.tone, where: `${atOf(r.a.e)}, ${monthOf(r.a.e.date)}` } : r.s ? setRow(r.s) : (c => ({ label: c.label, tone: c.tone, where: c.of.length > 2 ? "Set Championships" : `Set Championships: ${c.of.map(s => s.set).join(", ")}` }))(champs(r.all))));
   // One line of numbers for the circuit and one for Set Championships, each saying what it counts; nothing
   // else a player entered is in them. A losing record stays off, and then their match wins stand in.
   const band = (l, evs, S, more) => { const good = S.winPct >= 0.5 && { v: recW(S), l: `Record · ${pct(S.winPct)}` }, st = some([good, ...more]), won = evs.reduce((a, e) => a + (e.w || 0), 0); return evs.length ? { l, n: plural(evs.length, "event"), stats: st.length > 1 ? st : some([...st, !good && num(won, "Match wins", "Match win")]) } : null; };
@@ -3414,10 +3414,7 @@ async function playerPicture(uid, draw) {
     name: got.player.handle || `Player ${uid}`, sub: decks.length ? E.pairLabel(decks[0].pair) + (decks[0].arch ? ` ${decks[0].arch}` : "") : "", since, url: `https://${HERE}/${uid}`, shown: `${HERE}/${uid}`, make: MAKE,
     arts: arts.length ? arts : alt ? [bigArt(alt)] : [], // no list on record: the promo of the last set they played
   };
-  if (draw === playerCard) {
-    const words = cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best });
-    return draw({ ...base, ...cardArt(decks[0], base.arts), inks: decks[0] ? decks[0].pair.split("-") : [], deck: base.sub ? { l: "Latest deck", v: base.sub } : null, ...words, rows: [...words.rows, ...comingUp(got).slice(0, 1).map(nextUp)] }, PIC);
-  }
+  if (draw === playerCard) return draw({ ...base, ...cardArt(decks[0], base.arts), inks: decks[0] ? decks[0].pair.split("-") : [], deck: base.sub ? { l: "Latest deck", v: base.sub } : null, ...cardWords({ evs, S, SC, el, rank: at && at !== "loading" ? at : null, cir, sc, awards, sets, best }) }, PIC);
   // Someone known for Set Championships gets a report about those: no list of circuit events. Their Elo stays
   // when they play the circuit too: three rated events and a rating worth showing (Zaven, 2026-12-27).
   const local = best.lead !== "circuit" && sc.length > 0, soft = best.lead === "new" || (!local && !cir.length), // soft: where they played, not how it went
@@ -3490,10 +3487,6 @@ const comingUp = got => (got.upcoming || []).map(e => ({ ...e, date: dayAt(e.sta
   .map(e => ({ ...e, title: isCcq(e) ? C.ccqTitle(e).name : noDayPart(C.titleOf(e).full) }));
 const upLi = e => `<li><a class="lv-li" href="${href({ e: e.id })}"><span class="lv-day"><b>${esc(fmtDay(e.date)[1])}</b>${esc(fmtDay(e.date)[0])}</span><span class="grow"><b>${esc(e.title)}</b><span class="lv-sub">${esc([e.store, C.placeOf(e).text].filter(Boolean).join(" · "))}</span></span><span class="lv-sub r">${e.date === today() ? "today" : esc(inDays(e.date))}</span></a></li>`;
 const upCard = l => (l.length ? `<section class="lv-card"><h2>Coming up<span class="lv-hs">${plural(l.length, "event")}</span></h2><ul class="lv-list lv-cols">${l.slice(0, STATE.plUp).map(upLi).join("")}</ul>${moreButton("plUp", l.length)}</section>` : "");
-/** Their next event as the last line of the player card. The date leads: a long store name is cut at the end.
-    The set only when the event says it: setOf goes by date otherwise, and has no row yet for a set to come. */
-const nextUp = e => { const set = setOf(e), named = set && e.name.toLowerCase().includes(set.toLowerCase().replace("!", "")), what = e.kind === "sc" ? [named && set, "Set Champ"].filter(Boolean).join(" ") : e.kind === "prerelease" ? "Prerelease" : e.title;
-  return { label: "Next up", tone: "plain", where: `${fmtDate(e.date)} · ${what}${e.store && !isCcq(e) && !C.stopOf(e) ? ` at ${e.store}` : ""}` }; };
 function renderProfile(app, uid) {
   if (CMP.uid !== uid) Object.assign(CMP, { q: "", res: null, uid }); // the name typed on someone else's page
   const got = profileOf(uid), f = follows.find(x => x.uid === uid);
