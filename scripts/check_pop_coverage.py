@@ -20,8 +20,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ALIASES = [("1-demo deck", "The First Chapter"), ("p1-promo", "Promo Set 1"),
-           ("p2-promo", "Promo Set 2"), ("p3-promo", "Promo Set 3"), ("pd1-promo", "PD1"),
+           ("p2-promo", "Promo Set 2"), ("p3-promo", "Promo Set 3"),
+           ("p4-promo", "Promo Set 4"), ("p5-promo", "Promo Set 5"),
+           ("rph-", "Ravensburger Play Hub Promos"), ("pd1-promo", "PD1"),
            ("c1-", "Lorcana Challenge Promo (C1)"), ("c2-", "Lorcana Challenge Promo (C2)"),
+           ("c3-", "Lorcana Challenge Promo (C3)"),
            ("d23-", "D23 Collection"), ("dis-magical places", "Magical Places Promos"),
            ("cc1-", "Curator's Collection: Heroines"),
            ("cc2-", "Curator's Collection: Beauty and the Beast"),

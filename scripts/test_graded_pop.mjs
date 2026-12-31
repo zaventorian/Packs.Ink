@@ -120,6 +120,9 @@ section("2. popSetName");
 
   eq(popSetName("Disney Lorcana EN P1-Promo"), "Promo Set 1", "P1");
   eq(popSetName("Disney Lorcana EN P3-Promo"), "Promo Set 3", "P3");
+  eq(popSetName("Disney Lorcana EN P4-Promo"), "Promo Set 4", "P4");
+  eq(popSetName("Disney Lorcana EN P5-Promo"), "Promo Set 5", "P5");
+  eq(popSetName("Disney Lorcana EN Rph-Ravensburger Play Network Promo"), "Ravensburger Play Hub Promos", "RPH");
   eq(popSetName("Disney Lorcana EN PD1-Promo"), "PD1", "PD1");
   // ⚠ Targets are DISPLAY names — the standing rule for every in-code set test.
   eq(popSetName("Disney Lorcana EN C1-Lorcana Challenge Promo"), "Lorcana Challenge Promo (C1)", "C1 display name");
