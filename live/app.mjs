@@ -2084,6 +2084,8 @@ function day2State(m, p) {
   if (!d2) return null;
   const s = playerStats(m, p.uid);
   if (p.hist.some(h => h.type === "swiss" && h.phase > 1)) return "in";
+  const first = m.swissRounds[d2.afterRound]; // Day 2 is paired: no seat in it is out, whatever the record
+  if (first && first.matches && first.matches.length) return "out";
   const d1Done = m.swissRounds.slice(0, d2.afterRound).every(r => r.status === "COMPLETE") && m.swissRounds.length >= d2.afterRound;
   const lossesD1 = p.hist.filter(h => h.type === "swiss" && h.phase === 1 && (h.res === "L" || h.res === "D")).length;
   if (lossesD1 > d2.maxLosses) return "out";
@@ -2207,7 +2209,7 @@ function overview(m) {
     ${running ? roundKpis(m, running) : ""}
     ${kpi("Played", fmtN(field), noShows ? plural(noShows, "no-show") : "")}
     ${running ? "" : fin ? kpi("Rounds", `${m.swissRounds.length} <small>Swiss</small>`, m.cutSize ? `then a Top ${m.cutSize}` : "no top cut") : kpi("Round", now ? esc(roundLabel(m, now.g).replace("Round ", "")) : "–", m.swissPlanned ? `${m.swissPlanned} Swiss${m.cutSize ? `, then a Top ${m.cutSize}` : ""}` : "")}
-    ${d2 && fin ? kpi("Made Day 2", fmtN(day2), `${pct(day2 / Math.max(1, field), 1)} of the field`) : ""}
+    ${d2 && fin ? kpi("Played Day 2", fmtN(day2), `${pct(day2 / Math.max(1, field), 1)} of the field`) : ""}
     ${fin || undCard ? "" : kpi("Undefeated", fmtN(und.length), swissDone ? "in Swiss, draws allowed" : "draws allowed")}
     ${top && (fin || m.lastCompleteSwiss) ? kpi("Most played", `<span class="lv-pair">${inks(top.key.split("|")[0], true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   ${running ? roundCard(m, running) : ""}

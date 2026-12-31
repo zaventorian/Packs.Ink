@@ -12,7 +12,7 @@ make it better, make it work for any event, add profiles and a Discord tracker.
 Branch `live/events` (merges `live/profiles` and `live/discord`). Nothing pushed, deployed or
 applied.
 
-## Home store on player pages (2026-12-30, not shipped)
+## Home store on player pages (v627, 2026-12-30)
 
 - Zaven's ask; it reverses 213's "a profile never reveals a home store". `collect_homes` (scripts/load_rph_profiles.py) picks the store with the most events in the last 12 months, weeklies included: three or more, circuit, 64+ and online events left out, a tie goes to the latest visit.
 - `rph_home_stores` + `player_home(uid)` (migration 234), one player at a time, no table grant. **Apply 234 before merging**: the Mon/Fri refresh runs main's loader and stops without the table. The Worker adds it to `/live-api/player/<uid>` as `home`; no answer means no line. The local dev server doesn't send it.
