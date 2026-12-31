@@ -19,6 +19,7 @@ applied.
 - Page: "Coming up" under the headline numbers, six rows, then "Show all". The day is the event's own (`dayAt`), never a slice of the UTC start: a Friday night in Boise is Saturday in UTC.
 - Picture: "Next up", the soonest event of any kind, as the last line of the player card. The date comes first because a long store name is cut at the end. The player report has no such line.
 - A player with sign-ups but no results still has no page.
+- `KITS` (live/awards.mjs) knows Into the Inkdark's Set Championships from March 19, 2027 (to April 11), so results from then on count for that set. Its promo is still to add.
 
 ## Home store on player pages (v627, 2026-12-30)
 
