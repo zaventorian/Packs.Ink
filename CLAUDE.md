@@ -726,6 +726,8 @@ Discord movers report. Guarded by `node scripts/test_quest_cards.mjs` and
   `isLandscapeCard` turns it back upright.
 - The three Quest BOXES now file under their quest set in the Sealed tab (the
   ETL's group→set mapping matches them by name), not "Other / Promo".
+- **In Collection, one of each card is the whole quest** whatever the goal says (`questTarget`), and
+  the set page has one "Add whole quest" button: Bulk Add picks by rarity, and these have none.
 - The foil promo cards packed in the boxes (Mickey - Playful Sorcerer, Bolt -
   Superdog ...) are playable cards and stay in Extras & Oddities.
 

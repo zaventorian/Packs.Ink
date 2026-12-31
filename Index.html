@@ -36,7 +36,7 @@
    language saved on the account still beats the guess at sign-in (only a
    STORED choice blocks that adoption). Cards follow it like any site language. */
 (function(){
-  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="44", l=null;
+  var OK={ja:1,de:1,fr:1,it:1}, I18N_VER="45", l=null;
   try{
     var q=new URLSearchParams(location.search).get("hl");
     if(q && (OK[q]||q==="en")) l=q;
@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=631">
+<link rel="stylesheet" href="styles.css?v=632">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -17963,12 +17963,10 @@ const Footer = ({lastEtlDate, lastRawPriceDate, user, onFeedback, onViewFeedback
         ${/* The separators are interpolated strings: htm drops whitespace
               that contains a newline, so a "·" starting its own line rendered
               jammed against the link before it ("@packs_ink· @HighScoreZAP·"). */""}
-        ${_t("follow")} <a href="https://x.com/packs_ink" target="_blank" rel="noopener">@packs_ink</a>${" · "}
-        <a href="https://x.com/HighScoreZAP" target="_blank" rel="noopener">@HighScoreZAP</a>${" · "}
-        <a href="/privacy">${_t("Privacy & Terms")}</a>${" "}
-        ${/* No "·" before the picker: on a phone it wraps to a line of its own
-              and left the dot dangling after "Privacy & Terms". The globe is
-              the separator. */""}
+        <span>${_t("follow")} <a href="https://x.com/packs_ink" target="_blank" rel="noopener">@packs_ink</a>${" · "}
+        <a href="https://x.com/HighScoreZAP" target="_blank" rel="noopener">@HighScoreZAP</a></span>
+        <span class="footer-dot">·</span>
+        <a class="footer-privacy" href="/privacy">${_t("Privacy & Terms")}</a>
         <label class="footer-lang" title=${_t("Language")}>
           ${uiIcon("globe", 13)}
           <select value=${SITE_LANG} onChange=${e => setSiteLanguage(e.target.value)} aria-label=${_t("Language")}>
@@ -24725,6 +24723,20 @@ const goalChaseTarget = (goal, rarity) => {
   }
   return base;
 };
+// A quest is a boxed game: one of each card is the whole thing, even on a playset goal.
+const questTarget = (rarity, v) => rarity === QUEST_RARITY ? Math.min(1, v) : v;
+// Does any part of the goal ask for more than one copy? If not, cards and copies are the same count.
+const goalWantsCopies = (g) => !!g && [g.n, g.f, g.c, ...Object.values(g.chase || {})].some(v => (v|0) > 1);
+// One printing's contribution to a have/total count: a card once its target is met, or
+// every copy toward it. Capped, so spares of one card can't hide a gap in another.
+const addGoalCount = (b, own, need, byCopies) => {
+  b.total += byCopies ? need : 1;
+  b.have += byCopies ? Math.min(own, need) : (own >= need ? 1 : 0);
+};
+const GoalCountToggle = ({byCopies, setByCopies}) => html`<div class="market-sim-kind goal-count-toggle" role="group" aria-label=${_t("Count by")}>
+  <button type="button" class=${byCopies ? "" : "active"} aria-pressed=${!byCopies} onClick=${()=>setByCopies(false)}>${_t("Complete cards")}</button>
+  <button type="button" class=${byCopies ? "active" : ""} aria-pressed=${byCopies} onClick=${()=>setByCopies(true)}>${_t("Total copies")}</button>
+</div>`;
 // A preset is uniform (n===f===c===v) with no per-rarity override.
 const isPresetGoal = (g, v) => ((g?.n|0) === v && (g?.f|0) === v && (g?.c|0) === v && !g?.chase);
 const _clampG = (v) => Math.max(0, Math.min(99, (v|0) || 0));
@@ -24817,7 +24829,7 @@ const GoalControl = ({goal, setGoal, setFoilMode}) => {
   </div>`;
 };
 
-const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCollection, onBack, theme, user, onSignIn, goal, setGoal, readOnly, compareMode, viewerOwnCollection, gradedCover, gradedMark, gradedCopies, onGradedChanged, gradedPremium}) => {
+const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCollection, onBack, theme, user, onSignIn, goal, setGoal, byCopies, setByCopies, readOnly, compareMode, viewerOwnCollection, gradedCover, gradedMark, gradedCopies, onGradedChanged, gradedPremium}) => {
   const allMode = setName === ALL_CARDS_VIEW;
   // Filter helper. In viewer (read-only) mode, the viewer can ask to see
   // only cards they're missing or only cards they share. The match is on
@@ -24934,7 +24946,7 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
   const goalF = goal ? Math.max(0, goal.f|0) : 1;
   // Target + display bucket for a group's printing side. Special cards use the
   // chase target and the "chase" bucket regardless of which printing they are.
-  const targetForSide = (g, side) => isSpecialRarity(g.Rarity) ? goalChaseTarget(goal, g.Rarity) : (side === "normal" ? goalN : goalF);
+  const targetForSide = (g, side) => isSpecialRarity(g.Rarity) ? goalChaseTarget(goal, g.Rarity) : questTarget(g.Rarity, side === "normal" ? goalN : goalF);
   const bucketForSide = (g, side) => isSpecialRarity(g.Rarity) ? "chase" : (side === "normal" ? "nonfoil" : "foil");
 
   // Which printings of a group are "in scope" for the current Non-foil/Foil
@@ -25094,7 +25106,7 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
 
   // Owned completion per bucket (non-foil / foil / chase) for the current view +
   // goal: `have` = cards where owned+graded ≥ the bucket's target; `total` = in-
-  // scope cards in that bucket. Only buckets that are part of the goal (target
+  // scope cards in that bucket (or copies of each, by the toggle). Only buckets that are part of the goal (target
   // > 0) count. Drives the top-of-set "you own X/N of each" breakdown.
   const ownedBreakdown = useMemo(() => {
     const b = {nonfoil:{have:0,total:0}, foil:{have:0,total:0}, chase:{have:0,total:0}};
@@ -25102,24 +25114,30 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       if(nInScope(g)){
         const t = targetForSide(g, "normal");
         if(t > 0){
-          const bk = bucketForSide(g, "normal");
-          b[bk].total++;
           const qty = (collection[g.card_id+":"+g.normal.tcg_printing] || 0) + slotCover(g.card_id, g.normal.tcg_printing);
-          if(qty >= t) b[bk].have++;
+          addGoalCount(b[bucketForSide(g, "normal")], qty, t, byCopies);
         }
       }
       if(fInScope(g)){
         const t = targetForSide(g, "foil");
         if(t > 0){
-          const bk = bucketForSide(g, "foil");
-          b[bk].total++;
           const qty = (collection[g.card_id+":"+g.foil.tcg_printing] || 0) + slotCover(g.card_id, g.foil.tcg_printing);
-          if(qty >= t) b[bk].have++;
+          addGoalCount(b[bucketForSide(g, "foil")], qty, t, byCopies);
         }
       }
     }
     return b;
-  }, [visibleGroups, collection, foilMode, goal, goalN, goalF, slotCover]);
+  }, [visibleGroups, collection, foilMode, goal, goalN, goalF, slotCover, byCopies]);
+
+  // Quest cards have no rarity to bulk-add by; the box is the unit. One of each card
+  // you don't have yet.
+  const questAdds = useMemo(() => !QUEST_SET_SET.has(setName) ? [] : groups.map(g => ({cardId: g.card_id, printing: (g.normal || g.foil).tcg_printing, qty: 1}))
+    .filter(u => !(collection[u.cardId+":"+u.printing] > 0)), [setName, groups, collection]);
+  const addWholeQuest = async () => {
+    const res = await bulkUpdateCollection(questAdds);
+    if(!res || !res.ok){ flashToast(_t("Save failed: {err}", {err: res?.error || "unknown error"})); return; }
+    setBulkUndo({prior: questAdds.map(u => ({...u, qty: 0})), summary: {totalCopies: questAdds.length, cardsTouched: questAdds.length}});
+  };
 
   // "Buy bulk on TCGplayer" link: a TCGplayer mass-entry cart pre-filled with
   // every missing copy in the current (filtered) view, so one click loads them
@@ -25203,10 +25221,13 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       <h2 class="title-font setdet-title">${allMode ? _t("All Cards")
         : html`<${SetHeading} set=${setName} klass="setdet-title-heading"/>`}</h2>
       <div class="setdet-count">${_t("{n} / {total} cards", {n: visibleGroups.length, total: groups.length})}</div>
-      ${!allMode && user && bulkUpdateCollection && html`<button class="setdet-bulk-add" onClick=${()=>setBulkAddOpen(true)}
+      ${!allMode && user && bulkUpdateCollection && (QUEST_SET_SET.has(setName) ? html`<button class="setdet-bulk-add" onClick=${addWholeQuest} disabled=${!questAdds.length}
+        title=${_t("Adds one of each card you don't have yet")}>
+        ${questAdds.length ? _t("＋ Add whole quest") : _t("Whole quest added")}
+      </button>` : html`<button class="setdet-bulk-add" onClick=${()=>setBulkAddOpen(true)}
         title=${_t("Bulk-add cards by rarity — e.g. a master set of Commons + Uncommons or a playset of Enchanteds")}>
         ${_t("＋ Bulk Add")}
-      </button>`}
+      </button>`)}
     </div>
 
     <div class="setdet-toolbar">
@@ -25284,6 +25305,7 @@ const CollectionSetDetail = ({setName, raw, collection, updateQty, bulkUpdateCol
       const parts = [["nonfoil","Non-foil"],["foil","Foil"],["chase","Chase"]].filter(([k])=>mb[k].count>0);
       const money = (v) => "$" + v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
       return html`<div class="setdet-summary">
+        ${buckets.length > 0 && goalWantsCopies(goal) && !QUEST_SET_SET.has(setName) && html`<${GoalCountToggle} byCopies=${byCopies} setByCopies=${setByCopies}/>`}
         ${buckets.length > 0 && html`<div class="setdet-sbars">
           ${buckets.map(([k,label,d]) => {
             const pct = completionPct(d.have, d.total);
@@ -34598,7 +34620,10 @@ const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collect
   const [valueBasis] = useValueBasis();
   const needForRow = useCallback((r) =>
     isSpecialRarity(r.Rarity) ? goalChaseTarget(goal, r.Rarity)
-      : (r.tcg_printing==="Normal" ? goalN : goalF), [goal, goalN, goalF]);
+      : questTarget(r.Rarity, r.tcg_printing==="Normal" ? goalN : goalF), [goal, goalN, goalF]);
+  // Set tiles and the set page count finished cards (22 / 204) or copies (400 / 816).
+  const [byCopies, setByCopies] = useState(() => { try { return localStorage.getItem("packsink:collection:byCopies") === "1"; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem("packsink:collection:byCopies", byCopies ? "1" : "0"); } catch {} }, [byCopies]);
   // CSV import flow state. null when idle; {report, mode, busy} when a file
   // has been parsed and the user is reviewing the preview modal.
   const [importState, setImportState] = useState(null);
@@ -34742,7 +34767,7 @@ const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collect
   // punctuation drift between Dreamborn and Lorcast doesn't drop matches.
   const rowsByName = useMemo(()=> buildImportNameIndex(raw), [raw]);
 
-  // How many cards in each set meet the goal, by the buckets a tile draws. The
+  // How many cards in each set meet the goal (or copies toward it), by the buckets a tile draws. The
   // same count the set's own page shows (ownedBreakdown there): same tiles, same
   // targets, graded and at-the-grader copies included. A target of 0 isn't in
   // the goal, so it isn't in the total.
@@ -34762,13 +34787,13 @@ const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collect
         const need = needForRow({Rarity: g.Rarity, tcg_printing: side === "normal" ? "Normal" : "Foil"});
         if(need <= 0) continue;
         const k = specialKey(g.Rarity), b = s[CHASE_KEYS.includes(k) ? k : side];
-        const met = (collection[g.card_id+":"+row.tcg_printing] || 0) + gradedCompletion.cover(g.card_id, row.tcg_printing) >= need;
-        b.total++; s.all.total++;
-        if(met){ b.have++; s.all.have++; }
+        const own = (collection[g.card_id+":"+row.tcg_printing] || 0) + gradedCompletion.cover(g.card_id, row.tcg_printing);
+        addGoalCount(b, own, need, byCopies);
+        addGoalCount(s.all, own, need, byCopies);
       }
     }
     return out;
-  }, [groupsBySet, collection, needForRow, gradedCompletion]);
+  }, [groupsBySet, collection, needForRow, gradedCompletion, byCopies]);
 
   // Compute missing $ and extras $ relative to the chosen goal. Iterate every
   // main-set (card, printing) pair: needed=needForRow(r) (goalN non-foil, goalF
@@ -34941,6 +34966,7 @@ const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collect
     collection=${collection} updateQty=${updateQty} bulkUpdateCollection=${bulkUpdateCollection}
     onBack=${()=>setSelectedSet(null)} theme=${theme}
     user=${user} onSignIn=${onSignIn} goal=${goal} setGoal=${isViewerMode ? null : setGoal}
+    byCopies=${byCopies} setByCopies=${setByCopies}
     readOnly=${isViewerMode}
     compareMode=${canCompare ? compareMode : "all"}
     gradedCover=${gradedCompletion.cover} gradedMark=${gradedCompletion.mark} gradedCopies=${gradedCopiesFor}
@@ -35324,7 +35350,9 @@ const CollectionView = ({loadFailed, onRetryLoad, raw, user, collection, collect
       const mainSets  = setsToShow.filter(s => MAINLINE_SETS.includes(s));
       const otherSets = setsToShow.filter(s => !MAINLINE_SETS.includes(s) && !QUEST_SET_SET.has(s));
       const questSets = setsToShow.filter(s => QUEST_SET_SET.has(s));
-      return html`<div class="collection-goal-note muted">${goalN === 1 && goalF === 1 ? _t("Sets count the cards you have for your goal.")
+      return html`${goalWantsCopies(goal) && html`<${GoalCountToggle} byCopies=${byCopies} setByCopies=${setByCopies}/>`}
+      <div class="collection-goal-note muted">${goalWantsCopies(goal) && byCopies ? _t("Sets count every copy toward your goal. Copies past your goal don't count.")
+          : goalN === 1 && goalF === 1 ? _t("Sets count the cards you have for your goal.")
           : _t("Sets count a card once you have every copy your goal asks for: {n} non-foil, {f} foil.", {n: goalN, f: goalF})}</div>
       <div class="collection-sets">
         ${mainSets.map(renderSetCard)}
