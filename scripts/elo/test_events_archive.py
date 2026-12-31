@@ -56,13 +56,20 @@ class Resp(io.BytesIO):
         return False
 
 
-def run(past_rows, archive_fails=False, archive_missing=False, deletes=None):
+def run(past_rows, archive_fails=False, archive_missing=False, deletes=None, missed=None):
     """Drive prune() against a stubbed API; return the ordered call log."""
     calls = []
     served = {"offset": 0}
 
     def fake_urlopen(req, timeout=None):
         url, method = req.full_url, req.get_method()
+        if url.startswith(de.API):
+            status = missed[int(url.rstrip("/").rsplit("/", 1)[1])]
+            if status is None:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b""))
+            return Resp(json.dumps({"display_status": status}).encode())
+        if method == "GET" and "last_seen_at=lt." in url:
+            return Resp(json.dumps([{"event_id": i} for i in missed or {}]).encode())
         if "lorcana_events_history" in url and method == "POST":
             calls.append("archive_write")
             if archive_missing:
@@ -155,6 +162,16 @@ if unlisted:
     # A daily job, with room for GitHub's cron to slip six hours either way.
     check("an event the previous scan saw survives one miss", unseen_h >= 24 + 6, True)
     check("an event two scans in a row missed is pruned", unseen_h < 48 - 6, True)
+
+print("canceled")
+deletes = []
+real_sleep, time.sleep = time.sleep, (lambda s: None)
+run([], deletes=deletes, missed={11: "canceled", 12: "upcoming", 13: None, 14: "canceled"})
+time.sleep = real_sleep
+by_id = [(urlparse(u).path.rsplit("/", 1)[1], parse_qs(urlparse(u).query)["event_id"][0])
+         for u in deletes if "event_id=in." in u]
+check("a canceled event leaves both tables at once; a live or unreadable one stays", by_id,
+      [("set_championships", "in.(11,14)"), ("lorcana_events", "in.(11,14)")])
 
 print("tracked-store feeds")
 
@@ -274,9 +291,9 @@ check("...and never merges", any("merge-duplicates" in p for p in prefers), Fals
 
 print("wiring")
 src = inspect.getsource(de.main)
-order = [src.find(s) for s in ("add_tracked_store_feeds(", "derive_prerelease_templates(",
+order = [src.find(s) for s in ("add_tracked_store_feeds(", "if not is_canceled(ev)", "derive_prerelease_templates(",
                                "upsert_events(", "prune(")]
-check("main folds the feeds in before classifying, upserting and pruning",
+check("main folds the feeds in, then drops canceled events, before classifying, upserting and pruning",
       order[0] >= 0 and order == sorted(order), True)
 
 print()

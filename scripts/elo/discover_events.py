@@ -39,7 +39,9 @@ more than SCs did, so "never prune" would leave dead weeklies on the map forever
 Long-past rows are swept too so the table stays bounded. The guard refuses to
 prune off a pull that looks partial (network flake, API hiccup) — a bad pull can
 skip rows, and silently deleting live events is worse than keeping a stale one.
-Even a complete pull misses the odd live event, so a row is only pruned once RPH
+A canceled event is never saved, and one already on file goes the same day: every
+upcoming row the scan didn't see is looked up by id (canceled_ids).
+Even a complete pull misses the odd live event, so any other row is only pruned once RPH
 has gone PRUNE_GRACE_HOURS without listing it, and every tracked store's own
 upcoming feed is folded in before any of it (add_tracked_store_feeds).
 
@@ -68,7 +70,7 @@ except Exception:
     pass
 
 from discover_wu_scs import (
-    SUPABASE_URL, SERVICE_KEY,
+    API, SUPABASE_URL, SERVICE_KEY, http_json,
     fetch_all, fetch_set_names, build_aliases, detect_set, fetch_current_set,
     is_sc, is_sc_by_name, SC_PHASE_TEMPLATE_GROUPS, to_row,
     upsert as upsert_set_championships,
@@ -198,10 +200,10 @@ def upsert_events(rows: list[dict], chunk: int = 200) -> None:
     print()
 
 
-def _delete(where: str) -> int:
-    """DELETE lorcana_events rows matching a PostgREST filter string. Returns the
-    row count (Prefer: return=representation + count)."""
-    endpoint = f"{SUPABASE_URL}/rest/v1/lorcana_events?{where}"
+def _delete(where: str, table: str = "lorcana_events") -> int:
+    """DELETE rows matching a PostgREST filter string. Returns the row count
+    (Prefer: return=representation + count)."""
+    endpoint = f"{SUPABASE_URL}/rest/v1/{table}?{where}"
     req = urllib.request.Request(endpoint, headers=_sb_headers(
         {"Prefer": "return=representation,count=exact"}), method="DELETE")
     try:
@@ -350,6 +352,40 @@ def add_tracked_store_feeds(raw: list[dict]) -> list[dict]:
     return raw + missed
 
 
+def is_canceled(ev: dict) -> bool:
+    return ev.get("display_status") == "canceled"
+
+
+def canceled_ids(run_start_iso: str, workers: int = 8) -> list[int]:
+    """Upcoming rows this run didn't write that RPH says are canceled.
+
+    RPH's main index drops an event the moment it is canceled, which looks just
+    like the scan missing a live one, so the row kept reading "upcoming" until the
+    grace ran out: 47 of the 131 rows missed on 2026-12-30 were canceled. Only the
+    event's own page tells the two apart. One that can't be read is left alone."""
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    url = (f"{SUPABASE_URL}/rest/v1/lorcana_events?select=event_id"
+           f"&last_seen_at=lt.{quote(run_start_iso)}&start_datetime=gte.{quote(now)}"
+           f"&order=start_datetime.asc&limit=1000")
+
+    def one(eid: int) -> bool:
+        try:
+            return is_canceled(http_json(f"{API}{eid}/", retries=2))
+        except Exception:
+            return False
+
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=_sb_headers()), timeout=60) as r:
+            ids = [row["event_id"] for row in json.loads(r.read().decode("utf-8"))]
+    except Exception as e:
+        print(f"::warning::Couldn't list the events this scan missed ({e}); canceled ones wait for the grace.")
+        return []
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        gone = [eid for eid, off in zip(ids, ex.map(one, ids)) if off]
+    print(f"  {len(ids)} upcoming events on file weren't in this scan, {len(gone)} of them canceled")
+    return gone
+
+
 def prune(run_start_iso: str, pulled: int, before_upcoming: int | None) -> bool:
     """Delete upcoming rows RPH has stopped listing (cancelled/removed) plus
     long-past rows. Guarded twice: a partial pull must never mass-delete live
@@ -374,6 +410,14 @@ def prune(run_start_iso: str, pulled: int, before_upcoming: int | None) -> bool:
         print(f"::error::Pulled {pulled} events vs {before_upcoming} upcoming on file "
               f"(< {MIN_PULL_RATIO:.0%}); prune skipped and this pull treated as partial.")
         return False
+
+    canceled = canceled_ids(run_start_iso)
+    for i in range(0, len(canceled), 100):
+        where = "event_id=in.(" + ",".join(map(str, canceled[i:i + 100])) + ")"
+        # set_championships first: the lorcana_events row is what gets an event
+        # looked up again tomorrow if this one fails.
+        _delete(where, "set_championships")
+        _delete(where)
 
     now = datetime.datetime.now(datetime.timezone.utc)
     unseen_since = (datetime.datetime.fromisoformat(run_start_iso)
@@ -418,6 +462,9 @@ def main() -> None:
     # the `name=` warning in discover_wu_scs) — it is a supplement, never the gate.
     raw = fetch_all(name_net="Set Championship")
     raw = add_tracked_store_feeds(raw)
+    # A store's own feed keeps canceled events under "upcoming". Not saved, so
+    # one already on file goes unseen, and canceled_ids() finds it.
+    raw = [ev for ev in raw if not is_canceled(ev)]
     # is_sc() also trusts RPH's SC template, whose id is hardcoded. If RPH ever
     # rotates it, titled SCs stop carrying it and the untitled ones ("Set Champs",
     # "Store Championship") silently go back to being locals — so say so. An
