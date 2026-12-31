@@ -9472,7 +9472,9 @@ html[data-mode="light"] .elo-rank-top{color:var(--accent);}
 .elo-sp .elo-store-title{margin:0 0 6px;}
 .elo-sp-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0 0 16px;font-size:13.5px;}
 .elo-sp-links:empty{display:none;}
-.elo-sp a{color:var(--accent);}
+/* :where() so any class wins: the event popup opens inside this page, and at full weight this painted
+   its gold buttons' text gold. */
+:where(.elo-sp) a{color:var(--accent);}
 .elo-sp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;}
 .elo-sp-card{background:var(--bg-surface);border:1px solid var(--btn-border);border-radius:12px;padding:14px;font-size:13px;}
 .elo-sp-card h3{margin:0 0 8px;font-size:14px;}
