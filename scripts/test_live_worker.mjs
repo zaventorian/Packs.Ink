@@ -87,6 +87,11 @@ ok((await get("/live-api/players?q=ab")).status === 501, "player search off by d
   const r = await get("/live-api/player/7", { LIVE_PROFILES: "1" }, sb);
   ok(r.status === 200 && (await r.json()).player.uid === 7, "profile on");
   ok((await get("/live-api/player/8", { LIVE_PROFILES: "1" }, sb)).status === 404, "unknown profile 404");
+  const home = answer => async (fn, a) => fn === "player_home" ? answer() : { player: { uid: a.p_uid, handle: "x" }, events: [] };
+  const withHome = await (await get("/live-api/player/17", { LIVE_PROFILES: "1" }, home(() => ({ id: 5, name: "Shop" })))).json();
+  ok(withHome.home.id === 5 && withHome.home.name === "Shop", "profile carries the home store");
+  const noHome = await get("/live-api/player/18", { LIVE_PROFILES: "1" }, home(() => { throw new Error("no such function"); }));
+  ok(noHome.status === 200 && (await noHome.json()).home === null, "no home store answer: the page still loads");
   const s = await get("/live-api/players?q=xy", { LIVE_PROFILES: "1" }, sb);
   ok(s.status === 200 && (await s.json()).players.length === 1, "player search on");
 }

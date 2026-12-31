@@ -2084,6 +2084,8 @@ function day2State(m, p) {
   if (!d2) return null;
   const s = playerStats(m, p.uid);
   if (p.hist.some(h => h.type === "swiss" && h.phase > 1)) return "in";
+  const first = m.swissRounds[d2.afterRound]; // Day 2 is paired: no seat in it is out, whatever the record
+  if (first && first.matches && first.matches.length) return "out";
   const d1Done = m.swissRounds.slice(0, d2.afterRound).every(r => r.status === "COMPLETE") && m.swissRounds.length >= d2.afterRound;
   const lossesD1 = p.hist.filter(h => h.type === "swiss" && h.phase === 1 && (h.res === "L" || h.res === "D")).length;
   if (lossesD1 > d2.maxLosses) return "out";
@@ -2207,7 +2209,7 @@ function overview(m) {
     ${running ? roundKpis(m, running) : ""}
     ${kpi("Played", fmtN(field), noShows ? plural(noShows, "no-show") : "")}
     ${running ? "" : fin ? kpi("Rounds", `${m.swissRounds.length} <small>Swiss</small>`, m.cutSize ? `then a Top ${m.cutSize}` : "no top cut") : kpi("Round", now ? esc(roundLabel(m, now.g).replace("Round ", "")) : "–", m.swissPlanned ? `${m.swissPlanned} Swiss${m.cutSize ? `, then a Top ${m.cutSize}` : ""}` : "")}
-    ${d2 && fin ? kpi("Made Day 2", fmtN(day2), `${pct(day2 / Math.max(1, field), 1)} of the field`) : ""}
+    ${d2 && fin ? kpi("Played Day 2", fmtN(day2), `${pct(day2 / Math.max(1, field), 1)} of the field`) : ""}
     ${fin || undCard ? "" : kpi("Undefeated", fmtN(und.length), swissDone ? "in Swiss, draws allowed" : "draws allowed")}
     ${top && (fin || m.lastCompleteSwiss) ? kpi("Most played", `<span class="lv-pair">${inks(top.key.split("|")[0], true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   ${running ? roundCard(m, running) : ""}
@@ -3469,6 +3471,12 @@ function renderNamed(app, name) {
     : !list.length ? `<div class="lv-empty">No player page under this name. Only players with a circuit event or a Set Championship have one.</div>`
     : `<p class="lv-note">${same.length ? `${same.length} players go by this name.` : "Nobody by exactly this name. Close ones:"}</p><ul class="lv-list">${list.map(p => `<li><a class="lv-li" href="${href({ player: p.uid })}"><span class="grow"><b>${esc(p.handle)}</b><span class="lv-sub">${esc([p.aka ? `also ${p.aka}` : "", plural(p.events, "event"), `last ${fmtDate(p.last_seen)}`].filter(Boolean).join(" · "))}</span></span></a></li>`).join("")}</ul>`}</section>`;
 }
+/** The store they play at most (supabase/234), or nothing. */
+const homeLine = h => {
+  if (!h) return "";
+  const at = [h.city, h.state].filter(x => /\p{L}/u.test(x || "")).join(", "); // some stores have "0" as their state
+  return `<p class="lv-lede">Home store: <a href="/stores?sid=${Number(h.id)}">${esc(h.name)}</a>${at ? ` · ${esc(at)}` : ""}</p>`;
+};
 function renderProfile(app, uid) {
   if (CMP.uid !== uid) Object.assign(CMP, { q: "", res: null, uid }); // the name typed on someone else's page
   const got = profileOf(uid), f = follows.find(x => x.uid === uid);
@@ -3503,7 +3511,7 @@ function renderProfile(app, uid) {
   const setBlock = sc.length ? `<section class="lv-card"><h2>Set Championships<span class="lv-hs">${[recW(SC), SC.winPct != null ? `${pct(SC.winPct)} win rate` : "", SC.wins ? plural(SC.wins, "win") : "", plural(SC.top8, "Top 8")].filter(Boolean).join(" · ")}</span></h2>${bySet.length > 1 ? seasonsTable(bySet) : ""}${eventsTable(sc.slice(0, STATE.plSc), uid, { circuit: false })}${moreButton("plSc", sc.length)}</section>` : "";
   const aka = (player.handles || []).slice(1, 6).map(h => esc(h.handle)).join(", ");
   app.innerHTML = `<header class="lv-head lv-pf">${decks.length ? portrait(decks[0]) : ""}<div class="lv-pf-b"><h1>${esc(name)}${isMe(uid) ? ` <span class="lv-pill gold">you</span>` : ""}</h1>
-      <p class="lv-lede">${esc([cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : "", evs.length ? `playing since ${monthOf(evs[evs.length - 1].date)}` : ""].filter(Boolean).join(" · "))}${aka ? ` · also played as ${aka}` : ""}</p>${invitePills(uid)}
+      <p class="lv-lede">${esc([cir.length ? plural(cir.length, "circuit event") : "", sc.length ? plural(sc.length, "Set Championship") : "", evs.length ? `playing since ${monthOf(evs[evs.length - 1].date)}` : ""].filter(Boolean).join(" · "))}${aka ? ` · also played as ${aka}` : ""}</p>${homeLine(got.home)}${invitePills(uid)}
       <div class="lv-acts">${SITE && evs.length ? picButtons(uid) : ""}
         ${isMe(uid) ? "" : `<button class="lv-b ${f ? "on" : ""}" data-follow="${uid}" data-name="${esc(name)}">${f ? "★ Following" : "☆ Follow"}</button>`}
         ${ME && !isMe(uid) && !vsUid ? `<a class="lv-b" href="${href({ player: uid, vs: ME.uid })}">Compare with me</a>` : ""}<button class="lv-b" data-act="copy">Copy link</button></div></div>
@@ -3515,7 +3523,7 @@ function renderProfile(app, uid) {
   ${opponentsCard(uid, got)}
   ${lead === "circuit" || !sc.length ? cirBlock + setBlock : setBlock + cirBlock}
   ${other.length ? `<details class="lv-card" ${STATE.plOther ? "open" : ""} id="plOther"><summary>Everything else (${other.length}): last chance qualifiers and other events of 64 or more players</summary>${eventsTable(other, uid, { circuit: false })}</details>` : ""}
-  <p class="lv-note">From the Play Hub's public results. Circuit events are the ones eLorcana rates: Worlds, championships, DLCs and CCQs. Weeklies and other store events aren't listed here.</p>`;
+  <p class="lv-note">From the Play Hub's public results. Circuit events are the ones eLorcana rates: Worlds, championships, DLCs and CCQs. Weeklies and other store events aren't listed here.${got.home ? " Home store: where they played the most events in the last 12 months, weeklies included." : ""}</p>`;
   const cq = $("#cmpQ"); if (cq) cq.addEventListener("input", nameBox(CMP));
   const od = $("#plOther"); if (od) od.addEventListener("toggle", () => { STATE.plOther = od.open; });
 }

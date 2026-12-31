@@ -24,8 +24,9 @@ import sqlite3
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -181,6 +182,37 @@ def collect(db_path, circuit_path=None):
     return events, hide_emails(results)
 
 
+HOME_MIN = 3       # events at the store
+HOME_DAYS = 365
+
+
+def collect_homes(db_path, uids, today=None):
+    """The store each published player played at most in the last year (rph_home_stores, supabase/234).
+    Weeklies and Set Championships count; circuit and other big events don't (people travel to those),
+    nor do online ones. Under HOME_MIN events there is no home store; a tie goes to the latest visit."""
+    today = today or date.today()
+    ids = ",".join(str(int(i)) for i in RULES["test_store_ids"])
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    seen = {}
+    for uid, store, name, players, eid, day in con.execute(
+            "select r.user_id,e.store_id,e.name,coalesce(e.starting,e.n_regs,0),e.id,substr(e.start,1,10) "
+            "from registrations r join events e on e.id=r.event_id "
+            f"where e.fetch_status='ok' and coalesce(e.is_test,0)=0 and coalesce(e.online,0)=0 and e.store_id is not null and e.store_id not in ({ids}) "
+            "and e.start>=? and e.start<? and coalesce(r.w,0)+coalesce(r.l,0)+coalesce(r.d,0)>0",
+            ((today - timedelta(days=HOME_DAYS)).isoformat(), (today + timedelta(days=1)).isoformat())):
+        if uid not in uids or name in RULES["test_names"] or tier_of(name, players, eid) not in (None, "setchamp"):
+            continue
+        n, last = seen.setdefault(uid, {}).get(store, (0, ""))
+        seen[uid][store] = (n + 1, max(last, day))
+    con.close()
+    out = []
+    for uid, stores in seen.items():
+        (n, _), store = max((v, k) for k, v in stores.items())
+        if n >= HOME_MIN:
+            out.append({"uid": uid, "store_id": store, "events": n})
+    return out
+
+
 def collect_matches(circuit_path, event_ids):
     """Finished matches at published events (rph_matches; byes and unpaired rows are not stored)."""
     if not circuit_path or not Path(circuit_path).exists():
@@ -302,13 +334,15 @@ def main(argv=None):
         raise SystemExit(f"RPH database not found: {args.db}")
     events, results = collect(args.db)
     matches = collect_matches(str(Path(args.db).with_name("rph_circuit.sqlite")), {e["id"] for e in events})
-    players = len({r["uid"] for r in results})
+    uids = {r["uid"] for r in results}
+    players = len(uids)
+    homes = collect_homes(args.db, uids)
     by_tier = {}
     for e in events:
         by_tier[e["tier"]] = by_tier.get(e["tier"], 0) + 1
     print(f"events={len(events)} results={len(results)} players={players} tiers={by_tier} "
           f"with_pair={sum(1 for r in results if r['pair'])} with_elo={sum(1 for r in results if r['elo_after'] is not None)} "
-          f"matches={len(matches)}")
+          f"matches={len(matches)} home_stores={len(homes)}")
     for r in results[:: max(1, len(results) // 3)][:3]:
         print("  sample:", {**r, "handle": mask(r["handle"])})
     published = published_events()
@@ -333,6 +367,10 @@ def main(argv=None):
     post("rph_events", events, "id", 500)
     post("rph_results", results, "event_id,uid", 1000)
     post("rph_matches", matches, "event_id,round,a,b", 2000)
+    stamp = datetime.now(timezone.utc).isoformat()
+    post("rph_home_stores", [{**h, "updated_at": stamp} for h in homes], "uid", 1000)
+    if homes:  # whoever no longer has one
+        _rest("DELETE", "rph_home_stores?updated_at=lt." + urllib.parse.quote(stamp), {"Prefer": "return=minimal"})
     if args.prune and stale:
         delete_events(stale)
         print(f"pruned {len(stale)} event(s)")
