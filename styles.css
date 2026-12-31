@@ -409,7 +409,10 @@ th:first-child,td:first-child{text-align:left;}
 td{text-align:right;}
 tr:hover{background:var(--table-row-hover);}
 button{cursor:pointer;-webkit-appearance:none;appearance:none;border:1px solid var(--btn-border);background:var(--btn-bg);border-radius:6px;padding:6px 14px;font-size:12px;color:var(--btn-text);font-family:'Nunito Sans',sans-serif;transition:all 0.15s ease;}
-button:hover{background:var(--bg-surface-hover);}
+/* Pointer-only (here and on .chip below; pointer:fine too, as some Samsung
+   phones claim hover:hover): phones keep :hover on the last button
+   tapped, so a filter just switched off kept its shadow. */
+@media (hover:hover) and (pointer:fine){button:hover{background:var(--bg-surface-hover);}}
 button.active{background:var(--btn-active-bg);color:var(--btn-active-text);border-color:var(--btn-active-border);}
 /* Placeholders follow the theme. The browser default (#757575, and 54% opacity in
    Firefox) measured 2.6-3.5:1 against these inputs; muted is sized for 4.5:1. */
@@ -2204,7 +2207,7 @@ svg[focusable="false"]{vertical-align:-0.18em;flex:0 0 auto;}
 svg.ico-ext[focusable="false"]{vertical-align:-0.1em;}
 
 .chip{cursor:pointer;border:1px solid var(--btn-border);background:var(--btn-bg);border-radius:14px;padding:3px 10px;font-size:11px;color:var(--btn-text);transition:all 0.12s;font-family:'Nunito Sans',sans-serif;font-weight:500;display:inline-flex;align-items:center;gap:4px;}
-.chip:hover{background:var(--bg-surface-hover);}
+@media (hover:hover) and (pointer:fine){.chip:hover{background:var(--bg-surface-hover);}}
 .chip.active{background:var(--btn-active-bg);color:var(--btn-active-text);border-color:var(--btn-active-border);}
 .chip.ink{width:30px;height:30px;padding:0;justify-content:center;border-radius:50%;font-size:11px;font-weight:700;overflow:hidden;}
 .chip.ink.active{box-shadow:0 0 0 2px var(--accent-glow);}
@@ -2225,7 +2228,9 @@ svg.ico-ext[focusable="false"]{vertical-align:-0.1em;}
 .chip.ink.ink-icon-chip.active{box-shadow:none !important;}
 .chip.ink-icon-chip img{width:100%;height:100%;object-fit:contain;display:block;}
 .chip.ink-icon-chip:not(.active) img{filter:grayscale(60%) opacity(0.55);transition:filter 0.12s;}
-.chip.ink-icon-chip:hover img{filter:none;}
+/* Pointer-only: phones keep :hover on the last thing tapped, so an ink you
+   had just switched off stayed lit as if it were still on. */
+@media (hover:hover) and (pointer:fine){.chip.ink-icon-chip:hover img{filter:none;}}
 .chip.ink-icon-chip.active img{filter:none;}
 .chip.cost{min-width:28px;justify-content:center;font-weight:600;}
 /* Cost chips that render the inline SVG hex instead of plain text. The
@@ -2241,7 +2246,7 @@ svg.ico-ext[focusable="false"]{vertical-align:-0.1em;}
 .chip.cost-hex-chip.active .cost-hex-inkable{color:var(--accent);}
 .chip.cost-hex-chip .cost-hex{width:28px;height:28px;display:block;
   filter:grayscale(40%) opacity(0.7);transition:filter 0.12s;}
-.chip.cost-hex-chip:hover .cost-hex{filter:none;}
+@media (hover:hover) and (pointer:fine){.chip.cost-hex-chip:hover .cost-hex{filter:none;}}
 .chip.cost-hex-chip.active{background:transparent;}
 .chip.cost-hex-chip.active .cost-hex{filter:none;--cost-hex-stroke:var(--accent);--cost-hex-fill:var(--accent-glow);--cost-hex-text:var(--text);}
 html[data-mode="dark"] .chip.cost-hex-chip .cost-hex{--cost-hex-fill:#0e0e0e;}
