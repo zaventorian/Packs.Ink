@@ -14,7 +14,7 @@
 <style>
 :root{
   --bg:#0f0d20; --bg2:#151130; --panel:#1a1533; --panel2:#241c45; --panel3:#2e2457; --line:#352a5c; --line2:#463976;
-  --text:#f3e8ff; --dim:#a99bc9; --faint:#7d70a3;
+  --text:#f3e8ff; --dim:#a99bc9; --faint:#9185ba;
   --gold:#e8c850; --gold2:#f4dc7c; --gold-ink:#1a1304; --bad:#ff7b8a; --good:#7be0a4;
   --paper:#fbfaf5; --paper-ink:#17141f; --paper-dim:#5d5868;
   --r:16px; --safe-b:env(safe-area-inset-bottom,0px);
@@ -40,11 +40,11 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding-bottom:calc(84px + var(--safe-b))}
 header{position:sticky;top:0;z-index:5;padding:14px 16px 12px;display:flex;align-items:center;gap:12px;
   background:linear-gradient(rgba(15,13,32,.96) 62%,rgba(15,13,32,0));backdrop-filter:blur(6px)}
-.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.brand{display:flex;align-items:center;gap:10px;flex:1 0 auto;min-width:0}
 .brand .mark{width:34px;height:34px;border-radius:10px;flex:none;box-shadow:0 4px 14px rgba(232,200,80,.18)}
 header h1{font-size:1.3rem}
 header h1 span{color:var(--gold)}
-.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(26,21,51,.8);border-radius:999px;padding:7px 12px;font-size:.8rem;font-weight:600;color:var(--dim);max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(26,21,51,.8);border-radius:999px;padding:7px 12px;font-size:.8rem;font-weight:600;color:var(--dim);max-width:58%;min-width:0;flex:0 1 auto;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
 .dot.ok{background:var(--good);box-shadow:0 0 0 3px rgba(123,224,164,.16)} .dot.bad{background:var(--bad)} .dot.wait{background:var(--gold)}
 main{padding:2px 16px 0;flex:1}
@@ -65,7 +65,7 @@ select.field{appearance:none;background-image:linear-gradient(45deg,transparent 
 .btn:active{transform:scale(.97)}
 .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--gold-ink);border-color:var(--gold);box-shadow:0 6px 18px rgba(232,200,80,.18)}
 .btn.ghost{background:transparent}
-.btn.small{min-height:36px;padding:6px 12px;font-size:.88rem}
+.btn.small{min-height:44px;padding:6px 12px;font-size:.88rem}
 .btn.danger{color:var(--bad)}
 .btn:disabled{opacity:.45;cursor:default;transform:none}
 .btn.block{width:100%}
@@ -73,11 +73,13 @@ select.field{appearance:none;background-image:linear-gradient(45deg,transparent 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .site-link{font-size:.8rem;font-weight:700;color:var(--dim);text-decoration:none;padding:7px 4px;white-space:nowrap}
 .site-link::before{content:"\2039\00a0"}
+.site-link{min-height:44px;display:inline-flex;align-items:center;flex:none}
+@media (max-width:420px){.site-link{font-size:0;padding:7px 6px}.site-link::before{content:"\2039";font-size:1.5rem;line-height:1}}
 .orient{display:flex;align-items:center;gap:10px;margin:12px 0 2px}
 .orient-l{font-size:.85rem;font-weight:700;color:var(--dim);white-space:nowrap}
 .orient .seg{flex:1}
 .seg{display:flex;background:rgba(10,8,24,.75);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
-.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 6px;font-weight:700;font-size:.9rem;color:var(--dim);min-height:38px;transition:background .15s,color .15s}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 6px;font-weight:700;font-size:.9rem;color:var(--dim);min-height:44px;transition:background .15s,color .15s}
 .seg button.on{background:var(--panel3);color:var(--gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
@@ -101,8 +103,9 @@ select.field{appearance:none;background-image:linear-gradient(45deg,transparent 
 .ask .go:active{transform:scale(.95)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;margin:0 -16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border:1px solid var(--line2);background:rgba(36,28,69,.7);color:var(--text);border-radius:999px;padding:8px 14px;font-size:.88rem;font-weight:600;white-space:nowrap}
+.chip{flex:none;border:1px solid var(--line2);background:rgba(36,28,69,.7);color:var(--text);border-radius:999px;padding:8px 14px;font-size:.88rem;font-weight:600;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
 .chip:active{background:var(--panel3)}
+.chip:disabled{opacity:.45}
 
 /* answers come out as paper */
 .answer{margin-top:14px}
@@ -140,7 +143,6 @@ select.field{appearance:none;background-image:linear-gradient(45deg,transparent 
 .p-choice b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .p-where{display:block;font-size:.8rem;color:var(--paper-dim)}
 .p-chart{display:block;width:100%;height:auto;margin:6px 0 2px}
-.p-foot{text-align:center;font-size:.72rem;font-weight:500;color:var(--paper-dim);margin-top:10px;letter-spacing:.04em}
 .actions{display:flex;gap:10px;margin:14px 12px 0;flex-wrap:wrap}
 .actions .btn{flex:1;min-width:0}
 .printing{margin:12px 12px 0;display:flex;gap:10px;align-items:center;color:var(--dim);font-size:.9rem}
@@ -184,6 +186,7 @@ a{color:var(--gold)}
 code{background:var(--panel2);border-radius:6px;padding:1px 6px;font-size:.86em}
 /* list rows never push the page sideways */
 .list li > .grow{flex:1;min-width:0}
+.list .s.full{white-space:normal}
 .list .s.wrap{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .banner{display:flex;gap:10px;align-items:flex-start;border:1px solid rgba(255,123,138,.35);background:rgba(255,123,138,.08);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .banner b{display:block}
@@ -202,6 +205,8 @@ details.fold > summary::after{content:"";width:8px;height:8px;border-right:2px s
 details.fold[open] > summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 details.fold > .body{padding:0 14px 14px;border-top:1px solid var(--line)}
 details.fold > .body > label.lbl:first-child{margin-top:12px}
+details.how > summary{list-style:none;cursor:pointer;color:var(--gold);font-weight:700;font-size:.86rem;min-height:44px;display:flex;align-items:center;margin:4px 2px 0}
+details.how > summary::-webkit-details-marker{display:none}
 .sub-h{font-family:Cinzel,Georgia,serif;font-size:.74rem;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;margin:18px 0 2px}
 
 .answer-art{display:block;width:58%;max-width:230px;margin:2px auto 14px;border-radius:11px;box-shadow:var(--shadow);cursor:pointer;animation:rise .25s ease-out}
@@ -234,7 +239,9 @@ details.fold > .body > label.lbl:first-child{margin-top:12px}
 .play{width:36px;height:36px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);display:grid;place-items:center;flex:none;color:var(--gold)}
 .play svg{width:16px;height:16px;fill:currentColor;stroke:none}
 /* make: print anything */
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px}
+.tools::-webkit-scrollbar{display:none}
+.tools .tool{flex:0 0 76px}
 .tool{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),#17122e);border-radius:14px;padding:11px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:5px;font-weight:700;font-size:.82rem;color:var(--dim);transition:transform .08s,border-color .15s,color .15s}
 .tool:active{transform:scale(.97)}
 .tool.on{border-color:var(--gold);color:var(--gold);background:linear-gradient(180deg,var(--panel2),var(--panel))}
@@ -244,7 +251,7 @@ details.fold > .body > label.lbl:first-child{margin-top:12px}
 .mk-ed .seg button{font-size:.84rem;padding:8px 4px}
 .mk-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .mk-chips .chip{padding:6px 12px;font-size:.82rem}
-.check{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:600;font-size:.92rem;cursor:pointer}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:600;font-size:.92rem;cursor:pointer;min-height:44px}
 .check input{width:20px;height:20px;accent-color:var(--gold);margin:0}
 .album{display:grid;gap:8px;margin-top:14px}
 .album:empty{display:none}
@@ -263,7 +270,13 @@ details.fold > .body > label.lbl:first-child{margin-top:12px}
 .ph .rm{top:4px;right:4px} .ph .rot{bottom:4px;right:4px}
 .mk-file{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(10,8,24,.5);border:1px solid var(--line)}
 .mk-file .grow{min-width:0} .mk-file b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-feed{max-height:45vh;overflow:auto}
+/* what prints stays in sight while you type: pinned under the header, a strip of it; a tap shows all of it */
+.mk-top{position:sticky;top:var(--head-h,62px);z-index:4;margin:8px -16px 0;padding:6px 16px 8px;background:rgba(15,13,32,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.mk-feed{max-height:min(22vh,170px);overflow:hidden;cursor:pointer}
+.mk-top:not(.open) .slot{width:62%;margin:0 auto}
+.mk-top:not(.open) .mk-feed{width:calc(62% - 24px);margin:-6px auto 0}
+.mk-top.clipped .mk-feed{-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.mk-top.open .mk-feed{max-height:58vh;overflow:auto;-webkit-mask-image:none;mask-image:none}
 .mk-paper{padding:0;animation:none}
 .mk-paper.fresh{animation:feed .5s cubic-bezier(.2,.85,.25,1)}
 .mk-paper canvas{display:block;width:100%;height:auto;mix-blend-mode:multiply}
@@ -271,7 +284,7 @@ details.fold > .body > label.lbl:first-child{margin-top:12px}
 .mk-cut{position:relative;border-top:1.5px dashed var(--paper-dim);margin:14px 0;opacity:.7}
 .mk-cut::after{content:"cut";position:absolute;right:8px;top:-9px;background:var(--paper);color:var(--paper-dim);font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:0 6px}
 .mk-empty{padding:34px 16px;text-align:center;color:var(--paper-dim);font-size:.92rem}
-.mk-len{margin:14px 4px 0;text-align:center}
+.mk-len{margin:6px 4px 0;text-align:center;font-size:.86rem}
 .mk-go{position:sticky;bottom:calc(var(--nav-h) + var(--strip-h) + var(--safe-b) + 8px);margin-top:12px;padding:8px;border-radius:16px;background:rgba(15,13,32,.92);backdrop-filter:blur(8px);border:1px solid var(--line);z-index:4}
 .mk-go .btn{flex:1}
 .btn.red{background:linear-gradient(180deg,#ff95a1,var(--bad));color:#2a0810;border-color:var(--bad)}
@@ -295,6 +308,7 @@ svg.i.sm{width:16px;height:16px;color:var(--faint)}
 .switch-row b{display:block}
 .switch-row small{display:block;color:var(--dim);font-size:.84rem;line-height:1.3;margin-top:2px}
 .switch{width:52px;height:30px;border-radius:999px;border:1px solid var(--line2);background:rgba(10,8,24,.8);position:relative;flex:none;padding:0;transition:background .2s,border-color .2s}
+.switch::after{content:"";position:absolute;inset:-8px -4px}
 .switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--dim);transition:transform .2s,background .2s}
 .switch[aria-checked="true"]{background:rgba(232,200,80,.22);border-color:var(--gold)}
 .switch[aria-checked="true"] i{transform:translateX(22px);background:var(--gold)}
@@ -318,7 +332,7 @@ svg.i.sm{width:16px;height:16px;color:var(--faint)}
 .answer.calm .paper{animation:none}
 .asked{align-items:center}
 .asked b{flex:1;min-width:0}
-.ic-btn{width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:var(--faint);display:grid;place-items:center;flex:none;margin:-6px -4px -6px 0}
+.ic-btn{width:44px;height:44px;border-radius:10px;border:0;background:transparent;color:var(--faint);display:grid;place-items:center;flex:none;margin:-11px -9px -11px -5px}
 .ic-btn:hover{color:var(--text);background:var(--panel2)}
 .ic-btn svg.i{width:18px;height:18px}
 .past{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(26,21,51,.6);cursor:pointer;transition:border-color .15s,background .15s;animation:rise .2s ease-out}
@@ -327,6 +341,8 @@ svg.i.sm{width:16px;height:16px;color:var(--faint)}
 .past b{display:block;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .past span{display:block;color:var(--dim);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .past.err span{color:var(--bad)}
+.past time{color:var(--faint);font-size:.74rem;white-space:nowrap;flex:none}
+#earlierH{margin-top:18px}
 .answer-err{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,123,138,.4);background:rgba(255,123,138,.08);border-radius:14px;padding:12px;color:var(--bad);animation:rise .2s ease-out}
 .answer-err .grow{flex:1;min-width:0;color:var(--text)}
 .answer-err b{display:block}
@@ -349,7 +365,7 @@ svg.i.sm{width:16px;height:16px;color:var(--faint)}
 .deck-row.skip .thumb,.deck-row.skip .t{opacity:.4}
 .deck-row.skip .s{color:var(--bad)}
 .stepper.small{gap:4px;flex:none}
-.stepper.small button{width:34px;height:34px;border-radius:10px;font-size:1.1rem;padding:0}
+.stepper.small button{width:44px;height:44px;border-radius:10px;font-size:1.1rem;padding:0}
 .stepper.small b{min-width:1.6ch;font-size:1rem}
 .stepper button:disabled{opacity:.35}
 .deck-go{position:sticky;bottom:calc(var(--nav-h) + var(--strip-h) + var(--safe-b) + 8px);margin-top:12px;padding:8px;border-radius:16px;background:rgba(15,13,32,.92);backdrop-filter:blur(8px);border:1px solid var(--line);z-index:4}
@@ -372,6 +388,14 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
 .strip-ic svg{animation:breathe2 1.6s ease-in-out infinite}
 @keyframes breathe2{50%{opacity:.55}}
 .strip .grow{flex:1;min-width:0}
+.strip.bad .in{border-color:var(--bad)} .strip.bad #stripTitle{color:var(--bad)} .strip.bad .bar{display:none}
+/* waiting or failed: the message gets a row of its own and all of its words, the buttons sit under it */
+body.strip-tall{--strip-h:138px}
+.strip.tall .in{flex-wrap:wrap;gap:8px 12px}
+.strip.tall .grow{flex:1 1 calc(100% - 60px)}
+.strip.tall b,.strip.tall span#stripSub{white-space:normal}
+.strip.tall .bar{display:none}
+.strip.tall .stop{flex:1}
 .strip b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip span#stripSub{display:block;color:var(--dim);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip .bar{height:4px;border-radius:2px;background:rgba(10,8,24,.7);margin-top:6px;overflow:hidden}
@@ -464,6 +488,7 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
       </div>
 
       <div id="answers" aria-live="polite"></div>
+      <h2 id="earlierH" hidden>Earlier</h2>
       <div class="hello" id="hello">
         <b>Ask it anything about Lorcana</b>
         <span>Type a card name, a price question or a rule, or try a chip above. Answers show up here.</span>
@@ -543,11 +568,12 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         <button class="tool" type="button" data-tool="banner"><svg class="i"><use href="#i-banner"/></svg>Banner</button>
         <button class="tool" type="button" data-tool="file"><svg class="i"><use href="#i-file"/></svg>File</button>
       </div>
+      <div class="mk-top" id="makeTop">
+        <div class="slot"></div>
+        <div class="feed mk-feed" id="makeFeed" role="button" tabindex="0" aria-label="What prints. Tap to see all of it, tap again to fold it."></div>
+        <div class="muted mk-len" id="makeLen"></div>
+      </div>
       <div class="card mk-ed" id="makeEditor" style="margin-top:12px"></div>
-      <h2>What prints</h2>
-      <div class="slot"></div>
-      <div class="feed mk-feed" id="makeFeed"></div>
-      <div class="muted mk-len" id="makeLen"></div>
       <div class="row mk-go">
         <div class="stepper" aria-label="Copies"><button type="button" id="mkLess" aria-label="Fewer copies">&minus;</button><b id="mkCopies">1</b><button type="button" id="mkMore" aria-label="More copies">+</button></div>
         <button class="btn gold" type="button" id="makePrint"><svg class="i"><use href="#i-printer"/></svg>Print</button>
@@ -626,9 +652,21 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         </div>
       </div>
 
-      <h2>Connect a phone</h2>
-      <div class="card" id="connectCard">
-        <div class="net" id="netRow"></div>
+      <h2>Queue</h2>
+      <div class="card">
+        <div id="queueBanner"></div>
+        <ul class="list" id="jobList"></ul>
+        <div class="row end">
+          <button class="btn ghost small" id="clearJobs" hidden>Clear finished</button>
+          <button class="btn danger small" id="cancelAll" hidden>Cancel everything</button>
+        </div>
+      </div>
+
+      <h2>Settings</h2>
+      <details class="card fold" id="foldConnect">
+        <summary><span class="ib"><svg class="i"><use href="#i-wifi"/></svg></span><span class="grow">Connect a phone<small id="connectSummary"></small></span></summary>
+        <div class="body" id="connectCard">
+        <div class="net" id="netRow" style="margin-top:14px"></div>
         <div class="grid2" id="connectBtns" style="margin-top:12px">
           <button class="btn gold" id="connectSlipBtn" hidden><svg class="i"><use href="#i-printer"/></svg>Connect slip</button>
           <button class="btn" id="pairSlipBtn" hidden>Link packs.ink</button>
@@ -659,7 +697,10 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
             <input class="field" id="savePsk" aria-label="Hotspot password" placeholder="Hotspot password" type="password" autocomplete="off" style="margin-top:8px">
             <button class="btn block" type="submit" style="margin-top:10px">Save network</button>
           </form>
-          <p class="muted" style="margin:10px 2px 0">Save your phone's hotspot and the box joins it whenever your home Wi-Fi isn't around, so printing from packs.ink works anywhere. The box stays where it is now. Away from home, hold the button and say &ldquo;join my hotspot&rdquo;, then turn the hotspot on: the box looks for two minutes. On Android it's under Settings &rsaquo; Hotspot; if the box can't join, set the hotspot's security to WPA2.</p>
+          <details class="how">
+            <summary>How does this work?</summary>
+            <p class="muted" style="margin:0 2px">Save your phone's hotspot and the box joins it whenever your home Wi-Fi isn't around, so printing from packs.ink works anywhere. The box stays where it is now. Away from home, hold the button and say &ldquo;join my hotspot&rdquo;, then turn the hotspot on: the box looks for two minutes. On Android it's under Settings &rsaquo; Hotspot; if the box can't join, set the hotspot's security to WPA2.</p>
+          </details>
         </div>
         <div class="grid2" style="margin-top:12px">
           <button class="btn" id="bleBtn" hidden>Connect by Bluetooth</button>
@@ -667,19 +708,8 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
           <button class="btn" id="signOutBtn" hidden>Sign out of packs.ink</button>
         </div>
         <p class="muted" id="connHelp" style="margin:12px 2px 0"></p>
-      </div>
-
-      <h2>Queue</h2>
-      <div class="card">
-        <div id="queueBanner"></div>
-        <ul class="list" id="jobList"></ul>
-        <div class="row end">
-          <button class="btn ghost small" id="clearJobs" hidden>Clear finished</button>
-          <button class="btn danger small" id="cancelAll" hidden>Cancel everything</button>
         </div>
-      </div>
-
-      <h2>Settings</h2>
+      </details>
       <details class="card fold" id="foldVoice" hidden>
         <summary><span class="ib"><svg class="i"><use href="#i-mic"/></svg></span><span class="grow">Voice and button<small id="voiceSummary"></small></span></summary>
         <div class="body">
@@ -810,16 +840,16 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
         </details>
       </div>
 
-      <div id="powerWrap" hidden>
-        <h2>Power</h2>
-        <div class="card">
-          <div class="grid2">
+      <details class="card fold" id="powerWrap" style="margin-top:12px" hidden>
+        <summary><span class="ib"><svg class="i"><use href="#i-power"/></svg></span><span class="grow">Power<small>Restart or turn off</small></span></summary>
+        <div class="body">
+          <div class="grid2" style="margin-top:14px">
             <button class="btn" id="restartBtn"><svg class="i"><use href="#i-sync"/></svg>Restart</button>
             <button class="btn danger" id="offBtn"><svg class="i"><use href="#i-power"/></svg>Turn off</button>
           </div>
-          <p class="muted" style="margin:10px 2px 0">Turn it off here, or say &ldquo;off&rdquo; then &ldquo;yes&rdquo;. Unplug it only once its light has gone out.</p>
+          <p class="muted" style="margin:10px 2px 0">Turn it off here, or say &ldquo;off&rdquo; then &ldquo;yes&rdquo;. Unplug it only once the light in its button has gone out.</p>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 </div>
@@ -828,6 +858,8 @@ body.has-strip .toast{bottom:calc(96px + var(--strip-h) + var(--safe-b))}
   <div class="in">
     <span class="strip-ic"><svg class="i"><use href="#i-printer"/></svg></span>
     <div class="grow"><b id="stripTitle" aria-live="polite"></b><span id="stripSub"></span><div class="bar"><i id="stripBar"></i></div></div>
+    <button class="btn gold stop" id="stripGo" type="button" hidden>Carry on</button>
+    <button class="btn stop" id="stripOk" type="button" hidden>OK</button>
     <button class="btn red stop" id="stripStop" type="button"><svg class="i"><use href="#i-stop"/></svg>Stop</button>
   </div>
 </div>
@@ -893,9 +925,19 @@ function toast(msg, bad = false) {
 // A choice the person made ("Cancel") travels as a quiet error: it stops the work without a red toast
 const quiet = (msg = "Not sent.") => Object.assign(new Error(msg), { quiet: true });
 const fail = (e) => { if (e && e.quiet) return; console.warn(e); toast(e && e.message ? e.message : String(e), true); };
+/* A second tap half a second later is a habit, not a second order: a button that just sent something to
+ * print rests for two seconds before it can be tapped again. */
+let lastPrint = 0;                 // when this phone last sent something that prints
+const PRINT_HOLD = 2000;
+const printed = (r) => { lastPrint = Date.now(); return r; };
 const busy = async (btn, fn) => {
+  const started = Date.now();
   if (btn) btn.disabled = true;
-  try { return await fn(); } catch (e) { fail(e); } finally { if (btn) btn.disabled = false; }
+  try { return await fn(); } catch (e) { fail(e); }
+  finally {
+    const rest = lastPrint >= started ? PRINT_HOLD - (Date.now() - lastPrint) : 0;
+    if (btn && rest > 0) setTimeout(() => { btn.disabled = false; }, rest); else if (btn) btn.disabled = false;
+  }
 };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -919,7 +961,7 @@ const sbHeaders = (json) => Object.assign(
 async function sbFetch(path, opts = {}) {
   let res;
   try { res = await fetch(SB + path, Object.assign({ headers: sbHeaders(!!opts.body) }, opts)); }
-  catch { throw new Error("Couldn't reach packs.ink. Check your connection."); }
+  catch { throw Object.assign(new Error("Couldn't reach packs.ink. Check your connection."), { lost: true }); }   // it may have arrived: see sendOnce
   const text = await res.text();
   let data = null;
   // Not JSON: a captive portal or proxy answered instead of packs.ink
@@ -930,13 +972,14 @@ async function sbFetch(path, opts = {}) {
 const sbGet = (path) => sbFetch("/rest/v1/" + path);
 const sbRpc = (fn, args) => sbFetch("/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args || {}) });
 
+let allowUnknown = false;        // the check itself failed (no signal): not the same as "no"
 async function initAuth() {
   if (CFG.mode !== "hosted" || !window.supabase) return;
   sbClient = window.supabase.createClient(SB, CFG.supabaseKey,
     { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   session = (await sbClient.auth.getSession()).data.session;
   sbClient.auth.onAuthStateChange((_e, s) => { session = s; });
-  if (session) allowed = (await sbRpc("is_inkbox_user").catch(() => false)) === true;
+  if (session) allowed = (await sbRpc("is_inkbox_user").catch(() => { allowUnknown = true; return false; })) === true;
 }
 function signIn() {
   if (!sbClient) return toast("Sign-in is available on packs.ink/box.", true);
@@ -1065,9 +1108,9 @@ async function catalogByIds(ids) {
  * Polling waits while the sheet is open, and stops asking after a wrong answer until the
  * person taps "Enter the token" on the Box tab. */
 let tokenAsk = null, needToken = false;
-function askToken() {
+function askToken(wrong = false) {
   if (!tokenAsk) {
-    tokenAsk = askFor("This box has a password", "Type it once and this phone remembers it.",
+    tokenAsk = askFor(wrong ? "Wrong password" : "This box has a password", wrong ? "That isn't it. Try again." : "Type it once and this phone remembers it.",
       "Password", "", { type: "password", maxlength: 200, ok: "Unlock" })
       .then((t) => { if (t) { store.set("token", t); needToken = false; } return t; })
       .finally(() => { tokenAsk = null; });
@@ -1075,6 +1118,8 @@ function askToken() {
   return tokenAsk;
 }
 const TOKEN_ERROR = "This box needs its access token.";
+/* How long a request may take before the app gives up on it. Claude and drawings take the longest. */
+let apiLimit = (path) => /^(command|draw)/.test(path) ? 150000 : /^(sync|wifi)/.test(path) ? 90000 : /^(preview|jobs|paper|decklist)/.test(path) ? 45000 : 20000;
 const lan = {
   kind: "lan", label: "Wi-Fi",
   async api(path, body, retried = false) {
@@ -1082,12 +1127,18 @@ const lan = {
     let res;
     const headers = Object.assign(body ? { "Content-Type": "application/json" } : {},
       store.get("token", "") ? { "X-Inkbox-Token": store.get("token", "") } : {});
-    try { res = await fetch("/api/" + path, body ? { method: "POST", headers, body: JSON.stringify(body) } : { headers }); }
-    catch { throw new Error("Can't reach the box. Is it on, and are you on the same Wi-Fi?"); }
+    // no request waits for ever: a box that has hung is said so, instead of a spinner with no end
+    const stop = new AbortController(), limit = setTimeout(() => stop.abort(), apiLimit(path));
+    try { res = await fetch("/api/" + path, Object.assign({ headers, signal: stop.signal }, body ? { method: "POST", body: JSON.stringify(body) } : {})); }
+    catch {
+      // "lost": nothing came back, so the box may or may not have it (see sendOnce)
+      throw Object.assign(new Error(stop.signal.aborted ? "The box isn't answering. It may still be working on that: look at the queue before trying again."
+        : "Can't reach the box. Is it on, and are you on the same Wi-Fi?"), { lost: true });
+    } finally { clearTimeout(limit); }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       store.set("token", "");
-      if (!retried && !needToken && await askToken()) return this.api(path, body, true);
+      if (!needToken && await askToken(retried)) return this.api(path, body, true);
       needToken = true;
       throw new Error(TOKEN_ERROR);
     }
@@ -1095,15 +1146,16 @@ const lan = {
     return data;
   },
   status() { return this.api("status"); },
-  send(payload) { return this.api("jobs", payload).then((r) => r.job); },
-  command(text) { return this.api("command", { text, session: sessionId }); },
+  send(payload) { return this.api("jobs", payload).then((r) => printed(r).job); },
+  command(text, rid) { return this.api("command", { text, session: sessionId, rid }); },
+  paper(payload) { return this.api("paper", payload); },
   jobs() { return this.api("jobs").then((r) => r.jobs); },
   cancel(id) { return this.api("jobs/cancel", id ? { id } : { all: true }); },
   search(q) { return this.api("search?q=" + encodeURIComponent(q)).then((r) => r.cards); },
   preview(payload) { return this.api("preview", Object.assign({ max_pages: 1 }, payload)); },
   settings(patch) { return this.api("settings", patch); },
-  connectSlip() { return this.api("connect", {}); },
-  pairSlip() { return this.api("pair", {}); },
+  connectSlip() { return this.api("connect", {}).then(printed); },
+  pairSlip() { return this.api("pair", {}).then(printed); },
   pairLink() { return this.api("pair", { print: false }).then((r) => r.url); },      // one tap, no slip (box's own network only)
   power(action) { return this.api("power", { action }); },
   wifiScan() { return this.api("wifi"); },
@@ -1128,8 +1180,8 @@ const cloud = {
     if (!d) return { name: "No box paired", printer: { ready: false, media_label: "" }, unpaired: true };
     const s = d.status || {};
     return { name: d.name, version: s.version, printer: { ready: this.online(d) && s.ready !== false, media_label: s.media || "" },
-             catalog: { cards: s.cards }, queue: { active: s.queue || 0 }, offline: !this.online(d), seen: d.last_seen_at,
-             print: s.scale ? { scale: s.scale, lang: s.lang || "en" } : undefined, homeUrl: s.url || null };
+             catalog: { cards: s.cards }, queue: { active: s.queue || 0, waiting: s.waiting || "" }, offline: !this.online(d), seen: d.last_seen_at,
+             print: s.scale ? { scale: s.scale, lang: s.lang || "en", mode: s.mode || "proxy" } : undefined, homeUrl: s.url || null };
   },
   need() {
     if (!session) throw new Error("Sign in to packs.ink first (Box tab).");
@@ -1143,32 +1195,44 @@ const cloud = {
       "Queue this anyway? It prints if the box comes back within 3 hours.", "Queue it")) {
       throw quiet();
     }
-    return { id: await sbRpc("inkbox_send_job", { p_device_id: device, p_payload: payload }) };
+    return printed({ id: await sbRpc("inkbox_send_job", { p_device_id: device, p_payload: payload }) });
   },
   connectSlip() { return this.send({ type: "connect" }); },
-  async command(text) {
+  async command(text, rid) {
     const device = this.need();
     if (!this.online(this.device)) throw new Error(`${this.device.name} is offline, so it can't answer right now.`);
-    const id = await sbRpc("inkbox_send_job", { p_device_id: device, p_payload: { type: "command", text } });
+    const id = await sbRpc("inkbox_send_job", { p_device_id: device, p_payload: { type: "command", text, rid } });
     for (let i = 0; i < 20; i++) {              // the box polls every few seconds
       await new Promise((r) => setTimeout(r, 1500));
       const rows = await sbGet(`inkbox_jobs?select=status,message&id=eq.${id}`);
       if (rows[0] && ["done", "error", "canceled"].includes(rows[0].status)) return parseRelayReply(rows[0].message);
+    }
+    // Taken back only if the box never took it. Once it has it, it carries on whatever this page says.
+    const now = await sbGet(`inkbox_jobs?select=status&id=eq.${id}`).catch(() => []);
+    if (now[0] && now[0].status !== "queued") {
+      return { say: "The box has that and hasn't answered yet, so it may still do it. Look at the queue before sending it again.", choices: [], jobs: [] };
     }
     await sbRpc("inkbox_cancel_job", { p_job_id: id }).catch(() => {});      // don't leave it to fire later
     return { say: "The box didn't answer, so that was cancelled. Check it's switched on.", choices: [], jobs: [] };
   },
   async jobs() {
     if (!this.device) return [];
-    const rows = await sbGet(`inkbox_jobs?select=id,status,message,created_at,payload&device_id=eq.${this.device.id}&order=created_at.desc&limit=15`);
-    return rows.map((r) => ({ id: r.id, status: r.status, message: r.message, title: jobTitle(r.payload), total: 0, done: 0 }));
+    const rows = await sbGet(`inkbox_jobs?select=id,status,message,created_at,payload&device_id=eq.${this.device.id}&order=created_at.desc&limit=80`);
+    const old = (r) => r.status === "queued" && Date.now() - Date.parse(r.created_at) > 3 * 3600 * 1000;   // the relay's own rule
+    return rows.map((r) => old(r) ? { id: r.id, status: "canceled", message: "Expired before the box came online.", title: jobTitle(r.payload), total: 0, done: 0 }
+      : { id: r.id, status: r.status, message: r.message, title: jobTitle(r.payload), total: 0, done: 0 });
   },
   async cancel(id) {
     if (id) return sbRpc("inkbox_cancel_job", { p_job_id: id });
-    // the relay cancels one job at a time: stop everything that hasn't finished
-    const live = (await this.jobs()).filter((j) => LIVE.includes(j.status));
-    await Promise.all(live.map((j) => sbRpc("inkbox_cancel_job", { p_job_id: j.id })));
-    return { canceled: live.length };
+    // the relay cancels one job at a time: stop every one that hasn't finished, however many there are
+    const waiting = () => sbGet(`inkbox_jobs?select=id&device_id=eq.${this.need()}&status=in.(queued,sent,printing)&limit=1000`);
+    const live = await waiting();
+    await Promise.all(live.map((j) => sbRpc("inkbox_cancel_job", { p_job_id: j.id }).catch(() => {})));
+    // and what the box is doing that never came through packs.ink: a drawing, a job from its button
+    const stop = this.online(this.device)
+      ? await sbRpc("inkbox_send_job", { p_device_id: this.need(), p_payload: { type: "command", text: "stop" } }).catch(() => null) : null;
+    const left = (await waiting().catch(() => live)).filter((j) => j.id !== stop).length;
+    return { canceled: live.length, left };
   },
   search: catalogSearch,
 };
@@ -1274,13 +1338,26 @@ function jobTitle(p) {
 }
 
 /* ── printing ───────────────────────────────────────────────────────────── */
-let mode = store.get("mode", "proxy");
+/* Cards print the way the box is set (art or proxy: "art mode" said to it changes that) unless a sheet's own
+ * switch was tapped for that one print. A job that names no style gets the box's. */
+const cardStyle = () => (status && status.print && status.print.mode) || "proxy";
+const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const unsure = new Map();       // a job whose send got no answer -> its id, so sending it again can't print it twice
+async function sendOnce(payload) {
+  const key = JSON.stringify(payload), rid = unsure.get(key) || newRid();
+  try { const r = await link.send(link === ble ? payload : Object.assign({ rid }, payload)); unsure.delete(key); return r; }
+  catch (e) { if (e && e.lost) unsure.set(key, rid); throw e; }
+}
 async function printJob(payload, what, { pages = null } = {}) {
-  if (["cards", "deck", "decklist", "pack"].includes(payload.type) && !payload.mode) payload.mode = mode;
   // Paper is the thing people hate wasting: anything big asks first, with its length
   const n = slipCount(payload);
-  if (n.big && !await confirmPaper(payload, n.slips, pages)) throw quiet("Not printed.");
-  await link.send(payload);
+  if (n.big) { if (!await confirmPaper(payload, n.slips, pages)) throw quiet("Not printed."); }
+  else if (link.paper) {
+    // the box measures what the phone can't (a long report, the command list) and asks as it would out loud
+    const q = await link.paper(payload).catch(() => null);
+    if (q && q.ask && !await askYes("That's a lot of paper", q.ask, "Print it")) throw quiet("Not printed.");
+  }
+  await sendOnce(payload);
   toast(what || "Sent to the box.");
   setTimeout(refreshJobs, 400);
 }
@@ -1610,7 +1687,6 @@ function paperView(r) {
   } else {
     paper.append(el("div", { class: "p-text pre" }, r.say || "Done."));
   }
-  if (!(slip && slip.plain)) paper.append(el("div", { class: "p-foot" }, "ink.box · packs.ink"));
   return paper;
 }
 /* Answers stack up, newest first: the newest shows in full (as the paper it would print),
@@ -1618,16 +1694,29 @@ function paperView(r) {
  * so a slow answer can never land on top of a newer question. */
 const MAX_ANSWERS = 6;
 let answers = [];
+const usedPaper = (a) => !!(a.reply && a.reply.jobs && a.reply.jobs.length);
 function answerHead(a, compact) {
   const x = el("button", { class: "ic-btn", type: "button", "aria-label": "Dismiss", onclick: (e) => { e.stopPropagation(); dismissAnswer(a); } }, icon("i-close"));
   if (!compact) return el("div", { class: "asked" }, el("span", {}, "You asked"), el("b", {}, a.label), x);
   const said = a.state === "error" ? "Didn't reach the box" : a.state === "busy" ? "Waiting…" : ((a.reply && a.reply.say) || "Done.").split("\n")[0];
-  const again = () => runCommand(a.text, a.label === a.text ? "" : a.label);
-  return el("div", { class: "past" + (a.state === "error" ? " err" : ""), role: "button", tabindex: 0, title: "Ask again",
-      onclick: again, onkeydown: keyActivate(again) },
-    icon("i-sync", "i sm"), el("div", { class: "grow" }, el("b", {}, a.label), el("span", {}, said)), x);
+  // a tap opens it again. It never asks again by itself: that could print again ("print 20 be our guest")
+  const open = () => placeAnswer(a, answerFull(a, true, true));
+  // history: what was asked, what came of it, when; the printer marks the ones that used paper
+  const when = a.at ? new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  return el("div", { class: "past" + (a.state === "error" ? " err" : ""), role: "button", tabindex: 0, title: "Show this answer",
+      onclick: open, onkeydown: keyActivate(open) },
+    icon(usedPaper(a) ? "i-printer" : "i-more", "i sm"), el("div", { class: "grow" }, el("b", {}, a.label), el("span", {}, said)),
+    el("time", {}, when), x);
 }
-function answerFull(a, calm) {
+/* The buttons for a question the box asked: "Print them?" is Yes and No, the pack question its three answers.
+ * Through packs.ink only the sentence comes back, so there it goes by the words. */
+function quickReplies(r) {
+  const say = (r.say || "").trim(), expect = r.expect || [];
+  if (say.endsWith("Print the pack, or just the summary?")) return [["The whole pack", "all"], ["Just the summary", "summary"], ["Just tell me", "tell me"]];
+  if ((expect.includes("yes") && expect.includes("no")) || (!r.expect && /(\bPrint (them|it)\?|\bprinted\?|[Ss]ay yes\.)$/.test(say))) return [["Yes", "yes"], ["No", "no"]];
+  return [];
+}
+function answerFull(a, calm, old) {
   const box = el("div", { class: "answer" + (calm ? " calm" : "") }, answerHead(a, false));
   if (a.state === "busy") {
     box.append(el("div", { class: "slot" }), el("div", { class: "feed" }, el("div", { class: "paper busy" }, "· · ·")));
@@ -1657,14 +1746,28 @@ function answerFull(a, calm) {
   if (r.cards > 0) {
     actions.push(el("button", { class: "btn", onclick: (e) => busy(e.currentTarget, async () => {
       // the box prints these itself, so ask about the paper here first
-      if (r.cards > 5 && !await confirmPaper({ type: "cards", mode }, r.cards)) return;
+      if (r.cards > 5 && !await confirmPaper({ type: "cards" }, r.cards)) return;
       await runCommand("print them all", "Print those cards");
     }) }, r.cards === 1 ? "Print the card" : `Print the ${r.cards} cards`));
   }
+  // the box is waiting for an answer: the newest question gets its buttons (an old one is no longer open)
+  if (!old) for (const [label, word] of quickReplies(r)) {
+    actions.push(el("button", { class: "btn" + (word === "yes" || word === "all" ? " gold" : ""), "data-reply": word,
+      onclick: (e) => busy(e.currentTarget, () => runCommand(word, label)) }, label));
+  }
+  // an old answer prints or asks again only with this button, and the button says which it will be
+  if (old) actions.push(el("button", { class: "btn small" + (usedPaper(a) ? " gold" : ""), "data-again": "",
+    onclick: () => runCommand(a.text, a.label === a.text ? "" : a.label) }, usedPaper(a) ? "Print again" : "Ask again"));
   if (actions.length) box.append(el("div", { class: "actions" }, ...actions));
   return box;
 }
 function placeAnswer(a, node) { if (a.node) a.node.replaceWith(node); a.node = node; }
+/* "Earlier" sits between the newest answer and the ones before it. */
+function paintEarlier() {
+  const h = $("earlierH");
+  h.hidden = answers.length < 2;
+  if (answers.length > 1 && answers[1].node.previousSibling !== h) answers[1].node.before(h);
+}
 function addAnswer(a) {
   const prev = answers[0];
   answers.unshift(a);
@@ -1672,6 +1775,7 @@ function addAnswer(a) {
   a.node = answerFull(a);
   $("answers").prepend(a.node);
   while (answers.length > MAX_ANSWERS) answers.pop().node.remove();
+  paintEarlier();
   $("hello").hidden = true;
 }
 function dismissAnswer(a) {
@@ -1679,22 +1783,33 @@ function dismissAnswer(a) {
   if (i < 0) return;
   answers.splice(i, 1); a.node.remove(); a.gone = true;
   if (i === 0 && answers[0]) placeAnswer(answers[0], answerFull(answers[0], true));
+  paintEarlier();
   $("hello").hidden = answers.length > 0;
 }
+let lastAsked = { text: "", at: 0 };
 async function runCommand(text, label, again) {
   text = text.trim();
   if (!text) return null;
-  const a = again && !again.gone ? again : { text, label: label || text };
+  // the same thing twice within a second is a double tap (a chip, a "which one?" row, Enter): once is meant
+  if (!again && text === lastAsked.text && Date.now() - lastAsked.at < 1200) return null;
+  lastAsked = { text, at: Date.now() };
+  const a = again && !again.gone ? again : { text, label: label || text, at: Date.now() };
+  // the id goes with the question: Retry after "That didn't reach the box" sends the same one, and a box that
+  // did get it the first time answers again without printing again
+  a.rid = a.rid || newRid();
   a.state = "busy"; a.err = ""; a.reply = null;
   if (a === again) placeAnswer(a, answers[0] === a ? answerFull(a) : answerHead(a, true));
   else addAnswer(a);
   if ($("tab-print").hidden) showTab("print");
   $("answers").scrollIntoView({ behavior: "smooth", block: "nearest" });
-  try { a.reply = await link.command(text); a.state = "done"; }
+  const slow = setTimeout(() => { if (a.state === "busy" && a.node) { const b = a.node.querySelector(".paper.busy"); if (b) b.textContent = "Still waiting for the box…"; } }, 8000);
+  try { a.reply = await link.command(text, a.rid); a.state = "done"; }
   catch (e) { a.state = "error"; a.err = e.message || String(e); }
+  clearTimeout(slow);
+  if (a.state === "done") a.rid = null;           // answered: asking it again is a new question
   if (!a.gone) placeAnswer(a, answers[0] === a ? answerFull(a) : answerHead(a, true));
   if (a.reply && a.reply.mode != null) paintMode(a.reply.mode);
-  if (a.reply && (a.reply.jobs || []).length) setTimeout(refreshJobs, 300);
+  if (a.reply && (a.reply.jobs || []).length) { printed(); setTimeout(refreshJobs, 300); }
   // a timer, or a print setting said in words ("flip", "the long way"): show the new state
   if (/timer|round|flip|rotate|orientation|long ways?|sideways|size|fill the|art mode|proxy mode|prices?/i.test(text)) refreshStatus();
   return a;
@@ -1711,7 +1826,11 @@ function paintMode(mode) {
 $("claudeChip").addEventListener("click", () => busy($("claudeChip"), () => runCommand(boxMode === "claude" ? "leave claude mode" : "enter claude mode")));
 
 /* ── print tab ──────────────────────────────────────────────────────────── */
-seg("modeSeg", mode, (v) => { mode = v; store.set("mode", v); paintSettings(); });
+// "Cards print as" is the box's own setting, the one "art mode" and "proxy mode" change by voice
+const paintCardStyle = seg("modeSeg", "proxy", (v) => busy(null, async () => {
+  if (link.settings) await link.settings({ print: { mode: v } }); else await link.command(v + " mode");
+  await refreshStatus(); paintSettings();
+}));
 $("packWhat").value = store.get("packWhat", "all");
 $("cmdForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1863,11 +1982,11 @@ function cardRow(c, qty) {
     el("div", { class: "grow" }, el("div", { class: "t" }, c.display_name), el("div", { class: "s" }, sub)));
 }
 function openCard(c) {
-  let qty = 1, sheetMode = mode;
+  let qty = 1, sheetMode = null;          // null: as the box is set
   const count = el("b", {}, "1");
   const img = el("img", { class: "art", alt: c.display_name, src: art(c.image, "normal") });
-  const payload = () => ({ type: "cards", items: [{ id: c.id, qty }], mode: sheetMode });
-  const segEl = mkSegButtons([["proxy", "Proxy"], ["art", "Art"]], sheetMode, (v) => { sheetMode = v; });
+  const payload = () => Object.assign({ type: "cards", items: [{ id: c.id, qty }] }, sheetMode ? { mode: sheetMode } : {});
+  const segEl = mkSegButtons([["proxy", "Proxy"], ["art", "Art"]], cardStyle(), (v) => { sheetMode = v; });
   segEl.style.marginTop = "12px";
   const previewBtn = link.preview ? el("button", { class: "btn", onclick: (e) => busy(e.currentTarget, async () => {
     const r = await link.preview(payload());
@@ -2105,15 +2224,18 @@ function paintBoxStatus() {
   } else {
     const p = s.printer || {}, b = (s.links && s.links.button) || null;
     const line = (ok, title, sub) => el("li", {}, el("span", { class: "dot " + ok }),
-      el("div", { class: "grow" }, el("div", { class: "t" }, title), sub ? el("div", { class: "s" }, sub) : null));
+      el("div", { class: "grow" }, el("div", { class: "t" }, title), sub ? el("div", { class: "s full" }, sub) : null));
     const [dot, words] = s.offline ? ["bad", "Box is offline"] : printerLook(p);
     const rows = [line(dot, words, s.offline ? (s.seen ? "last seen " + ago(s.seen) + ". It needs power and Wi-Fi." : "It needs power and Wi-Fi.")
       : p.simulated ? "Saving previews instead of printing. " + (p.media_label || "")
-      : p.ready ? p.media_label : "Check its power and USB cable. " + (p.media_label || ""))];
+      : p.ready ? p.media_label : "Restart the box. If it's still missing, a plug has come loose inside the box. " + (p.media_label || ""))];
     if (b) rows.push(line(b.voice ? "ok" : "bad", b.voice ? "Voice ready" : "Voice off",
       b.voice ? [b.speaker && b.speaker.ready ? "speaker on" : "no speaker", "hold the button and talk"].join(" · ") : b.error || "The button still does tap and hold."));
     if (s.catalog && s.catalog.cards) rows.push(line("ok", `${s.catalog.cards.toLocaleString()} cards`,
       s.catalog.last_sync ? "updated " + new Date(s.catalog.last_sync).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : ""));
+    const h = s.heat;
+    if (h && h.now != null) rows.push(line(h.hot ? "bad" : h.warm ? "wait" : "ok", `${Math.round(h.now)} °C inside`,
+      (h.hot ? "Too hot to print. It carries on when it has cooled down. " : h.warm ? "Warm. " : "") + `warmest today ${Math.round(h.highest)} °C`));
     const c = s.links && s.links.cloud;           // the packs.ink relay, as the box sees it
     if (c) rows.push(c.paired && c.online ? line("ok", "Linked to packs.ink", "print from anywhere at packs.ink/box")
       : c.paired ? line("bad", "Linked to packs.ink, but can't reach it", c.error || "It needs internet.")
@@ -2171,6 +2293,7 @@ function netView() {
   return view("i-wifi", "Not on any Wi-Fi", "Pick a network below so it can update prices, or use phone mode.");
 }
 let wifiShown = false;            // opened once by us or by the person; stays open
+let connectOpened = false;        // the Connect fold: opened once by us when connecting is the next thing to do
 function paintConnect() {
   const s = status, net = (s && s.network) || null, L = link.kind, can = caps();
   $("netRow").replaceChildren(...netView());
@@ -2195,6 +2318,9 @@ function paintConnect() {
   $("signOutBtn").hidden = !session;
   $("bleBtn").parentNode.hidden = $("bleBtn").hidden && $("signOutBtn").hidden && $("blePairBtn").hidden;
   $("powerWrap").hidden = !can.power;
+  const where = $("netRow").querySelector("b");
+  $("connectSummary").textContent = where ? where.textContent : "";
+  if (!connectOpened && (unpaired || !s || (can.wifi && (!net || net.mode !== "wifi")))) { connectOpened = true; $("foldConnect").open = true; }
   $("connHelp").textContent = unpaired && navigator.bluetooth && session
     ? "First time: stand next to the box. 1. Tap Connect by Bluetooth and pick Ink.Box. 2. Tap Pair with my account: the box prints a slip. 3. Scan its QR code with your camera and tap Pair. After that, this page prints on your box from anywhere."
     : !navigator.bluetooth && L !== "ble" && !(L === "lan" && s) && location.protocol === "http:"
@@ -2237,7 +2363,8 @@ function paintSettings() {
   $("paperSettings").hidden = !editable;
   $("langRow").hidden = !(s && s.print);
   if (s && s.print && document.activeElement !== $("setLang")) $("setLang").value = s.print.lang || "en";
-  $("printSummary").textContent = (mode === "art" ? "Art" : "Proxy") + (s && s.printer && s.printer.media_label ? " · " + s.printer.media_label : "");
+  paintCardStyle(cardStyle());
+  $("printSummary").textContent = (cardStyle() === "art" ? "Art" : "Proxy") + (s && s.printer && s.printer.media_label ? " · " + s.printer.media_label : "");
   $("foldHome").hidden = !(editable && s.home && s.auto);
   $("foldCatalog").hidden = !(s && s.catalog && link !== cloud);
   if (!editable || !s.voice || !s.links) $("foldVoice").hidden = true;
@@ -2262,6 +2389,9 @@ function paintSettings() {
     $("claudeInfo").textContent = s.claude.problem || (s.claude.reshipi
       ? "Say “enter Claude mode”, then hold the button and ask. It can use your Reshipi recipes and shopping list."
       : "Say “enter Claude mode”, then hold the button and ask. Reshipi isn't connected yet.");
+    const cr = s.claude.credit;
+    if (cr && !s.claude.problem) $("claudeInfo").textContent += cr.used == null ? " Credit: the box lost count of this month's spending."
+      : ` Credit: about $${cr.used < 1 ? cr.used.toFixed(2) : Math.round(cr.used)} of $${Math.round(cr.limit)} used by the box since ${cr.since}.`;
   }
   if (s.home && s.auto) {
     if (document.activeElement !== $("homePlace")) $("homePlace").value = s.home.place || "";
@@ -2463,12 +2593,12 @@ $("wifiForm").addEventListener("submit", (e) => { e.preventDefault(); busy(e.sub
 async function powerOff(action) {
   const off = action === "off";
   const yes = await askYes(off ? "Turn the box off?" : "Restart the box?",
-    off ? ["It says goodbye, then shuts down in about 8 seconds. Anything printing stops.", "Wait for its light to go out before you unplug it."]
+    off ? ["It says goodbye, then shuts down. Anything printing stops.", "The light in its button stays on while it finishes. Unplug it only once that light goes out."]
         : ["It says so, then restarts. It's back in about a minute. Anything printing stops."],
     off ? "Turn off" : "Restart", { danger: true });
   if (!yes) return;
   await link.power(action);
-  expectAway(off ? "Turned off" : "Restarting…", off ? "Safe to unplug once its light has gone out. Plug it back in to turn it on."
+  expectAway(off ? "Turned off" : "Restarting…", off ? "Safe to unplug once the light in its button has gone out. Plug it back in to turn it on."
     : "Back in about a minute.", off ? 24 * 60 : 3);
 }
 $("offBtn").addEventListener("click", () => busy($("offBtn"), () => powerOff("off")));
@@ -2494,14 +2624,43 @@ async function refreshJobs() {
     active ? (link === ble ? 3000 : 1500) : link === cloud ? 20000 : link === ble ? 12000 : 8000);
 }
 refreshJobs.seq = 0;
+/* The bar above the tabs, on every tab: what is printing, with Stop. When the box is waiting (no paper, no
+ * printer, too hot) it says so and offers Carry on; a print that failed stays there in red with its reason
+ * until it is seen, instead of the bar just going away. */
+const WAITING = { paper: ["Waiting for paper", "Out of paper, or the cover is open."], printer: ["Waiting for the printer", "Check its cable and power."],
+                  heat: ["Cooling down", "Too hot to print. It carries on by itself."] };
+let knownErrors = null;           // failed jobs that were already there when the page opened, or were seen since
 function paintStrip(jobs) {
   const live = jobs.filter((j) => LIVE.includes(j.status));
   const strip = $("jobStrip");
-  document.body.classList.toggle("has-strip", live.length > 0);
+  if (!knownErrors) knownErrors = new Set(jobs.filter((j) => j.status === "error").map((j) => j.id));
+  const failed = live.length ? null : jobs.find((j) => j.status === "error" && !knownErrors.has(j.id));
+  const waiting = live.length ? WAITING[status && status.queue && status.queue.waiting] : null;
+  document.body.classList.toggle("has-strip", live.length > 0 || !!failed);
+  document.body.classList.toggle("strip-tall", !!failed || !!waiting);
+  strip.classList.toggle("bad", !!failed); strip.classList.toggle("tall", !!failed || !!waiting);
+  $("stripOk").hidden = !failed; $("stripStop").hidden = !!failed;
+  if (failed) {
+    $("stripGo").hidden = true;
+    $("stripTitle").textContent = (failed.title || "Print job") + " didn't print";
+    $("stripSub").textContent = failed.message || "Something went wrong.";
+    $("stripBar").style.width = "0%"; $("stripBar").parentNode.classList.remove("indet");
+    $("stripOk").onclick = () => { knownErrors.add(failed.id); paintStrip(jobs); };
+    strip.hidden = false;
+    return;
+  }
   if (!live.length) { strip.hidden = true; return; }
   const j = live.find((x) => x.status === "printing") || live[live.length - 1];
   const printing = j.status === "printing", more = live.length - 1;
   const page = j.total ? Math.min(j.done + 1, j.total) : 0;
+  $("stripGo").hidden = !waiting || status.queue.waiting === "heat";
+  if (waiting) {
+    $("stripTitle").textContent = waiting[0];
+    $("stripSub").textContent = waiting[1] + " " + (live.length === 1 ? "1 job is kept." : live.length + " jobs are kept.");
+    $("stripBar").style.width = "0%"; $("stripBar").parentNode.classList.remove("indet");
+    strip.hidden = false;
+    return;
+  }
   $("stripTitle").textContent = j.title || "Print job";
   $("stripSub").textContent = [printing ? (j.total ? `Page ${page} of ${j.total}` : "Printing") : j.status === "sent" ? "Waiting for the box" : "Waiting to print",
     more ? `${more} more after it` : ""].filter(Boolean).join(" · ");
@@ -2509,11 +2668,21 @@ function paintStrip(jobs) {
   $("stripBar").parentNode.classList.toggle("indet", printing && !j.total);
   strip.hidden = false;
 }
-$("stripStop").addEventListener("click", () => busy($("stripStop"), async () => {
-  await link.cancel();
-  $("jobStrip").hidden = true; document.body.classList.remove("has-strip");
-  toast("Stopped. Nothing else will print.");
+/* Stop stops everything, and says what is true afterwards: how many it stopped, and whether anything is left. */
+async function stopAll() {
+  const r = await link.cancel() || {};
+  let left = r.left;
+  if (left == null) left = (await link.jobs().catch(() => [])).filter((j) => LIVE.includes(j.status)).length;
+  const n = r.canceled || 0;
+  if (left) toast(`Stopped ${n}, but ${plural(left, "job")} ${left === 1 ? "is" : "are"} still there. Tap Stop again.`, true);
+  else { $("jobStrip").hidden = true; document.body.classList.remove("has-strip", "strip-tall"); toast(n > 1 ? `Stopped all ${n}. Nothing else will print.` : "Stopped. Nothing else will print."); }
   setTimeout(refreshJobs, 400);
+}
+$("stripStop").addEventListener("click", () => busy($("stripStop"), stopAll));
+$("stripGo").addEventListener("click", () => busy($("stripGo"), async () => {
+  const r = await link.command("carry on");
+  toast((r && r.say) || "Carrying on.");
+  await refreshStatus(); refreshJobs();
 }));
 function paintJobs(jobs) {
   const isLive = (j) => LIVE.includes(j.status);
@@ -2526,7 +2695,7 @@ function paintJobs(jobs) {
   $("queueBanner").replaceChildren(...(printerDown ? [el("div", { class: "banner" },
     el("span", { class: "dot bad", style: "margin-top:6px" }),
     el("div", { class: "grow" }, el("b", {}, `${plural(failed.length, "job")} couldn't print`),
-      el("div", { class: "s" }, "The printer isn't connected. Check it's plugged in and switched on, then send them again.")))] : []));
+      el("div", { class: "s" }, "The printer isn't connected. Restart the box, then send them again. If it's still missing, a plug has come loose inside.")))] : []));
   const shown = jobs.filter((j) => !(printerDown && failed.includes(j))).slice(0, 8);
   $("jobList").replaceChildren(...(shown.length ? shown.map((j) => {
     const live = ["queued", "printing"].includes(j.status);
@@ -2537,7 +2706,7 @@ function paintJobs(jobs) {
       live || (link === cloud && j.status === "sent") ? el("button", { class: "btn small danger", onclick: (e) => busy(e.currentTarget, async () => { await link.cancel(j.id); refreshJobs(); }) }, "Cancel") : null);
   }) : printerDown ? [] : [el("li", { class: "empty-row" }, el("div", { class: "muted" }, "Nothing printed yet. Whatever you print shows up here."))]));
 }
-$("cancelAll").addEventListener("click", () => busy($("cancelAll"), async () => { await link.cancel(); refreshJobs(); }));
+$("cancelAll").addEventListener("click", () => busy($("cancelAll"), stopAll));
 $("clearJobs").addEventListener("click", () => busy($("clearJobs"), async () => { await lan.api("jobs/clear", {}); refreshJobs(); }));
 
 /* ── voice: the box's button, mic and speaker (on the home Wi-Fi only) ───────── */
@@ -2625,7 +2794,7 @@ function paintVoiceSettings(s) {
   $("volVal").textContent = "(" + (s.voice.volume || 80) + "%)";
   $("voiceInfo").textContent = !b.enabled ? "The button isn't active on this box (it needs the Raspberry Pi's GPIO pins)."
     : !b.voice ? (b.error || "Voice is off. The button still does its tap and hold commands.")
-    : b.speaker && !b.speaker.ready ? "No speaker found, so answers print as slips. Plug in a USB speaker to talk back and forth."
+    : b.speaker && !b.speaker.ready ? "No speaker found, so answers print as slips. Restart the box; if that doesn't help, the speaker's plug has come loose inside."
     : (b.speaker && b.speaker.problem && isGoogle(chosen) ? b.speaker.problem + " Using the box's own voice for now. " : "")
       + "Hold the button and talk. Let go and it answers out loud.";
   $("voiceSummary").textContent = !b.voice ? "off" : [{ speak: "speaks", print: "prints slips", both: "speaks and prints", silent: "quiet" }[s.voice.reply],
@@ -2672,8 +2841,10 @@ $("foldVoice").addEventListener("toggle", () => { if ($("foldVoice").open) refre
     $("linkPill").style.display = "none";
     document.querySelector("main").replaceChildren(el("div", { class: "card", style: "margin-top:30px;text-align:center" },
       el("h2", { style: "margin-top:4px" }, "Ink.Box"),
-      el("p", { class: "muted" }, session ? "Ink.Box isn't available on this account." : "This page is for Ink.Box owners."),
-      session ? el("button", { class: "btn", onclick: async () => { await sbClient.auth.signOut(); location.reload(); } }, "Sign out")
+      el("p", { class: "muted" }, allowUnknown ? "Couldn't check your account. Is this phone online?"
+        : session ? "Ink.Box isn't available on this account." : "This page is for Ink.Box owners."),
+      allowUnknown ? el("button", { class: "btn gold", onclick: () => location.reload() }, "Try again")
+      : session ? el("button", { class: "btn", onclick: async () => { await sbClient.auth.signOut(); location.reload(); } }, "Sign out")
               : el("button", { class: "btn gold", onclick: signIn }, "Sign in")));
     return;
   }
@@ -2691,6 +2862,7 @@ $("foldVoice").addEventListener("toggle", () => { if ($("foldVoice").open) refre
     else { store.set("pendingPair", pending); toast("Sign in to finish pairing."); }
   }
   document.documentElement.style.setProperty("--nav-h", document.querySelector("nav .in").offsetHeight + 1 + "px");   // the strip sits on the tabs
+  document.documentElement.style.setProperty("--head-h", document.querySelector("header").offsetHeight - 8 + "px");   // what the Make tab pins under it
   refreshJobs();
   setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
   // Coming back to the tab: what we knew about the box is as old as the time away
@@ -3308,7 +3480,8 @@ function mkPaint(fresh) {
   const feed = $("makeFeed"), u = mkPaper().dpi / 25.4;
   if (!mk.pages.length) {
     feed.replaceChildren(el("div", { class: "paper mk-paper" + (fresh ? " fresh" : "") }, el("div", { class: "mk-empty" }, mk.why || "Nothing yet.")));
-    $("makeLen").textContent = "";
+    $("makeLen").textContent = "What prints";
+    $("makeTop").classList.remove("clipped");
     $("makePrint").disabled = true;
     return;
   }
@@ -3317,8 +3490,11 @@ function mkPaint(fresh) {
   feed.replaceChildren(el("div", { class: "paper mk-paper" + (mk.tool === "banner" ? " narrow" : "") + (fresh ? " fresh" : "") }, ...kids));
   const mm = mk.pages.reduce((sum, c) => sum + c.height, 0) / u * mk.copies;
   const cuts = mk.pages.length * mk.copies;
-  $("makeLen").textContent = `About ${mm >= 1000 ? (mm / 1000).toFixed(1) + " m" : Math.max(1, Math.round(mm / 10)) + " cm"} of paper` +
-    (cuts > 1 ? ` · ${cuts} pieces` : "");
+  // a strip of it is always in sight; when there is more than the strip shows, say so
+  const clipped = !$("makeTop").classList.contains("open") && feed.scrollHeight > feed.clientHeight + 6;
+  $("makeTop").classList.toggle("clipped", clipped);
+  $("makeLen").textContent = `What prints · about ${mm >= 1000 ? (mm / 1000).toFixed(1) + " m" : Math.max(1, Math.round(mm / 10)) + " cm"} of paper` +
+    (cuts > 1 ? ` · ${cuts} pieces` : "") + (clipped ? " · tap to see all" : "");
   $("makePrint").disabled = false;
 }
 
@@ -3369,6 +3545,10 @@ async function mkPrint() {
     for (const p of pages) {
       if (parts[parts.length - 1].length && used + p.length > MK_RELAY_LIMIT) { parts.push([]); used = 0; }
       parts[parts.length - 1].push(p); used += p.length;
+    }
+    const live = (await cloud.jobs().catch(() => [])).filter((j) => LIVE.includes(j.status)).length;
+    if (live + parts.length * copies > 25) {        // the relay holds 25 jobs for a box at a time
+      throw new Error(`That's ${parts.length * copies} jobs through packs.ink, more than it holds at once. Print it on your home Wi-Fi, or make fewer copies.`);
     }
     if (!await confirmPaper(job, slipCount(job).slips, mk.pages)) throw quiet("Not printed.");
     let n = 0;
@@ -3512,6 +3692,12 @@ function mkShowTool(tool, fresh = true) {
   store.set("makeTool", tool);
   document.querySelectorAll("#makeTools .tool").forEach((b) => { b.classList.toggle("on", b.dataset.tool === tool); b.setAttribute("aria-pressed", b.dataset.tool === tool); });
   $("makeEditor").replaceChildren(...MK_EDIT[tool]().flat(2).filter(Boolean));
+  let n = 0;
+  for (const l of $("makeEditor").querySelectorAll("label.lbl")) {
+    const next = l.nextElementSibling, f = next && (next.matches("input,textarea,select") ? next : next.querySelector("input,textarea,select"));
+    if (f) { f.id = f.id || `mk-${tool}-${n++}`; l.htmlFor = f.id; }
+    else if (next) { l.id = `mk-${tool}-l${n++}`; next.setAttribute("aria-labelledby", l.id); }
+  }
   mkRender(fresh).catch(fail);
 }
 
@@ -3652,6 +3838,9 @@ document.addEventListener("paste", (e) => {
 const mkCopies = (n) => { mk.copies = Math.max(1, Math.min(5, n)); $("mkCopies").textContent = mk.copies; mkPaint(false); };
 if ($("tab-make")) {
   document.querySelectorAll("#makeTools .tool").forEach((b) => b.addEventListener("click", () => mkShowTool(b.dataset.tool)));
+  const mkUnfold = () => { $("makeTop").classList.toggle("open"); mkPaint(false); };
+  $("makeFeed").addEventListener("click", mkUnfold);
+  $("makeFeed").addEventListener("keydown", keyActivate(mkUnfold));
   $("mkLess").addEventListener("click", () => mkCopies(mk.copies - 1));
   $("mkMore").addEventListener("click", () => mkCopies(mk.copies + 1));
   $("makePrint").addEventListener("click", () => busy($("makePrint"), mkPrint));
