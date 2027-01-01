@@ -567,7 +567,7 @@ function loadCss() {
 // What the rest of Packs.Ink does for this page (LiveView in Index.html): the card catalog, the
 // card window, My Decks, and lists our Tournaments page holds.
 let SITE = null;
-export async function mount(el, { sb = null, site = null } = {}) {
+export async function mount(el, { sb = null, site = null, tab = false } = {}) {
   unmount();
   const ac = AC = new AbortController(), on = (target, ev, fn, opts) => target.addEventListener(ev, fn, { signal: ac.signal, ...opts });
   await loadCss();
@@ -601,6 +601,8 @@ export async function mount(el, { sb = null, site = null } = {}) {
     if (document.visibilityState === "visible" && EV.id && EV.data && !finished(EV.data.event) && Date.now() - EV.fetched > 5000) refreshEvent();
   });
   tickTimer = setInterval(tick, 1000);
+  // Arrived by the Compete tab: a pinned event is the front page (Zaven, 1/1). Replaced, so Back leaves Compete.
+  if (tab && pinToOpen() && !location.search) history.replaceState(history.state, "", href({ e: pinToOpen() }));
   render();
   refreshPin();
   if (SB) syncMe();
@@ -622,7 +624,10 @@ export function catalogReady() { for (const ok of CATALOG_WAIT.splice(0)) ok(); 
 const CATALOG_WAIT = [];
 // Packs.Ink's own lists hold card ids, so they need the catalog; a warm event can beat it here.
 const catalog = () => SITE.ready() ? Promise.resolve() : new Promise((ok, no) => { CATALOG_WAIT.push(ok); setTimeout(() => no(new Error("catalog")), 30000); });
-export function home() { if (ROOT) { closeSearch(); go({}); } }
+/** The Compete tab pressed while already here: the pinned event, or the front page from there. */
+export function home() { if (ROOT) { const id = pinToOpen(); closeSearch(); go(id && EV.id !== id ? { e: id } : {}); } }
+// A pin nobody has looked at in days is likely over; the bar's own check takes it off.
+const pinToOpen = () => { const p = store.get("pin", null); return p && !(Date.parse(p.start) < Date.now() - 4 * 864e5) ? p.id : null; };
 // A paused clock stands at what was left when it stopped.
 function clockText(end, paused) {
   const s = Math.round((Date.parse(end) - (Date.parse(paused) || Date.now())) / 1000);
@@ -1057,7 +1062,7 @@ function togglePin() {
   const ev = EV.data.event, on = !isPinned(ev.id);
   store.set("pin", on ? { id: ev.id, name: C.titleOf(ev).full, start: ev.start } : null);
   Object.assign(PIN, { at: 0, m: null });
-  toast(on ? "Pinned. It stays on top of Compete and on the home page until the event ends." : "Unpinned.", { ms: 5000 });
+  toast(on ? "Pinned. Compete opens here until the event ends." : "Unpinned.", { ms: 5000 });
   rerender();
 }
 async function refreshPin() {

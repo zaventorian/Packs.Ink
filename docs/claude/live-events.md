@@ -553,4 +553,6 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
   live/app.mjs draw the bar on every Compete page but the event's own, with its own poll (event + current round, once a
   minute, only while visible). `eventOver` takes it off: finished, or a day old with no activity, because stores leave
   events open. `HomePinnedEvent` in Index.html reads the same key: the installed app opens on the home page.
+- **The Compete tab opens the pinned event** (`tab` in `mount`, `home`); pressed again there it goes to the front page.
+  Back, links and Compete's own Home tab never jump to it.
 - **Search** lists matching running events first ("On now"), from the same `/now` answer the Live tab uses.

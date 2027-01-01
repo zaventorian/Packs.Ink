@@ -67320,6 +67320,8 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
+// Set by the nav tab, read once as the page mounts: only the tab opens the pinned event, never Back or a link.
+let liveTabPressed = false;
 const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev","dk","cmp"];
 // The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
 // the page had somewhere to go; an event with no page of its own opens the calendar's window.
@@ -67482,7 +67484,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     let off = false;
     setFailed(false);
     import("/live/app.mjs" + (attempt ? "?retry=" + attempt : ""))
-      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null, site}); } })
+      .then(m => { if(!off){ app.current = m; const tab = liveTabPressed; liveTabPressed = false; return m.mount(ref.current, {sb: sbClient, user: user || null, site, tab}); } })
       .catch(() => { if(!off) setFailed(true); });
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
@@ -68684,6 +68686,7 @@ function App(){
     setViewedCollectionId(null);
     setViewedCollectionToken(null);
     const sameView = v === viewRef.current;
+    liveTabPressed = v === "live" && !sameView;
     setView(v);
     setTabClickNonce(n => n + 1);
     // Strip view-specific deep-link params so a hard refresh doesn't drop the
