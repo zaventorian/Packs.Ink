@@ -861,7 +861,8 @@ async function scheduleOdds() {
   // A failed run is not retried for the same state (it would fail the same way, in a loop);
   // the next reported result is a new state and tries again.
   if (!out.ok) { if (ROOT) EV.oddsFailed = key; rerender(); return; } // closed page: not a failure
-  if (EV.model !== m && progressKey(EV.model) !== progressKey(m)) { if (EV.model) scheduleOdds(); return; }
+  if (!EV.model) return; // left the event while this ran
+  if (EV.model !== m && progressKey(EV.model) !== progressKey(m)) return scheduleOdds();
   EV.odds.set(key, { cut, odds: new Map(out.odds || []), day2: out.day2 ? new Map(out.day2) : null, line: out.line || [], sims: out.sims, drawRate: out.drawRate });
   rerender();
   scheduleOdds(); // a newer poll may have landed while this ran
@@ -2267,7 +2268,7 @@ function overview(m) {
     ${top && (fin || m.lastCompleteSwiss) ? kpi("Most played", `<span class="lv-pair">${inks(top.key.split("|")[0], true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   ${running ? roundCard(m, running) : ""}
   <div class="lv-grid">
-    <div><section class="lv-card"><h2>${m.cutMissing ? "Standings after the Swiss" : fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${st.length ? `<input class="lv-input" id="ovQ" type="search" autocomplete="off" placeholder="Find a player in these standings" value="${esc(STATE.ovQ)}" aria-label="Find a player in these standings">` : ""}${miniStandings(m, fin ? 16 : 10)}${cutSource(m) ? `<p class="lv-note">${cutSource(m)}</p>` : ""}</section>
+    <div><section class="lv-card"><h2>${m.cutMissing ? "Standings after the Swiss" : fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${st.length ? `<input class="lv-input" id="ovQ" type="search" autocomplete="off" placeholder="Find a player in these standings" value="${esc(STATE.ovQ)}" aria-label="Find a player in these standings">${fadedNote(st.slice(0, fin ? 16 : 10).map(s => m.players.get(s.uid)))}` : ""}${miniStandings(m, fin ? 16 : 10)}${cutSource(m) ? `<p class="lv-note">${cutSource(m)}</p>` : ""}</section>
       ${race ? records + pairsCard : ""}</div>
     <div>${fin || m.lastCompleteSwiss ? bestCard(m) : ""}
       ${race}

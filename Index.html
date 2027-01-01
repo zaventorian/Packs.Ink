@@ -51000,8 +51000,10 @@ const HomePinnedEvent = () => {
     let off = false;
     fetch("/live-api/event/" + pin.id).then(r => r.ok ? r.json() : null).then(d => {
       if(off || !d) return;
-      if(d.event.lifecycle === "EVENT_FINISHED"){ try { localStorage.removeItem("packsink:live:pin"); } catch {} return setPin(null); }
-      const now = (d.event.phases || []).flatMap(p => p.rounds.map(r => ({...r, type: p.type}))).find(r => r.status === "IN_PROGRESS");
+      // Stores leave events open: a day old and a day quiet is over too.
+      const quiet = Math.max(...[d.event.start, d.event.updated, (d.event.timer || {}).end].map(t => Date.parse(t) || 0)) < Date.now() - 864e5;
+      if(d.event.lifecycle === "EVENT_FINISHED" || quiet){ try { localStorage.removeItem("packsink:live:pin"); } catch {} return setPin(null); }
+      const now = (d.event.phases || []).flatMap(p => p.rounds.map(r => ({...r, type: p.type}))).map((r, i) => ({...r, n: i + 1})).find(r => r.status === "IN_PROGRESS");
       if(now) setRound(now.type === "swiss" ? _t("Round {n}", {n: now.n}) : _t("Top cut"));
     }).catch(() => {});
     return () => { off = true; };
