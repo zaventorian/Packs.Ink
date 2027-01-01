@@ -902,3 +902,20 @@ needs 212) and a re-register of the commands (`discord/tools/register_commands.m
 ### 2026-12-07: /events near a place pages through everything
 
 Zaven: "it says and X more but you can't click and see more" (Set Championships near him stopped at ~10). The RPC was asked for 15 SCs / 15 prereleases / 40 weekly series, and a list stopped at 12 lines or 1,000 characters with a dead-end "…and N more". Now `EVENT_MAX_SERIES` is 400 per kind (Chicago at 100 mi: 39 SC, 56 prerelease, 117 weekly, ~200 KB in all), one query per kind at the chosen radius (the nearer-radius rings existed only because of the 40 cap), and one kind alone is paged `EVENT_PAGE` (10) at a time with Previous/Next: custom_id `e|p|…|<kind>|<page>|<label>` (page before the free-text label; `k`/`r` ids are unchanged). Everything stays a summary whose "…and N more" names the button with the rest. A page that runs past 1,024 characters continues in a field with an invisible name. Guard: walking Next reaches every event once. The calendar (DLCs/CCQs, no place) was already paged; with `near:` it narrows to that place's region, and (Zaven 12/10: "Region, labeled") a region that hides some now says so: "Showing North America: 5 of 14 DLCs — pick Everywhere in Region for all" (`calendarMessage`'s `everywhere` count).
+
+### 2027-01-01: events by name, /live setup, buttons under live posts
+
+- **Every `event` option autocompletes** (`findEvents` in livecmd.js): running events first, then the Play Hub search
+  (3+ characters, yesterday to a week out). Text sent without picking goes through the same lookup in `loadEvent`: one
+  match is used, several are listed. Suggestions use a 2 s timeout, because Discord drops them after 3.
+- **`/live setup`** (src/livepanel.js) replaced unfollow, following, feed and unfeed in the command list. It can't be bare
+  `/live`: Discord won't run a command that has subcommands. The old handlers stay for clients with the old list.
+- Rights are checked on every press, not only when the panel is drawn. Members can stop only their own follows.
+- ⚠ Stopping deletes team watches BEFORE follows: the poller puts a watched team's players back each minute.
+- **All results** (`all_results`, opt-in like best_pairs): every table when a round completes, one message, about 80
+  tables, then a link to the round on packs.ink.
+- Buttons under PUBLIC posts answer with a new private message (`fresh` in `panelAction`), never `deferredUpdate`, which
+  would overwrite the post for everyone.
+- A form (modal) must be the immediate answer, so the follow button carries the roster size in its id: up to 100 players
+  open as menus, more ask for names.
+- The commands must be re-registered (discord/tools) for any of this to show.

@@ -101,17 +101,8 @@ export const COMMANDS = [
         liveEventOpt(),
         { type: 3, name: "player", autocomplete: true, max_length: 100, description: "One player: the handle they show at the event" },
         { type: 3, name: "players", max_length: 200, description: "Several: names or a team tag, separated by commas. You tick who to follow" }] },
-      { type: 1, name: "unfollow", description: "Stop following a player in this channel", options: [
-        { type: 3, name: "player", required: true, autocomplete: true, max_length: 100, description: "Who to stop following" }] },
-      { type: 1, name: "following", description: "Who this channel follows, with their record and table right now", options: [privOpt] },
-      { type: 1, name: "feed", description: "Post round summaries and the final of an event in this channel (managers)", options: [
-        liveEventOpt(),
-        { type: 5, name: "round_summary", description: "A summary when each round completes (default on)" },
-        { type: 5, name: "top_tables", description: "Include the top tables (default on)" },
-        { type: 5, name: "cut_line", description: "Include the cut line (default on)" },
-        { type: 5, name: "final", description: "Post the winner and final standings (default on)" },
-        { type: 5, name: "best_pairs", description: "Post when the best player of an ink pair changes after a Swiss round (default off)" }] },
-      { type: 1, name: "unfeed", description: "Stop an event's feed in this channel (managers)", options: [liveEventOpt()] },
+      { type: 1, name: "setup", description: "What this channel gets from an event: players, round posts, stop. Only you see it", options: [
+        { ...liveEventOpt(), required: false }] },
       { type: 2, name: "team", description: "Saved teams: follow your whole group in an event, with a recap after every round", options: [
         { type: 1, name: "save", description: "Save a team: search an event's players and tick who is on it", options: [
           { type: 3, name: "name", required: true, max_length: 24, description: "Team name (1 to 24 letters, numbers, spaces)" },
@@ -145,7 +136,7 @@ export const COMMANDS = [
 ];
 
 function liveEventOpt() {
-  return { type: 3, name: "event", required: true, max_length: 200, description: "The Ravensburger Play event link, or its number" };
+  return { type: 3, name: "event", required: true, autocomplete: true, max_length: 200, description: "Type the event or its store, or paste the event link" };
 }
 function liveTeamOpt() {
   return { type: 3, name: "team", required: true, autocomplete: true, max_length: 24, description: "A team saved in this server" };

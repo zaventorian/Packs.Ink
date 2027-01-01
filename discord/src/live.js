@@ -46,6 +46,8 @@ export function makeLiveApi({ base = DEFAULT_LIVE_BASE, fetch: f, cache = DEFAUL
   };
   return {
     event: (id) => get(`/live-api/event/${id}`),
+    now: () => get("/live-api/now"),
+    search: (q, from, to) => get(`/live-api/search?q=${encodeURIComponent(q)}&from=${from}&to=${to}`),
     // `round` is the {id,status} entry of the event's phases: only a COMPLETE round with every table reported is cached.
     async round(round) {
       const hit = cache.get(String(round.id));
@@ -166,6 +168,12 @@ export function eventMessage(model) {
   };
 }
 const cutLineText = (cl) => `${cl.line} points at place ${cl.cut} — ${cl.above} players above it, ${cl.on} on it (${cl.spotsOnLine} of them make the cut)`;
+/** The buttons under a live post (livepanel.js answers them). Nobody follows into a finished event. */
+export const postButtons = (model, over = false) => [{ type: 1, components: [
+  ...(over ? [] : [{ type: 2, style: 2, label: "Follow players", custom_id: `lp|a|${model.event.id}|${model.players.size}` }]),
+  { type: 2, style: 2, label: "Standings", custom_id: `lp|s|${model.event.id}` },
+  { type: 2, style: 5, label: "Open event", url: liveUrl(model.event.id) },
+] }];
 // ── poller messages ──────────────────────────────────────────────────────
 /** Pairings of round r for followed players `uids` (those paired this round). */
 export function pairingMessage(model, r, uids) {
@@ -256,6 +264,22 @@ export function summaryMessage(model, r, o = {}, followed = []) {
   }
   return { embeds: [{
     title: `${roundLabel(model, r)} complete`, url: liveUrl(ev.id), color: BRAND_COLOR, description, fields,
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
+/**
+ * Every table of a finished round. One message: about 80 tables fit, the rest are a link away.
+ */
+export function allResultsMessage(model, r) {
+  const round = model.rounds.find((x) => x.g === r.g) || r, all = round.matches || [];
+  const tables = all.filter((m) => m[4] != null).sort((a, b) => (a[0] || 1e9) - (b[0] || 1e9));
+  if (!tables.length) return null;
+  const byes = all.filter((m) => m[4] == null && m[7] === "y").map((m) => esc(m[2]));
+  const ev = model.event, url = `${liveUrl(ev.id)}&t=pairings&r=${r.g}`;
+  return { embeds: [{
+    title: `${roundLabel(model, r)}: all results`, url, color: BRAND_COLOR,
+    description: fitLines([...tables.map(tableLine), ...(byes.length ? [`Bye: ${byes.slice(0, 5).join(", ")}${byes.length > 5 ? ` and ${byes.length - 5} more` : ""}`] : [])], 3900, (n) => `[${n} more on packs.ink](${url})`),
     footer: footer(ev.id, ev.name),
   }] };
 }

@@ -1,10 +1,12 @@
-// livecmd.js — the /live slash command: event, follow, unfollow, following, feed, unfeed.
+// livecmd.js — the /live slash command: event, follow, setup (livepanel.js) and team. unfollow, following,
+// feed and unfeed moved into the setup panel; their handlers stay for clients that still list them.
 // Replies are plain payloads ({content?, embeds, components}); interactions.js defers and PATCHes them.
 // The posting itself is the cron poller's (livepoll.js); these only record WHAT to post WHERE.
 import { escMd } from "./text.js";
 import { BRAND_COLOR } from "./embeds.js";
 import { parseEventRef, makeLiveApi, loadModel, eventMessage, playerStatus, liveUrl, teamFollowRows, MAX_FOLLOWS_PER_EVENT, FINISHED } from "./live.js";
 import { T } from "./livestore.js";
+import { openPanel, channelEvents } from "./livepanel.js";
 
 const MANAGE_CHANNELS = 1n << 4n;
 const MANAGE_GUILD = 1n << 5n;
@@ -17,11 +19,13 @@ export const TEAM_NAME_RE = /^[\p{L}\p{N} ._'-]{1,24}$/u;
 
 const opt = (options, name) => (options || []).find((o) => o.name === name);
 const optVal = (options, name, dflt) => { const o = opt(options, name); return o ? o.value : dflt; };
-const say = (content) => ({ content, embeds: [], components: [] });
-const userOf = (it) => ((it.member && it.member.user) || it.user || {});
+export const say = (content) => ({ content, embeds: [], components: [] });
+export const userOf = (it) => ((it.member && it.member.user) || it.user || {});
 const perms = (it) => BigInt(it.member && it.member.permissions ? it.member.permissions : "0");
-const canManage = (it) => !!(perms(it) & (MANAGE_CHANNELS | MANAGE_GUILD));
-const apiFor = (deps) => makeLiveApi({ base: deps.liveApiBase, fetch: deps.fetch });
+export const canManage = (it) => !!(perms(it) & (MANAGE_CHANNELS | MANAGE_GUILD));
+export const apiFor = (deps, timeout) => makeLiveApi({ base: deps.liveApiBase, fetch: deps.fetch, timeout });
+/** The answer when the error is a table that isn't there yet, else null. */
+export const notOn = (e) => (e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01") ? say("Live tracking isn't switched on for this bot yet.") : null);
 
 // /live <sub> and /live team <sub>: {name: "follow" | "team save", options}.
 export function liveSub(it) {
@@ -35,13 +39,13 @@ export function liveEphemeral(it) {
   const { name, options } = liveSub(it);
   if (["event", "following"].includes(name)) return !!optVal(options, "private", false);
   if (name === "follow") return !!String(optVal(options, "players", "")).trim();
-  return ["team save", "team list", "team delete"].includes(name);
+  return ["setup", "team save", "team list", "team delete"].includes(name);
 }
 
 // Known before any read: a refusal answers the asker alone.
 export function liveRefusal(it, deps) {
   const sub = liveSub(it).name;
-  if (!["follow", "unfollow", "feed", "unfeed"].includes(sub) && !String(sub).startsWith("team ")) return null;
+  if (!["setup", "follow", "unfollow", "feed", "unfeed"].includes(sub) && !String(sub).startsWith("team ")) return null;
   if (!it.guild_id) return say("Following, teams and feeds post into a server channel — run this in a server.");
   // Posting is the bot's own REST call: it has to be IN the server, not just user-installed.
   const owners = it.authorizing_integration_owners;
@@ -58,6 +62,7 @@ export async function liveCommand(it, deps) {
     switch (sub.name) {
       case "event": return await eventCmd(String(optVal(o, "event", "")), deps);
       case "follow": return await followCmd(it, o, deps);
+      case "setup": return await openPanel(it, deps, String(optVal(o, "event", "")).trim());
       case "unfollow": return await unfollowCmd(it, o, deps);
       case "following": return await followingCmd(it, deps);
       case "feed": return await feedCmd(it, o, deps);
@@ -69,24 +74,59 @@ export async function liveCommand(it, deps) {
       case "team unwatch": return await teamUnwatchCmd(it, o, deps);
     }
   } catch (e) {
-    if (e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01")) return say("Live tracking isn't switched on for this bot yet.");
+    const off = notOn(e);
+    if (off) return off;
     throw e;
   }
-  return say("Pick event, follow, unfollow, following, feed or team.");
+  return say("Pick event, follow, setup or team.");
 }
 
-const noEvent = (txt) => say(`I couldn't find an event from “${escMd(String(txt).slice(0, 60))}”. Paste the Ravensburger Play event link or its number (the digits at the end of the link).`);
-async function loadEvent(deps, ref) {
+// ── finding an event ─────────────────────────────────────────────────────
+const AC_TIMEOUT = 2000; // Discord drops suggestions after 3 seconds
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const hasWords = (e, q) => { const t = [e.name, e.store, e.city].join(" ").toLowerCase(); return q.toLowerCase().split(/\s+/).every((w) => t.includes(w)); };
+/**
+ * Events by name or store: the ones running now first (biggest first), then what the Play Hub's
+ * search has from yesterday to a week out. Nothing typed = just what is running. The search needs
+ * 3 characters; a source that doesn't answer is left out.
+ */
+export async function findEvents(deps, q, timeout) {
+  const s = String(q || "").trim(), api = apiFor(deps, timeout);
+  const [now, hits] = await Promise.all([api.now(), s.length >= 3 ? api.search(s, day(-1), day(7)) : null]);
+  const live = ((now && now.events) || []).filter((e) => !s || hasWords(e, s)).map((e) => ({ ...e, live: true }));
+  const rest = ((hits && hits.events) || []).filter((e) => !live.some((x) => x.id === e.id) && !/complete|finish|cancel/i.test(e.status || ""));
+  return [...live, ...rest];
+}
+// The store goes first: half of one night's events share a name, and a phone cuts the end off.
+const eventLabel = (e) => {
+  const tail = ` · ${e.players} players${e.live ? ", on now" : e.start ? ", " + new Date(e.start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : ""}`;
+  return [e.store, e.name].filter(Boolean).join(" · ").slice(0, 100 - tail.length) + tail;
+};
+/** The event some text means: a link, a number, or a name that fits one event (one that is running wins). */
+async function resolveEvent(deps, ref, timeout) {
   const id = parseEventRef(ref);
-  if (!id) return { id: null };
+  if (id || String(ref || "").trim().length < 2) return { id };
+  const near = await findEvents(deps, ref, timeout), live = near.filter((e) => e.live);
+  const one = live.length === 1 ? live[0] : near.length === 1 ? near[0] : null;
+  return one ? { id: String(one.id) } : { id: null, near };
+}
+/** {id, data} when the event could be read; otherwise `no` is what to answer and `near` what else it could be. */
+export async function loadEvent(deps, ref) {
+  const { id, near = [] } = await resolveEvent(deps, ref);
+  if (!id) {
+    const txt = escMd(String(ref).slice(0, 60));
+    return { id: null, near, no: say(near.length
+      ? `More than one event matches “${txt}”:\n${near.slice(0, 8).map((e) => `• ${escMd(eventLabel(e))}`).join("\n")}\nPick one from the list as you type.`
+      : `I couldn't find an event called “${txt}”. Try the store's name, or paste the Ravensburger Play event link.`) };
+  }
   const data = await apiFor(deps).event(id);
-  return { id, data: data && data.event ? data : null };
+  return data && data.event ? { id, data } : { id, data: null, no: say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) };
 }
 
 // ── /live event ──────────────────────────────────────────────────────────
 async function eventCmd(ref, deps) {
-  const { id, data } = await loadEvent(deps, ref);
-  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(ref);
+  const { data, no } = await loadEvent(deps, ref);
+  if (!data) return no;
   const model = await loadModel(apiFor(deps), data.event, data.regs);
   if (!model) return say("Ravensburger Play didn't answer for that event's rounds — try again in a moment.");
   return eventMessage(model);
@@ -107,8 +147,8 @@ export function findPlayer(regs, q) {
 }
 
 async function followCmd(it, o, deps) {
-  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
-  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const { id, data, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return no;
   const ev = data.event;
   if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
   const many = String(optVal(o, "players", "")).trim();
@@ -133,7 +173,7 @@ async function followCmd(it, o, deps) {
   return { content: "", embeds: [{
     title: `Following ${String(handle).slice(0, 60)}`, url: liveUrl(id), color: BRAND_COLOR,
     description: `<#${it.channel_id}> will get **${escMd(String(handle))}**'s table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`,
-    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/compete" },
+    footer: { text: "Stop with /live setup · names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
 }
 
@@ -148,7 +188,7 @@ async function unfollowCmd(it, o, deps) {
     if (part.length > 1) return say(`More than one followed player matches: ${part.map((r) => `${escMd(r.player_handle)} (event ${r.rph_event_id})`).join(", ")}. Pick one from the list as you type.`);
     hit = part[0];
   }
-  if (!hit) return say(`This channel isn't following “${escMd(q.slice(0, 40))}”. \`/live following\` lists who it follows.`);
+  if (!hit) return say(`This channel isn't following “${escMd(q.slice(0, 40))}”. \`/live setup\` shows who it follows.`);
   if (String(hit.discord_user_id) !== String(userOf(it).id) && !canManage(it)) return say("Only the person who followed them, or someone who can manage channels, can unfollow.");
   await deps.db.del(T.follows, { id: "eq." + hit.id });
   return say(`Stopped following **${escMd(hit.player_handle)}** here.`);
@@ -181,8 +221,8 @@ async function followingCmd(it, deps) {
 }
 
 async function feedCmd(it, o, deps) {
-  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
-  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const { id, data, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return no;
   const ev = data.event;
   if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
   const rows = await deps.db.getService(T.feeds, { select: "rph_event_id", channel_id: "eq." + it.channel_id, limit: 20 });
@@ -198,27 +238,34 @@ async function feedCmd(it, o, deps) {
   }], "channel_id,rph_event_id");
   const on = Object.entries(options).filter(([, v]) => v).map(([k]) => k.replace("_", " "));
   return say(`Done — <#${it.channel_id}> gets **${escMd(ev.name)}** as it goes: ${on.join(", ") || "nothing (all options off)"}. ` +
-    "The bot needs permission to send messages and embed links in this channel. Stop with `/live unfeed`.");
+    "The bot needs permission to send messages and embed links in this channel. Stop with `/live setup`.");
 }
 
 async function unfeedCmd(it, o, deps) {
-  const id = parseEventRef(optVal(o, "event", ""));
-  if (!id) return noEvent(optVal(o, "event", ""));
+  const { id, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!id) return no;
   const gone = await deps.db.del(T.feeds, { channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id });
   return say(gone && gone.length ? `Stopped the feed of event ${id} in <#${it.channel_id}>.` : `There was no feed of event ${id} in this channel.`);
 }
 
 // ── autocomplete ─────────────────────────────────────────────────────────
 // player: for follow, the event's roster (event: is the sibling option); for unfollow, who this channel follows.
-// team: the server's saved teams.
+// team: the server's saved teams. event: what is running or matches; for unfeed and team unwatch, this channel's own.
 export async function liveAutocomplete(it, deps) {
   const sub = liveSub(it);
   const top = (it.data.options || [])[0] || {};
   const leaf = top.name === "team" ? ((top.options || [])[0] || {}) : top;
   const focused = (leaf.options || []).find((x) => x.focused);
-  if (!focused || !["player", "team"].includes(focused.name)) return [];
+  if (!focused || !["event", "player", "team"].includes(focused.name)) return [];
   const q = String(focused.value || "").trim().toLowerCase();
   const rank = (name) => (name.toLowerCase().startsWith(q) ? 0 : 1);
+  if (focused.name === "event") {
+    if (parseEventRef(q)) return []; // a link or a number: nothing to suggest, it works as typed
+    const own = ["unfeed", "team unwatch"].includes(sub.name);
+    if (own && (!it.guild_id || !deps.db.hasService)) return [];
+    const list = own ? (await channelEvents(it, deps, AC_TIMEOUT)).filter((e) => !q || hasWords(e, q)) : await findEvents(deps, q, AC_TIMEOUT);
+    return list.slice(0, 25).map((e) => ({ name: eventLabel(e), value: String(e.id) }));
+  }
   if (focused.name === "team") {
     if (!it.guild_id || !deps.db.hasService) return [];
     const teams = await deps.db.getService(T.teams, { select: "id,name", guild_id: "eq." + it.guild_id, order: "id.asc", limit: 50 }).catch(() => []);
@@ -232,9 +279,9 @@ export async function liveAutocomplete(it, deps) {
       .sort((a, b) => rank(a.player_handle) - rank(b.player_handle)).slice(0, 25)
       .map((r) => ({ name: `${r.player_handle} · event ${r.rph_event_id}`.slice(0, 100), value: `${r.rph_event_id}:${r.player_uid}` }));
   }
-  const id = parseEventRef(optVal(leaf.options, "event", ""));
+  const { id } = await resolveEvent(deps, optVal(leaf.options, "event", ""), 1200);
   if (!id) return [];
-  const data = await apiFor(deps).event(id);
+  const data = await apiFor(deps, 1500).event(id);
   if (!data) return [];
   return (data.regs || []).filter((r) => r[0] != null && r[1] && (!q || String(r[1]).toLowerCase().includes(q)))
     .sort((a, b) => rank(String(a[1])) - rank(String(b[1])) || (b[6] || 0) - (a[6] || 0) || String(a[1]).localeCompare(String(b[1])))
@@ -261,14 +308,33 @@ export function matchPlayers(regs, text, max = MAX_TEAM_MEMBERS) {
   return { rows: all.slice(0, max), unmatched, more: Math.max(0, all.length - max) };
 }
 
+const playerOption = (r) => ({
+  label: String(r[1]).slice(0, 100), value: String(r[0]),
+  description: `${r[3] || 0}-${r[4] || 0}${r[5] ? `-${r[5]}` : ""} · ${r[6] || 0} pts${r[2] && r[2] !== "COMPLETE" ? ` · ${String(r[2]).toLowerCase()}` : ""}`.slice(0, 100),
+});
+
 const PICK = "lv";
-/** custom_id of the picker: lv|f|<event> (follow) or lv|s|<event>|<team name> (save a team). */
+/** custom_id of the picker: lv|f|<event>[|<menu number>] (follow) or lv|s|<event>|<team name> (save a team). */
 export const parseLiveId = (id) => {
   const m = String(id || "").match(/^lv\|([fs])\|(\d{1,9})(?:\|(.{1,24}))?$/u);
-  return m ? { kind: m[1], eventId: m[2], team: m[3] || null } : null;
+  return m ? { kind: m[1], eventId: m[2], team: m[1] === "s" ? m[3] || null : null, menu: m[1] === "f" && !!m[3] } : null;
 };
 
-function pickerPayload({ kind, ev, regs, text, team = null }) {
+/** A roster this size fits in the menus of one message, so nobody has to type a name. */
+export const MENU_PLAYERS = 4 * MAX_TEAM_MEMBERS;
+/** The menu(s) to tick players in: who matches `text`, or with no text the whole roster, A to Z. */
+export function pickerPayload({ kind, ev, regs, text, team = null }) {
+  if (text == null) {
+    const all = regs.filter((r) => r[0] != null && r[1]).sort((a, b) => String(a[1]).localeCompare(String(b[1]), "en", { sensitivity: "base" })).slice(0, MENU_PLAYERS);
+    if (!all.length) return say(`No one is registered in **${escMd(ev.name)}** yet.`);
+    const menus = [];
+    for (let i = 0; i < all.length; i += MAX_TEAM_MEMBERS) {
+      const rows = all.slice(i, i + MAX_TEAM_MEMBERS), ends = [rows[0], rows[rows.length - 1]].map((r) => String(r[1]).slice(0, 30));
+      menus.push({ type: 1, components: [{ type: 3, custom_id: `${PICK}|f|${ev.id}|${menus.length + 1}`, min_values: 1, max_values: rows.length,
+        placeholder: all.length > MAX_TEAM_MEMBERS ? `${ends[0]} to ${ends[1]}` : "Players to follow", options: rows.map(playerOption) }] });
+    }
+    return { content: `Tick who to follow in **${escMd(ev.name)}** (a menu sends your choice when you close it).`, embeds: [], components: menus };
+  }
   const { rows, unmatched, more } = matchPlayers(regs, text);
   if (!rows.length) {
     return say(`No one in **${escMd(ev.name)}** matches “${escMd(String(text).slice(0, 80))}”. Names are the handles players show at the event; try part of a name, or a team tag.`);
@@ -277,10 +343,7 @@ function pickerPayload({ kind, ev, regs, text, team = null }) {
     more ? `${more} more matched than a menu holds — add more of each name to narrow it.` : "",
     unmatched.length ? `No match for: ${unmatched.slice(0, 8).map((t) => escMd(t.slice(0, 30))).join(", ")}.` : "",
   ].filter(Boolean);
-  const options = rows.map((r) => ({
-    label: String(r[1]).slice(0, 100), value: String(r[0]),
-    description: `${r[3] || 0}-${r[4] || 0}${r[5] ? `-${r[5]}` : ""} · ${r[6] || 0} pts${r[2] && r[2] !== "COMPLETE" ? ` · ${String(r[2]).toLowerCase()}` : ""}`.slice(0, 100),
-  }));
+  const options = rows.map(playerOption);
   const what = kind === "f" ? "Tick who to follow (the menu sends your choice when you close it)." : `Tick who is on **${escMd(team)}** (the menu sends your choice when you close it).`;
   return {
     content: `Found ${rows.length} player${rows.length === 1 ? "" : "s"} in **${escMd(ev.name)}**. ${what}${notes.length ? "\n" + notes.join(" ") : ""}`,
@@ -305,9 +368,13 @@ export async function liveComponent(it, deps) {
   const rows = (data.regs || []).filter((r) => picked.has(String(r[0])) && r[1]).slice(0, MAX_TEAM_MEMBERS);
   if (!rows.length) return say("None of those players are registered in that event any more.");
   try {
-    return pk.kind === "f" ? await followMany(it, ev, rows, deps) : await saveTeam(it, pk.team, ev, rows, deps);
+    if (pk.kind === "s") return await saveTeam(it, pk.team, ev, rows, deps);
+    const done = await followMany(it, ev, rows, deps);
+    // Picked from one of several menus: they stay, or the rest of the roster would be gone.
+    return pk.menu && ev.lifecycle !== FINISHED ? { ...done, components: pickerPayload({ kind: "f", ev, regs: data.regs || [], text: null }).components } : done;
   } catch (e) {
-    if (e && (e.status === 404 || e.code === "PGRST205" || e.code === "42P01")) return say("Live tracking isn't switched on for this bot yet.");
+    const off = notOn(e);
+    if (off) return off;
     throw e;
   }
 }
@@ -333,7 +400,7 @@ async function followMany(it, ev, rows, deps) {
     description: `<#${it.channel_id}> will get ${add.length ? names(add) : "no new players"} — table and opponent when each round of **${escMd(ev.name)}** is paired, then the result.`
       + (rows.length - add.length - over.length ? `\nAlready following: ${rows.length - add.length - over.length}.` : "")
       + (over.length ? `\nNot added (a channel follows at most ${MAX_FOLLOWS_PER_EVENT} per event): ${names(over)}.` : ""),
-    footer: { text: "Stop with /live unfollow · names are the handles shown at the event · packs.ink/compete" },
+    footer: { text: "Stop with /live setup · names are the handles shown at the event · packs.ink/compete" },
   }], components: [] };
   // The picker is private, so the confirmation is posted to the channel as a follow-up
   // (interactions.js sends `_announce`), and the picker itself just says it is done.
@@ -365,8 +432,8 @@ async function saveTeam(it, name, ev, rows, deps) {
 async function teamSaveCmd(it, o, deps) {
   const name = String(optVal(o, "name", "")).trim();
   if (!TEAM_NAME_RE.test(name)) return say("A team name is 1 to 24 letters, numbers, spaces or . _ ' -");
-  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
-  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const { id, data, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return no;
   const ev = data.event;
   const text = String(optVal(o, "players", "")).trim();
   if (text) return pickerPayload({ kind: "s", ev, regs: data.regs || [], text, team: name });
@@ -403,8 +470,8 @@ async function teamDeleteCmd(it, o, deps) {
 }
 
 async function teamWatchCmd(it, o, deps) {
-  const { id, data } = await loadEvent(deps, optVal(o, "event", ""));
-  if (!data) return id ? say(`I couldn't read event ${id} from Ravensburger Play just now — try again in a moment.`) : noEvent(optVal(o, "event", ""));
+  const { id, data, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!data) return no;
   const ev = data.event;
   if (ev.lifecycle === FINISHED) return say(`**${escMd(ev.name)}** is already over.`);
   const t = findTeam(await teamsOf(it, deps), optVal(o, "team", ""));
@@ -440,8 +507,8 @@ async function teamWatchCmd(it, o, deps) {
 }
 
 async function teamUnwatchCmd(it, o, deps) {
-  const id = parseEventRef(optVal(o, "event", ""));
-  if (!id) return noEvent(optVal(o, "event", ""));
+  const { id, no } = await loadEvent(deps, optVal(o, "event", ""));
+  if (!id) return no;
   const t = findTeam(await teamsOf(it, deps), optVal(o, "team", ""));
   if (!t) return say(`This server has no team called “${escMd(String(optVal(o, "team", "")).slice(0, 40))}”.`);
   const gone = await deps.db.del(T.watches, { channel_id: "eq." + it.channel_id, rph_event_id: "eq." + id, team_id: "eq." + t.id });

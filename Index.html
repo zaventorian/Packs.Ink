@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=633">
+<link rel="stylesheet" href="styles.css?v=636">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -50990,6 +50990,29 @@ const RphPlayerSearch = ({onPick}) => {
         : html`<div class="settings-home-hint">${_t("No player by that name.")}</div>`)}
   </div>`;
 };
+// The event pinned on Compete (PIN in live/app.mjs writes the key and clears it when the event ends),
+// one tap away on the home page too: the installed app opens here.
+const HomePinnedEvent = () => {
+  const [pin, setPin] = useState(() => { try { return JSON.parse(localStorage.getItem("packsink:live:pin") || "null"); } catch { return null; } });
+  const [round, setRound] = useState(null);
+  useEffect(() => {
+    if(!pin) return;
+    let off = false;
+    fetch("/live-api/event/" + pin.id).then(r => r.ok ? r.json() : null).then(d => {
+      if(off || !d) return;
+      // Stores leave events open: a day old and a day quiet is over too.
+      const quiet = Math.max(...[d.event.start, d.event.updated, (d.event.timer || {}).end].map(t => Date.parse(t) || 0)) < Date.now() - 864e5;
+      if(d.event.lifecycle === "EVENT_FINISHED" || quiet){ try { localStorage.removeItem("packsink:live:pin"); } catch {} return setPin(null); }
+      const now = (d.event.phases || []).flatMap(p => p.rounds.map(r => ({...r, type: p.type}))).map((r, i) => ({...r, n: i + 1})).find(r => r.status === "IN_PROGRESS");
+      if(now) setRound(now.type === "swiss" ? _t("Round {n}", {n: now.n}) : _t("Top cut"));
+    }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+  if(!pin) return null;
+  const url = "/compete?e=" + pin.id;
+  return html`<a class="home-pinned" href=${url} onClick=${(e) => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); goPath(url); }}>
+    ${uiIcon("pin", 18)}<b>${pin.name}</b><span>${round || _t("Pinned")} ›</span></a>`;
+};
 // Upcoming sign-ups of the linked player (my_signups, migration 232; refreshed once a day).
 // Signed in only: the database answers for the account's own pick and nobody else's.
 // rows: null = not asked or on its way, false = failed. Two panels on the home page ask, so the
@@ -58640,6 +58663,7 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         openCardsWithSearch=${openCardsWithSearch}
         onOpenSealed=${setSelectedSealed}/>
     </div>
+    <${HomePinnedEvent}/>
     ${/* Only the EDITING controls sit up here, and only while editing: sticky,
           so Done and Cancel stay reachable while you rearrange. The launcher
           lives at the FOOT of the page (see home-edit-foot) -- as a permanent
@@ -67296,6 +67320,8 @@ const DeckEditor = ({deck, cardById, setsByProductName, collection, updateQty, r
 // The page itself is live/app.mjs, a plain module fetched the first time someone
 // opens it, so nobody else pays for it. It owns everything inside its container
 // and its own query params; this component starts it and stops it.
+// Set by the nav tab, read once as the page mounts: only the tab opens the pinned event, never Back or a link.
+let liveTabPressed = false;
 const LIVE_URL_PARAMS = ["e","t","r","p","k","kb","cut","v","s","player","pv","vs","follow","g","n","c","q","a","rg","l","ev","dk","cmp"];
 // The calendar's timeline on Compete's Events tab: DLCs and CCQs only. `onOpen` answers whether
 // the page had somewhere to go; an event with no page of its own opens the calendar's window.
@@ -67458,7 +67484,7 @@ function LiveView({user, nonce, raw, theme, collection, updateQty, onSignIn, ope
     let off = false;
     setFailed(false);
     import("/live/app.mjs" + (attempt ? "?retry=" + attempt : ""))
-      .then(m => { if(!off){ app.current = m; return m.mount(ref.current, {sb: sbClient, user: user || null, site}); } })
+      .then(m => { if(!off){ app.current = m; const tab = liveTabPressed; liveTabPressed = false; return m.mount(ref.current, {sb: sbClient, user: user || null, site, tab}); } })
       .catch(() => { if(!off) setFailed(true); });
     return () => { off = true; if(app.current) app.current.unmount(); app.current = null; };
   }, [attempt]);
@@ -68660,6 +68686,7 @@ function App(){
     setViewedCollectionId(null);
     setViewedCollectionToken(null);
     const sameView = v === viewRef.current;
+    liveTabPressed = v === "live" && !sameView;
     setView(v);
     setTabClickNonce(n => n + 1);
     // Strip view-specific deep-link params so a hard refresh doesn't drop the

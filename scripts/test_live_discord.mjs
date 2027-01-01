@@ -19,6 +19,7 @@
 //   * saved teams: save (picker or from follows), list, delete, watch (attach members registered
 //     in the event), unwatch (removes only what the team added); a late registrant is attached by the poller
 //   * the end-of-round team recap (one post a round, results + who they lost to + record + rank move)
+//   * events by name or store, the /live setup panel (rights rechecked on every press) and the buttons under posts
 //   * best-of-pair alerts: opt-in, only when a pair's leader changed, never for round 1, no re-ask
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
@@ -443,8 +444,8 @@ async function main() {
     const big = matchPlayers(regs, "P");
     ok(big.rows.length === 25 && big.more === regs.length - 25, "J: a menu holds 25 and says how many more matched");
     ok(matchPlayers(regs, "").rows.length === 0, "J: empty search matches nothing");
-    eq(parseLiveId("lv|f|1254365"), { kind: "f", eventId: "1254365", team: null }, "J: picker id (follow)");
-    eq(parseLiveId("lv|s|1254365|Team Zaven"), { kind: "s", eventId: "1254365", team: "Team Zaven" }, "J: picker id (save)");
+    eq(parseLiveId("lv|f|1254365"), { kind: "f", eventId: "1254365", team: null, menu: false }, "J: picker id (follow)");
+    eq(parseLiveId("lv|s|1254365|Team Zaven"), { kind: "s", eventId: "1254365", team: "Team Zaven", menu: false }, "J: picker id (save)");
     ok(parseLiveId("cl|r|x") === null && parseLiveId("lv|x|1") === null, "J: other ids are not ours");
 
     const db2 = fakeDb();
@@ -717,7 +718,161 @@ async function main() {
     eq(swMissing, [], "adapter: without migration 214 there are no watches (the poller keeps following)");
     ok(dbCalls[0][1].or === "(key.like.live:77:*:5*,key.like.live:77:final:*)" && dbCalls[1][1].key === 'in.("live:1:done","live:2:done")', "adapter: live_posts reads are keyed by event");
   }
+  await setupPanel();
   void keyOf;
+}
+
+// ── /live: events by name, the setup panel, the buttons under the posts ──
+async function setupPanel() {
+  const E1 = "1254365", E2 = "1325866";
+  await jump(E1, 6, 0.5);
+  const ev = (id, name, store, players) => ({ id, name, store, city: "Livonia", players, start: "2027-01-01T19:00:00Z", status: "inProgress" });
+  const NOW = [ev(Number(E1), "FPG-Local Qualifier", "Family Pro Gaming", 345), ev(Number(E2), "Friday Hyperia", "Deck Factory", 25), ev(3, "Friday Hyperia", "Game City", 14)];
+  const LATER = [{ ...ev(9, "FPG Weekly", "Family Pro Gaming", 8), status: "upcoming" }, { ...ev(10, "FPG Done", "Family Pro Gaming", 8), status: "complete" }];
+  let searches = [], down = false;
+  // The replay server for events and rounds; /now and /search answered here, so nothing leaves this computer.
+  const f = async (u, init) => {
+    const p = new URL(u);
+    if (p.pathname === "/live-api/now") return new Response(JSON.stringify({ events: NOW }));
+    if (p.pathname === "/live-api/search") { searches.push(p.searchParams.get("q")); if (down) throw new Error("down"); return new Response(JSON.stringify({ events: [...NOW, ...LATER].filter((e) => (e.name + e.store).toLowerCase().includes(p.searchParams.get("q").toLowerCase())) })); }
+    // The replayed event is weeks old; a channel's own events are only the recent ones.
+    if (p.pathname === `/live-api/event/${E1}`) { const d = await (await fetch(u, init)).json(); d.event.start = new Date().toISOString(); return new Response(JSON.stringify(d)); }
+    return fetch(u, init);
+  };
+  const db = fakeDb(), deps = { db, fetch: f, liveApiBase: BASE, log() {} };
+  const boss = { user: { id: "U1" }, permissions: String(1n << 4n) }, guest = { user: { id: "U2" }, permissions: "0" };
+  const base = { guild_id: "G1", channel_id: "C1", member: boss, authorizing_integration_owners: { 0: "G1" }, token: "tok", application_id: "A" };
+  const cmd = (sub, event, extra = {}) => ({ ...base, type: 2, data: { name: "live", options: [{ name: sub, type: 1, options: event == null ? [] : [{ name: "event", value: event, focused: true }] }] }, ...extra });
+  // A press through the real router: {type, flags, sent:[{method, url, body}]}.
+  const press = async (custom_id, { values, text, member = boss } = {}) => {
+    const sent = [], work = [];
+    const d = { ...deps, appId: "A", discordApi: "https://discord.test", waitUntil: (p) => work.push(p),
+      fetch: async (u, init) => (String(u).startsWith("https://discord.test") ? (sent.push({ method: init.method, url: String(u), body: JSON.parse(init.body) }), new Response("{}")) : f(u, init)) };
+    const r = await handleInteraction({ ...base, member, type: text == null ? 3 : 5, data: { custom_id, values, components: text == null ? undefined : [{ type: 1, components: [{ type: 4, custom_id: "text", value: text }] }] } }, d);
+    await Promise.all(work);
+    return { ...r, sent, body: sent.length ? sent[sent.length - 1].body : null };
+  };
+  const ids = (p) => p.components.flatMap((r) => r.components).map((c) => c.custom_id || c.url);
+  const fits = (p) => p.components.length <= 5 && p.components.every((r) => r.components.length <= 5 && r.components.every((c) => (c.custom_id || "").length <= 100 && (c.options || []).length <= 25 && (c.options || []).every((o) => o.label && o.label.length <= 100 && (o.description || "").length <= 100)))
+    && new Set(ids(p)).size === ids(p).length;
+
+  // search
+  const ac = (q, sub = "event") => liveAutocomplete(cmd(sub, q), deps);
+  eq((await ac("")).map((c) => c.value), [E1, E2, "3"], "K: nothing typed lists what is running");
+  eq(searches, [], "K: nothing typed does not search the Play Hub");
+  eq((await ac("fpg")).map((c) => c.value), [E1, "9"], "K: a name lists running first, then upcoming, never one that is over");
+  ok((await ac("fpg"))[0].name.startsWith("Family Pro Gaming") && (await ac("fpg")).every((c) => c.name.length <= 100), "K: the store leads the label");
+  eq((await ac("family pro")).length, 2, "K: a store name finds its events");
+  eq(await ac(`https://packs.ink/compete?e=${E1}`), [], "K: a pasted link gets no suggestions");
+  down = true;
+  eq((await ac("fpg")).map((c) => c.value), [E1], "K: the search being down still lists what is running");
+  down = false;
+  ok(/FPG|Ravensburger|DLC|Main/.test(JSON.stringify((await liveCommand(cmd("event", "fpg"), deps)).embeds)), "K: a name typed and sent without picking opens the one running match");
+  ok(/More than one event/.test((await liveCommand(cmd("event", "friday"), deps)).content), "K: a name with several matches asks");
+  ok(/couldn't find/.test((await liveCommand(cmd("event", "zzzz"), deps)).content), "K: a name nothing matches says so");
+  const roster = await liveAutocomplete({ ...base, data: { name: "live", options: [{ name: "follow", type: 1, options: [{ name: "event", value: "fpg" }, { name: "player", value: "p922", focused: true }] }] } }, deps);
+  ok(roster.some((c) => c.value === "9227"), "K: players are suggested for an event that was typed, not picked");
+
+  // the panel
+  ok(liveEphemeral(cmd("setup")), "K: the panel is private");
+  ok(liveRefusal(cmd("setup", null, { guild_id: undefined }), deps), "K: the panel needs a server");
+  const menu = await liveCommand(cmd("setup"), deps);
+  ok(fits(menu) && menu.components[0].components[0].options.length === 3 && ids(menu).includes("lp|g"), "K: no event: a menu of what is running, and search");
+  const p1 = (await press("lp|p", { values: [E1] })).body;
+  ok(fits(p1) && ids(p1).includes(`lp|o|${E1}`) && !ids(p1).includes(`lp|x|${E1}`), "K: picking an event opens its panel; nothing to stop yet");
+  const pg = (await press(`lp|v|${E1}`, { member: guest })).body;
+  ok(!ids(pg).includes(`lp|o|${E1}`) && ids(pg).some((i) => i.startsWith("lp|a|")), "K: a member without rights can follow but not change posts");
+  await press(`lp|o|${E1}`, { values: ["final"], member: guest });
+  eq(db.tables.live_feeds.length, 0, "K: a forged press from a member without rights changes nothing");
+  await press(`lp|o|${E1}`, { values: ["round_summary", "top_tables", "final"] });
+  eq(db.tables.live_feeds[0].options, { round_summary: true, top_tables: true, cut_line: false, all_results: false, final: true, best_pairs: false }, "K: every option is written, off ones too");
+  await press(`lp|o|${E1}`, { values: ["top_tables", "final"] });
+  eq([db.tables.live_feeds[0].options.round_summary, db.tables.live_feeds[0].options.top_tables], [false, false], "K: unticking the summary takes the top tables with it");
+  await press(`lp|o|${E1}`, { values: [] });
+  eq(db.tables.live_feeds.length, 0, "K: nothing ticked removes the feed");
+
+  // forms and pickers
+  const form = await press("lp|g");
+  ok(form.type === 9 && form.data.custom_id === "lp|g" && form.data.title.length <= 45 && form.data.components[0].components[0].label.length <= 45 && !form.sent.length, "K: search opens a form at once");
+  ok((await press("lp|g", { text: "fpg" })).body.embeds.length === 1, "K: the form with one match opens its panel");
+  eq((await press("lp|g", { text: "friday" })).body.components[0].components[0].options.length, 2, "K: the form with several matches lists them");
+  ok((await press(`lp|a|${E1}|345`)).type === 9, "K: a big roster asks for names");
+  const pick = await press(`lp|n|${E1}`, { text: "P9227" });
+  ok(pick.type === 5 && pick.data.flags === 64 && pick.body.components[0].components[0].custom_id === `lv|f|${E1}`, "K: the names answer with the usual picker, in a new private message");
+  const small = await press(`lp|a|${E1}|36`);
+  ok(small.type === 5 && small.data.flags === 64 && fits(small.body) && small.body.components.length === 4 && parseLiveId(small.body.components[1].components[0].custom_id).kind === "f", "K: a small roster is all in menus, each with its own id");
+
+  const menuId = (n) => small.body.components[n].components[0].custom_id, pickOne = (n) => small.body.components[n].components[0].options[0].value;
+  const first = await press(menuId(0), { values: [pickOne(0)] });
+  eq(first.body.components.length, 4, "K: picking from one menu leaves the others");
+  ok(first.sent.length === 2 && /Following 1 player/.test(JSON.stringify(first.sent[0].body)) && !(first.sent[0].body.components || []).length, "K: the channel hears who was followed, without the menus");
+  await press(menuId(1), { values: [pickOne(1)] });
+  eq(db.tables.live_follows.length, 2, "K: then picking from the next one follows them too");
+  await db.del("live_follows", { channel_id: "eq.C1" });
+
+  // rows of old events with HIGHER numbers must not hide the one being played
+  for (const id of [2000001, 2000002, 2000003, 2000004, 2000005, 2000006]) await db.upsert("live_follows", [{ channel_id: "C1", guild_id: "G1", rph_event_id: id, player_uid: 1, player_handle: "Old", discord_user_id: "U1", team_id: null }], "channel_id,rph_event_id,player_uid");
+  await db.upsert("live_follows", [{ channel_id: "C1", guild_id: "G1", rph_event_id: Number(E1), player_uid: 9227, player_handle: "P9227", discord_user_id: "U1", team_id: null }], "channel_id,rph_event_id,player_uid");
+  ok(ids(await liveCommand(cmd("setup"), deps)).includes(`lp|v|${E1}`), "K: the panel opens on the event being played, not on higher-numbered old ones");
+  await db.del("live_follows", { channel_id: "eq.C1" });
+
+  // stop: a watched team must not come back
+  const team = (await db.upsert("live_teams", [{ guild_id: "G1", name: "Ink", name_key: "ink", created_by: "U1" }], "guild_id,name_key"))[0];
+  await db.upsert("live_team_members", [{ team_id: team.id, player_uid: 9227, player_handle: "P9227" }], "team_id,player_uid");
+  const follow = (uid, by, team_id = null) => ({ channel_id: "C1", guild_id: "G1", rph_event_id: Number(E1), player_uid: uid, player_handle: "P" + uid, discord_user_id: by, team_id });
+  const fill = async () => {
+    await db.upsert("live_team_watches", [{ team_id: team.id, guild_id: "G1", channel_id: "C1", rph_event_id: Number(E1), created_by: "U1", options: {} }], "channel_id,rph_event_id,team_id");
+    await db.upsert("live_follows", [follow(9227, "U1", team.id), follow(24749, "U2"), { ...follow(24749, "U1"), channel_id: "C2" }], "channel_id,rph_event_id,player_uid");
+  };
+  await fill();
+  const p2 = await liveCommand(cmd("setup"), deps);
+  ok(p2.embeds.length === 1 && fits(p2), "K: a channel with one event opens straight on it");
+  const dropOf = (p) => (p.components.flatMap((r) => r.components).find((c) => c.custom_id === `lp|u|${E1}`) || { options: [] }).options.map((o) => o.value);
+  eq(dropOf(p2), [`t${team.id}`, "24749"], "K: a watched team is stopped as one, not player by player");
+  eq(dropOf((await press(`lp|v|${E1}`, { member: guest })).body), ["24749"], "K: a member can stop only who they followed");
+  await press(`lp|u|${E1}`, { values: [`t${team.id}`], member: guest });
+  eq(db.tables.live_team_watches.length, 1, "K: a forged stop of someone else's team changes nothing");
+  await press(`lp|x|${E1}`);
+  eq(db.tables.live_follows.length, 3, "K: Stop everything asks first");
+  await press(`lp|y|${E1}`, { member: guest });
+  eq(db.tables.live_follows.length, 3, "K: only a manager can stop everything");
+  await press(`lp|y|${E1}`);
+  eq(db.tables.live_follows.map((r) => r.channel_id), ["C2"], "K: Stop everything clears this channel and no other");
+  CLOCK = lastTouch(ME2);
+  const store = fakeStore(db.tables.live_follows.filter((r) => r.channel_id === "C1"), db.tables.live_feeds, db.tables.live_team_watches), out = fakeSender();
+  await poll({ store, send: out.send, api: makeLiveApi({ base: BASE, fetch, cache: new Map() }) });
+  eq([out.sent.length, store.calls.attach], [0, 0], "K: the next tick posts nothing and puts nobody back");
+
+  // all results: opt-in, every table once a round, cut rounds too
+  {
+    const cap = (id, d, o) => { const st = fakeStore([], [{ channel_id: "CA", rph_event_id: id, options: o }]), se = fakeSender(); return { se, tick: () => poll({ store: st, send: se.send, api: makeLiveApi({ base: BASE, fetch, cache: new Map() }) }) }; };
+    const only = { round_summary: false, final: false, all_results: true };
+    CLOCK = lastTouch(CCQ);
+    await jump(E2, 3, 1);
+    const a = cap(E2, CCQ, only), b = cap(E2, CCQ, { round_summary: false, final: false });
+    await a.tick(); await a.tick(); await b.tick();
+    eq([a.se.sent.length, b.se.sent.length], [1, 0], "L: one all-results post a round, and none for a feed that never asked");
+    const e = a.se.sent[0].payload.embeds[0], ms = CCQ.rounds[roundIds(CCQ)[2]].matches.filter((m) => m[4] != null);
+    const shown = e.description.split("\n").filter((l) => /^T\d+ /.test(l)).length, more = Number((e.description.match(/\[(\d+) more/) || [])[1] || 0);
+    ok(/all results/.test(e.title) && shown > 0 && e.description.length <= 4096 && (more ? shown + more >= ms.length : shown === ms.length), `L: every table is listed or counted (${shown} + ${more} of ${ms.length})`);
+    await jump(E2, 9, 1); await a.tick();
+    eq(a.se.sent[1].payload.embeds[0].description.split("\n").length, 4, "L: a quarterfinal lists its four tables");
+    CLOCK = lastTouch(ME2);
+    await jump(E1, 3, 1);
+    const big = cap(E1, ME2, only); await big.tick();
+    const bd = big.se.sent[0].payload.embeds[0].description;
+    ok(bd.length <= 4096 && /more on packs\.ink\]\(https:\/\/packs\.ink\/compete\?e=1254365&t=pairings&r=3\)/.test(bd), "L: a 345-player round fits one message and links to the rest");
+    await jump(E1, 6, 0.5);
+  }
+
+  // the buttons under a post
+  const s2 = fakeStore([{ channel_id: "C1", rph_event_id: E1, player_uid: 9227 }]), o2 = fakeSender();
+  await poll({ store: s2, send: o2.send, api: makeLiveApi({ base: BASE, fetch, cache: new Map() }) });
+  const post = o2.sent[0].payload;
+  eq(ids(post), [`lp|a|${E1}|${ME2.regs.length}`, `lp|s|${E1}`, `https://packs.ink/compete?e=${E1}`], "K: a live post carries follow, standings and open");
+  const st = await press(`lp|s|${E1}`, { member: guest });
+  ok(st.type === 5 && st.data.flags === 64 && /Standings/.test(JSON.stringify(st.body.embeds)), "K: Standings answers in a new private message, so the public post stays");
+  ok((await press("lp|zz")).type !== 9, "K: an id that isn't ours is not a form");
 }
 
 // A tiny stand-in for makeDb's service calls: eq./in. filters, upsert on a conflict key, insert-if-absent, delete.
@@ -740,7 +895,7 @@ function fakeDb() {
   };
   return {
     hasService: true, tables,
-    getService: async (t, params) => tables[t].filter((r) => match(r, params)).map((r) => ({ ...r })),
+    getService: async (t, params) => tables[t].filter((r) => match(r, params)).map((r) => ({ ...r })).sort((a, b) => (params.order === "id.desc" ? b.id - a.id : 0)),
     upsert: async (t, rows, onConflict) => put(t, rows, onConflict, true),
     insertIgnore: async (t, rows, onConflict) => put(t, rows, onConflict, false),
     del: async (t, params) => {

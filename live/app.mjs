@@ -110,12 +110,13 @@ const archKeyLabel = k => {
   return E.pairLabel(pair) + (arch ? ` ${arch}` : ""); // no named deck: the ink pair is the name (Zaven, 12/21)
 };
 // On an event that isn't over: uid -> the pair a player was last seen on, shown faded where this
-// event's own isn't posted (empty once it's over). Null on every other page.
+// event's own isn't posted (empty once it's over). Null on every other page. They are gray with a
+// clock: at 60% strength alone they read as this event's (Zaven, 1/1).
 let LAST = null;
 const lastOf = uid => (LAST && LAST.get(uid)) || "";
-const fadedInks = uid => { const k = lastOf(uid); return k ? inks(k).replace('class="lv-ink"', 'class="lv-ink last"').replace('title="', 'title="Last seen on ') : ""; };
-/** One line saying what the faded inks are, where any of these players has them. */
-const fadedNote = ps => (ps.some(p => !p.pair && !pkPair(p.uid) && lastOf(p.uid)) ? `<p class="lv-note">Faded inks are the last pair we saw that player on, at an earlier event.</p>` : "");
+const fadedInks = uid => { const k = lastOf(uid); return k ? inks(k).replace('class="lv-ink"', 'class="lv-ink last"').replace('title="', 'title="Last seen on ').replace('aria-label="', 'aria-label="Last seen on ').replace(/<\/span>$/, `<em>${glyph("clock", "100%")}</em></span>`) : ""; };
+/** What the gray inks are, above the list that has them. */
+const fadedNote = ps => (ps.some(p => !p.pair && !pkPair(p.uid) && lastOf(p.uid)) ? `<p class="lv-note lv-aged">${glyph("clock", "14px")}<span>${ANY_DECK ? "Gray inks with a clock are from a player's last event, not this one." : "No decks posted yet. Gray inks are from each player's last event."}</span></p>` : "");
 const inksOf = (uid, pair) => inks(pair || (LAST && pkPair(uid))) || fadedInks(uid);
 function pname(uid, name, pair, { tap = true, ink = true } = {}) {
   const mark = isMe(uid) ? ` <span class="lv-pill gold">you</span>` : isFollowed(uid) ? ` <span class="lv-star" title="You follow this player">★</span>` : "";
@@ -130,6 +131,8 @@ function who(uid, name, pair, sub = "") {
 // (scripts/test_no_emoji.mjs covers this file). Sized in em so they take the text's size.
 const GLYPH = {
   trophy: `<path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5H5.2a.7.7 0 0 0-.7.7c0 2.4 1.6 4.3 3.9 4.6"/><path d="M16 5h2.8a.7.7 0 0 1 .7.7c0 2.4-1.6 4.3-3.9 4.6"/><path d="M12 13v3.4"/><path d="M8.6 20.5h6.8"/><path d="M10 16.9h4l.7 3.6H9.3z"/>`,
+  pin: `<path d="M14.5 2.8l6.7 6.7-2.4 1a3 3 0 0 0-1.6 1.5l-1.7 3.7-7.2-7.2 3.7-1.7a3 3 0 0 0 1.5-1.6z"/><path d="M8.3 15.7L3 21"/>`,
+  clock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>`,
   link: `<path d="M10 13.5a4 4 0 0 0 5.7.3l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.5-1.5"/>`,
   ext: `<path d="M5.5 18.5l13-13"/><path d="M8.5 5.5h10v10"/>`,
   check: `<path d="M4 12.5l5.5 5.5L20 7"/>`,
@@ -388,6 +391,7 @@ function act(name, el) {
   if (name === "picx") return closePicture();
   if (name === "csv") return downloadCsv(EV.model);
   if (name === "copy") return copyText(location.href, "Link copied.");
+  if (name === "pin") return togglePin();
   if (name === "phsearch") return searchPlayHub();
   if (name === "lists") return loadDecks();
   if (name === "onedeck") { EV.noList.delete(el.getAttribute("data-id")); return loadOneDeck(el.getAttribute("data-id")); }
@@ -516,6 +520,8 @@ function renderDrop() {
   if (!id) {
     const r = SQ.res, stops = s.length >= 3 ? stopEvents(low) : [], evs = r ? r.events.filter(e => !stops.some(x => x.e.id === e.id)) : [];
     const dks = s.length >= 3 || shortPair(low) ? decksNamed(low) : [];
+    const has = low.split(/\s+/), live = (nowEvents() || []).filter(e => { const t = [C.titleOf(e).full, e.name, e.store, e.city].join(" ").toLowerCase(); return has.every(w => t.includes(w)); }).slice(0, 6);
+    if (live.length) h += `<h3>On now</h3>${live.map(e => pl({ name: C.titleOf(e).full }, [e.store, C.placeOf(e).text, plural(e.players, "player")].filter(Boolean).join(" · "), href({ e: e.id }))).join("")}`;
     if (dks.length) h += `<h3>Decks</h3>${dks.map(x => `<a href="${deckHref(x.k)}" role="option">${inks(x.k)}<span class="grow"><b>${esc(E.pairLabel(x.k))}</b>${x.names.length ? `<span class="lv-sub">${esc(x.names.join(", "))}</span>` : ""}</span></a>`).join("")}`;
     if (stops.length) h += `<h3>DLCs and championships</h3>${stops.map(({ x, e }) => pl({ name: C.titleOf(e).full }, [fmtRange(x.from, x.to), C.placeOf(e).text].filter(Boolean).join(" · "), href({ e: e.id }))).join("")}`;
     if (SQ.busy) h += `<div class="lv-load" style="padding:10px 8px">Searching…</div>`;
@@ -561,7 +567,7 @@ function loadCss() {
 // What the rest of Packs.Ink does for this page (LiveView in Index.html): the card catalog, the
 // card window, My Decks, and lists our Tournaments page holds.
 let SITE = null;
-export async function mount(el, { sb = null, site = null } = {}) {
+export async function mount(el, { sb = null, site = null, tab = false } = {}) {
   unmount();
   const ac = AC = new AbortController(), on = (target, ev, fn, opts) => target.addEventListener(ev, fn, { signal: ac.signal, ...opts });
   await loadCss();
@@ -571,7 +577,7 @@ export async function mount(el, { sb = null, site = null } = {}) {
   el.innerHTML = `<div class="lv-bar-top"><nav class="lv-parts" id="lvMain" aria-label="Compete"></nav>
       <div class="lv-search"><input class="lv-input" id="lvQ" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="lvDrop" aria-label="Find a player, deck or event">
         <div class="lv-drop" id="lvDrop" role="listbox" hidden></div></div></div>
-    <div id="lvPage"></div><div class="lv-toasts" role="status"></div>`;
+    <div id="lvPin"></div><div id="lvPage"></div><div class="lv-toasts" role="status"></div>`;
   on(el, "click", onClick);
   on($("#lvQ"), "input", onSearchInput);
   on($("#lvQ"), "focus", () => { SQ.open = true; renderDrop(); });
@@ -595,7 +601,10 @@ export async function mount(el, { sb = null, site = null } = {}) {
     if (document.visibilityState === "visible" && EV.id && EV.data && !finished(EV.data.event) && Date.now() - EV.fetched > 5000) refreshEvent();
   });
   tickTimer = setInterval(tick, 1000);
+  // Arrived by the Compete tab: a pinned event is the front page (Zaven, 1/1). Replaced, so Back leaves Compete.
+  if (tab && pinToOpen() && !location.search) history.replaceState(history.state, "", href({ e: pinToOpen() }));
   render();
+  refreshPin();
   if (SB) syncMe();
 }
 export function unmount() {
@@ -615,7 +624,10 @@ export function catalogReady() { for (const ok of CATALOG_WAIT.splice(0)) ok(); 
 const CATALOG_WAIT = [];
 // Packs.Ink's own lists hold card ids, so they need the catalog; a warm event can beat it here.
 const catalog = () => SITE.ready() ? Promise.resolve() : new Promise((ok, no) => { CATALOG_WAIT.push(ok); setTimeout(() => no(new Error("catalog")), 30000); });
-export function home() { if (ROOT) { closeSearch(); go({}); } }
+/** The Compete tab pressed while already here: the pinned event, or the front page from there. */
+export function home() { if (ROOT) { const id = pinToOpen(); closeSearch(); go(id && EV.id !== id ? { e: id } : {}); } }
+// A pin nobody has looked at in days is likely over; the bar's own check takes it off.
+const pinToOpen = () => { const p = store.get("pin", null); return p && !(Date.parse(p.start) < Date.now() - 4 * 864e5) ? p.id : null; };
 // A paused clock stands at what was left when it stopped.
 function clockText(end, paused) {
   const s = Math.round((Date.parse(end) - (Date.parse(paused) || Date.now())) / 1000);
@@ -625,6 +637,7 @@ function tick() {
   if (!ROOT) return;
   for (const el of ROOT.querySelectorAll("[data-clock]")) el.textContent = clockText(el.getAttribute("data-clock"), el.getAttribute("data-paused"));
   for (const el of ROOT.querySelectorAll("[data-ago]")) el.textContent = ago(el.getAttribute("data-ago"));
+  if (Date.now() - PIN.at > 60_000) refreshPin();
   // The home page and the live list stay open all weekend: ask again once their answer is a minute old.
   if (LOADED.has("/now") && !EV.id && document.visibilityState === "visible" && (!location.search || Q().get("v") === "now" || (Q().get("v") === "meta" && pairsOn().length && document.activeElement !== $("#mEv")))) load("/now", 1);
 }
@@ -685,6 +698,7 @@ async function refreshEvent(first = false) {
     const lost = want.filter((rid, i) => !got[i] && !data.rounds[rid]).length;
     EV.error = lost ? `${plural(lost, "round")} didn't load, so records and standings are incomplete. Trying again.` : null;
     rememberEvent(d.event);
+    if (isPinned(id) && eventOver(d.event)) store.set("pin", null);
     const before = EV.partial ? null : EV.model;
     let model = build();
     // A finished event whose cut never reached the Play Hub: Packs.Ink may hold its places.
@@ -852,7 +866,8 @@ async function scheduleOdds() {
   // A failed run is not retried for the same state (it would fail the same way, in a loop);
   // the next reported result is a new state and tries again.
   if (!out.ok) { if (ROOT) EV.oddsFailed = key; rerender(); return; } // closed page: not a failure
-  if (EV.model !== m && progressKey(EV.model) !== progressKey(m)) { if (EV.model) scheduleOdds(); return; }
+  if (!EV.model) return; // left the event while this ran
+  if (EV.model !== m && progressKey(EV.model) !== progressKey(m)) return scheduleOdds();
   EV.odds.set(key, { cut, odds: new Map(out.odds || []), day2: out.day2 ? new Map(out.day2) : null, line: out.line || [], sims: out.sims, drawRate: out.drawRate });
   rerender();
   scheduleOdds(); // a newer poll may have landed while this ran
@@ -990,6 +1005,7 @@ function renderPage() {
   if (sc && sc.isConnected) TL.x = sc.scrollLeft; // taking it off the page forgets how far it was scrolled
   if (q.get("follow")) handleFollowLink(q);
   renderBar();
+  renderPin();
   const id = Number(q.get("e")), player = Number(q.get("player")), l = id ? null : q.get("l"), was = $("#lvPage .lv-poster");
   if (was && was.offsetHeight > 200) POSTER.h = was.offsetHeight; // kept while a window borrows the image, so the page under it doesn't move
   // Nothing but a loaded event or a finish (?l=) keeps a window open. It used to stay up (and the
@@ -1032,6 +1048,48 @@ function handleFollowLink(q) {
   toast(fresh.length === 1 ? `Following <b>${esc(nameOf(fresh[0]) || "this player")}</b>${g !== "watch" ? ` in ${esc(GROUPS[g])}` : ""}. They get a tile on every event page they play.`
     : `Following ${fresh.length} players in ${esc(GROUPS[g])}. Names fill in as they show up in events.`,
     { action: { label: "Undo", run: () => { for (const u of fresh) unfollow(u); rerender(); } } });
+}
+
+// ---------------------------------------------------------------------------------------
+// The pinned event: one, kept on this device, on a bar over every Compete page but its own (and a
+// link on the site's home page, HomePinnedEvent in Index.html). It comes off by itself when the
+// event is over. Its own small poll: event pages stop theirs the moment you leave them.
+const PIN = { at: 0, m: null, busy: false };
+const isPinned = id => (store.get("pin", null) || {}).id === id;
+/** Done, or as good as: a store that never closes its event leaves it "in progress" for months. */
+const eventOver = ev => finished(ev) || (!!ev.start && Date.parse(ev.start) < Date.now() - 864e5 && (!(ev.phases || []).some(p => (p.rounds || []).length) || !!idleSince(ev)));
+function togglePin() {
+  const ev = EV.data.event, on = !isPinned(ev.id);
+  store.set("pin", on ? { id: ev.id, name: C.titleOf(ev).full, start: ev.start } : null);
+  Object.assign(PIN, { at: 0, m: null });
+  toast(on ? "Pinned. Compete opens here until the event ends." : "Unpinned.", { ms: 5000 });
+  rerender();
+}
+async function refreshPin() {
+  const p = store.get("pin", null);
+  if (!p || PIN.busy || EV.id === p.id || document.visibilityState !== "visible") return;
+  PIN.busy = true; PIN.at = Date.now();
+  try {
+    const d = await getJSON(`/event/${p.id}`);
+    if (!isPinned(p.id)) return;
+    if (eventOver(d.event)) store.set("pin", null);
+    else {
+      const last = E.roundsToFetch(d.event).pop(), r = last && await getJSON(`/round/${last}`).catch(() => null);
+      if (!isPinned(p.id)) return;
+      PIN.m = E.buildModel({ event: d.event, regs: d.regs, rounds: r ? { [last]: r } : {} });
+    }
+  } catch (e) { if (e.status === 404 && isPinned(p.id)) store.set("pin", null); } finally { PIN.busy = false; }
+  renderPin();
+}
+function renderPin() {
+  const box = $("#lvPin"), p = store.get("pin", null);
+  if (!box) return;
+  if (!p || Number(Q().get("e")) === p.id) { box.innerHTML = ""; return; }
+  const m = PIN.m && PIN.m.event.id === p.id ? PIN.m : null, st = m && statusLine(m), t = m && m.event.timer || {};
+  // The table of the first of "you, then who you follow" still playing this round.
+  const at = st && st.live && mineList().map(f => ({ f, h: ((m.players.get(f.uid) || {}).hist || []).find(h => h.g === st.r.g) })).find(x => x.h && x.h.res === "P");
+  box.innerHTML = `<a class="lv-pinned" href="${href({ e: p.id })}">${glyph("pin", "18px")}<span class="grow"><b>${esc(p.name)}</b>
+    <span class="lv-sub">${st ? esc(st.text) : "Pinned"}${at ? ` · ${isMe(at.f.uid) ? "you" : esc(at.f.name)}: table ${at.h.table} vs ${esc(at.h.oppName || "?")}` : ""}</span></span>${st && st.live && t.end ? `<span class="lv-clock">${clockSpan(t)}</span>` : ""}<span class="lv-sub">›</span></a>`;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1946,7 +2004,7 @@ function renderEvent(app, q) {
       ${st.idle ? `<p class="lv-note">Nothing has been reported since ${esc(fmtDate(st.idle, ev.tz))}, ${esc(fmtTime(st.idle, ev.tz))}. The store may have finished without closing the event.</p>` : ""}
       ${EV.error ? `<div class="lv-err">${esc(EV.error)}</div>` : ""}</div>
       ${st.idle || (tab === "overview" && st.live && !EV.partial) ? "" : clockHtml(ev)}
-      <div class="lv-acts"><button class="lv-b" data-act="copy">Copy link</button>${early ? "" : `<button class="lv-b lv-hide-s" data-act="csv">Download standings</button>`}<a class="lv-b" href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ${glyph("ext", "0.85em")}</a></div></div>
+      <div class="lv-acts">${eventOver(ev) ? "" : `<button class="lv-b ${isPinned(ev.id) ? "on" : ""}" data-act="pin" aria-pressed="${isPinned(ev.id)}">${glyph("pin")} ${isPinned(ev.id) ? "Pinned" : "Pin"}</button>`}<button class="lv-b" data-act="copy">Copy link</button>${early ? "" : `<button class="lv-b lv-hide-s" data-act="csv">Download standings</button>`}<a class="lv-b" href="https://tcg.ravensburgerplay.com/events/${ev.id}" target="_blank" rel="noopener">Play Hub ${glyph("ext", "0.85em")}</a></div></div>
     ${r && r.total && st.live ? `<div class="lv-prog"><i style="width:${(r.reported / r.total * 100).toFixed(1)}%"></i></div>` : ""}
     ${weekendLinks(m, tab)}
     <nav class="lv-tabs" aria-label="Event sections">${tabs.map(([k, l]) => `<a href="${href({ e: ev.id, t: k === "overview" ? null : k, cut: q.get("cut") })}" class="${k === tab ? "on" : ""}" ${k === tab ? 'aria-current="page"' : ""} data-keep>${l}${k === "follow" && mine ? ` <span class="ct">${mine}</span>` : ""}</a>`).join("")}</nav></header>
@@ -2156,9 +2214,9 @@ function beforeStart(m, on) {
     ${where ? `<p class="lv-note">${esc(where)} · <a href="https://www.google.com/maps/dir/?api=1&destination=${ev.lat != null ? `${ev.lat},${ev.lng}` : encodeURIComponent(where)}" target="_blank" rel="noopener">Directions</a></p>` : ""}</section>
   <div${aside ? ' class="lv-grid wide-l"' : ""}><div><section class="lv-card"><h2>${over ? "Who signed up" : "Who's signed up"}<span class="lv-hs">${fmtN(on.length)}</span></h2>
       ${on.length > 12 ? `<input class="lv-input lv-su-q" id="suQ" type="search" autocomplete="off" placeholder="Find a player" value="${esc(STATE.suQ)}" aria-label="Find a player on the sign-up list">` : ""}
-      ${rows.length ? `<ul class="lv-list lv-su">${rows.slice(0, STATE.suShow).map(r => `<li class="${isMine(r.uid) ? "me" : ""}">${r.uid ? `<a class="lv-li" href="${href({ player: r.uid })}">${who(r.uid, r.name, "")}</a>` : who(null, r.name, "")}${r.elo ? `<b>${Math.round(r.elo)}</b>` : ""}</li>`).join("")}</ul>${rows.length > STATE.suShow ? `<button class="lv-b" style="margin-top:12px" data-set="suShow=5000">Show all ${fmtN(rows.length)}</button>` : ""}`
+      ${fadedNote(rows)}${rows.length ? `<ul class="lv-list lv-su">${rows.slice(0, STATE.suShow).map(r => `<li class="${isMine(r.uid) ? "me" : ""}">${r.uid ? `<a class="lv-li" href="${href({ player: r.uid })}">${who(r.uid, r.name, "")}</a>` : who(null, r.name, "")}${r.elo ? `<b>${Math.round(r.elo)}</b>` : ""}</li>`).join("")}</ul>${rows.length > STATE.suShow ? `<button class="lv-b" style="margin-top:12px" data-set="suShow=5000">Show all ${fmtN(rows.length)}</button>` : ""}`
         : `<div class="lv-empty">${on.length ? "Nobody by that name is signed up." : over ? "Nobody signed up." : "Nobody has signed up yet."}</div>`}
-      ${fadedNote(rows)}<p class="lv-note">From the Play Hub${over ? "" : ", checked again while this page is open"}. Walk-ins aren't on it.${rows.some(r => r.elo) ? " The number is Season Elo, for players with a match at a circuit event this season." : ""}</p></section></div>
+      <p class="lv-note">From the Play Hub${over ? "" : ", checked again while this page is open"}. Walk-ins aren't on it.${rows.some(r => r.elo) ? " The number is Season Elo, for players with a match at a circuit event this season." : ""}</p></section></div>
     ${aside && `<div>${aside}</div>`}</div>`;
 }
 function overview(m) {
@@ -2215,7 +2273,7 @@ function overview(m) {
     ${top && (fin || m.lastCompleteSwiss) ? kpi("Most played", `<span class="lv-pair">${inks(top.key.split("|")[0], true)} ${pct(top.share)}</span>`, esc(E.pairLabel(top.key))) : ""}</div></section>
   ${running ? roundCard(m, running) : ""}
   <div class="lv-grid">
-    <div><section class="lv-card"><h2>${m.cutMissing ? "Standings after the Swiss" : fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${st.length ? `<input class="lv-input" id="ovQ" type="search" autocomplete="off" placeholder="Find a player in these standings" value="${esc(STATE.ovQ)}" aria-label="Find a player in these standings">` : ""}${miniStandings(m, fin ? 16 : 10)}${cutSource(m) ? `<p class="lv-note">${cutSource(m)}</p>` : ""}</section>
+    <div><section class="lv-card"><h2>${m.cutMissing ? "Standings after the Swiss" : fin ? "Final standings" : "Standings now"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "standings" })}">All ${fmtN(st.length)} ›</a></span></h2>${st.length ? `<input class="lv-input" id="ovQ" type="search" autocomplete="off" placeholder="Find a player in these standings" value="${esc(STATE.ovQ)}" aria-label="Find a player in these standings">${fadedNote(st.slice(0, fin ? 16 : 10).map(s => m.players.get(s.uid)))}` : ""}${miniStandings(m, fin ? 16 : 10)}${cutSource(m) ? `<p class="lv-note">${cutSource(m)}</p>` : ""}</section>
       ${race ? records + pairsCard : ""}</div>
     <div>${fin || m.lastCompleteSwiss ? bestCard(m) : ""}
       ${race}
@@ -2235,7 +2293,7 @@ function roundKpis(m, r) {
 function roundCard(m, r) {
   const rows = tablesOf(r), n = rows.length > 16 ? 12 : rows.length;
   return `<section class="lv-card"><h2>${esc(roundLabel(m, r.g))}${r.type === "cut" ? "" : r.reported >= r.total ? " results" : " tables"}<span class="lv-hs"><a href="${href({ e: m.event.id, t: "pairings" })}">${n < rows.length ? `All ${fmtN(rows.length)}` : "Every round"} ›</a></span></h2>
-    <div class="lv-prs lv-prs2${n < rows.length ? " lv-prs-top" : ""}">${tableRows(m, r, rows.slice(0, n))}</div>${fadedNote(playersAt(m, rows.slice(0, n)))}</section>`;
+    ${fadedNote(playersAt(m, rows.slice(0, n)))}<div class="lv-prs lv-prs2${n < rows.length ? " lv-prs-top" : ""}">${tableRows(m, r, rows.slice(0, n))}</div></section>`;
 }
 function day2Card(m, d2, od) {
   const d1Rounds = m.swissRounds.slice(0, d2.afterRound);
@@ -2411,7 +2469,7 @@ function pairings(m, q) {
   <div class="lv-card"><h2>${esc(roundLabel(m, r.g))}<span class="lv-hs">${r.status === "COMPLETE" ? plural(r.total, "table") : `${fmtN(r.reported)} of ${fmtN(r.total)} tables reported`} · ${r.type === "cut" && !C.isLcq(m.event) ? "Swiss records" : "records going into the round"}</span></h2>
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="prQ" type="search" placeholder="Find a player or table number" value="${esc(STATE.prQ)}" aria-label="Search pairings"></div>
     ${rows.some(x => x.mm[12] === "f") ? `<div class="lv-sub" style="margin-bottom:4px">★ feature match</div>` : ""}
-    <div class="lv-prs">${tableRows(m, r, shown)}</div>${fadedNote(playersAt(m, shown))}
+    ${fadedNote(playersAt(m, shown))}<div class="lv-prs">${tableRows(m, r, shown)}</div>
     ${!rows.length ? `<div class="lv-empty">No tables match.</div>` : ""}
     ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="prShow=${STATE.prShow + 200}">Show more (${rows.length - shown.length} left)</button>` : ""}
   </div>`;
@@ -2466,7 +2524,7 @@ function standingsTab(m, q) {
   <div class="lv-card"><h2>${esc(title)}<span class="lv-hs">${fmtN(rows.length)} players${finalView ? " · Swiss numbers shown" : ""}</span></h2>
     <div class="lv-row" style="margin-bottom:8px"><input class="lv-input" id="stQ" type="search" placeholder="Find a player, ink pair or deck" value="${esc(STATE.stQ)}" aria-label="Search standings">
       ${!finalView && !past && cutTargets(m).list.length ? `<span class="lv-chips lv-hide-s">${cutTargets(m).list.map(c => `<button class="lv-b ${c === target ? "on" : ""}" data-cut="${c}">Top ${c}</button>`).join("")}</span>` : ""}</div>
-    <div class="lv-tw"><table class="lv-t">
+    ${fadedNote(shown.map(({ s }) => m.players.get(s.uid)))}<div class="lv-tw"><table class="lv-t">
       <thead><tr><th class="n">#</th><th>Player</th><th class="n">Record</th><th class="n ${showOdds ? "lv-hide-s" : ""}">Pts</th><th class="n lv-hide-s"><span data-tip="Opponents' match win %">OMW</span></th><th class="n lv-hide-s"><span data-tip="Game win %">GW</span></th><th class="n lv-hide-s"><span data-tip="Opponents' game win %">OGW</span></th>${showOdds ? `<th class="n">Top ${od.cut}</th>` : ""}${d1Open && od && od.day2 ? `<th class="n">Day 2</th>` : ""}</tr></thead>
       <tbody>${body || `<tr><td colspan="${cols}" class="lv-empty">Nobody here matches “${esc(STATE.stQ.trim())}”.</td></tr>`}</tbody></table></div>
     ${rows.length > shown.length ? `<button class="lv-b" style="margin-top:12px" data-set="stShow=${STATE.stShow + 300}">Show more (${rows.length - shown.length} left)</button>` : ""}
@@ -2911,6 +2969,11 @@ function summaryOf(uid) {
   if (s) out.push({ k: "", l: "Opponents' win %", v: pct(s.omw, 1), n: `${pct(s.gwp)} of own games` });
   return out;
 }
+/** ", at <event>, Dec 19": where the pair in LAST comes from. Empty until their page's answer is in. */
+function seenAt(uid) {
+  const d = load(`/player/${uid}`), e = ready(d) && (d.events || []).filter(x => x.pair && x.w + x.l + x.d > 0).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id)[0];
+  return e && e.pair === lastOf(uid) ? `, ${C.titleOf(e).full}, ${fmtDate(e.date)}` : "";
+}
 function showPlayer(uid) {
   const m = EV.model;
   const p = m.players.get(uid);
@@ -2946,7 +3009,7 @@ function showPlayer(uid) {
     });
   }
   const days = daysOf(m, p), elo = (eloOf(m) || new Map()).get(uid), box = (t, body, side = "") => `<section class="lv-card"><h2>${t}${side ? `<span class="lv-hs">${side}</span>` : ""}</h2>${body}</section>`;
-  popFrame(p.name, `${popHead(p.name, `${inks(p.pair || pkPair(uid))} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(uid)) || (lastOf(uid) ? `Ink pair not posted, last seen on ${E.pairLabel(lastOf(uid))}` : "Ink pair not posted"))}${p.dropped && !finished(m.event) ? " · dropped" : ""}`, `<div class="lv-acts" style="margin-top:8px"><a class="lv-b on" href="${href({ player: uid })}">Player page ›</a>
+  popFrame(p.name, `${popHead(p.name, `${inks(p.pair || pkPair(uid))} ${esc(p.archetype ? archKeyLabel(`${p.pair}|${p.archetype}`) : E.pairLabel(p.pair || pkPair(uid)) || (lastOf(uid) ? `Ink pair not posted, last seen on ${E.pairLabel(lastOf(uid))}${seenAt(uid)}` : "Ink pair not posted"))}${p.dropped && !finished(m.event) ? " · dropped" : ""}`, `<div class="lv-acts" style="margin-top:8px"><a class="lv-b on" href="${href({ player: uid })}">Player page ›</a>
       <button class="lv-b ${isFollowed(uid) ? "on" : ""}" data-follow="${uid}" data-name="${esc(p.name)}">${isFollowed(uid) ? "★ Following" : "☆ Follow"}</button>
       <button class="lv-b" data-act="share" data-uid="${uid}" data-name="${esc(p.name)}">Share</button>
       ${SITE && !EV.partial && p.hist.length ? `<button class="lv-b" data-act="report" data-uid="${uid}" title="A picture of this event, to post">${glyph("image")} Event report</button>` : ""}</div>`, stepper(uid))}
