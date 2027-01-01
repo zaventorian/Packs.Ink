@@ -32,6 +32,7 @@
 //   recap     channels that watch a saved team (/live team watch): when a round completes,
 //             each member's result, who they lost to, record, rank and move. It replaces the
 //             "Followed here" block of that channel's summary.
+//   all       feed channels with all_results on: when a round completes, every table's result.
 //   best      feed channels with best_pairs on: when a Swiss round completes, the ink pairs
 //             whose best finisher changed. Nothing to say = the key is claimed, not posted.
 //
@@ -47,7 +48,7 @@
 // does it read the rest of the rounds (standings need every round; finished
 // ones come from the cache in live.js) and build the model. At most
 // MAX_MESSAGES posts per tick; the rest wait for the next minute.
-import { flatRounds, focusRounds, started, loadModel, pairingMessage, resultsMessage, summaryMessage, finalMessage, recapMessage, bestPairsMessage, postButtons, teamFollowRows, FINISHED } from "./live.js";
+import { flatRounds, focusRounds, started, loadModel, pairingMessage, resultsMessage, summaryMessage, finalMessage, recapMessage, bestPairsMessage, allResultsMessage, postButtons, teamFollowRows, FINISHED } from "./live.js";
 
 export const BATCH_MS = 3 * 60 * 1000;
 export const MAX_MESSAGES = 8;
@@ -151,7 +152,11 @@ export function planEvent({ ev, follows, feeds, posted, payloads, watches = [], 
         const k = keyOf(ev.id, "sum", ch, done.id);
         if (!posted.has(k)) items.push({ kind: "sum", ch, round: done, key: k, keys: [k], o, followed: recapPlanned ? [] : mine });
       }
-      // Opt-in: an older feed row has no key, which must NOT read as on.
+      // Opt-in, this and the next: an older feed row has no key, which must NOT read as on.
+      if (o.all_results === true && done && done.status === "COMPLETE" && payloads[done.id]) {
+        const k = keyOf(ev.id, "all", ch, done.id);
+        if (!posted.has(k)) items.push({ kind: "all", ch, round: done, key: k, keys: [k], quiet: true });
+      }
       if (o.best_pairs === true && done && done.status === "COMPLETE" && done.type === "swiss" && payloads[done.id]) {
         const k = keyOf(ev.id, "best", ch, done.id);
         if (!posted.has(k)) items.push({ kind: "best", ch, round: done, key: k, keys: [k], quiet: true });
@@ -238,7 +243,7 @@ export async function pollLive({ store, send, api, now = Date.now, batchMs = BAT
         : item.kind === "res" ? resultsMessage(model, item.round, uids)
           : item.kind === "sum" ? summaryMessage(model, item.round, item.o, item.followed)
             : item.kind === "recap" ? recapMessage(model, item.round, item.teams)
-              : item.kind === "best" ? bestPairsMessage(model, item.round) : finalMessage(model, item.followed));
+              : item.kind === "all" ? allResultsMessage(model, item.round) : item.kind === "best" ? bestPairsMessage(model, item.round) : finalMessage(model, item.followed));
       // Build BEFORE claiming: a crash while drawing must not leave a claim with no post.
       let payload = build(item.uids);
       if (!payload) {

@@ -268,6 +268,22 @@ export function summaryMessage(model, r, o = {}, followed = []) {
   }] };
 }
 
+/**
+ * Every table of a finished round. One message: about 80 tables fit, the rest are a link away.
+ */
+export function allResultsMessage(model, r) {
+  const round = model.rounds.find((x) => x.g === r.g) || r, all = round.matches || [];
+  const tables = all.filter((m) => m[4] != null).sort((a, b) => (a[0] || 1e9) - (b[0] || 1e9));
+  if (!tables.length) return null;
+  const byes = all.filter((m) => m[4] == null && m[7] === "y").map((m) => esc(m[2]));
+  const ev = model.event, url = `${liveUrl(ev.id)}&t=pairings&r=${r.g}`;
+  return { embeds: [{
+    title: `${roundLabel(model, r)}: all results`, url, color: BRAND_COLOR,
+    description: fitLines([...tables.map(tableLine), ...(byes.length ? [`Bye: ${byes.slice(0, 5).join(", ")}${byes.length > 5 ? ` and ${byes.length - 5} more` : ""}`] : [])], 3900, (n) => `[${n} more on packs.ink](${url})`),
+    footer: footer(ev.id, ev.name),
+  }] };
+}
+
 /** The winner and the top of the finish, from the top cut, else the final places, else the Swiss standings. */
 export function finalists(model) {
   const cut = bracket(model).filter((b) => b.matches.length);

@@ -785,7 +785,7 @@ async function setupPanel() {
   await press(`lp|o|${E1}`, { values: ["final"], member: guest });
   eq(db.tables.live_feeds.length, 0, "K: a forged press from a member without rights changes nothing");
   await press(`lp|o|${E1}`, { values: ["round_summary", "top_tables", "final"] });
-  eq(db.tables.live_feeds[0].options, { round_summary: true, top_tables: true, cut_line: false, final: true, best_pairs: false }, "K: every option is written, off ones too");
+  eq(db.tables.live_feeds[0].options, { round_summary: true, top_tables: true, cut_line: false, all_results: false, final: true, best_pairs: false }, "K: every option is written, off ones too");
   await press(`lp|o|${E1}`, { values: ["top_tables", "final"] });
   eq([db.tables.live_feeds[0].options.round_summary, db.tables.live_feeds[0].options.top_tables], [false, false], "K: unticking the summary takes the top tables with it");
   await press(`lp|o|${E1}`, { values: [] });
@@ -842,6 +842,28 @@ async function setupPanel() {
   const store = fakeStore(db.tables.live_follows.filter((r) => r.channel_id === "C1"), db.tables.live_feeds, db.tables.live_team_watches), out = fakeSender();
   await poll({ store, send: out.send, api: makeLiveApi({ base: BASE, fetch, cache: new Map() }) });
   eq([out.sent.length, store.calls.attach], [0, 0], "K: the next tick posts nothing and puts nobody back");
+
+  // all results: opt-in, every table once a round, cut rounds too
+  {
+    const cap = (id, d, o) => { const st = fakeStore([], [{ channel_id: "CA", rph_event_id: id, options: o }]), se = fakeSender(); return { se, tick: () => poll({ store: st, send: se.send, api: makeLiveApi({ base: BASE, fetch, cache: new Map() }) }) }; };
+    const only = { round_summary: false, final: false, all_results: true };
+    CLOCK = lastTouch(CCQ);
+    await jump(E2, 3, 1);
+    const a = cap(E2, CCQ, only), b = cap(E2, CCQ, { round_summary: false, final: false });
+    await a.tick(); await a.tick(); await b.tick();
+    eq([a.se.sent.length, b.se.sent.length], [1, 0], "L: one all-results post a round, and none for a feed that never asked");
+    const e = a.se.sent[0].payload.embeds[0], ms = CCQ.rounds[roundIds(CCQ)[2]].matches.filter((m) => m[4] != null);
+    const shown = e.description.split("\n").filter((l) => /^T\d+ /.test(l)).length, more = Number((e.description.match(/\[(\d+) more/) || [])[1] || 0);
+    ok(/all results/.test(e.title) && shown > 0 && e.description.length <= 4096 && (more ? shown + more >= ms.length : shown === ms.length), `L: every table is listed or counted (${shown} + ${more} of ${ms.length})`);
+    await jump(E2, 9, 1); await a.tick();
+    eq(a.se.sent[1].payload.embeds[0].description.split("\n").length, 4, "L: a quarterfinal lists its four tables");
+    CLOCK = lastTouch(ME2);
+    await jump(E1, 3, 1);
+    const big = cap(E1, ME2, only); await big.tick();
+    const bd = big.se.sent[0].payload.embeds[0].description;
+    ok(bd.length <= 4096 && /more on packs\.ink\]\(https:\/\/packs\.ink\/compete\?e=1254365&t=pairings&r=3\)/.test(bd), "L: a 345-player round fits one message and links to the rest");
+    await jump(E1, 6, 0.5);
+  }
 
   // the buttons under a post
   const s2 = fakeStore([{ channel_id: "C1", rph_event_id: E1, player_uid: 9227 }]), o2 = fakeSender();

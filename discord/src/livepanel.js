@@ -21,11 +21,13 @@ const POSTS = [
   ["round_summary", "Round summary", "Standings when each round completes"],
   ["top_tables", "Top tables", "In the round summary"],
   ["cut_line", "Cut line", "In the round summary"],
+  ["all_results", "All results", "Every table's result when a round completes"],
   ["final", "Final result", "The winner and the top of the finish"],
   ["best_pairs", "Best of each ink pair", "When an ink pair's best player changes"],
 ];
-// A missing key means on, except best_pairs (livepoll.js reads it the same way).
-const isOn = (feed, k) => !!feed && (k === "best_pairs" ? (feed.options || {})[k] === true : (feed.options || {})[k] !== false);
+// A missing key means on, except these two (livepoll.js reads it the same way).
+const OPT_IN = ["best_pairs", "all_results"];
+const isOn = (feed, k) => !!feed && (OPT_IN.includes(k) ? (feed.options || {})[k] === true : (feed.options || {})[k] !== false);
 const button = (style, label, custom_id) => ({ type: 2, style, label, custom_id });
 const row = (...components) => ({ type: 1, components });
 

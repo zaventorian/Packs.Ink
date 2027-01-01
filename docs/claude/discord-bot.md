@@ -912,6 +912,8 @@ Zaven: "it says and X more but you can't click and see more" (Set Championships 
   `/live`: Discord won't run a command that has subcommands. The old handlers stay for clients with the old list.
 - Rights are checked on every press, not only when the panel is drawn. Members can stop only their own follows.
 - ⚠ Stopping deletes team watches BEFORE follows: the poller puts a watched team's players back each minute.
+- **All results** (`all_results`, opt-in like best_pairs): every table when a round completes, one message, about 80
+  tables, then a link to the round on packs.ink.
 - Buttons under PUBLIC posts answer with a new private message (`fresh` in `panelAction`), never `deferredUpdate`, which
   would overwrite the post for everyone.
 - A form (modal) must be the immediate answer, so the follow button carries the roster size in its id: up to 100 players
