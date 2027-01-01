@@ -267,7 +267,7 @@
      2 files / 57 KB after. Keep the families in alphabetical order (css2 requires it)
      and keep the ranges — narrowing one back to a list silently flattens bold again. -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Nunito+Sans:wght@300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=633">
+<link rel="stylesheet" href="styles.css?v=636">
 <!-- /compete is its own set of modules, asked for only once the app has started, then one import at a
      time. On a first visit fetch them alongside the app. FIRST VISIT ONLY, for the reason below. -->
 <script>
@@ -50990,6 +50990,27 @@ const RphPlayerSearch = ({onPick}) => {
         : html`<div class="settings-home-hint">${_t("No player by that name.")}</div>`)}
   </div>`;
 };
+// The event pinned on Compete (PIN in live/app.mjs writes the key and clears it when the event ends),
+// one tap away on the home page too: the installed app opens here.
+const HomePinnedEvent = () => {
+  const [pin, setPin] = useState(() => { try { return JSON.parse(localStorage.getItem("packsink:live:pin") || "null"); } catch { return null; } });
+  const [round, setRound] = useState(null);
+  useEffect(() => {
+    if(!pin) return;
+    let off = false;
+    fetch("/live-api/event/" + pin.id).then(r => r.ok ? r.json() : null).then(d => {
+      if(off || !d) return;
+      if(d.event.lifecycle === "EVENT_FINISHED"){ try { localStorage.removeItem("packsink:live:pin"); } catch {} return setPin(null); }
+      const now = (d.event.phases || []).flatMap(p => p.rounds.map(r => ({...r, type: p.type}))).find(r => r.status === "IN_PROGRESS");
+      if(now) setRound(now.type === "swiss" ? _t("Round {n}", {n: now.n}) : _t("Top cut"));
+    }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+  if(!pin) return null;
+  const url = "/compete?e=" + pin.id;
+  return html`<a class="home-pinned" href=${url} onClick=${(e) => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); goPath(url); }}>
+    ${uiIcon("pin", 18)}<b>${pin.name}</b><span>${round || _t("Pinned")} ›</span></a>`;
+};
 // Upcoming sign-ups of the linked player (my_signups, migration 232; refreshed once a day).
 // Signed in only: the database answers for the account's own pick and nobody else's.
 // rows: null = not asked or on its way, false = failed. Two panels on the home page ask, so the
@@ -58640,6 +58661,7 @@ const HomeView = ({raw, sets, avgs, theme, priceEpoch = 0, user, collection, col
         openCardsWithSearch=${openCardsWithSearch}
         onOpenSealed=${setSelectedSealed}/>
     </div>
+    <${HomePinnedEvent}/>
     ${/* Only the EDITING controls sit up here, and only while editing: sticky,
           so Done and Cancel stay reachable while you rearrange. The launcher
           lives at the FOOT of the page (see home-edit-foot) -- as a permanent

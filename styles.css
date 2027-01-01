@@ -3412,6 +3412,9 @@ button.graded-home-title{cursor:pointer;}
 /* Home page two-column grid: left = banners, right = collection panel.
    Collapses to single column under 980px so the panel stacks below. */
 /* Slim page title above the home grid. */
+/* The event pinned on Compete, one tap from the home page. */
+.home-pinned{display:flex;gap:10px;align-items:center;min-height:48px;box-sizing:border-box;padding:7px 14px;margin:0 0 14px;border:1px solid var(--border-accent);border-radius:10px;background:var(--accent-glow);color:var(--text);text-decoration:none;font-size:13.5px;}
+.home-pinned svg{color:var(--accent);flex:none;} .home-pinned b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .home-pinned span{color:var(--text-dim);white-space:nowrap;}
 .home-page-title{margin-bottom:8px;}
 /* Home quick-search bar — typeahead under the page title. Enter or click
    a suggestion to jump into the Cards tab with the query pre-applied. */

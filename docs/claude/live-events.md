@@ -542,3 +542,15 @@ One page per RPH (Ravensburger Play) user id: every competitive event the player
 - **Rules are unofficial.** No official page was found (12/21); they follow Lorcana Player's season tracker. ME1 = Top 32 + everyone level on points with 32nd (Tampa 52, London 38); ME2 = Top 8, no ties; CCQ = winner, but some invite both finalists (rule `final2`: Iconic Tour, Lorca-Breizh), so check the tracker's row for "also invited" and the Play Hub description when adding one; Bangkok = Top 16; Brisbane = Top 8; Osaka = 4 block winners; an ME1 / Asian DLC winner also goes to Worlds. Nanjing's and Kobe's cut goes deeper than the one name we have ("winner only").
 - **Pass-downs are not tracked**, so the numbers are invites earned, not seats.
 - **Data**: `circuit_invites(p_events)` (`supabase/221`) returns the finishers inside each cut; `buildQualified()` turns them into players. Local twin: `qualified()` in `live/profiles_local.mjs`. Route `/live-api/qualified`, behind `LIVE_PROFILES`, no parameters, 1 h at the edge. Until 221 is applied it answers 502 and the page says it couldn't load.
+
+### 2027-01-01: last-seen inks, the pinned event, "On now" in search (v636)
+
+- **Last-seen inks** (`fadedInks`) are gray with a clock on the corner; at 60% strength alone they read as this
+  event's. The line that explains them (`fadedNote`) sits ABOVE the list, and says "No decks posted yet" only while
+  `ANY_DECK` is false. The player window adds the event and date (`seenAt`, from `/live-api/player/<uid>`); it
+  shows them only when that page's newest pair matches `/live-api/pairs`.
+- **Pinned event**: localStorage `packsink:live:pin` = `{id, name, start}`, one per device. `PIN`/`renderPin` in
+  live/app.mjs draw the bar on every Compete page but the event's own, with its own poll (event + current round, once a
+  minute, only while visible). `eventOver` takes it off: finished, or a day old with no activity, because stores leave
+  events open. `HomePinnedEvent` in Index.html reads the same key: the installed app opens on the home page.
+- **Search** lists matching running events first ("On now"), from the same `/now` answer the Live tab uses.

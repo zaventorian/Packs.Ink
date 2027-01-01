@@ -137,7 +137,12 @@
 .lv-ink .amber{background-image:url(/Logos/inks/AMBER.png);} .lv-ink .amethyst{background-image:url(/Logos/inks/AMETHYST.png);} .lv-ink .emerald{background-image:url(/Logos/inks/EMERALD.png);} .lv-ink .ruby{background-image:url(/Logos/inks/RUBY.png);} .lv-ink .sapphire{background-image:url(/Logos/inks/SAPPHIRE.png);} .lv-ink .steel{background-image:url(/Logos/inks/STEEL.png);}
 .lv-who{display:flex;align-items:center;gap:10px;} .lv-who-n{min-width:0;flex:0 1 auto;} .lv-who-n .lv-nm{display:flex;}
 .lv-ic{display:none;flex:none;width:33px;} .lv-ic .lv-ink{display:flex;} :is(ul,tbody,.lv-prs):has(.lv-ic > .lv-ink) .lv-ic{display:block;}
-.lv-ink.last{opacity:.6;} /* last seen on, not this event's */
+.lv-ink.last{position:relative;} .lv-ink.last i{filter:grayscale(1);opacity:.6;} /* last seen on, not this event's: gray, with a clock on its corner */
+.lv-ink.last em{position:absolute;right:-5px;bottom:-4px;width:11px;height:11px;border-radius:50%;background:var(--bg-solid);color:var(--text);line-height:0;} .lv-ink.last em .lv-g{display:block;stroke-width:3;}
+.lv-note.lv-aged{display:flex;gap:6px;align-items:center;margin:0 0 8px;color:var(--text-dim);}
+/* the pinned event, over every page but its own */
+.lv-pinned{display:flex;gap:10px;align-items:center;min-height:48px;box-sizing:border-box;padding:7px 14px;margin:0 0 14px;border:1px solid var(--border-accent);border-radius:10px;background:var(--accent-glow);text-decoration:none;}
+.lv-pinned .lv-g{color:var(--accent);} .lv-pinned .grow{min-width:0;} .lv-pinned .grow > *{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .lv-pinned .lv-clock{font-size:18px;}
 .lv-ink.lg i{width:20px;height:20px;}
 .lv-pair{display:inline-flex;align-items:center;gap:6px;}
 
