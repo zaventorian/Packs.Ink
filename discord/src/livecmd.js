@@ -317,7 +317,7 @@ const PICK = "lv";
 /** custom_id of the picker: lv|f|<event>[|<menu number>] (follow) or lv|s|<event>|<team name> (save a team). */
 export const parseLiveId = (id) => {
   const m = String(id || "").match(/^lv\|([fs])\|(\d{1,9})(?:\|(.{1,24}))?$/u);
-  return m ? { kind: m[1], eventId: m[2], team: m[3] || null } : null;
+  return m ? { kind: m[1], eventId: m[2], team: m[1] === "s" ? m[3] || null : null, menu: m[1] === "f" && !!m[3] } : null;
 };
 
 /** A roster this size fits in the menus of one message, so nobody has to type a name. */
@@ -368,7 +368,10 @@ export async function liveComponent(it, deps) {
   const rows = (data.regs || []).filter((r) => picked.has(String(r[0])) && r[1]).slice(0, MAX_TEAM_MEMBERS);
   if (!rows.length) return say("None of those players are registered in that event any more.");
   try {
-    return pk.kind === "f" ? await followMany(it, ev, rows, deps) : await saveTeam(it, pk.team, ev, rows, deps);
+    if (pk.kind === "s") return await saveTeam(it, pk.team, ev, rows, deps);
+    const done = await followMany(it, ev, rows, deps);
+    // Picked from one of several menus: they stay, or the rest of the roster would be gone.
+    return pk.menu && ev.lifecycle !== FINISHED ? { ...done, components: pickerPayload({ kind: "f", ev, regs: data.regs || [], text: null }).components } : done;
   } catch (e) {
     const off = notOn(e);
     if (off) return off;

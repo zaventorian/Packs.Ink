@@ -87,9 +87,10 @@ export async function openPanel(it, deps, text = "") {
 /** The events this channel already gets something from that are not over: [{id, name, store, players}]. */
 export async function channelEvents(it, deps, timeout) {
   const q = { select: "rph_event_id", channel_id: "eq." + it.channel_id, order: "id.desc", limit: 200 };
-  const rows = (await Promise.all([T.follows, T.feeds, T.watches].map((t) => deps.db.getService(t, q)))).flat();
-  // Rows outlive their event, so only the newest few are looked at (event numbers only go up).
-  const ids = [...new Set(rows.map((r) => Number(r.rph_event_id)))].sort((a, b) => b - a).slice(0, 5);
+  const sets = await Promise.all([T.follows, T.feeds, T.watches].map((t) => deps.db.getService(t, q)));
+  // Rows outlive their event, so only the last few added are looked at. By row, never by event
+  // number: an event can be listed months before one that is played first.
+  const ids = [...new Set(sets.flatMap((rows) => [...new Set(rows.map((r) => Number(r.rph_event_id)))].slice(0, 5)))];
   const got = await Promise.all(ids.map((id) => apiFor(deps, timeout).event(id)));
   return got.filter((d) => d && d.event && d.event.lifecycle !== FINISHED && Date.parse(d.event.start) > Date.now() - 5 * 864e5)
     .map(({ event: e, regs }) => ({ id: e.id, name: e.name, store: (e.store || {}).name || "", players: (regs || []).length, here: true }));

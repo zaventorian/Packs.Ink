@@ -444,8 +444,8 @@ async function main() {
     const big = matchPlayers(regs, "P");
     ok(big.rows.length === 25 && big.more === regs.length - 25, "J: a menu holds 25 and says how many more matched");
     ok(matchPlayers(regs, "").rows.length === 0, "J: empty search matches nothing");
-    eq(parseLiveId("lv|f|1254365"), { kind: "f", eventId: "1254365", team: null }, "J: picker id (follow)");
-    eq(parseLiveId("lv|s|1254365|Team Zaven"), { kind: "s", eventId: "1254365", team: "Team Zaven" }, "J: picker id (save)");
+    eq(parseLiveId("lv|f|1254365"), { kind: "f", eventId: "1254365", team: null, menu: false }, "J: picker id (follow)");
+    eq(parseLiveId("lv|s|1254365|Team Zaven"), { kind: "s", eventId: "1254365", team: "Team Zaven", menu: false }, "J: picker id (save)");
     ok(parseLiveId("cl|r|x") === null && parseLiveId("lv|x|1") === null, "J: other ids are not ours");
 
     const db2 = fakeDb();
@@ -802,6 +802,20 @@ async function setupPanel() {
   const small = await press(`lp|a|${E1}|36`);
   ok(small.type === 5 && small.data.flags === 64 && fits(small.body) && small.body.components.length === 4 && parseLiveId(small.body.components[1].components[0].custom_id).kind === "f", "K: a small roster is all in menus, each with its own id");
 
+  const menuId = (n) => small.body.components[n].components[0].custom_id, pickOne = (n) => small.body.components[n].components[0].options[0].value;
+  const first = await press(menuId(0), { values: [pickOne(0)] });
+  eq(first.body.components.length, 4, "K: picking from one menu leaves the others");
+  ok(first.sent.length === 2 && /Following 1 player/.test(JSON.stringify(first.sent[0].body)) && !(first.sent[0].body.components || []).length, "K: the channel hears who was followed, without the menus");
+  await press(menuId(1), { values: [pickOne(1)] });
+  eq(db.tables.live_follows.length, 2, "K: then picking from the next one follows them too");
+  await db.del("live_follows", { channel_id: "eq.C1" });
+
+  // rows of old events with HIGHER numbers must not hide the one being played
+  for (const id of [2000001, 2000002, 2000003, 2000004, 2000005, 2000006]) await db.upsert("live_follows", [{ channel_id: "C1", guild_id: "G1", rph_event_id: id, player_uid: 1, player_handle: "Old", discord_user_id: "U1", team_id: null }], "channel_id,rph_event_id,player_uid");
+  await db.upsert("live_follows", [{ channel_id: "C1", guild_id: "G1", rph_event_id: Number(E1), player_uid: 9227, player_handle: "P9227", discord_user_id: "U1", team_id: null }], "channel_id,rph_event_id,player_uid");
+  ok(ids(await liveCommand(cmd("setup"), deps)).includes(`lp|v|${E1}`), "K: the panel opens on the event being played, not on higher-numbered old ones");
+  await db.del("live_follows", { channel_id: "eq.C1" });
+
   // stop: a watched team must not come back
   const team = (await db.upsert("live_teams", [{ guild_id: "G1", name: "Ink", name_key: "ink", created_by: "U1" }], "guild_id,name_key"))[0];
   await db.upsert("live_team_members", [{ team_id: team.id, player_uid: 9227, player_handle: "P9227" }], "team_id,player_uid");
@@ -859,7 +873,7 @@ function fakeDb() {
   };
   return {
     hasService: true, tables,
-    getService: async (t, params) => tables[t].filter((r) => match(r, params)).map((r) => ({ ...r })),
+    getService: async (t, params) => tables[t].filter((r) => match(r, params)).map((r) => ({ ...r })).sort((a, b) => (params.order === "id.desc" ? b.id - a.id : 0)),
     upsert: async (t, rows, onConflict) => put(t, rows, onConflict, true),
     insertIgnore: async (t, rows, onConflict) => put(t, rows, onConflict, false),
     del: async (t, params) => {
