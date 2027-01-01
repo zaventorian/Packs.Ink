@@ -3615,5 +3615,11 @@
  "Not in your goal": ["目標に含まれません", "Nicht in deinem Ziel", "Hors de votre objectif", "Non nel tuo obiettivo"],
  "Sets count the cards you have for your goal.": ["各セットは、目標のうち持っているカードを数えます。", "Sets zählen die Karten, die du für dein Ziel hast.", "Les sets comptent les cartes que vous avez pour votre objectif.", "I set contano le carte che hai per il tuo obiettivo."],
  "Sets count a card once you have every copy your goal asks for: {n} non-foil, {f} foil.": ["各セットは、目標の枚数（ノンフォイル{n}枚、フォイル{f}枚）がそろったカードを数えます。", "Sets zählen eine Karte, sobald du alle Exemplare für dein Ziel hast: {n} Nicht-Foil, {f} Foil.", "Les sets comptent une carte dès que vous avez tous les exemplaires de votre objectif : {n} non foil, {f} foil.", "I set contano una carta quando hai tutte le copie richieste dal tuo obiettivo: {n} non foil, {f} foil."],
- "Custom…": ["カスタム…", "Eigene…", "Personnalisé…", "Personalizzato…"]
+ "Custom…": ["カスタム…", "Eigene…", "Personnalisé…", "Personalizzato…"],
+ "Count by": ["数え方", "Zählen nach", "Compter par", "Conta per"],
+ "Complete cards": ["そろったカード", "Vollständige Karten", "Cartes complètes", "Carte complete"],
+ "Sets count every copy toward your goal. Copies past your goal don't count.": ["各セットは、目標に向けて持っている枚数をすべて数えます。目標を超えた分は数えません。", "Sets zählen jedes Exemplar für dein Ziel. Exemplare über dein Ziel hinaus zählen nicht.", "Les sets comptent chaque exemplaire pour votre objectif. Ceux au-delà de l'objectif ne comptent pas.", "I set contano ogni copia utile al tuo obiettivo. Le copie oltre l'obiettivo non contano."],
+ "＋ Add whole quest": ["＋ クエストを丸ごと追加", "＋ Ganze Quest hinzufügen", "＋ Ajouter toute la quête", "＋ Aggiungi tutta la missione"],
+ "Whole quest added": ["クエスト追加済み", "Ganze Quest hinzugefügt", "Quête entière ajoutée", "Missione completa aggiunta"],
+ "Adds one of each card you don't have yet": ["まだ持っていないカードを1枚ずつ追加します", "Fügt je eine der Karten hinzu, die dir noch fehlen", "Ajoute un exemplaire de chaque carte qui vous manque", "Aggiunge una copia di ogni carta che ti manca"]
 }

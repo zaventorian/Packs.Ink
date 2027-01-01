@@ -73,6 +73,15 @@ ok("the Collection grid has an Illumineer's Quests section", (src.includes("<spa
 ok("quests don't count toward the headline completion %",
    src.includes("if(r.Set !== EXTRAS_SET_NAME && !QUEST_SET_SET.has(r.Set)){"), true);
 
+// Collection goals: one of each quest card is the whole quest, and copies count up to the goal only.
+const goalSrc = src.match(/const questTarget = [^\n]*\n[\s\S]*?const addGoalCount = [\s\S]*?\n};/)[0];
+const goal = new Function("QUEST_RARITY", goalSrc + "\nreturn {questTarget, goalWantsCopies, addGoalCount};")("Quest");
+ok("a playset goal still wants one of a quest card", [goal.questTarget("Quest", 4), goal.questTarget("Quest", 0), goal.questTarget("Rare", 4)], [1, 0, 4]);
+const count = (byCopies) => { const b = {have: 0, total: 0}; for(const own of [6, 3, 0]) goal.addGoalCount(b, own, 4, byCopies); return b; };
+ok("by cards: only a finished card counts", count(false), {have: 1, total: 3});
+ok("by copies: spares of one card don't fill another", count(true), {have: 7, total: 12});
+ok("a 1x goal has no copies toggle", [goal.goalWantsCopies({n: 1, f: 1, c: 1, chase: null}), goal.goalWantsCopies({n: 4, f: 1, c: 1}), goal.goalWantsCopies({n: 1, f: 1, c: 1, chase: {epic: 2}})], [false, true, true]);
+
 ok("a Battleground turns upright like a Location",
    /const isLandscapeCard = \(row\) =>\n[^\n]*t === "Location" \|\| t === "Battleground"/.test(src), true);
 

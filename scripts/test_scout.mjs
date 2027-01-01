@@ -199,13 +199,13 @@ ok("the finder opens the shared popup, not a scouting window of its own",
 
 // The reminder shape Zaven asked for is "9/12 <store> <deck>", so the date has
 // to render month/day, not an ISO prefix.
-check("history dates read as 9/12", m.scoutShortDate("2026-09-12T18:00:00Z", "UTC"), "9/12");
+check("history dates read as 9/12", m.scoutShortDate(`${new Date().getFullYear()}-09-12T18:00:00Z`, "UTC"), "9/12");
 check("a missing date renders nothing", m.scoutShortDate(null), "");
 // Two "9/12"s a year apart would read as a duplicate entry, so an older season
 // carries its year — and the current one does not, or every row pays for it.
 const slashes = (x) => (String(x).match(/\//g) || []).length;
 check("a previous season carries its year", slashes(m.scoutShortDate("2025-09-12T18:00:00Z", "UTC")), 2);
-check("this season does not", slashes(m.scoutShortDate(new Date().toISOString(), "UTC")), 1);
+check("this season does not", slashes(m.scoutShortDate(`${new Date().getFullYear()}-06-15T18:00:00Z`, "UTC")), 1);
 
 // ── 1. ACCESS ─────────────────────────────────────────────────────────────
 const created = new Map();
