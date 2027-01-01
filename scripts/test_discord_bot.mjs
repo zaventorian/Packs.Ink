@@ -1012,12 +1012,13 @@ const D = await mod("discord/src/data.js");
   ];
   const g = E.cardMessage({ ...base, res: chase, view: "graded", grade: { grader: "PSA", grade: "10" }, graded: tiers, gradedTarget: { cardId: chase.printing.id, bucket: "" } });
   const gd = g.embeds[0].description;
-  ok(/\*\*\$3,000\*\* last PSA 10 sale \(Sep 12\) · avg of last 5 \$3,095/.test(gd), `a graded ask leads with that grade's last sale (${gd.split("\n").find((l) => /last PSA/.test(l))})`);
+  const soldYr = new Date().getUTCFullYear() === 2026 ? "" : ", 2026";  // a past year's sale carries its year
+  ok(gd.includes(`**$3,000** last PSA 10 sale (Sep 12${soldYr}) · avg of last 5 $3,095`), `a graded ask leads with that grade's last sale (${gd.split("\n").find((l) => /last PSA/.test(l))})`);
   ok(gd.indexOf("last PSA 10 sale") < gd.indexOf("NM Market") && /^Raw: \$2\.00 Low · \$3\.00 NM Market/m.test(gd), "the raw price follows, plain");
   ok(/1,056 PSA 10 sales on record/.test(gd), "sale counts carry a thousands separator");
   ok(!/1D /.test(gd), "no raw change line under a graded headline");
   ok(g.embeds[0].fields.length === 1 && g.embeds[0].fields[0].name === "PSA 9", "the headline tier is not repeated as a field");
-  ok(/Sep 1$/m.test(g.embeds[0].fields[0].value.split("\n")[0]), `a graded tier says when it last sold (${g.embeds[0].fields[0].value.split("\n")[0]})`);
+  ok(g.embeds[0].fields[0].value.split("\n")[0].endsWith(`Sep 1${soldYr}`), `a graded tier says when it last sold (${g.embeds[0].fields[0].value.split("\n")[0]})`);
   // The same tiers with no grade asked: all fields, raw leads as before.
   const plain = E.cardMessage({ ...base, res: chase, view: "chart", graded: tiers, gradedTarget: { cardId: chase.printing.id, bucket: "" } });
   ok(plain.embeds[0].fields.length === 2 && /^\*\*\$2\.00\*\* Low/m.test(plain.embeds[0].description), "with no grade asked, the raw price leads and every tier is a field");
