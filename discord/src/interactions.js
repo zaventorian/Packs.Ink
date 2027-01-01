@@ -14,6 +14,7 @@ import { norm } from "./text.js";
 import { chartResponse } from "./charts.js";
 import * as DK from "./decks.js";
 import { liveCommand, liveRefusal, liveAutocomplete, liveComponent, liveEphemeral, parseLiveId } from "./livecmd.js";
+import { parsePanelId, panelAction } from "./livepanel.js";
 import { sender, DISCORD_API, EPHEMERAL, QUIET } from "./send.js";
 
 export const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
@@ -48,7 +49,7 @@ function autocomplete(it, deps) {
   const focused = (it.data.options || []).find((o) => o.focused)
     || (it.data.options || []).flatMap((o) => o.options || []).find((o) => o.focused);
   const q = focused ? String(focused.value || "") : "";
-  // /live follow player: — the event's roster; /live unfollow player: — who this channel follows.
+  // /live: events by name, an event's roster, the server's teams.
   if (it.data.name === "live") {
     return liveAutocomplete(it, deps).then((choices) => ({ type: R_.AUTOCOMPLETE, data: { choices } }))
       .catch(() => ({ type: R_.AUTOCOMPLETE, data: { choices: [] } }));
@@ -385,7 +386,16 @@ async function sealedPayload(res, { view, range }, deps) {
 
 // No command opens a form any more (/deck and /trade are gone); a form left
 // open from before answers plainly instead of doing nothing.
-function modalSubmit() {
+// /live setup and the buttons under the live posts: livepanel.js says how each one is answered.
+function livePanel(it, deps) {
+  const a = panelAction(it, deps);
+  if (a.modal) return { type: R_.MODAL, data: a.modal };
+  if (a.refuse) return instant(a.refuse, true);
+  return a.fresh ? deferred(it, deps, true, a.fresh) : deferredUpdate(it, deps, a.update);
+}
+
+function modalSubmit(it, deps) {
+  if (parsePanelId(it.data && it.data.custom_id)) return livePanel(it, deps);
   return { type: R_.MESSAGE, data: { content: "That form has expired.", flags: EPHEMERAL } };
 }
 
@@ -414,6 +424,7 @@ function component(it, deps) {
   }
   // /live follow players: / team save: — the players ticked in the menu. It edits the private menu
   // message into the answer; the menu is refused here before any read if the asker can't act.
+  if (parsePanelId(id)) return livePanel(it, deps);
   if (parseLiveId(id)) return deferredUpdate(it, deps, () => liveComponent(it, deps));
   // /decks: a page of the list, or the decks picked from it.
   const dl = DK.parseListId(id);

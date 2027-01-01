@@ -1,4 +1,4 @@
-// livepoll.js — the cron poller behind /live follow and /live feed.
+// livepoll.js — the cron poller behind /live follow and the round posts of /live setup.
 //
 // Pure core: every database and Discord call goes through the `store` and
 // `send` it is handed, so scripts/test_live_discord.mjs runs it against a
@@ -47,7 +47,7 @@
 // does it read the rest of the rounds (standings need every round; finished
 // ones come from the cache in live.js) and build the model. At most
 // MAX_MESSAGES posts per tick; the rest wait for the next minute.
-import { flatRounds, focusRounds, started, loadModel, pairingMessage, resultsMessage, summaryMessage, finalMessage, recapMessage, bestPairsMessage, teamFollowRows, FINISHED } from "./live.js";
+import { flatRounds, focusRounds, started, loadModel, pairingMessage, resultsMessage, summaryMessage, finalMessage, recapMessage, bestPairsMessage, postButtons, teamFollowRows, FINISHED } from "./live.js";
 
 export const BATCH_MS = 3 * 60 * 1000;
 export const MAX_MESSAGES = 8;
@@ -255,7 +255,7 @@ export async function pollLive({ store, send, api, now = Date.now, batchMs = BAT
       }
       const claimedKeys = [...claimed];
       if (!payload) continue;
-      const r = await send(item.ch, payload);
+      const r = await send(item.ch, { ...payload, components: postButtons(model, plan.finished) });
       budget--;
       if (r.ok) { out.messages++; await store.sent(claimedKeys, item.ch, r.id).catch((e) => log("live: could not record message id", e && e.message)); }
       else if (r.status === 0 || r.status === 429 || r.status >= 500) {
